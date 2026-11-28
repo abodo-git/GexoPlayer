@@ -17,6 +17,10 @@ class GxPlaylist {
   /// "Play next" queue: consumed before the normal order.
   final List<GxTrack> queue = [];
 
+  /// Tracks already heard in this shuffle round, so shuffle visits every
+  /// track once before repeating.
+  final Set<GxTrack> _heard = {};
+
   GxPlaylist({Random? rng}) : _rng = rng ?? Random();
 
   GxTrack? get current => index == null ? null : tracks[index!];
@@ -27,7 +31,9 @@ class GxPlaylist {
   }
 
   void removeAt(int i) {
+    if (i < 0 || i >= tracks.length) return;
     queue.remove(tracks[i]);
+    _heard.remove(tracks[i]);
     tracks.removeAt(i);
     if (tracks.isEmpty) {
       index = null;
@@ -42,6 +48,7 @@ class GxPlaylist {
 
   void clear() {
     queue.clear();
+    _heard.clear();
     tracks.clear();
     index = null;
   }
@@ -82,11 +89,23 @@ class GxPlaylist {
       }
     }
     if (shuffle && tracks.length > 1) {
-      int n;
-      do {
-        n = _rng.nextInt(tracks.length);
-      } while (n == index);
-      index = n;
+      final cur = current;
+      if (cur != null) _heard.add(cur);
+      var fresh = [
+        for (var i = 0; i < tracks.length; i++)
+          if (!_heard.contains(tracks[i])) i,
+      ];
+      if (fresh.isEmpty) {
+        // Round finished: stop on auto-advance unless repeating all.
+        if (auto && repeat != GxRepeat.all) return null;
+        _heard.clear();
+        if (cur != null) _heard.add(cur);
+        fresh = [
+          for (var i = 0; i < tracks.length; i++)
+            if (tracks[i] != cur) i,
+        ];
+      }
+      index = fresh[_rng.nextInt(fresh.length)];
       return current;
     }
     final i = (index ?? -1) + 1;

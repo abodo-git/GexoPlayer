@@ -267,6 +267,41 @@ class AudioEngine {
     onChanged();
   }
 
+  /// Remove a track. Removing the one that is playing moves on to the
+  /// track that took its place (keeping play/pause state), or stops when
+  /// the list is now empty.
+  Future<void> removeTrack(int i) async {
+    final pl = playlist;
+    if (i < 0 || i >= pl.tracks.length) return;
+    final wasCurrent = pl.index == i;
+    final wasPlaying = playing;
+    pl.removeAt(i);
+    if (wasCurrent) {
+      final next = pl.current;
+      if (next == null) {
+        clearLoop();
+        await backend.stop();
+        _playingPath = null;
+      } else if (wasPlaying) {
+        await _play(next);
+      } else {
+        clearLoop();
+        _playingPath = next.path;
+        await backend.open(next.path, play: false);
+      }
+    }
+    onChanged();
+  }
+
+  /// Empty the playlist and stop playback.
+  Future<void> clearPlaylist() async {
+    playlist.clear();
+    clearLoop();
+    _playingPath = null;
+    await backend.stop();
+    onChanged();
+  }
+
   Future<void> playIndex(int i) async {
     playlist.select(i);
     await _play(playlist.current);

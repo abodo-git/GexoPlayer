@@ -460,8 +460,8 @@ class _PlayerPageState extends State<PlayerPage> {
     final pl = engine.playlist;
     final old = List<GxTrack>.of(pl.tracks);
     final oldIndex = pl.index;
-    setState(pl.clear);
-    _persistSoon();
+    unawaited(engine.clearPlaylist().then((_) => _persistSoon()));
+    setState(() {});
     messenger.showSnackBar(
       SnackBar(
         content: Text(tr('Playlist cleared')),
@@ -480,8 +480,8 @@ class _PlayerPageState extends State<PlayerPage> {
   }
 
   void _removeAt(int i) {
-    setState(() => engine.playlist.removeAt(i));
-    _persistSoon();
+    unawaited(engine.removeTrack(i).then((_) => _persistSoon()));
+    setState(() {});
   }
 
   // --- Appearance ------------------------------------------------------------
