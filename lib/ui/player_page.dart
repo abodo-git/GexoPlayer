@@ -1006,28 +1006,33 @@ class _PlayerPageState extends State<PlayerPage> {
         children: [
           Icon(Icons.graphic_eq, color: palette.accent, size: 20),
           SizedBox(width: 8),
-          Text(
-            'GexoPlayer',
-            maxLines: 1,
-            style: TextStyle(
-              color: palette.text,
-              fontSize: 16,
-              fontWeight: FontWeight.bold,
-              letterSpacing: 0.5,
+          Flexible(
+            child: Text(
+              'GexoPlayer',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                color: palette.text,
+                fontSize: 16,
+                fontWeight: FontWeight.bold,
+                letterSpacing: 0.5,
+              ),
             ),
           ),
-          SizedBox(width: 8),
-          Text(
-            palette.name,
-            style: TextStyle(
-              color: palette.text.withValues(alpha: 0.45),
-              fontSize: 11,
+          if (MediaQuery.sizeOf(context).width >= 520) ...[
+            SizedBox(width: 8),
+            Text(
+              palette.name,
+              style: TextStyle(
+                color: palette.text.withValues(alpha: 0.45),
+                fontSize: 11,
+              ),
             ),
-          ),
-          Spacer(),
+          ],
+          const Spacer(),
           IconButton(
             key: const ValueKey('mini-toggle'),
-            tooltip: mini ? 'Full player' : 'Mini player',
+            tooltip: tr(mini ? 'Full player' : 'Mini player'),
             visualDensity: VisualDensity.compact,
             icon: Icon(
               mini ? Icons.open_in_full : Icons.close_fullscreen,
@@ -1406,101 +1411,107 @@ class _PlayerPageState extends State<PlayerPage> {
       padding: const EdgeInsets.fromLTRB(12, 0, 12, 2),
       child: Row(
         children: [
-          PopupMenuButton<double>(
-            tooltip: tr('Playback speed'),
-            initialValue: engine.speed,
-            onSelected: (v) {
-              engine.setSpeed(v);
-              _persistSoon();
-            },
-            itemBuilder: (_) => [
-              for (final v in _speeds)
-                CheckedPopupMenuItem(
-                  value: v,
-                  checked: v == engine.speed,
-                  child: Text(_speedLabel(v)),
-                ),
-            ],
-            child: IgnorePointer(
-              child: _chip(
-                active: engine.speed != 1.0,
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(Icons.speed, size: 14, color: palette.text),
-                    const SizedBox(width: 4),
-                    Text(
-                      _speedLabel(engine.speed),
-                      style: TextStyle(color: palette.text, fontSize: 12),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-          const SizedBox(width: 8),
-          _chip(
-            active: engine.sleep.active,
-            onTap: _sleepMenu,
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
+          Expanded(
+            child: Wrap(
+              spacing: 8,
+              runSpacing: 4,
+              crossAxisAlignment: WrapCrossAlignment.center,
               children: [
-                Icon(Icons.bedtime, size: 14, color: palette.text),
-                const SizedBox(width: 4),
-                Text(
-                  rem == null ? 'Sleep' : _fmt(rem),
-                  style: TextStyle(color: palette.text, fontSize: 12),
+                PopupMenuButton<double>(
+                  tooltip: tr('Playback speed'),
+                  initialValue: engine.speed,
+                  onSelected: (v) {
+                    engine.setSpeed(v);
+                    _persistSoon();
+                  },
+                  itemBuilder: (_) => [
+                    for (final v in _speeds)
+                      CheckedPopupMenuItem(
+                        value: v,
+                        checked: v == engine.speed,
+                        child: Text(_speedLabel(v)),
+                      ),
+                  ],
+                  child: IgnorePointer(
+                    child: _chip(
+                      active: engine.speed != 1.0,
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(Icons.speed, size: 14, color: palette.text),
+                          const SizedBox(width: 4),
+                          Text(
+                            _speedLabel(engine.speed),
+                            style: TextStyle(color: palette.text, fontSize: 12),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+                _chip(
+                  active: engine.sleep.active,
+                  onTap: _sleepMenu,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(Icons.bedtime, size: 14, color: palette.text),
+                      const SizedBox(width: 4),
+                      Text(
+                        rem == null ? tr('Sleep') : _fmt(rem),
+                        style: TextStyle(color: palette.text, fontSize: 12),
+                      ),
+                    ],
+                  ),
+                ),
+                _chip(
+                  active: engine.loopA != null,
+                  onTap: () {
+                    engine.cycleLoop(pos);
+                    setState(() {});
+                  },
+                  child: Text(
+                    engine.looping
+                        ? 'A-B on'
+                        : engine.loopA != null
+                        ? 'A set'
+                        : 'A-B',
+                    style: TextStyle(color: palette.text, fontSize: 12),
+                  ),
+                ),
+                PopupMenuButton<GxReplayGain>(
+                  tooltip: tr('ReplayGain'),
+                  initialValue: engine.replayGain,
+                  onSelected: (v) {
+                    engine.setReplayGain(v);
+                    _persistSoon();
+                  },
+                  itemBuilder: (_) => [
+                    for (final m in GxReplayGain.values)
+                      CheckedPopupMenuItem(
+                        value: m,
+                        checked: m == engine.replayGain,
+                        child: Text(
+                          m == GxReplayGain.off
+                              ? 'ReplayGain off'
+                              : 'ReplayGain: ${m.name}',
+                        ),
+                      ),
+                  ],
+                  child: IgnorePointer(
+                    child: _chip(
+                      active: engine.replayGain != GxReplayGain.off,
+                      child: Text(
+                        'RG',
+                        style: TextStyle(color: palette.text, fontSize: 12),
+                      ),
+                    ),
+                  ),
                 ),
               ],
             ),
           ),
           const SizedBox(width: 8),
-          _chip(
-            active: engine.loopA != null,
-            onTap: () {
-              engine.cycleLoop(pos);
-              setState(() {});
-            },
-            child: Text(
-              engine.looping
-                  ? 'A-B on'
-                  : engine.loopA != null
-                  ? 'A set'
-                  : 'A-B',
-              style: TextStyle(color: palette.text, fontSize: 12),
-            ),
-          ),
-          const SizedBox(width: 8),
-          PopupMenuButton<GxReplayGain>(
-            tooltip: tr('ReplayGain'),
-            initialValue: engine.replayGain,
-            onSelected: (v) {
-              engine.setReplayGain(v);
-              _persistSoon();
-            },
-            itemBuilder: (_) => [
-              for (final m in GxReplayGain.values)
-                CheckedPopupMenuItem(
-                  value: m,
-                  checked: m == engine.replayGain,
-                  child: Text(
-                    m == GxReplayGain.off
-                        ? 'ReplayGain off'
-                        : 'ReplayGain: ${m.name}',
-                  ),
-                ),
-            ],
-            child: IgnorePointer(
-              child: _chip(
-                active: engine.replayGain != GxReplayGain.off,
-                child: Text(
-                  'RG',
-                  style: TextStyle(color: palette.text, fontSize: 12),
-                ),
-              ),
-            ),
-          ),
-          const Spacer(),
           Text(
             '${engine.playlist.tracks.length} tracks',
             style: TextStyle(
@@ -1562,8 +1573,9 @@ class _PlayerPageState extends State<PlayerPage> {
   }
 
   Widget _transport(GxPlaylist pl) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(8, 2, 8, 8),
+    final narrow = MediaQuery.sizeOf(context).width < 460;
+    final buttons = FittedBox(
+      fit: BoxFit.scaleDown,
       child: Row(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
@@ -1628,35 +1640,51 @@ class _PlayerPageState extends State<PlayerPage> {
               _persistSoon();
             },
           ),
-          const SizedBox(width: 4),
-          IconButton(
-            tooltip: tr('Mute (M)'),
-            padding: EdgeInsets.zero,
-            constraints: const BoxConstraints.tightFor(width: 30, height: 40),
-            icon: Icon(
-              engine.muted ? Icons.volume_off : Icons.volume_up,
-              size: 18,
-              color: engine.muted
-                  ? palette.accent
-                  : palette.text.withValues(alpha: 0.8),
-            ),
-            onPressed: engine.toggleMute,
-          ),
-          SizedBox(
-            width: 96,
-            child: Slider(
-              semanticFormatterCallback: (v) =>
-                  '${tr('Volume')} ${(v * 100).round()}%',
-              value: engine.volume,
-              onChanged: (v) {
-                engine.setVolume(v);
-                setState(() {});
-                _persistSoon();
-              },
-            ),
-          ),
+          if (!narrow) const SizedBox(width: 4),
+          if (!narrow) ...volume(),
         ],
       ),
     );
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(8, 2, 8, 8),
+      child: narrow
+          ? Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                buttons,
+                Row(children: [...volume(narrow: true)]),
+              ],
+            )
+          : buttons,
+    );
   }
+
+  List<Widget> volume({bool narrow = false}) => [
+    IconButton(
+      tooltip: tr('Mute (M)'),
+      padding: EdgeInsets.zero,
+      constraints: const BoxConstraints.tightFor(width: 30, height: 40),
+      icon: Icon(
+        engine.muted ? Icons.volume_off : Icons.volume_up,
+        size: 18,
+        color: engine.muted
+            ? palette.accent
+            : palette.text.withValues(alpha: 0.8),
+      ),
+      onPressed: engine.toggleMute,
+    ),
+    narrow
+        ? Expanded(child: _volumeSlider())
+        : SizedBox(width: 96, child: _volumeSlider()),
+  ];
+
+  Widget _volumeSlider() => Slider(
+    semanticFormatterCallback: (v) => '${tr('Volume')} ${(v * 100).round()}%',
+    value: engine.volume,
+    onChanged: (v) {
+      engine.setVolume(v);
+      setState(() {});
+      _persistSoon();
+    },
+  );
 }
