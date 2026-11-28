@@ -92,6 +92,7 @@ class _PlayerPageState extends State<PlayerPage> {
   Duration pos = Duration.zero, dur = Duration.zero;
   GxThemeMode themeMode = GxThemeMode.modern;
   int? accentColor;
+  bool mini = false;
   bool showRemaining = false;
   bool _restored = false;
 
@@ -140,6 +141,7 @@ class _PlayerPageState extends State<PlayerPage> {
     if (!mounted) return;
     themeMode = s.theme;
     accentColor = s.accent;
+    mini = s.mini;
     showRemaining = s.showRemaining;
     await engine.restore(s, resumeAt: Duration(milliseconds: s.positionMs));
     if (!mounted) return;
@@ -184,6 +186,7 @@ class _PlayerPageState extends State<PlayerPage> {
       ..replayGain = engine.replayGain
       ..theme = themeMode
       ..accent = accentColor
+      ..mini = mini
       ..showRemaining = showRemaining;
     s.eq.copyFrom(engine.eq);
     return s;
@@ -735,10 +738,13 @@ class _PlayerPageState extends State<PlayerPage> {
                 children: [
                   _header(),
                   _nowPlaying(),
-                  if (_searching) _searchBar(),
-                  Expanded(child: _playlistView(pl)),
+                  if (!mini && _searching) _searchBar(),
+                  if (mini)
+                    const Spacer()
+                  else
+                    Expanded(child: _playlistView(pl)),
                   _seekCluster(),
-                  _toolsRow(),
+                  if (!mini) _toolsRow(),
                   _transport(pl),
                 ],
               ),
@@ -780,14 +786,28 @@ class _PlayerPageState extends State<PlayerPage> {
           ),
           const Spacer(),
           IconButton(
-            tooltip: 'Search (Ctrl+F)',
+            key: const ValueKey('mini-toggle'),
+            tooltip: mini ? 'Full player' : 'Mini player',
             visualDensity: VisualDensity.compact,
             icon: Icon(
-              Icons.search,
-              color: _searching ? palette.accent : palette.text,
+              mini ? Icons.open_in_full : Icons.close_fullscreen,
+              color: mini ? palette.accent : palette.text,
             ),
-            onPressed: _toggleSearch,
+            onPressed: () {
+              setState(() => mini = !mini);
+              _persistSoon();
+            },
           ),
+          if (!mini)
+            IconButton(
+              tooltip: 'Search (Ctrl+F)',
+              visualDensity: VisualDensity.compact,
+              icon: Icon(
+                Icons.search,
+                color: _searching ? palette.accent : palette.text,
+              ),
+              onPressed: _toggleSearch,
+            ),
           IconButton(
             tooltip: 'Equalizer',
             visualDensity: VisualDensity.compact,

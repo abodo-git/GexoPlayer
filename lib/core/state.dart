@@ -21,6 +21,9 @@ class GxPlayerState {
   /// Custom accent colour (0xAARRGGBB) or null for the theme's own.
   int? accent;
   bool showRemaining = false;
+
+  /// Compact player: now playing, seek bar and transport only.
+  bool mini = false;
   double speed = 1.0;
   GxReplayGain replayGain = GxReplayGain.off;
   final GxEq eq = GxEq();
@@ -38,6 +41,7 @@ class GxPlayerState {
     'theme': theme.name,
     'accent': accent,
     'showRemaining': showRemaining,
+    'mini': mini,
     'speed': speed,
     'replayGain': replayGain.name,
     'eq': eq.toJson(),
@@ -60,6 +64,7 @@ class GxPlayerState {
     final ac = j['accent'];
     if (ac is int) s.accent = ac & 0xFFFFFFFF | 0xFF000000;
     s.showRemaining = j['showRemaining'] == true;
+    s.mini = j['mini'] == true;
     final sp = j['speed'];
     if (sp is num) s.speed = sp.toDouble().clamp(0.5, 2.0).toDouble();
     s.replayGain =

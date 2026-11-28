@@ -1,0 +1,63 @@
+import 'dart:io';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:gexoplayer/core/backend.dart';
+import 'package:gexoplayer/core/state.dart';
+import 'package:gexoplayer/ui/player_page.dart';
+
+import 'support.dart';
+
+void main() {
+  setUpAll(loadTestFonts);
+
+  test('mini persists and defaults off', () {
+    expect(GxPlayerState().mini, false);
+    final s = GxPlayerState()..mini = true;
+    expect(GxPlayerState.fromJson(s.toJson()).mini, true);
+    expect(GxPlayerState.fromJson({'mini': 'yes'}).mini, false);
+  });
+
+  testWidgets(
+    'mini mode hides the playlist, keeps transport, and toggles back',
+    (tester) async {
+      tester.view.physicalSize = const Size(420, 820);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      final key = GlobalKey();
+      await tester.pumpWidget(
+        RepaintBoundary(
+          key: key,
+          child: MaterialApp(
+            debugShowCheckedModeBanner: false,
+            home: PlayerPage(
+              backend: FakeBackend(),
+              persist: false,
+              initialTracks: demoTracks(
+                cover: File('test/fixtures/cover.png').readAsBytesSync(),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      expect(find.text('Alpha Trio - Amber'), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('mini-toggle')));
+      await tester.pumpAndSettle();
+      expect(find.text('Alpha Trio - Amber'), findsNothing);
+      expect(find.byTooltip('Next'), findsOneWidget);
+      expect(find.byTooltip('Equalizer'), findsOneWidget);
+      final dir = Platform.environment['SHOTS_DIR'];
+      if (dir != null) {
+        await tester.runAsync(
+          () => Future.delayed(const Duration(milliseconds: 200)),
+        );
+        await tester.pumpAndSettle();
+        await savePng(tester, key, '$dir/mini_mode.png');
+      }
+      await tester.tap(find.byKey(const ValueKey('mini-toggle')));
+      await tester.pumpAndSettle();
+      expect(find.text('Alpha Trio - Amber'), findsOneWidget);
+    },
+  );
+}
