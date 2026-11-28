@@ -66,6 +66,8 @@ const _ar = <String, String>{
   'Off': 'إيقاف',
   'Track': 'المقطع',
   'Album': 'الألبوم',
+  'Position': 'الموضع',
+  'Volume': 'مستوى الصوت',
   'Add folder to library': 'إضافة مجلد إلى المكتبة',
   'Play all': 'تشغيل الكل',
   'Add to queue': 'إضافة إلى الطابور',

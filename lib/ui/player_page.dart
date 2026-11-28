@@ -1377,6 +1377,8 @@ class _PlayerPageState extends State<PlayerPage> {
       child: Column(
         children: [
           Slider(
+            semanticFormatterCallback: (v) =>
+                '${tr('Position')} ${_fmt(Duration(milliseconds: v.toInt()))}',
             value: pos.inMilliseconds.clamp(0, maxMs).toDouble(),
             max: maxMs.toDouble(),
             onChanged: (v) {
@@ -1498,6 +1500,8 @@ class _PlayerPageState extends State<PlayerPage> {
           SizedBox(
             width: 96,
             child: Slider(
+              semanticFormatterCallback: (v) =>
+                  '${tr('Volume')} ${(v * 100).round()}%',
               value: engine.volume,
               onChanged: (v) {
                 engine.setVolume(v);

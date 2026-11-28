@@ -67,7 +67,14 @@ void main() {
       await savePng(tester, key, '$dir/arabic_settings.png');
     }
     // RTL applied to the page.
-    final d = tester.widget<Directionality>(find.descendant(of: find.byType(PlayerPage), matching: find.byType(Directionality)).first);
+    final d = tester.widget<Directionality>(
+      find
+          .descendant(
+            of: find.byType(PlayerPage),
+            matching: find.byType(Directionality),
+          )
+          .first,
+    );
     expect(d.textDirection, TextDirection.rtl);
     await tester.tap(find.byKey(const ValueKey('lang-en')));
     await tester.pumpAndSettle();
