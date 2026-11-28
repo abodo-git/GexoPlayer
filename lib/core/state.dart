@@ -1,5 +1,6 @@
 import 'equalizer.dart';
 import 'playlist.dart';
+import 'strings.dart';
 
 /// Visual theme choice.
 enum GxThemeMode { modern, classic, ocean, sunset, forest, light }
@@ -24,6 +25,7 @@ class GxPlayerState {
 
   /// Compact player: now playing, seek bar and transport only.
   bool mini = false;
+  GxLang lang = GxLang.en;
   double speed = 1.0;
   GxReplayGain replayGain = GxReplayGain.off;
   final GxEq eq = GxEq();
@@ -42,6 +44,7 @@ class GxPlayerState {
     'accent': accent,
     'showRemaining': showRemaining,
     'mini': mini,
+    'lang': lang.name,
     'speed': speed,
     'replayGain': replayGain.name,
     'eq': eq.toJson(),
@@ -65,6 +68,7 @@ class GxPlayerState {
     if (ac is int) s.accent = ac & 0xFFFFFFFF | 0xFF000000;
     s.showRemaining = j['showRemaining'] == true;
     s.mini = j['mini'] == true;
+    s.lang = GxLang.values.asNameMap()[j['lang']] ?? GxLang.en;
     final sp = j['speed'];
     if (sp is num) s.speed = sp.toDouble().clamp(0.5, 2.0).toDouble();
     s.replayGain =
