@@ -113,6 +113,14 @@ class GxArtist {
   int get albumCount => tracks.map((t) => t.album ?? '').toSet().length;
 }
 
+const unknownGenre = 'Unknown genre';
+
+class GxGenre {
+  final String name;
+  final List<GxEntry> tracks;
+  GxGenre(this.name, this.tracks);
+}
+
 class GxFolder {
   final String path;
   final List<GxEntry> tracks;
@@ -177,6 +185,26 @@ class GxLibrary {
     }
     final out = [for (final k in m.keys) GxArtist(names[k]!, _byTrack(m[k]!))];
     out.sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
+    return out;
+  }
+
+  /// Tracks grouped by genre tag (case-insensitive). Untagged files are
+  /// listed under [unknownGenre]. Biggest genres first.
+  List<GxGenre> genres() {
+    final m = <String, List<GxEntry>>{};
+    final names = <String, String>{};
+    for (final e in entries.values) {
+      final g = (e.genre == null || e.genre!.trim().isEmpty)
+          ? unknownGenre
+          : e.genre!.trim();
+      m.putIfAbsent(g.toLowerCase(), () => []).add(e);
+      names.putIfAbsent(g.toLowerCase(), () => g);
+    }
+    final out = [for (final k in m.keys) GxGenre(names[k]!, _byTrack(m[k]!))];
+    out.sort((a, b) {
+      final c = b.tracks.length.compareTo(a.tracks.length);
+      return c != 0 ? c : a.name.toLowerCase().compareTo(b.name.toLowerCase());
+    });
     return out;
   }
 

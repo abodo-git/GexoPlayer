@@ -78,7 +78,7 @@ class _LibraryPageState extends State<LibraryPage> {
     return Theme(
       data: pal.material(),
       child: DefaultTabController(
-        length: 6,
+        length: 7,
         child: Scaffold(
           appBar: AppBar(
             backgroundColor: pal.panelBg,
@@ -109,6 +109,7 @@ class _LibraryPageState extends State<LibraryPage> {
               tabs: [
                 Tab(text: tr('Albums')),
                 Tab(text: tr('Artists')),
+                Tab(text: tr('Genres')),
                 Tab(text: tr('Folders')),
                 Tab(text: tr('Favorites')),
                 Tab(text: tr('Recent')),
@@ -130,6 +131,7 @@ class _LibraryPageState extends State<LibraryPage> {
                   children: [
                     _albums(),
                     _artists(),
+                    _genres(),
                     _folders(),
                     _flat(
                       lib.favoriteEntries(),
@@ -245,6 +247,30 @@ class _LibraryPageState extends State<LibraryPage> {
             ),
           ),
           onTap: () => _open(a.name, a.tracks),
+        );
+      },
+    );
+  }
+
+  Widget _genres() {
+    final genres = lib.genres();
+    return ListView.builder(
+      itemCount: genres.length,
+      itemBuilder: (_, i) {
+        final g = genres[i];
+        return ListTile(
+          key: ValueKey('genre-${g.name}'),
+          dense: true,
+          leading: Icon(Icons.piano, color: pal.accent),
+          title: Text(tr(g.name), style: TextStyle(color: pal.text)),
+          subtitle: Text(
+            '${g.tracks.length} tracks',
+            style: TextStyle(
+              color: pal.text.withValues(alpha: 0.6),
+              fontSize: 12,
+            ),
+          ),
+          onTap: () => _open(g.name, g.tracks),
         );
       },
     );

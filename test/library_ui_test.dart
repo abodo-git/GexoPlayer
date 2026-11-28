@@ -112,6 +112,9 @@ void main() {
   testWidgets('artists, favorites, recent and playlists tabs', (tester) async {
     final played = <List<GxTrack>>[];
     await pumpLib(tester, demoLib(), played: played);
+    await tester.tap(find.text('Genres'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('tracks'), findsWidgets);
     await tester.tap(find.text('Artists'));
     await tester.pumpAndSettle();
     expect(find.text('Alpha Trio'), findsOneWidget);
