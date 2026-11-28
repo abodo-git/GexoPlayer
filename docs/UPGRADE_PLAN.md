@@ -24,3 +24,9 @@ Working loop for every chunk: implement -> unit tests -> widget tests with real 
 - Screenshots: `SHOTS_DIR=/tmp/shots flutter test test/player_ui_test.dart` writes PNGs for phone and desktop in both themes; they are reviewed by eye each chunk (docs/screenshots).
 - CI runs analyze + tests on every push, builds APK/AAB/Windows zip on tags.
 - Needs a human/device: real audio output, EQ by ear, Android background playback, Windows media keys. Tracked as "Unverified".
+
+## Status as of v0.13.0
+
+Done: phases 1 to 4 and most of 5 and 6 (see above), plus themes, mini mode, settings, Arabic/RTL, app icon, genres, per-track resume.
+Not done: tag editor (needs a tag-writing library), crossfade, visualizer (no PCM tap yet, so no honest FFT), Windows media keys/tray/single instance/installer, signed Android build, MSIX, SQLite index.
+Unverified on real devices: audio behaviour (gapless, ReplayGain, loop, EQ), notification and headset controls, Arabic font rendering, icon on launchers.

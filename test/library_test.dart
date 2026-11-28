@@ -74,18 +74,21 @@ void main() {
     expect(lib.folders().length, 2);
   });
 
-  test('genres group case-insensitively, biggest first, untagged last-resort', () {
-    final lib = GxLibrary();
-    lib.entries['/1'] = GxEntry('/1', 'a', genre: 'Rock');
-    lib.entries['/2'] = GxEntry('/2', 'b', genre: 'rock ');
-    lib.entries['/3'] = GxEntry('/3', 'c', genre: 'Jazz');
-    lib.entries['/4'] = GxEntry('/4', 'd');
-    final g = lib.genres();
-    expect(g.first.name, 'Rock');
-    expect(g.first.tracks.length, 2);
-    expect(g.map((x) => x.name), containsAll(['Jazz', unknownGenre]));
-    expect(g.length, 3);
-  });
+  test(
+    'genres group case-insensitively, biggest first, untagged last-resort',
+    () {
+      final lib = GxLibrary();
+      lib.entries['/1'] = GxEntry('/1', 'a', genre: 'Rock');
+      lib.entries['/2'] = GxEntry('/2', 'b', genre: 'rock ');
+      lib.entries['/3'] = GxEntry('/3', 'c', genre: 'Jazz');
+      lib.entries['/4'] = GxEntry('/4', 'd');
+      final g = lib.genres();
+      expect(g.first.name, 'Rock');
+      expect(g.first.tracks.length, 2);
+      expect(g.map((x) => x.name), containsAll(['Jazz', unknownGenre]));
+      expect(g.length, 3);
+    },
+  );
 
   test('favorites, recent (dedupe, cap) and playlists', () {
     final lib = GxLibrary();

@@ -36,6 +36,25 @@ class AudioEngine {
   Duration? loopA, loopB;
   bool get looping => loopA != null && loopB != null;
 
+  /// Resume points for long tracks (podcasts, mixes, audiobooks).
+  static const resumeMinLength = Duration(minutes: 20);
+  final Map<String, int> resume = {};
+  Duration _lastPos = Duration.zero, _lastDur = Duration.zero;
+  String? _playingPath;
+
+  /// Remember where the current track is, if it is long enough to matter;
+  /// forget it once it is nearly finished.
+  void noteProgress() {
+    final path = _playingPath;
+    if (path == null || _lastDur < resumeMinLength) return;
+    if (_lastPos > const Duration(seconds: 10) &&
+        _lastPos < _lastDur - const Duration(seconds: 15)) {
+      resume[path] = _lastPos.inMilliseconds;
+    } else {
+      resume.remove(path);
+    }
+  }
+
   AudioEngine({
     required this.onChanged,
     AudioBackend? backend,
@@ -48,6 +67,8 @@ class AudioEngine {
       if (done) _play(playlist.next(auto: true));
     });
     this.backend.playingStream.listen((_) => onChanged());
+    this.backend.position.listen((p) => _lastPos = p);
+    this.backend.duration.listen((d) => _lastDur = d);
     sleep = GxSleepTimer(
       onFire: () async {
         if (this.backend.isPlaying) await this.backend.playOrPause();
@@ -68,6 +89,9 @@ class AudioEngine {
     Duration resumeAt = Duration.zero,
   }) async {
     eq.copyFrom(s.eq);
+    resume
+      ..clear()
+      ..addAll(s.resume);
     _volume = s.volume;
     _speed = s.speed;
     _rg = s.replayGain;
@@ -80,6 +104,7 @@ class AudioEngine {
     playlist.repeat = s.repeat;
     final current = playlist.current;
     if (current != null) {
+      _playingPath = current.path;
       try {
         await backend.open(current.path, play: false);
         unawaited(_loadMeta(current));
@@ -152,7 +177,20 @@ class AudioEngine {
     }
     _skipStreak = 0;
     t.missing = false;
+    noteProgress(); // leaving the previous track
+    _lastPos = Duration.zero;
+    _lastDur = Duration.zero;
+    _playingPath = t.path;
     await backend.open(t.path);
+    final at = resume[t.path];
+    if (at != null) {
+      unawaited(
+        Future.delayed(
+          const Duration(milliseconds: 400),
+          () => backend.seek(Duration(milliseconds: at)),
+        ),
+      );
+    }
     onTrackStarted?.call(t);
     if (!t.metaLoaded) unawaited(_loadMeta(t));
     if (t.metaLoaded && t.cover == null) unawaited(_reloadCover(t));

@@ -193,6 +193,8 @@ class _PlayerPageState extends State<PlayerPage> {
       ..mini = mini
       ..lang = GxL10n.lang
       ..showRemaining = showRemaining;
+    engine.noteProgress();
+    s.resume = Map.of(engine.resume);
     s.eq.copyFrom(engine.eq);
     return s;
   }

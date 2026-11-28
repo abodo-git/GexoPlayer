@@ -30,6 +30,9 @@ class GxPlayerState {
   GxReplayGain replayGain = GxReplayGain.off;
   final GxEq eq = GxEq();
 
+  /// Saved positions (ms) for long tracks, keyed by path.
+  Map<String, int> resume = {};
+
   static const schemaVersion = 2;
 
   Map<String, dynamic> toJson() => {
@@ -48,6 +51,7 @@ class GxPlayerState {
     'speed': speed,
     'replayGain': replayGain.name,
     'eq': eq.toJson(),
+    'resume': resume,
   };
 
   /// Tolerant parse: any missing or malformed field falls back to default.
@@ -73,6 +77,14 @@ class GxPlayerState {
     if (sp is num) s.speed = sp.toDouble().clamp(0.5, 2.0).toDouble();
     s.replayGain =
         GxReplayGain.values.asNameMap()[j['replayGain']] ?? GxReplayGain.off;
+    final r = j['resume'];
+    if (r is Map) {
+      for (final en in r.entries) {
+        if (en.key is String && en.value is int && (en.value as int) > 0) {
+          s.resume[en.key as String] = en.value as int;
+        }
+      }
+    }
     final e = j['eq'];
     if (e is Map<String, dynamic>) s.eq.loadJson(e);
     return s;
