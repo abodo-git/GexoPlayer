@@ -61,6 +61,8 @@ void main() {
     '320x568': const Size(320, 568),
     '360x640': const Size(360, 640),
     '1280x720': const Size(1280, 720),
+    '1000x700': const Size(1000, 700),
+    '999x700': const Size(999, 700),
   };
 
   Widget host(Size size, double scale, Widget home) => MediaQuery(
