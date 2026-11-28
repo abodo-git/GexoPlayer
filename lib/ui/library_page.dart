@@ -3,6 +3,8 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 
+import '../core/strings.dart';
+
 import '../core/library.dart';
 import '../core/metadata.dart';
 import '../core/track.dart';
@@ -27,7 +29,7 @@ class LibraryPage extends StatefulWidget {
   /// Test hook: cover loader (defaults to reading tags).
   final Future<Uint8List?> Function(String path)? coverLoader;
 
-  const LibraryPage({
+  LibraryPage({
     super.key,
     required this.library,
     required this.palette,
@@ -81,20 +83,20 @@ class _LibraryPageState extends State<LibraryPage> {
           appBar: AppBar(
             backgroundColor: pal.panelBg,
             title: Text(
-              'Library  (${lib.length})',
+              '${tr('Library')}  (${lib.length})',
               style: TextStyle(color: pal.text, fontSize: 16),
             ),
             actions: [
               if (widget.onScan != null)
                 IconButton(
-                  tooltip: 'Add folder to library',
+                  tooltip: tr('Add folder to library'),
                   icon: _scanning
-                      ? const SizedBox(
+                      ? SizedBox(
                           width: 18,
                           height: 18,
                           child: CircularProgressIndicator(strokeWidth: 2),
                         )
-                      : const Icon(Icons.create_new_folder),
+                      : Icon(Icons.create_new_folder),
                   onPressed: _scanning ? null : _scan,
                 ),
             ],
@@ -104,20 +106,22 @@ class _LibraryPageState extends State<LibraryPage> {
               indicatorColor: pal.accent,
               labelColor: pal.accent,
               unselectedLabelColor: pal.text,
-              tabs: const [
-                Tab(text: 'Albums'),
-                Tab(text: 'Artists'),
-                Tab(text: 'Folders'),
-                Tab(text: 'Favorites'),
-                Tab(text: 'Recent'),
-                Tab(text: 'Playlists'),
+              tabs: [
+                Tab(text: tr('Albums')),
+                Tab(text: tr('Artists')),
+                Tab(text: tr('Folders')),
+                Tab(text: tr('Favorites')),
+                Tab(text: tr('Recent')),
+                Tab(text: tr('Playlists')),
               ],
             ),
           ),
           body: lib.length == 0 && lib.playlists.isEmpty
               ? Center(
                   child: Text(
-                    'Library is empty.\nUse the folder button to scan your music.',
+                    tr(
+                      'Library is empty.\nUse the folder button to scan your music.',
+                    ),
                     textAlign: TextAlign.center,
                     style: TextStyle(color: pal.text.withValues(alpha: 0.6)),
                   ),
@@ -299,7 +303,7 @@ class _LibraryPageState extends State<LibraryPage> {
     if (names.isEmpty) {
       return Center(
         child: Text(
-          'No saved playlists. Use "Save playlist" in the player menu.',
+          tr('No saved playlists. Use "Save playlist" in the player menu.'),
           style: TextStyle(color: pal.text.withValues(alpha: 0.6)),
         ),
       );
@@ -431,13 +435,13 @@ class _EntryListState extends State<_EntryList> {
               FilledButton.icon(
                 onPressed: () => widget.onPlay(0),
                 icon: const Icon(Icons.play_arrow),
-                label: const Text('Play all'),
+                label: Text(tr('Play all')),
               ),
               const SizedBox(width: 8),
               OutlinedButton.icon(
                 onPressed: widget.onAdd,
                 icon: const Icon(Icons.playlist_add),
-                label: const Text('Add to queue'),
+                label: Text(tr('Add to queue')),
               ),
             ],
           ),
@@ -481,7 +485,7 @@ class _EntryListState extends State<_EntryList> {
                         ),
                       ),
                     IconButton(
-                      tooltip: fav ? 'Remove favorite' : 'Add favorite',
+                      tooltip: tr(fav ? 'Remove favorite' : 'Add favorite'),
                       visualDensity: VisualDensity.compact,
                       icon: Icon(
                         fav ? Icons.favorite : Icons.favorite_border,

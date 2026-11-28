@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../core/strings.dart';
+
 import '../core/audio_engine.dart';
 import '../core/equalizer.dart';
 import 'theme.dart';
@@ -79,7 +81,7 @@ class _GxEqSheetState extends State<GxEqSheet> {
             Row(
               children: [
                 Text(
-                  'Equalizer',
+                  tr('Equalizer'),
                   style: TextStyle(
                     color: p.text,
                     fontSize: 18,
@@ -164,7 +166,7 @@ class _GxEqSheetState extends State<GxEqSheet> {
                     _apply();
                   },
                   icon: const Icon(Icons.refresh, size: 18),
-                  label: const Text('Reset'),
+                  label: Text(tr('Reset')),
                 ),
                 const Spacer(),
                 Text(
@@ -288,7 +290,7 @@ class _PreampSlider extends StatelessWidget {
             ),
           ),
           Text(
-            'PRE',
+            tr('PRE'),
             style: TextStyle(
               fontSize: 9,
               fontFamily: 'monospace',

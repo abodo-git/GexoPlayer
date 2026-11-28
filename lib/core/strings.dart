@@ -66,4 +66,27 @@ const _ar = <String, String>{
   'Off': 'إيقاف',
   'Track': 'المقطع',
   'Album': 'الألبوم',
+  'Add folder to library': 'إضافة مجلد إلى المكتبة',
+  'Play all': 'تشغيل الكل',
+  'Add to queue': 'إضافة إلى الطابور',
+  'Remove favorite': 'إزالة من المفضلة',
+  'Add favorite': 'إضافة إلى المفضلة',
+  'Shuffle': 'عشوائي',
+  'Repeat': 'تكرار',
+  'Albums': 'الألبومات',
+  'Artists': 'الفنانون',
+  'Folders': 'المجلدات',
+  'Favorites': 'المفضلة',
+  'Recent': 'الأخيرة',
+  'Playlists': 'قوائم التشغيل',
+  'Now playing': 'قيد التشغيل',
+  'Reset': 'إعادة ضبط',
+  'Library is empty.\nUse the folder button to scan your music.':
+      'المكتبة فارغة.\nاستخدم زر المجلد لفحص موسيقاك.',
+  'No favorites yet. Tap the heart on the player.':
+      'لا توجد مفضلة بعد. اضغط على القلب في المشغل.',
+  'No lyrics found\n(add a .lrc file next to the track)':
+      'لا توجد كلمات\n(أضف ملف .lrc بجانب المقطع)',
+  'No saved playlists. Use "Save playlist" in the player menu.':
+      'لا توجد قوائم محفوظة. استخدم "حفظ القائمة" من قائمة المشغل.',
 };

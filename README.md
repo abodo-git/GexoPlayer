@@ -26,7 +26,7 @@ A fast, Winamp-inspired music player. One Flutter/Dart codebase for **Windows** 
 - Compact Winamp-style volume slider in the transport bar
 - Six themes (Modern, Classic, Ocean, Sunset, Forest, Light) plus an accent colour picker, saved with your settings
 - Mini mode (header button): now playing, seek and transport only, remembered across restarts
-- Settings sheet (menu): language (English or Arabic with right-to-left layout), ReplayGain, show remaining time. Arabic covers the main player screen; the library and now-playing screens are still English
+- Settings sheet (menu): language (English or Arabic with right-to-left layout), ReplayGain, show remaining time. Arabic covers the player, library, now-playing and equalizer titles and buttons (some messages and EQ band labels are still English)
 - 10-band equalizer with the classic Winamp presets and preamp (applied through libmpv)
 - Drag-to-reorder playlist, remove per track, clear with Undo
 - Add files or whole folders (recursive scan); M3U/M3U8 import and export

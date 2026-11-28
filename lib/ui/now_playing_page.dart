@@ -1,6 +1,8 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
+import '../core/strings.dart';
+
 import '../core/audio_engine.dart';
 import '../core/cover_color.dart';
 import '../core/lyrics.dart';
@@ -104,7 +106,7 @@ class _NowPlayingPageState extends State<NowPlayingPage> {
           backgroundColor: Colors.transparent,
           elevation: 0,
           title: Text(
-            'Now playing',
+            tr('Now playing'),
             style: TextStyle(color: pal.text, fontSize: 14),
           ),
         ),
@@ -197,7 +199,7 @@ class _NowPlayingPageState extends State<NowPlayingPage> {
     if (l == null) {
       return Center(
         child: Text(
-          'No lyrics found\n(add a .lrc file next to the track)',
+          tr('No lyrics found\n(add a .lrc file next to the track)'),
           textAlign: TextAlign.center,
           style: TextStyle(
             color: pal.text.withValues(alpha: 0.4),
@@ -308,7 +310,7 @@ class _NowPlayingPageState extends State<NowPlayingPage> {
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
         IconButton(
-          tooltip: 'Shuffle',
+          tooltip: tr('Shuffle'),
           icon: Icon(Icons.shuffle, color: pl.shuffle ? accent : pal.text),
           onPressed: () {
             pl.shuffle = !pl.shuffle;
@@ -316,13 +318,13 @@ class _NowPlayingPageState extends State<NowPlayingPage> {
           },
         ),
         IconButton(
-          tooltip: 'Previous',
+          tooltip: tr('Previous'),
           iconSize: 36,
           icon: const Icon(Icons.skip_previous),
           onPressed: e.previous,
         ),
         IconButton(
-          tooltip: e.playing ? 'Pause' : 'Play',
+          tooltip: tr(e.playing ? 'Pause' : 'Play'),
           iconSize: 64,
           icon: Icon(
             e.playing ? Icons.pause_circle_filled : Icons.play_circle_fill,
@@ -331,13 +333,13 @@ class _NowPlayingPageState extends State<NowPlayingPage> {
           onPressed: e.toggle,
         ),
         IconButton(
-          tooltip: 'Next',
+          tooltip: tr('Next'),
           iconSize: 36,
           icon: const Icon(Icons.skip_next),
           onPressed: e.next,
         ),
         IconButton(
-          tooltip: 'Repeat',
+          tooltip: tr('Repeat'),
           icon: Icon(
             pl.repeat == GxRepeat.one ? Icons.repeat_one : Icons.repeat,
             color: pl.repeat == GxRepeat.off ? pal.text : accent,
