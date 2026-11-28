@@ -14,10 +14,10 @@ void main() {
   });
 
   List<GxTrack> files() => [
-        GxTrack.fromPath('test/fixtures/tagged.mp3'),
-        GxTrack.fromPath('test/fixtures/tagged.flac'),
-        GxTrack.fromPath('test/fixtures/untagged_song.mp3'),
-      ];
+    GxTrack.fromPath('test/fixtures/tagged.mp3'),
+    GxTrack.fromPath('test/fixtures/tagged.flac'),
+    GxTrack.fromPath('test/fixtures/untagged_song.mp3'),
+  ];
 
   test('first add starts playback; completion advances; end stops', () async {
     await e.addTracks(files());
@@ -54,24 +54,31 @@ void main() {
     expect(fake.speed, 0.5);
   });
 
-  test('restore cues without autoplay and loads tags in the background', () async {
-    final s = GxPlayerState()
-      ..tracks = files().map((t) => t.path).toList()
-      ..index = 1
-      ..speed = 1.25
-      ..repeat = GxRepeat.all;
-    await e.restore(s);
-    expect(fake.opened, 'test/fixtures/tagged.flac');
-    expect(fake.isPlaying, isFalse);
-    expect(fake.speed, 1.25);
-    // tags for the whole list arrive shortly after
-    for (var i = 0; i < 50 && !e.playlist.tracks.every((t) => t.metaLoaded); i++) {
-      await Future<void>.delayed(const Duration(milliseconds: 50));
-    }
-    expect(e.playlist.tracks[1].title, 'Amber');
-    expect(e.playlist.tracks[0].artist, 'Gexo Quartet');
-    expect(e.playlist.tracks[0].duration, isNotNull);
-  });
+  test(
+    'restore cues without autoplay and loads tags in the background',
+    () async {
+      final s = GxPlayerState()
+        ..tracks = files().map((t) => t.path).toList()
+        ..index = 1
+        ..speed = 1.25
+        ..repeat = GxRepeat.all;
+      await e.restore(s);
+      expect(fake.opened, 'test/fixtures/tagged.flac');
+      expect(fake.isPlaying, isFalse);
+      expect(fake.speed, 1.25);
+      // tags for the whole list arrive shortly after
+      for (
+        var i = 0;
+        i < 50 && !e.playlist.tracks.every((t) => t.metaLoaded);
+        i++
+      ) {
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+      }
+      expect(e.playlist.tracks[1].title, 'Amber');
+      expect(e.playlist.tracks[0].artist, 'Gexo Quartet');
+      expect(e.playlist.tracks[0].duration, isNotNull);
+    },
+  );
 
   test('sleep timer pauses playback', () async {
     await e.addTracks(files());

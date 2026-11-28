@@ -79,7 +79,7 @@ class GxSessionBinder {
   DateTime _pubAt = DateTime.fromMillisecondsSinceEpoch(0);
 
   GxSessionBinder(this.engine, this.port, {DateTime Function()? now})
-      : _now = now ?? DateTime.now {
+    : _now = now ?? DateTime.now {
     final c = port.commands;
     c.play = () async {
       if (!engine.playing) await engine.toggle();
@@ -104,9 +104,13 @@ class GxSessionBinder {
     final canNext = pl.tracks.length > 1;
     final canPrev = pl.tracks.length > 1;
     final expected =
-        _pubPos + (_playing == true ? _now().difference(_pubAt) * (_speed ?? 1.0) : Duration.zero);
+        _pubPos +
+        (_playing == true
+            ? _now().difference(_pubAt) * (_speed ?? 1.0)
+            : Duration.zero);
     final jumped = (_pos - expected).abs() > const Duration(milliseconds: 1500);
-    final changed = t?.path != _track ||
+    final changed =
+        t?.path != _track ||
         engine.playing != _playing ||
         engine.speed != _speed ||
         canNext != _canNext ||

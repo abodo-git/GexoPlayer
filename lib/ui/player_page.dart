@@ -13,7 +13,9 @@ import '../core/library.dart';
 import '../core/media_session.dart';
 import 'library_page.dart';
 import 'now_playing_page.dart';
+
 import 'package:path_provider/path_provider.dart';
+
 import '../core/m3u.dart';
 import '../core/playlist.dart';
 import '../core/state.dart';
@@ -27,22 +29,26 @@ class PlayerPage extends StatefulWidget {
   final AudioBackend? backend;
   final bool persist;
   final GxThemeMode? initialTheme;
+
   /// Pre-filled playlist for tests and screenshots (skips the file pickers).
   final List<GxTrack>? initialTracks;
   final GxLibrary? initialLibrary;
+
   /// OS media session (notification, lock screen, headset buttons).
   final MediaSessionPort? sessionPort;
+
   /// Files passed on the command line / "Open with": play them now.
   final List<String> launchFiles;
-  const PlayerPage(
-      {super.key,
-      this.backend,
-      this.persist = true,
-      this.initialTheme,
-      this.initialTracks,
-      this.initialLibrary,
-      this.sessionPort,
-      this.launchFiles = const []});
+  const PlayerPage({
+    super.key,
+    this.backend,
+    this.persist = true,
+    this.initialTheme,
+    this.initialTracks,
+    this.initialLibrary,
+    this.sessionPort,
+    this.launchFiles = const [],
+  });
   @override
   State<PlayerPage> createState() => _PlayerPageState();
 }
@@ -77,19 +83,22 @@ class _PlayerPageState extends State<PlayerPage> {
   void _libChanged() {
     if (!widget.persist) return;
     _libSaveTimer?.cancel();
-    _libSaveTimer = Timer(const Duration(seconds: 1), () => unawaited(_libStore.save(library)));
+    _libSaveTimer = Timer(
+      const Duration(seconds: 1),
+      () => unawaited(_libStore.save(library)),
+    );
   }
 
   Duration pos = Duration.zero, dur = Duration.zero;
   GxThemeMode themeMode = GxThemeMode.modern;
+  int? accentColor;
   bool showRemaining = false;
   bool _restored = false;
 
   Timer? _saveTimer;
   Timer? _posTimer;
 
-  GxPalette get palette =>
-      themeMode == GxThemeMode.classic ? classicPalette : modernPalette;
+  GxPalette get palette => paletteFor(themeMode, accent: accentColor);
 
   @override
   void initState() {
@@ -115,7 +124,10 @@ class _PlayerPageState extends State<PlayerPage> {
       });
     }
     if (widget.initialTheme != null) themeMode = widget.initialTheme!;
-    _posTimer = Timer.periodic(const Duration(seconds: 5), (_) => _persistSoon());
+    _posTimer = Timer.periodic(
+      const Duration(seconds: 5),
+      (_) => _persistSoon(),
+    );
     if (widget.persist) {
       _restore();
     } else if (widget.initialTracks != null) {
@@ -127,13 +139,16 @@ class _PlayerPageState extends State<PlayerPage> {
     final s = await _store.load();
     if (!mounted) return;
     themeMode = s.theme;
+    accentColor = s.accent;
     showRemaining = s.showRemaining;
     await engine.restore(s, resumeAt: Duration(milliseconds: s.positionMs));
     if (!mounted) return;
     setState(() => _restored = true);
     if (widget.launchFiles.isNotEmpty) {
       await engine.replaceAndPlay(
-          widget.launchFiles.map(GxTrack.fromPath).toList(), 0);
+        widget.launchFiles.map(GxTrack.fromPath).toList(),
+        0,
+      );
       _persistSoon();
     }
   }
@@ -168,6 +183,7 @@ class _PlayerPageState extends State<PlayerPage> {
       ..speed = engine.speed
       ..replayGain = engine.replayGain
       ..theme = themeMode
+      ..accent = accentColor
       ..showRemaining = showRemaining;
     s.eq.copyFrom(engine.eq);
     return s;
@@ -177,7 +193,9 @@ class _PlayerPageState extends State<PlayerPage> {
     if (!_restored) return;
     _saveTimer?.cancel();
     _saveTimer = Timer(
-        const Duration(milliseconds: 600), () => unawaited(_store.save(_snapshot())));
+      const Duration(milliseconds: 600),
+      () => unawaited(_store.save(_snapshot())),
+    );
   }
 
   // --- Library actions -----------------------------------------------------
@@ -186,10 +204,15 @@ class _PlayerPageState extends State<PlayerPage> {
     final messenger = ScaffoldMessenger.of(context);
     final r = await FilePicker.pickFiles(type: FileType.audio);
     if (r.isEmpty) return;
-    final tracks =
-        r.map((f) => f.path).whereType<String>().map(GxTrack.fromPath).toList();
+    final tracks = r
+        .map((f) => f.path)
+        .whereType<String>()
+        .map(GxTrack.fromPath)
+        .toList();
     if (tracks.isEmpty) {
-      messenger.showSnackBar(const SnackBar(content: Text('No files selected')));
+      messenger.showSnackBar(
+        const SnackBar(content: Text('No files selected')),
+      );
       return;
     }
     await engine.addTracks(tracks);
@@ -197,8 +220,22 @@ class _PlayerPageState extends State<PlayerPage> {
   }
 
   static const _audioExts = {
-    '.mp3', '.flac', '.wav', '.ogg', '.oga', '.m4a', '.aac', '.opus',
-    '.wma', '.aiff', '.aif', '.ape', '.mka', '.wv', '.mpc', '.tta',
+    '.mp3',
+    '.flac',
+    '.wav',
+    '.ogg',
+    '.oga',
+    '.m4a',
+    '.aac',
+    '.opus',
+    '.wma',
+    '.aiff',
+    '.aif',
+    '.ape',
+    '.mka',
+    '.wv',
+    '.mpc',
+    '.tta',
   };
 
   Future<void> _addFolder() async {
@@ -207,32 +244,40 @@ class _PlayerPageState extends State<PlayerPage> {
     if (dir == null) return;
     final found = <GxTrack>[];
     try {
-      await for (final e in Directory(dir).list(recursive: true, followLinks: false)) {
-        if (e is File && _audioExts.contains(p.extension(e.path).toLowerCase())) {
+      await for (final e in Directory(
+        dir,
+      ).list(recursive: true, followLinks: false)) {
+        if (e is File &&
+            _audioExts.contains(p.extension(e.path).toLowerCase())) {
           found.add(GxTrack.fromPath(e.path));
         }
       }
     } catch (_) {
       messenger.showSnackBar(
-          const SnackBar(content: Text('Could not scan that folder')));
+        const SnackBar(content: Text('Could not scan that folder')),
+      );
       return;
     }
     if (found.isEmpty) {
       messenger.showSnackBar(
-          const SnackBar(content: Text('No audio files found in that folder')));
+        const SnackBar(content: Text('No audio files found in that folder')),
+      );
       return;
     }
     found.sort((a, b) => a.path.compareTo(b.path));
     await engine.addTracks(found);
     messenger.showSnackBar(
-        SnackBar(content: Text('Added ${found.length} tracks from folder')));
+      SnackBar(content: Text('Added ${found.length} tracks from folder')),
+    );
     _persistSoon();
   }
 
   Future<void> _importM3u() async {
     final messenger = ScaffoldMessenger.of(context);
     final r = await FilePicker.pickFiles(
-        type: FileType.custom, allowedExtensions: ['m3u', 'm3u8']);
+      type: FileType.custom,
+      allowedExtensions: ['m3u', 'm3u8'],
+    );
     if (r.isEmpty) return;
     final path = r.first.path;
     if (path == null) return;
@@ -241,16 +286,19 @@ class _PlayerPageState extends State<PlayerPage> {
       final paths = GxM3u.decode(content, baseDir: p.dirname(path));
       if (paths.isEmpty) {
         messenger.showSnackBar(
-            const SnackBar(content: Text('That playlist file is empty')));
+          const SnackBar(content: Text('That playlist file is empty')),
+        );
         return;
       }
       await engine.addTracks(paths.map(GxTrack.fromPath));
       messenger.showSnackBar(
-          SnackBar(content: Text('Imported ${paths.length} tracks')));
+        SnackBar(content: Text('Imported ${paths.length} tracks')),
+      );
       _persistSoon();
     } catch (_) {
       messenger.showSnackBar(
-          const SnackBar(content: Text('Could not read that playlist file')));
+        const SnackBar(content: Text('Could not read that playlist file')),
+      );
     }
   }
 
@@ -258,7 +306,9 @@ class _PlayerPageState extends State<PlayerPage> {
     final messenger = ScaffoldMessenger.of(context);
     final tracks = engine.playlist.tracks;
     if (tracks.isEmpty) {
-      messenger.showSnackBar(const SnackBar(content: Text('Playlist is empty')));
+      messenger.showSnackBar(
+        const SnackBar(content: Text('Playlist is empty')),
+      );
       return;
     }
     try {
@@ -273,7 +323,8 @@ class _PlayerPageState extends State<PlayerPage> {
       }
     } catch (_) {
       messenger.showSnackBar(
-          const SnackBar(content: Text('Could not save the playlist')));
+        const SnackBar(content: Text('Could not save the playlist')),
+      );
     }
   }
 
@@ -284,24 +335,145 @@ class _PlayerPageState extends State<PlayerPage> {
     final oldIndex = pl.index;
     setState(pl.clear);
     _persistSoon();
-    messenger.showSnackBar(SnackBar(
-      content: const Text('Playlist cleared'),
-      action: SnackBarAction(
-        label: 'Undo',
-        onPressed: () {
-          setState(() {
-            pl.add(old);
-            pl.index = oldIndex;
-          });
-          _persistSoon();
-        },
+    messenger.showSnackBar(
+      SnackBar(
+        content: const Text('Playlist cleared'),
+        action: SnackBarAction(
+          label: 'Undo',
+          onPressed: () {
+            setState(() {
+              pl.add(old);
+              pl.index = oldIndex;
+            });
+            _persistSoon();
+          },
+        ),
       ),
-    ));
+    );
   }
 
   void _removeAt(int i) {
     setState(() => engine.playlist.removeAt(i));
     _persistSoon();
+  }
+
+  // --- Appearance ------------------------------------------------------------
+
+  void _appearance() {
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setSheet) {
+          void apply(VoidCallback f) {
+            setState(f);
+            setSheet(() {});
+            _persistSoon();
+          }
+
+          return Container(
+            color: palette.panelBg,
+            child: SafeArea(
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Theme',
+                      style: TextStyle(
+                        color: palette.text,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        for (final m in GxThemeMode.values)
+                          ChoiceChip(
+                            key: ValueKey('theme-${m.name}'),
+                            label: Text(
+                              paletteFor(m).name,
+                              style: TextStyle(color: palette.text),
+                            ),
+                            backgroundColor: palette.panelBg,
+                            selectedColor: palette.playlistSelectedBg,
+                            avatar: CircleAvatar(
+                              backgroundColor: paletteFor(m).accent,
+                              radius: 6,
+                            ),
+                            selected: themeMode == m,
+                            onSelected: (_) => apply(() => themeMode = m),
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: 14),
+                    Text(
+                      'Accent colour',
+                      style: TextStyle(
+                        color: palette.text,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Wrap(
+                      spacing: 10,
+                      runSpacing: 10,
+                      children: [
+                        GestureDetector(
+                          key: const ValueKey('accent-default'),
+                          onTap: () => apply(() => accentColor = null),
+                          child: Container(
+                            width: 32,
+                            height: 32,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              border: Border.all(
+                                color: accentColor == null
+                                    ? palette.text
+                                    : palette.border,
+                                width: 2,
+                              ),
+                            ),
+                            child: Icon(
+                              Icons.auto_awesome,
+                              size: 16,
+                              color: palette.text,
+                            ),
+                          ),
+                        ),
+                        for (final c in accentChoices)
+                          GestureDetector(
+                            key: ValueKey('accent-$c'),
+                            onTap: () => apply(() => accentColor = c),
+                            child: Container(
+                              width: 32,
+                              height: 32,
+                              decoration: BoxDecoration(
+                                color: Color(c),
+                                shape: BoxShape.circle,
+                                border: Border.all(
+                                  color: accentColor == c
+                                      ? palette.text
+                                      : Colors.transparent,
+                                  width: 2,
+                                ),
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          );
+        },
+      ),
+    );
   }
 
   // --- Library ---------------------------------------------------------------
@@ -320,28 +492,32 @@ class _PlayerPageState extends State<PlayerPage> {
   }
 
   void _openLibrary() {
-    Navigator.of(context).push(MaterialPageRoute<void>(
-      builder: (_) => LibraryPage(
-        library: library,
-        palette: palette,
-        onScan: widget.persist ? _scanFolder : null,
-        onChanged: _libChanged,
-        onPlay: (tracks, start) async {
-          await engine.replaceAndPlay(tracks, start);
-          _persistSoon();
-        },
-        onAdd: (tracks) async {
-          await engine.addTracks(tracks);
-          _persistSoon();
-        },
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => LibraryPage(
+          library: library,
+          palette: palette,
+          onScan: widget.persist ? _scanFolder : null,
+          onChanged: _libChanged,
+          onPlay: (tracks, start) async {
+            await engine.replaceAndPlay(tracks, start);
+            _persistSoon();
+          },
+          onAdd: (tracks) async {
+            await engine.addTracks(tracks);
+            _persistSoon();
+          },
+        ),
       ),
-    ));
+    );
   }
 
   Future<void> _savePlaylist() async {
     final messenger = ScaffoldMessenger.of(context);
     if (engine.playlist.tracks.isEmpty) {
-      messenger.showSnackBar(const SnackBar(content: Text('Playlist is empty')));
+      messenger.showSnackBar(
+        const SnackBar(content: Text('Playlist is empty')),
+      );
       return;
     }
     final ctl = TextEditingController();
@@ -350,20 +526,29 @@ class _PlayerPageState extends State<PlayerPage> {
       builder: (ctx) => AlertDialog(
         title: const Text('Save playlist'),
         content: TextField(
-            controller: ctl,
-            autofocus: true,
-            decoration: const InputDecoration(hintText: 'Name'),
-            onSubmitted: (v) => Navigator.of(ctx).pop(v)),
+          controller: ctl,
+          autofocus: true,
+          decoration: const InputDecoration(hintText: 'Name'),
+          onSubmitted: (v) => Navigator.of(ctx).pop(v),
+        ),
         actions: [
-          TextButton(onPressed: () => Navigator.of(ctx).pop(), child: const Text('Cancel')),
-          FilledButton(onPressed: () => Navigator.of(ctx).pop(ctl.text), child: const Text('Save')),
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(ctx).pop(ctl.text),
+            child: const Text('Save'),
+          ),
         ],
       ),
     );
     if (name == null || name.trim().isEmpty) return;
     library.savePlaylist(name, engine.playlist.tracks.map((t) => t.path));
     _libChanged();
-    messenger.showSnackBar(SnackBar(content: Text('Saved playlist "${name.trim()}"')));
+    messenger.showSnackBar(
+      SnackBar(content: Text('Saved playlist "${name.trim()}"')),
+    );
   }
 
   Widget _favButton(GxTrack? t) {
@@ -371,8 +556,10 @@ class _PlayerPageState extends State<PlayerPage> {
     return IconButton(
       tooltip: fav ? 'Remove favorite' : 'Add favorite',
       visualDensity: VisualDensity.compact,
-      icon: Icon(fav ? Icons.favorite : Icons.favorite_border,
-          color: fav ? palette.accent : palette.lcdText.withValues(alpha: 0.6)),
+      icon: Icon(
+        fav ? Icons.favorite : Icons.favorite_border,
+        color: fav ? palette.accent : palette.lcdText.withValues(alpha: 0.6),
+      ),
       onPressed: t == null
           ? null
           : () {
@@ -417,36 +604,50 @@ class _PlayerPageState extends State<PlayerPage> {
     }
 
     return {
-      const SingleActivator(LogicalKeyboardKey.space): () => guard(engine.toggle),
+      const SingleActivator(LogicalKeyboardKey.space): () =>
+          guard(engine.toggle),
       const SingleActivator(LogicalKeyboardKey.mediaPlayPause): engine.toggle,
-      const SingleActivator(LogicalKeyboardKey.mediaTrackNext): () => engine.next(),
-      const SingleActivator(LogicalKeyboardKey.mediaTrackPrevious): () => engine.previous(),
+      const SingleActivator(LogicalKeyboardKey.mediaTrackNext): () =>
+          engine.next(),
+      const SingleActivator(LogicalKeyboardKey.mediaTrackPrevious): () =>
+          engine.previous(),
       const SingleActivator(LogicalKeyboardKey.mediaStop): () {
         if (engine.playing) engine.toggle();
       },
-      const SingleActivator(LogicalKeyboardKey.arrowRight): () => guard(() => seekBy(5)),
-      const SingleActivator(LogicalKeyboardKey.arrowLeft): () => guard(() => seekBy(-5)),
+      const SingleActivator(LogicalKeyboardKey.arrowRight): () =>
+          guard(() => seekBy(5)),
+      const SingleActivator(LogicalKeyboardKey.arrowLeft): () =>
+          guard(() => seekBy(-5)),
       const SingleActivator(LogicalKeyboardKey.arrowRight, shift: true): () =>
           guard(() => seekBy(30)),
       const SingleActivator(LogicalKeyboardKey.arrowLeft, shift: true): () =>
           guard(() => seekBy(-30)),
-      const SingleActivator(LogicalKeyboardKey.arrowUp): () => guard(() => vol(0.05)),
-      const SingleActivator(LogicalKeyboardKey.arrowDown): () => guard(() => vol(-0.05)),
-      const SingleActivator(LogicalKeyboardKey.keyN): () => guard(() => engine.next()),
-      const SingleActivator(LogicalKeyboardKey.keyP): () => guard(() => engine.previous()),
-      const SingleActivator(LogicalKeyboardKey.keyM): () => guard(engine.toggleMute),
+      const SingleActivator(LogicalKeyboardKey.arrowUp): () =>
+          guard(() => vol(0.05)),
+      const SingleActivator(LogicalKeyboardKey.arrowDown): () =>
+          guard(() => vol(-0.05)),
+      const SingleActivator(LogicalKeyboardKey.keyN): () =>
+          guard(() => engine.next()),
+      const SingleActivator(LogicalKeyboardKey.keyP): () =>
+          guard(() => engine.previous()),
+      const SingleActivator(LogicalKeyboardKey.keyM): () =>
+          guard(engine.toggleMute),
       const SingleActivator(LogicalKeyboardKey.keyS): () => guard(() {
-            setState(() => engine.playlist.shuffle = !engine.playlist.shuffle);
-            _persistSoon();
-          }),
+        setState(() => engine.playlist.shuffle = !engine.playlist.shuffle);
+        _persistSoon();
+      }),
       const SingleActivator(LogicalKeyboardKey.keyR): () => guard(() {
-            final pl = engine.playlist;
-            setState(() => pl.repeat =
-                GxRepeat.values[(pl.repeat.index + 1) % GxRepeat.values.length]);
-            _persistSoon();
-          }),
-      const SingleActivator(LogicalKeyboardKey.keyF, control: true): _toggleSearch,
-      const SingleActivator(LogicalKeyboardKey.slash): () => guard(_toggleSearch),
+        final pl = engine.playlist;
+        setState(
+          () => pl.repeat =
+              GxRepeat.values[(pl.repeat.index + 1) % GxRepeat.values.length],
+        );
+        _persistSoon();
+      }),
+      const SingleActivator(LogicalKeyboardKey.keyF, control: true):
+          _toggleSearch,
+      const SingleActivator(LogicalKeyboardKey.slash): () =>
+          guard(_toggleSearch),
       const SingleActivator(LogicalKeyboardKey.escape): () {
         if (_searching) _toggleSearch();
       },
@@ -463,7 +664,9 @@ class _PlayerPageState extends State<PlayerPage> {
       }
     });
     if (_searching) {
-      WidgetsBinding.instance.addPostFrameCallback((_) => _searchFocus.requestFocus());
+      WidgetsBinding.instance.addPostFrameCallback(
+        (_) => _searchFocus.requestFocus(),
+      );
     }
   }
 
@@ -481,7 +684,8 @@ class _PlayerPageState extends State<PlayerPage> {
           suffixText: _query.isEmpty ? null : '$n found',
           hintText: 'Search title, artist, album',
           border: OutlineInputBorder(
-              borderSide: BorderSide(color: palette.border)),
+            borderSide: BorderSide(color: palette.border),
+          ),
         ),
         onChanged: (v) => setState(() => _query = v),
       ),
@@ -490,7 +694,8 @@ class _PlayerPageState extends State<PlayerPage> {
 
   static const _speeds = [0.5, 0.75, 1.0, 1.25, 1.5, 1.75, 2.0];
 
-  String _speedLabel(double s) => s == s.roundToDouble() ? '${s.toInt()}x' : '${s}x';
+  String _speedLabel(double s) =>
+      s == s.roundToDouble() ? '${s.toInt()}x' : '${s}x';
 
   Future<void> _sleepMenu() async {
     final r = await showMenu<int>(
@@ -526,15 +731,17 @@ class _PlayerPageState extends State<PlayerPage> {
           autofocus: true,
           child: Scaffold(
             body: SafeArea(
-              child: Column(children: [
-                _header(),
-                _nowPlaying(),
-                if (_searching) _searchBar(),
-                Expanded(child: _playlistView(pl)),
-                _seekCluster(),
-                _toolsRow(),
-                _transport(pl),
-              ]),
+              child: Column(
+                children: [
+                  _header(),
+                  _nowPlaying(),
+                  if (_searching) _searchBar(),
+                  Expanded(child: _playlistView(pl)),
+                  _seekCluster(),
+                  _toolsRow(),
+                  _transport(pl),
+                ],
+              ),
             ),
           ),
         ),
@@ -549,94 +756,120 @@ class _PlayerPageState extends State<PlayerPage> {
         color: palette.panelBg,
         border: Border(bottom: BorderSide(color: palette.border)),
       ),
-      child: Row(children: [
-        Icon(Icons.graphic_eq, color: palette.accent, size: 20),
-        const SizedBox(width: 8),
-        Text('GexoPlayer',
+      child: Row(
+        children: [
+          Icon(Icons.graphic_eq, color: palette.accent, size: 20),
+          const SizedBox(width: 8),
+          Text(
+            'GexoPlayer',
             maxLines: 1,
             style: TextStyle(
-                color: palette.text,
-                fontSize: 16,
-                fontWeight: FontWeight.bold,
-                letterSpacing: 0.5)),
-        const SizedBox(width: 8),
-        Text(palette.name,
+              color: palette.text,
+              fontSize: 16,
+              fontWeight: FontWeight.bold,
+              letterSpacing: 0.5,
+            ),
+          ),
+          const SizedBox(width: 8),
+          Text(
+            palette.name,
             style: TextStyle(
-                color: palette.text.withValues(alpha: 0.45), fontSize: 11)),
-        const Spacer(),
-        IconButton(
-          tooltip: 'Search (Ctrl+F)',
-          visualDensity: VisualDensity.compact,
-          icon: Icon(Icons.search, color: _searching ? palette.accent : palette.text),
-          onPressed: _toggleSearch,
-        ),
-        IconButton(
-          tooltip: 'Equalizer',
-          visualDensity: VisualDensity.compact,
-          icon: Icon(Icons.tune,
-              color: engine.eq.enabled ? palette.accent : palette.text),
-          onPressed: () => GxEqSheet.show(context,
-              engine: engine, palette: palette, onChanged: _persistSoon),
-        ),
-        IconButton(
-          tooltip: 'Switch theme',
-          visualDensity: VisualDensity.compact,
-          icon: Icon(Icons.palette, color: palette.text),
-          onPressed: () {
-            setState(() {
-              themeMode = themeMode == GxThemeMode.modern
-                  ? GxThemeMode.classic
-                  : GxThemeMode.modern;
-            });
-            _persistSoon();
-          },
-        ),
-        PopupMenuButton<String>(
-          icon: Icon(Icons.more_vert, color: palette.text),
-          onSelected: (v) {
-            switch (v) {
-              case 'library':
-                _openLibrary();
-              case 'saveplaylist':
-                _savePlaylist();
-              case 'files':
-                _addFiles();
-              case 'folder':
-                _addFolder();
-              case 'import':
-                _importM3u();
-              case 'export':
-                _exportM3u();
-              case 'clear':
-                _clearPlaylist();
-              default:
-                if (v.startsWith('sort:')) {
-                  final key = GxSort.values.byName(v.substring(5));
-                  setState(() => engine.playlist.sortBy(key));
-                  _persistSoon();
-                }
-            }
-          },
-          itemBuilder: (_) => const [
-            PopupMenuItem(value: 'library', child: Text('Library')),
-            PopupMenuItem(value: 'saveplaylist', child: Text('Save playlist')),
-            PopupMenuDivider(),
-            PopupMenuItem(value: 'files', child: Text('Add files')),
-            PopupMenuItem(value: 'folder', child: Text('Add folder')),
-            PopupMenuDivider(),
-            PopupMenuItem(value: 'import', child: Text('Import M3U playlist')),
-            PopupMenuItem(value: 'export', child: Text('Export as M3U')),
-            PopupMenuDivider(),
-            PopupMenuItem(value: 'sort:title', child: Text('Sort by title')),
-            PopupMenuItem(value: 'sort:artist', child: Text('Sort by artist')),
-            PopupMenuItem(value: 'sort:album', child: Text('Sort by album')),
-            PopupMenuItem(value: 'sort:fileName', child: Text('Sort by file name')),
-            PopupMenuItem(value: 'sort:duration', child: Text('Sort by length')),
-            PopupMenuDivider(),
-            PopupMenuItem(value: 'clear', child: Text('Clear playlist')),
-          ],
-        ),
-      ]),
+              color: palette.text.withValues(alpha: 0.45),
+              fontSize: 11,
+            ),
+          ),
+          const Spacer(),
+          IconButton(
+            tooltip: 'Search (Ctrl+F)',
+            visualDensity: VisualDensity.compact,
+            icon: Icon(
+              Icons.search,
+              color: _searching ? palette.accent : palette.text,
+            ),
+            onPressed: _toggleSearch,
+          ),
+          IconButton(
+            tooltip: 'Equalizer',
+            visualDensity: VisualDensity.compact,
+            icon: Icon(
+              Icons.tune,
+              color: engine.eq.enabled ? palette.accent : palette.text,
+            ),
+            onPressed: () => GxEqSheet.show(
+              context,
+              engine: engine,
+              palette: palette,
+              onChanged: _persistSoon,
+            ),
+          ),
+          IconButton(
+            tooltip: 'Appearance',
+            visualDensity: VisualDensity.compact,
+            icon: Icon(Icons.palette, color: palette.text),
+            onPressed: _appearance,
+          ),
+          PopupMenuButton<String>(
+            icon: Icon(Icons.more_vert, color: palette.text),
+            onSelected: (v) {
+              switch (v) {
+                case 'library':
+                  _openLibrary();
+                case 'saveplaylist':
+                  _savePlaylist();
+                case 'files':
+                  _addFiles();
+                case 'folder':
+                  _addFolder();
+                case 'import':
+                  _importM3u();
+                case 'export':
+                  _exportM3u();
+                case 'clear':
+                  _clearPlaylist();
+                default:
+                  if (v.startsWith('sort:')) {
+                    final key = GxSort.values.byName(v.substring(5));
+                    setState(() => engine.playlist.sortBy(key));
+                    _persistSoon();
+                  }
+              }
+            },
+            itemBuilder: (_) => const [
+              PopupMenuItem(value: 'library', child: Text('Library')),
+              PopupMenuItem(
+                value: 'saveplaylist',
+                child: Text('Save playlist'),
+              ),
+              PopupMenuDivider(),
+              PopupMenuItem(value: 'files', child: Text('Add files')),
+              PopupMenuItem(value: 'folder', child: Text('Add folder')),
+              PopupMenuDivider(),
+              PopupMenuItem(
+                value: 'import',
+                child: Text('Import M3U playlist'),
+              ),
+              PopupMenuItem(value: 'export', child: Text('Export as M3U')),
+              PopupMenuDivider(),
+              PopupMenuItem(value: 'sort:title', child: Text('Sort by title')),
+              PopupMenuItem(
+                value: 'sort:artist',
+                child: Text('Sort by artist'),
+              ),
+              PopupMenuItem(value: 'sort:album', child: Text('Sort by album')),
+              PopupMenuItem(
+                value: 'sort:fileName',
+                child: Text('Sort by file name'),
+              ),
+              PopupMenuItem(
+                value: 'sort:duration',
+                child: Text('Sort by length'),
+              ),
+              PopupMenuDivider(),
+              PopupMenuItem(value: 'clear', child: Text('Clear playlist')),
+            ],
+          ),
+        ],
+      ),
     );
   }
 
@@ -652,67 +885,87 @@ class _PlayerPageState extends State<PlayerPage> {
       clipBehavior: Clip.antiAlias,
       decoration: box,
       child: t?.cover != null
-          ? Image.memory(t!.cover!,
-              fit: BoxFit.cover, gaplessPlayback: true, errorBuilder: (_, _, _) => _noArt(size))
+          ? Image.memory(
+              t!.cover!,
+              fit: BoxFit.cover,
+              gaplessPlayback: true,
+              errorBuilder: (_, _, _) => _noArt(size),
+            )
           : _noArt(size),
     );
   }
 
-  Widget _noArt(double size) => Icon(Icons.music_note,
-      size: size * 0.5, color: palette.text.withValues(alpha: 0.35));
+  Widget _noArt(double size) => Icon(
+    Icons.music_note,
+    size: size * 0.5,
+    color: palette.text.withValues(alpha: 0.35),
+  );
 
   void _openNowPlaying() {
-    Navigator.of(context).push(MaterialPageRoute<void>(
-      builder: (_) => NowPlayingPage(
-        engine: engine,
-        changes: _tick,
-        position: _posN,
-        duration: _durN,
-        palette: palette,
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => NowPlayingPage(
+          engine: engine,
+          changes: _tick,
+          position: _posN,
+          duration: _durN,
+          palette: palette,
+        ),
       ),
-    ));
+    );
   }
 
   Widget _nowPlaying() {
     final t = engine.playlist.current;
-    final sub = [if (t?.artist != null) t!.artist!, if (t?.album != null) t!.album!]
-        .join('  \u2022  ');
+    final sub = [
+      if (t?.artist != null) t!.artist!,
+      if (t?.album != null) t!.album!,
+    ].join('  \u2022  ');
     return GestureDetector(
       onTap: _openNowPlaying,
       child: Container(
-      width: double.infinity,
-      margin: const EdgeInsets.fromLTRB(12, 10, 12, 4),
-      padding: const EdgeInsets.all(8),
-      decoration: BoxDecoration(
-        color: palette.lcdBg,
-        border: Border.all(color: palette.border),
-        borderRadius: BorderRadius.circular(4),
-      ),
-      child: Row(children: [
-        _cover(t, 64),
-        const SizedBox(width: 10),
-        Expanded(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(
-              t == null ? 'GexoPlayer ready' : t.title,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: lcdStyle(palette, size: 15),
-            ),
-            if (sub.isNotEmpty)
-              Padding(
-                padding: const EdgeInsets.only(top: 3),
-                child: Text(sub,
+        width: double.infinity,
+        margin: const EdgeInsets.fromLTRB(12, 10, 12, 4),
+        padding: const EdgeInsets.all(8),
+        decoration: BoxDecoration(
+          color: palette.lcdBg,
+          border: Border.all(color: palette.border),
+          borderRadius: BorderRadius.circular(4),
+        ),
+        child: Row(
+          children: [
+            _cover(t, 64),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    t == null ? 'GexoPlayer ready' : t.title,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: lcdStyle(palette, size: 12)
-                        .copyWith(color: palette.lcdText.withValues(alpha: 0.7))),
+                    style: lcdStyle(palette, size: 15),
+                  ),
+                  if (sub.isNotEmpty)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 3),
+                      child: Text(
+                        sub,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: lcdStyle(palette, size: 12).copyWith(
+                          color: palette.lcdText.withValues(alpha: 0.7),
+                        ),
+                      ),
+                    ),
+                ],
               ),
-          ]),
+            ),
+            _favButton(t),
+          ],
         ),
-        _favButton(t),
-      ]),
-    ));
+      ),
+    );
   }
 
   Widget _row(GxPlaylist pl, int i, {Key? key}) {
@@ -728,11 +981,14 @@ class _PlayerPageState extends State<PlayerPage> {
         visualDensity: VisualDensity.compact,
         leading: SizedBox(
           width: 34,
-          child: Text('${i + 1}.',
-              style: TextStyle(
-                  fontFamily: 'monospace',
-                  fontSize: 12,
-                  color: palette.playlistText.withValues(alpha: 0.6))),
+          child: Text(
+            '${i + 1}.',
+            style: TextStyle(
+              fontFamily: 'monospace',
+              fontSize: 12,
+              color: palette.playlistText.withValues(alpha: 0.6),
+            ),
+          ),
         ),
         title: Text(
           t.missing ? '${t.display}  (file missing)' : t.display,
@@ -746,40 +1002,52 @@ class _PlayerPageState extends State<PlayerPage> {
             fontWeight: selected ? FontWeight.bold : FontWeight.normal,
           ),
         ),
-        trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-          if (queued >= 0)
-            Padding(
-              padding: const EdgeInsets.only(right: 6),
-              child: Text('Q${queued + 1}',
+        trailing: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (queued >= 0)
+              Padding(
+                padding: const EdgeInsets.only(right: 6),
+                child: Text(
+                  'Q${queued + 1}',
                   style: TextStyle(
-                      color: palette.accent,
-                      fontSize: 11,
-                      fontWeight: FontWeight.bold)),
-            ),
-          if (t.duration != null)
-            Text(_fmt(t.duration!),
+                    color: palette.accent,
+                    fontSize: 11,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ),
+            if (t.duration != null)
+              Text(
+                _fmt(t.duration!),
                 style: TextStyle(
-                    fontFamily: 'monospace',
-                    fontSize: 12,
-                    color: palette.playlistText.withValues(alpha: 0.7))),
-          PopupMenuButton<String>(
-            tooltip: 'Track actions',
-            icon: Icon(Icons.more_horiz,
-                size: 18, color: palette.playlistText.withValues(alpha: 0.7)),
-            onSelected: (v) {
-              switch (v) {
-                case 'next':
-                  setState(() => pl.playNext(i));
-                case 'remove':
-                  _removeAt(i);
-              }
-            },
-            itemBuilder: (_) => const [
-              PopupMenuItem(value: 'next', child: Text('Play next')),
-              PopupMenuItem(value: 'remove', child: Text('Remove')),
-            ],
-          ),
-        ]),
+                  fontFamily: 'monospace',
+                  fontSize: 12,
+                  color: palette.playlistText.withValues(alpha: 0.7),
+                ),
+              ),
+            PopupMenuButton<String>(
+              tooltip: 'Track actions',
+              icon: Icon(
+                Icons.more_horiz,
+                size: 18,
+                color: palette.playlistText.withValues(alpha: 0.7),
+              ),
+              onSelected: (v) {
+                switch (v) {
+                  case 'next':
+                    setState(() => pl.playNext(i));
+                  case 'remove':
+                    _removeAt(i);
+                }
+              },
+              itemBuilder: (_) => const [
+                PopupMenuItem(value: 'next', child: Text('Play next')),
+                PopupMenuItem(value: 'remove', child: Text('Remove')),
+              ],
+            ),
+          ],
+        ),
         onTap: () async {
           await engine.playIndex(i);
           _persistSoon();
@@ -801,36 +1069,51 @@ class _PlayerPageState extends State<PlayerPage> {
       child: Material(
         color: palette.playlistBg,
         child: pl.tracks.isEmpty
-          ? Center(
-              child: Text('Add music to start  (menu, top right)',
-                  style: TextStyle(color: palette.playlistText.withValues(alpha: 0.5))))
-          : filtering
-              ? (matches.isEmpty
+            ? Center(
+                child: Text(
+                  'Add music to start  (menu, top right)',
+                  style: TextStyle(
+                    color: palette.playlistText.withValues(alpha: 0.5),
+                  ),
+                ),
+              )
+            : filtering
+            ? (matches.isEmpty
                   ? Center(
-                      child: Text('No matches',
-                          style: TextStyle(
-                              color: palette.playlistText.withValues(alpha: 0.5))))
+                      child: Text(
+                        'No matches',
+                        style: TextStyle(
+                          color: palette.playlistText.withValues(alpha: 0.5),
+                        ),
+                      ),
+                    )
                   : ListView.builder(
                       itemCount: matches.length,
-                      itemBuilder: (_, k) => _row(pl, matches[k], key: ValueKey(matches[k])),
+                      itemBuilder: (_, k) =>
+                          _row(pl, matches[k], key: ValueKey(matches[k])),
                     ))
-              : ReorderableListView.builder(
-                  buildDefaultDragHandles: true,
-                  itemCount: pl.tracks.length,
-                  onReorder: (oldIndex, newIndex) {
-                    setState(() {
-                      if (newIndex > oldIndex) newIndex -= 1;
-                      pl.move(oldIndex, newIndex);
-                    });
-                    _persistSoon();
-                  },
-                  itemBuilder: (_, i) => _row(pl, i, key: ObjectKey(pl.tracks[i])),
-                ),
+            : ReorderableListView.builder(
+                buildDefaultDragHandles: true,
+                itemCount: pl.tracks.length,
+                onReorder: (oldIndex, newIndex) {
+                  setState(() {
+                    if (newIndex > oldIndex) newIndex -= 1;
+                    pl.move(oldIndex, newIndex);
+                  });
+                  _persistSoon();
+                },
+                itemBuilder: (_, i) =>
+                    _row(pl, i, key: ObjectKey(pl.tracks[i])),
+              ),
       ),
     );
   }
 
-  Widget _chip({required Widget child, VoidCallback? onTap, bool active = false}) {
+  Widget _chip({
+    required Widget child,
+    VoidCallback? onTap,
+    bool active = false,
+  }) {
     return InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(14),
@@ -849,86 +1132,112 @@ class _PlayerPageState extends State<PlayerPage> {
     final rem = engine.sleep.remaining;
     return Padding(
       padding: const EdgeInsets.fromLTRB(12, 0, 12, 2),
-      child: Row(children: [
-        PopupMenuButton<double>(
-          tooltip: 'Playback speed',
-          initialValue: engine.speed,
-          onSelected: (v) {
-            engine.setSpeed(v);
-            _persistSoon();
-          },
-          itemBuilder: (_) => [
-            for (final v in _speeds)
-              CheckedPopupMenuItem(
-                  value: v, checked: v == engine.speed, child: Text(_speedLabel(v))),
-          ],
-          child: IgnorePointer(
-            child: _chip(
-              active: engine.speed != 1.0,
-              child: Row(mainAxisSize: MainAxisSize.min, children: [
-                Icon(Icons.speed, size: 14, color: palette.text),
-                const SizedBox(width: 4),
-                Text(_speedLabel(engine.speed),
-                    style: TextStyle(color: palette.text, fontSize: 12)),
-              ]),
+      child: Row(
+        children: [
+          PopupMenuButton<double>(
+            tooltip: 'Playback speed',
+            initialValue: engine.speed,
+            onSelected: (v) {
+              engine.setSpeed(v);
+              _persistSoon();
+            },
+            itemBuilder: (_) => [
+              for (final v in _speeds)
+                CheckedPopupMenuItem(
+                  value: v,
+                  checked: v == engine.speed,
+                  child: Text(_speedLabel(v)),
+                ),
+            ],
+            child: IgnorePointer(
+              child: _chip(
+                active: engine.speed != 1.0,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(Icons.speed, size: 14, color: palette.text),
+                    const SizedBox(width: 4),
+                    Text(
+                      _speedLabel(engine.speed),
+                      style: TextStyle(color: palette.text, fontSize: 12),
+                    ),
+                  ],
+                ),
+              ),
             ),
           ),
-        ),
-        const SizedBox(width: 8),
-        _chip(
-          active: engine.sleep.active,
-          onTap: _sleepMenu,
-          child: Row(mainAxisSize: MainAxisSize.min, children: [
-            Icon(Icons.bedtime, size: 14, color: palette.text),
-            const SizedBox(width: 4),
-            Text(rem == null ? 'Sleep' : _fmt(rem),
-                style: TextStyle(color: palette.text, fontSize: 12)),
-          ]),
-        ),
-        const SizedBox(width: 8),
-        _chip(
-          active: engine.loopA != null,
-          onTap: () {
-            engine.cycleLoop(pos);
-            setState(() {});
-          },
-          child: Text(
+          const SizedBox(width: 8),
+          _chip(
+            active: engine.sleep.active,
+            onTap: _sleepMenu,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(Icons.bedtime, size: 14, color: palette.text),
+                const SizedBox(width: 4),
+                Text(
+                  rem == null ? 'Sleep' : _fmt(rem),
+                  style: TextStyle(color: palette.text, fontSize: 12),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          _chip(
+            active: engine.loopA != null,
+            onTap: () {
+              engine.cycleLoop(pos);
+              setState(() {});
+            },
+            child: Text(
               engine.looping
                   ? 'A-B on'
                   : engine.loopA != null
-                      ? 'A set'
-                      : 'A-B',
-              style: TextStyle(color: palette.text, fontSize: 12)),
-        ),
-        const SizedBox(width: 8),
-        PopupMenuButton<GxReplayGain>(
-          tooltip: 'ReplayGain',
-          initialValue: engine.replayGain,
-          onSelected: (v) {
-            engine.setReplayGain(v);
-            _persistSoon();
-          },
-          itemBuilder: (_) => [
-            for (final m in GxReplayGain.values)
-              CheckedPopupMenuItem(
-                  value: m,
-                  checked: m == engine.replayGain,
-                  child: Text(m == GxReplayGain.off
-                      ? 'ReplayGain off'
-                      : 'ReplayGain: ${m.name}')),
-          ],
-          child: IgnorePointer(
-            child: _chip(
-              active: engine.replayGain != GxReplayGain.off,
-              child: Text('RG',
-                  style: TextStyle(color: palette.text, fontSize: 12)),
+                  ? 'A set'
+                  : 'A-B',
+              style: TextStyle(color: palette.text, fontSize: 12),
             ),
           ),
-        ),
-        const Spacer(),
-        Text('${engine.playlist.tracks.length} tracks',
-            style: TextStyle(color: palette.text.withValues(alpha: 0.5), fontSize: 11)),
-      ]),
+          const SizedBox(width: 8),
+          PopupMenuButton<GxReplayGain>(
+            tooltip: 'ReplayGain',
+            initialValue: engine.replayGain,
+            onSelected: (v) {
+              engine.setReplayGain(v);
+              _persistSoon();
+            },
+            itemBuilder: (_) => [
+              for (final m in GxReplayGain.values)
+                CheckedPopupMenuItem(
+                  value: m,
+                  checked: m == engine.replayGain,
+                  child: Text(
+                    m == GxReplayGain.off
+                        ? 'ReplayGain off'
+                        : 'ReplayGain: ${m.name}',
+                  ),
+                ),
+            ],
+            child: IgnorePointer(
+              child: _chip(
+                active: engine.replayGain != GxReplayGain.off,
+                child: Text(
+                  'RG',
+                  style: TextStyle(color: palette.text, fontSize: 12),
+                ),
+              ),
+            ),
+          ),
+          const Spacer(),
+          Text(
+            '${engine.playlist.tracks.length} tracks',
+            style: TextStyle(
+              color: palette.text.withValues(alpha: 0.5),
+              fontSize: 11,
+            ),
+          ),
+        ],
+      ),
     );
   }
 
@@ -937,27 +1246,31 @@ class _PlayerPageState extends State<PlayerPage> {
     final right = showRemaining ? -(dur - pos) : dur;
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 12),
-      child: Column(children: [
-        Slider(
-          value: pos.inMilliseconds.clamp(0, maxMs).toDouble(),
-          max: maxMs.toDouble(),
-          onChanged: (v) {
-            engine.seek(Duration(milliseconds: v.toInt()));
-            _persistSoon();
-          },
-        ),
-        Row(children: [
-          _lcd(_fmt(pos)),
-          const Spacer(),
-          GestureDetector(
-            onTap: () {
-              setState(() => showRemaining = !showRemaining);
+      child: Column(
+        children: [
+          Slider(
+            value: pos.inMilliseconds.clamp(0, maxMs).toDouble(),
+            max: maxMs.toDouble(),
+            onChanged: (v) {
+              engine.seek(Duration(milliseconds: v.toInt()));
               _persistSoon();
             },
-            child: _lcd(_fmt(right)),
           ),
-        ]),
-      ]),
+          Row(
+            children: [
+              _lcd(_fmt(pos)),
+              const Spacer(),
+              GestureDetector(
+                onTap: () {
+                  setState(() => showRemaining = !showRemaining);
+                  _persistSoon();
+                },
+                child: _lcd(_fmt(right)),
+              ),
+            ],
+          ),
+        ],
+      ),
     );
   }
 
@@ -976,82 +1289,97 @@ class _PlayerPageState extends State<PlayerPage> {
   Widget _transport(GxPlaylist pl) {
     return Padding(
       padding: const EdgeInsets.fromLTRB(8, 2, 8, 8),
-      child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-        IconButton(
-          tooltip: 'Shuffle (S)',
-          visualDensity: VisualDensity.compact,
-          icon: Icon(Icons.shuffle,
-              size: 20, color: pl.shuffle ? palette.accent : palette.text),
-          onPressed: () {
-            setState(() => pl.shuffle = !pl.shuffle);
-            _persistSoon();
-          },
-        ),
-        IconButton(
-          tooltip: 'Previous',
-          iconSize: 34,
-          icon: const Icon(Icons.skip_previous),
-          onPressed: () async {
-            await engine.previous();
-            _persistSoon();
-          },
-        ),
-        IconButton(
-          tooltip: engine.playing ? 'Pause' : 'Play',
-          iconSize: 52,
-          icon: Icon(
-            engine.playing ? Icons.pause_circle_filled : Icons.play_circle_fill,
-            color: palette.accent,
-          ),
-          onPressed: () async {
-            await engine.toggle();
-            _persistSoon();
-          },
-        ),
-        IconButton(
-          tooltip: 'Next',
-          iconSize: 34,
-          icon: const Icon(Icons.skip_next),
-          onPressed: () async {
-            await engine.next();
-            _persistSoon();
-          },
-        ),
-        IconButton(
-          tooltip: 'Repeat (R)',
-          visualDensity: VisualDensity.compact,
-          icon: Icon(
-            pl.repeat == GxRepeat.one ? Icons.repeat_one : Icons.repeat,
-            size: 20,
-            color: pl.repeat == GxRepeat.off ? palette.text : palette.accent,
-          ),
-          onPressed: () {
-            setState(() => pl.repeat =
-                GxRepeat.values[(pl.repeat.index + 1) % GxRepeat.values.length]);
-            _persistSoon();
-          },
-        ),
-        const SizedBox(width: 4),
-        IconButton(
-          tooltip: 'Mute (M)',
-          padding: EdgeInsets.zero,
-          constraints: const BoxConstraints.tightFor(width: 30, height: 40),
-          icon: Icon(engine.muted ? Icons.volume_off : Icons.volume_up,
-              size: 18, color: engine.muted ? palette.accent : palette.text.withValues(alpha: 0.8)),
-          onPressed: engine.toggleMute,
-        ),
-        SizedBox(
-          width: 96,
-          child: Slider(
-            value: engine.volume,
-            onChanged: (v) {
-              engine.setVolume(v);
-              setState(() {});
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          IconButton(
+            tooltip: 'Shuffle (S)',
+            visualDensity: VisualDensity.compact,
+            icon: Icon(
+              Icons.shuffle,
+              size: 20,
+              color: pl.shuffle ? palette.accent : palette.text,
+            ),
+            onPressed: () {
+              setState(() => pl.shuffle = !pl.shuffle);
               _persistSoon();
             },
           ),
-        ),
-      ]),
+          IconButton(
+            tooltip: 'Previous',
+            iconSize: 34,
+            icon: const Icon(Icons.skip_previous),
+            onPressed: () async {
+              await engine.previous();
+              _persistSoon();
+            },
+          ),
+          IconButton(
+            tooltip: engine.playing ? 'Pause' : 'Play',
+            iconSize: 52,
+            icon: Icon(
+              engine.playing
+                  ? Icons.pause_circle_filled
+                  : Icons.play_circle_fill,
+              color: palette.accent,
+            ),
+            onPressed: () async {
+              await engine.toggle();
+              _persistSoon();
+            },
+          ),
+          IconButton(
+            tooltip: 'Next',
+            iconSize: 34,
+            icon: const Icon(Icons.skip_next),
+            onPressed: () async {
+              await engine.next();
+              _persistSoon();
+            },
+          ),
+          IconButton(
+            tooltip: 'Repeat (R)',
+            visualDensity: VisualDensity.compact,
+            icon: Icon(
+              pl.repeat == GxRepeat.one ? Icons.repeat_one : Icons.repeat,
+              size: 20,
+              color: pl.repeat == GxRepeat.off ? palette.text : palette.accent,
+            ),
+            onPressed: () {
+              setState(
+                () => pl.repeat = GxRepeat
+                    .values[(pl.repeat.index + 1) % GxRepeat.values.length],
+              );
+              _persistSoon();
+            },
+          ),
+          const SizedBox(width: 4),
+          IconButton(
+            tooltip: 'Mute (M)',
+            padding: EdgeInsets.zero,
+            constraints: const BoxConstraints.tightFor(width: 30, height: 40),
+            icon: Icon(
+              engine.muted ? Icons.volume_off : Icons.volume_up,
+              size: 18,
+              color: engine.muted
+                  ? palette.accent
+                  : palette.text.withValues(alpha: 0.8),
+            ),
+            onPressed: engine.toggleMute,
+          ),
+          SizedBox(
+            width: 96,
+            child: Slider(
+              value: engine.volume,
+              onChanged: (v) {
+                engine.setVolume(v);
+                setState(() {});
+                _persistSoon();
+              },
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

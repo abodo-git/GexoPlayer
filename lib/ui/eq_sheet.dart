@@ -17,18 +17,25 @@ class GxEqSheet extends StatefulWidget {
     required this.onChanged,
   });
 
-  static Future<void> show(BuildContext context,
-      {required AudioEngine engine,
-      required GxPalette palette,
-      required VoidCallback onChanged}) {
+  static Future<void> show(
+    BuildContext context, {
+    required AudioEngine engine,
+    required GxPalette palette,
+    required VoidCallback onChanged,
+  }) {
     return showModalBottomSheet(
       context: context,
       isScrollControlled: true,
       backgroundColor: palette.panelBg,
       builder: (_) => Padding(
         padding: EdgeInsets.only(
-            bottom: MediaQuery.of(context).viewInsets.bottom),
-        child: GxEqSheet(engine: engine, palette: palette, onChanged: onChanged),
+          bottom: MediaQuery.of(context).viewInsets.bottom,
+        ),
+        child: GxEqSheet(
+          engine: engine,
+          palette: palette,
+          onChanged: onChanged,
+        ),
       ),
     );
   }
@@ -42,7 +49,16 @@ class _GxEqSheetState extends State<GxEqSheet> {
   GxPalette get p => widget.palette;
 
   static const _labels = [
-    '60', '170', '310', '600', '1K', '3K', '6K', '12K', '14K', '16K'
+    '60',
+    '170',
+    '310',
+    '600',
+    '1K',
+    '3K',
+    '6K',
+    '12K',
+    '14K',
+    '16K',
   ];
 
   void _apply() {
@@ -60,24 +76,36 @@ class _GxEqSheetState extends State<GxEqSheet> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Row(children: [
-              Text('Equalizer',
+            Row(
+              children: [
+                Text(
+                  'Equalizer',
                   style: TextStyle(
-                      color: p.text, fontSize: 18, fontWeight: FontWeight.bold)),
-              const Spacer(),
-              Text(eq.enabled ? 'ON' : 'OFF',
+                    color: p.text,
+                    fontSize: 18,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                const Spacer(),
+                Text(
+                  eq.enabled ? 'ON' : 'OFF',
                   style: TextStyle(
-                      color: eq.enabled ? p.accent : p.text.withValues(alpha: 0.5),
-                      fontWeight: FontWeight.bold)),
-              Switch(
-                value: eq.enabled,
-                activeTrackColor: p.accent,
-                onChanged: (v) {
-                  eq.enabled = v;
-                  _apply();
-                },
-              ),
-            ]),
+                    color: eq.enabled
+                        ? p.accent
+                        : p.text.withValues(alpha: 0.5),
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                Switch(
+                  value: eq.enabled,
+                  activeTrackColor: p.accent,
+                  onChanged: (v) {
+                    eq.enabled = v;
+                    _apply();
+                  },
+                ),
+              ],
+            ),
             const SizedBox(height: 4),
             Wrap(
               spacing: 6,
@@ -128,24 +156,27 @@ class _GxEqSheetState extends State<GxEqSheet> {
               ),
             ),
             const SizedBox(height: 8),
-            Row(children: [
-              TextButton.icon(
-                onPressed: () {
-                  eq.zero();
-                  _apply();
-                },
-                icon: const Icon(Icons.refresh, size: 18),
-                label: const Text('Reset'),
-              ),
-              const Spacer(),
-              Text(
-                '${eq.bands.map((b) => b.toStringAsFixed(1)).join('  ')} dB',
-                style: TextStyle(
+            Row(
+              children: [
+                TextButton.icon(
+                  onPressed: () {
+                    eq.zero();
+                    _apply();
+                  },
+                  icon: const Icon(Icons.refresh, size: 18),
+                  label: const Text('Reset'),
+                ),
+                const Spacer(),
+                Text(
+                  '${eq.bands.map((b) => b.toStringAsFixed(1)).join('  ')} dB',
+                  style: TextStyle(
                     fontFamily: 'monospace',
                     fontSize: 9,
-                    color: p.text.withValues(alpha: 0.6)),
-              ),
-            ]),
+                    color: p.text.withValues(alpha: 0.6),
+                  ),
+                ),
+              ],
+            ),
           ],
         ),
       ),
@@ -168,64 +199,18 @@ class _BandSlider extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Column(children: [
-      Text(value.toStringAsFixed(0),
+    return Column(
+      children: [
+        Text(
+          value.toStringAsFixed(0),
           style: TextStyle(
-              fontSize: 9,
-              fontFamily: 'monospace',
-              color: value == 0
-                  ? palette.text.withValues(alpha: 0.4)
-                  : palette.accent)),
-      Expanded(
-        child: RotatedBox(
-          quarterTurns: 3,
-          child: SliderTheme(
-            data: const SliderThemeData(
-              trackHeight: 2,
-              thumbShape: RoundSliderThumbShape(enabledThumbRadius: 5),
-              overlayShape: RoundSliderOverlayShape(overlayRadius: 10),
-            ),
-            child: Slider(
-              value: value,
-              min: GxEq.minDb,
-              max: GxEq.maxDb,
-              onChanged: onChanged,
-            ),
+            fontSize: 9,
+            fontFamily: 'monospace',
+            color: value == 0
+                ? palette.text.withValues(alpha: 0.4)
+                : palette.accent,
           ),
         ),
-      ),
-      Text(label,
-          style: TextStyle(
-              fontSize: 9,
-              fontFamily: 'monospace',
-              color: palette.text.withValues(alpha: 0.7))),
-    ]);
-  }
-}
-
-class _PreampSlider extends StatelessWidget {
-  final double value;
-  final GxPalette palette;
-  final ValueChanged<double> onChanged;
-
-  const _PreampSlider({
-    required this.value,
-    required this.palette,
-    required this.onChanged,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return SizedBox(
-      width: 44,
-      child: Column(children: [
-        Text(value.toStringAsFixed(0),
-            style: TextStyle(
-                fontSize: 9,
-                fontFamily: 'monospace',
-                color: value == 0
-                    ? palette.text.withValues(alpha: 0.4)
-                    : palette.accent)),
         Expanded(
           child: RotatedBox(
             quarterTurns: 3,
@@ -244,12 +229,74 @@ class _PreampSlider extends StatelessWidget {
             ),
           ),
         ),
-        Text('PRE',
+        Text(
+          label,
+          style: TextStyle(
+            fontSize: 9,
+            fontFamily: 'monospace',
+            color: palette.text.withValues(alpha: 0.7),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _PreampSlider extends StatelessWidget {
+  final double value;
+  final GxPalette palette;
+  final ValueChanged<double> onChanged;
+
+  const _PreampSlider({
+    required this.value,
+    required this.palette,
+    required this.onChanged,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: 44,
+      child: Column(
+        children: [
+          Text(
+            value.toStringAsFixed(0),
             style: TextStyle(
-                fontSize: 9,
-                fontFamily: 'monospace',
-                color: palette.text.withValues(alpha: 0.7))),
-      ]),
+              fontSize: 9,
+              fontFamily: 'monospace',
+              color: value == 0
+                  ? palette.text.withValues(alpha: 0.4)
+                  : palette.accent,
+            ),
+          ),
+          Expanded(
+            child: RotatedBox(
+              quarterTurns: 3,
+              child: SliderTheme(
+                data: const SliderThemeData(
+                  trackHeight: 2,
+                  thumbShape: RoundSliderThumbShape(enabledThumbRadius: 5),
+                  overlayShape: RoundSliderOverlayShape(overlayRadius: 10),
+                ),
+                child: Slider(
+                  value: value,
+                  min: GxEq.minDb,
+                  max: GxEq.maxDb,
+                  onChanged: onChanged,
+                ),
+              ),
+            ),
+          ),
+          Text(
+            'PRE',
+            style: TextStyle(
+              fontSize: 9,
+              fontFamily: 'monospace',
+              color: palette.text.withValues(alpha: 0.7),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

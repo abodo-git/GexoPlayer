@@ -37,7 +37,9 @@ int? accentFromPixels(Uint8List rgba, {int step = 1}) {
     if (weight[k] > 0 && (best < 0 || weight[k] > weight[best])) best = k;
   }
   if (best < 0) return null;
-  var cr = r[best] / weight[best], cg = g[best] / weight[best], cb = b[best] / weight[best];
+  var cr = r[best] / weight[best],
+      cg = g[best] / weight[best],
+      cb = b[best] / weight[best];
   // Lift very dark accents so they stay readable on a dark UI.
   final lum = 0.2126 * cr + 0.7152 * cg + 0.0722 * cb;
   if (lum < 0.45) {
@@ -55,7 +57,9 @@ Future<int?> accentFromImage(Uint8List bytes) async {
   try {
     final codec = await ui.instantiateImageCodec(bytes, targetWidth: 48);
     final frame = await codec.getNextFrame();
-    final data = await frame.image.toByteData(format: ui.ImageByteFormat.rawRgba);
+    final data = await frame.image.toByteData(
+      format: ui.ImageByteFormat.rawRgba,
+    );
     frame.image.dispose();
     codec.dispose();
     if (data == null) return null;

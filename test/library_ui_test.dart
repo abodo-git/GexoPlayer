@@ -13,9 +13,22 @@ import 'support.dart';
 
 GxLibrary demoLib() {
   final l = GxLibrary();
-  void add(String path, String title, String artist, String album, int n, int sec) {
-    l.entries[path] = GxEntry(path, title,
-        artist: artist, album: album, trackNumber: n, durationMs: sec * 1000);
+  void add(
+    String path,
+    String title,
+    String artist,
+    String album,
+    int n,
+    int sec,
+  ) {
+    l.entries[path] = GxEntry(
+      path,
+      title,
+      artist: artist,
+      album: album,
+      trackNumber: n,
+      durationMs: sec * 1000,
+    );
   }
 
   add('/m/a/1.mp3', 'Blue Hour', 'Gexo Quartet', 'Tone Poems', 1, 221);
@@ -32,28 +45,36 @@ GxLibrary demoLib() {
 void main() {
   setUpAll(loadTestFonts);
 
-  Future<GlobalKey> pumpLib(WidgetTester tester, GxLibrary lib,
-      {List<List<GxTrack>>? played, List<List<GxTrack>>? added}) async {
+  Future<GlobalKey> pumpLib(
+    WidgetTester tester,
+    GxLibrary lib, {
+    List<List<GxTrack>>? played,
+    List<List<GxTrack>>? added,
+  }) async {
     tester.view.physicalSize = const Size(420, 820);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.resetPhysicalSize);
     final key = GlobalKey();
     final cover = File('test/fixtures/cover.png').readAsBytesSync();
-    await tester.pumpWidget(RepaintBoundary(
-      key: key,
-      child: MaterialApp(
-        debugShowCheckedModeBanner: false,
-        home: LibraryPage(
-          library: lib,
-          palette: modernPalette,
-          coverLoader: (path) async => path.contains('/a/') ? cover : null,
-          onChanged: () {},
-          onPlay: (t, s) async => played?.add([...t.skip(s)]),
-          onAdd: (t) async => added?.add(t),
+    await tester.pumpWidget(
+      RepaintBoundary(
+        key: key,
+        child: MaterialApp(
+          debugShowCheckedModeBanner: false,
+          home: LibraryPage(
+            library: lib,
+            palette: modernPalette,
+            coverLoader: (path) async => path.contains('/a/') ? cover : null,
+            onChanged: () {},
+            onPlay: (t, s) async => played?.add([...t.skip(s)]),
+            onAdd: (t) async => added?.add(t),
+          ),
         ),
       ),
-    ));
-    await tester.runAsync(() => Future.delayed(const Duration(milliseconds: 100)));
+    );
+    await tester.runAsync(
+      () => Future.delayed(const Duration(milliseconds: 100)),
+    );
     await tester.pump();
     return key;
   }
@@ -65,7 +86,9 @@ void main() {
     expect(find.text('Gexo Quartet  \u2022  2'), findsOneWidget);
   });
 
-  testWidgets('opening an album and tapping Play all sends tracks in order', (tester) async {
+  testWidgets('opening an album and tapping Play all sends tracks in order', (
+    tester,
+  ) async {
     final played = <List<GxTrack>>[];
     await pumpLib(tester, demoLib(), played: played);
     await tester.tap(find.text('Tone Poems'));
@@ -121,32 +144,43 @@ void main() {
     expect(find.textContaining('Library is empty'), findsOneWidget);
   });
 
-  testWidgets('player: heart on now-playing marks favorite; menu opens Library', (tester) async {
-    tester.view.physicalSize = const Size(420, 820);
-    tester.view.devicePixelRatio = 1.0;
-    addTearDown(tester.view.resetPhysicalSize);
-    final lib = GxLibrary();
-    final tracks = demoTracks();
-    await tester.pumpWidget(MaterialApp(
-      home: PlayerPage(
-          backend: FakeBackend(), persist: false, initialTracks: tracks, initialLibrary: lib),
-    ));
-    await tester.pump();
-    await tester.tap(find.byTooltip('Add favorite'));
-    await tester.pump();
-    expect(lib.favorites, {'/demo/blue_hour.mp3'});
-    expect(find.byTooltip('Remove favorite'), findsOneWidget);
-    await tester.tap(find.byIcon(Icons.more_vert));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Library'));
-    await tester.pumpAndSettle();
-    expect(find.textContaining('Library is empty'), findsOneWidget);
-  });
+  testWidgets(
+    'player: heart on now-playing marks favorite; menu opens Library',
+    (tester) async {
+      tester.view.physicalSize = const Size(420, 820);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      final lib = GxLibrary();
+      final tracks = demoTracks();
+      await tester.pumpWidget(
+        MaterialApp(
+          home: PlayerPage(
+            backend: FakeBackend(),
+            persist: false,
+            initialTracks: tracks,
+            initialLibrary: lib,
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.tap(find.byTooltip('Add favorite'));
+      await tester.pump();
+      expect(lib.favorites, {'/demo/blue_hour.mp3'});
+      expect(find.byTooltip('Remove favorite'), findsOneWidget);
+      await tester.tap(find.byIcon(Icons.more_vert));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Library'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Library is empty'), findsOneWidget);
+    },
+  );
 
   final dir = Platform.environment['SHOTS_DIR'];
   testWidgets('screenshot library albums', (tester) async {
     final key = await pumpLib(tester, demoLib());
-    await tester.runAsync(() => Future.delayed(const Duration(milliseconds: 300)));
+    await tester.runAsync(
+      () => Future.delayed(const Duration(milliseconds: 300)),
+    );
     await tester.pumpAndSettle();
     await savePng(tester, key, '${dir!}/library_albums.png');
   }, skip: dir == null);

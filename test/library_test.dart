@@ -10,9 +10,12 @@ void main() {
     tmp = Directory.systemTemp.createTempSync('gxlib');
     Directory('${tmp.path}/Albums/Poems').createSync(recursive: true);
     Directory('${tmp.path}/Loose').createSync();
-    File('test/fixtures/tagged.mp3').copySync('${tmp.path}/Albums/Poems/02 Blue Hour.mp3');
-    File('test/fixtures/tagged.flac').copySync('${tmp.path}/Albums/Poems/01 Amber.flac');
-    File('test/fixtures/untagged_song.mp3').copySync('${tmp.path}/Loose/untagged_song.mp3');
+    File('test/fixtures/tagged.mp3')
+        .copySync('${tmp.path}/Albums/Poems/02 Blue Hour.mp3');
+    File('test/fixtures/tagged.flac')
+        .copySync('${tmp.path}/Albums/Poems/01 Amber.flac');
+    File('test/fixtures/untagged_song.mp3')
+        .copySync('${tmp.path}/Loose/untagged_song.mp3');
     File('test/fixtures/broken.mp3').copySync('${tmp.path}/Loose/broken.mp3');
     File('${tmp.path}/Loose/notes.txt').writeAsStringSync('ignore me');
   });
@@ -21,10 +24,13 @@ void main() {
   test('scan indexes audio files with tags and reports progress', () async {
     final lib = GxLibrary();
     final progress = <int>[];
-    final r = await lib.scan(tmp, onProgress: (d, t) {
-      expect(t, 4);
-      progress.add(d);
-    });
+    final r = await lib.scan(
+      tmp,
+      onProgress: (d, t) {
+        expect(t, 4);
+        progress.add(d);
+      },
+    );
     expect(lib.length, 4); // txt ignored
     expect(r.added, 4);
     expect(r.failed, greaterThanOrEqualTo(1)); // broken.mp3
@@ -54,11 +60,17 @@ void main() {
     await lib.scan(tmp);
     final albums = lib.albums();
     final poems = albums.firstWhere((a) => a.name == 'Tone Poems');
-    expect(poems.tracks.map((t) => t.title), ['Amber', 'Blue Hour']); // by track no.
+    expect(poems.tracks.map((t) => t.title), [
+      'Amber',
+      'Blue Hour',
+    ]); // by track no.
     expect(poems.artist, GxLibrary.variousArtists);
     expect(albums.any((a) => a.name == GxLibrary.unknownAlbum), isTrue);
     final artists = lib.artists().map((a) => a.name).toList();
-    expect(artists.indexOf('Alpha Trio'), lessThan(artists.indexOf('Gexo Quartet')));
+    expect(
+      artists.indexOf('Alpha Trio'),
+      lessThan(artists.indexOf('Gexo Quartet')),
+    );
     expect(lib.folders().length, 2);
   });
 
@@ -100,9 +112,17 @@ void main() {
     expect(back.recent, lib.recent);
     expect(back.playlists['Mix'], lib.playlists['Mix']);
     final junk = GxLibrary.fromJson({
-      'entries': [1, null, {'path': 5}, {'path': '/x.mp3', 'title': 'X'}],
+      'entries': [
+        1,
+        null,
+        {'path': 5},
+        {'path': '/x.mp3', 'title': 'X'},
+      ],
       'favorites': [1, '/x.mp3'],
-      'playlists': {'ok': ['/x.mp3', 3], 4: []},
+      'playlists': {
+        'ok': ['/x.mp3', 3],
+        4: [],
+      },
     });
     expect(junk.length, 1);
     expect(junk.favorites, {'/x.mp3'});
@@ -121,7 +141,12 @@ void main() {
   });
 
   test('entry converts to a ready track', () {
-    final t = GxEntry('/m/a.mp3', 'A', artist: 'Z', durationMs: 90000).toTrack();
+    final t = GxEntry(
+      '/m/a.mp3',
+      'A',
+      artist: 'Z',
+      durationMs: 90000,
+    ).toTrack();
     expect(t.display, 'Z - A');
     expect(t.duration, const Duration(seconds: 90));
     expect(t.metaLoaded, isTrue);

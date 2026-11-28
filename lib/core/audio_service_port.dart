@@ -38,7 +38,9 @@ class AudioServicePort implements MediaSessionPort {
     if (bytes == null) return null;
     return _artCache.putIfAbsent(t.path, () {
       try {
-        final f = File('${Directory.systemTemp.path}/gx_cover_${t.path.hashCode}.img');
+        final f = File(
+          '${Directory.systemTemp.path}/gx_cover_${t.path.hashCode}.img',
+        );
         f.writeAsBytesSync(bytes);
         return Uri.file(f.path);
       } catch (_) {
@@ -57,31 +59,40 @@ class AudioServicePort implements MediaSessionPort {
     required bool canPrevious,
   }) async {
     try {
-      _handler.mediaItem.add(track == null
-          ? null
-          : MediaItem(
-              id: track.path,
-              title: track.title,
-              artist: track.artist,
-              album: track.album,
-              duration: track.duration,
-              artUri: _art(track),
-            ));
-      _handler.playbackState.add(PlaybackState(
-        controls: [
-          if (canPrevious) MediaControl.skipToPrevious,
-          playing ? MediaControl.pause : MediaControl.play,
-          if (canNext) MediaControl.skipToNext,
-          MediaControl.stop,
-        ],
-        systemActions: const {MediaAction.seek, MediaAction.seekForward, MediaAction.seekBackward},
-        androidCompactActionIndices: const [0, 1, 2],
-        processingState:
-            track == null ? AudioProcessingState.idle : AudioProcessingState.ready,
-        playing: playing,
-        updatePosition: position,
-        speed: speed,
-      ));
+      _handler.mediaItem.add(
+        track == null
+            ? null
+            : MediaItem(
+                id: track.path,
+                title: track.title,
+                artist: track.artist,
+                album: track.album,
+                duration: track.duration,
+                artUri: _art(track),
+              ),
+      );
+      _handler.playbackState.add(
+        PlaybackState(
+          controls: [
+            if (canPrevious) MediaControl.skipToPrevious,
+            playing ? MediaControl.pause : MediaControl.play,
+            if (canNext) MediaControl.skipToNext,
+            MediaControl.stop,
+          ],
+          systemActions: const {
+            MediaAction.seek,
+            MediaAction.seekForward,
+            MediaAction.seekBackward,
+          },
+          androidCompactActionIndices: const [0, 1, 2],
+          processingState: track == null
+              ? AudioProcessingState.idle
+              : AudioProcessingState.ready,
+          playing: playing,
+          updatePosition: position,
+          speed: speed,
+        ),
+      );
     } catch (_) {}
   }
 

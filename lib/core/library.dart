@@ -8,8 +8,22 @@ import 'metadata.dart';
 import 'track.dart';
 
 const gxAudioExts = {
-  '.mp3', '.flac', '.wav', '.ogg', '.oga', '.m4a', '.aac', '.opus',
-  '.wma', '.aiff', '.aif', '.ape', '.mka', '.wv', '.mpc', '.tta',
+  '.mp3',
+  '.flac',
+  '.wav',
+  '.ogg',
+  '.oga',
+  '.m4a',
+  '.aac',
+  '.opus',
+  '.wma',
+  '.aiff',
+  '.aif',
+  '.ape',
+  '.mka',
+  '.wv',
+  '.mpc',
+  '.tta',
 };
 
 /// One indexed file. Cover art is not stored (loaded on demand).
@@ -21,28 +35,31 @@ class GxEntry {
   int mtimeMs;
   int addedMs;
 
-  GxEntry(this.path, this.title,
-      {this.artist,
-      this.album,
-      this.genre,
-      this.trackNumber,
-      this.year,
-      this.durationMs,
-      this.mtimeMs = 0,
-      this.addedMs = 0});
+  GxEntry(
+    this.path,
+    this.title, {
+    this.artist,
+    this.album,
+    this.genre,
+    this.trackNumber,
+    this.year,
+    this.durationMs,
+    this.mtimeMs = 0,
+    this.addedMs = 0,
+  });
 
   Map<String, dynamic> toJson() => {
-        'path': path,
-        'title': title,
-        'artist': artist,
-        'album': album,
-        'genre': genre,
-        'track': trackNumber,
-        'year': year,
-        'dur': durationMs,
-        'mtime': mtimeMs,
-        'added': addedMs,
-      };
+    'path': path,
+    'title': title,
+    'artist': artist,
+    'album': album,
+    'genre': genre,
+    'track': trackNumber,
+    'year': year,
+    'dur': durationMs,
+    'mtime': mtimeMs,
+    'added': addedMs,
+  };
 
   static GxEntry? fromJson(Object? j) {
     if (j is! Map) return null;
@@ -51,15 +68,18 @@ class GxEntry {
     if (path is! String || title is! String) return null;
     String? s(Object? v) => v is String ? v : null;
     int? n(Object? v) => v is int ? v : null;
-    return GxEntry(path, title,
-        artist: s(j['artist']),
-        album: s(j['album']),
-        genre: s(j['genre']),
-        trackNumber: n(j['track']),
-        year: n(j['year']),
-        durationMs: n(j['dur']),
-        mtimeMs: n(j['mtime']) ?? 0,
-        addedMs: n(j['added']) ?? 0);
+    return GxEntry(
+      path,
+      title,
+      artist: s(j['artist']),
+      album: s(j['album']),
+      genre: s(j['genre']),
+      trackNumber: n(j['track']),
+      year: n(j['year']),
+      durationMs: n(j['dur']),
+      mtimeMs: n(j['mtime']) ?? 0,
+      addedMs: n(j['added']) ?? 0,
+    );
   }
 
   GxTrack toTrack() {
@@ -69,7 +89,9 @@ class GxEntry {
       ..genre = genre
       ..trackNumber = trackNumber
       ..year = year
-      ..duration = durationMs == null ? null : Duration(milliseconds: durationMs!)
+      ..duration = durationMs == null
+          ? null
+          : Duration(milliseconds: durationMs!)
       ..metaLoaded = true;
     return t;
   }
@@ -133,8 +155,13 @@ class GxLibrary {
     final out = <GxAlbum>[];
     for (final l in m.values) {
       final artists = l.map((e) => (e.artist ?? unknownArtist)).toSet();
-      out.add(GxAlbum(l.first.album ?? unknownAlbum,
-          artists.length == 1 ? artists.first : variousArtists, _byTrack(l)));
+      out.add(
+        GxAlbum(
+          l.first.album ?? unknownAlbum,
+          artists.length == 1 ? artists.first : variousArtists,
+          _byTrack(l),
+        ),
+      );
     }
     out.sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
     return out;
@@ -167,23 +194,32 @@ class GxLibrary {
     final c = [...l];
     c.sort((a, b) {
       final t = (a.trackNumber ?? 9999).compareTo(b.trackNumber ?? 9999);
-      return t != 0 ? t : a.title.toLowerCase().compareTo(b.title.toLowerCase());
+      return t != 0
+          ? t
+          : a.title.toLowerCase().compareTo(b.title.toLowerCase());
     });
     return c;
   }
 
-  List<GxEntry> favoriteEntries() =>
-      [for (final f in favorites) if (entries[f] != null) entries[f]!];
+  List<GxEntry> favoriteEntries() => [
+    for (final f in favorites)
+      if (entries[f] != null) entries[f]!,
+  ];
 
-  List<GxEntry> recentEntries() =>
-      [for (final r in recent) if (entries[r] != null) entries[r]!];
+  List<GxEntry> recentEntries() => [
+    for (final r in recent)
+      if (entries[r] != null) entries[r]!,
+  ];
 
   List<GxEntry> search(String query) {
     final q = query.trim().toLowerCase();
     if (q.isEmpty) return entries.values.toList();
     return entries.values
-        .where((e) =>
-            '${e.title} ${e.artist ?? ''} ${e.album ?? ''}'.toLowerCase().contains(q))
+        .where(
+          (e) => '${e.title} ${e.artist ?? ''} ${e.album ?? ''}'
+              .toLowerCase()
+              .contains(q),
+        )
         .toList();
   }
 
@@ -217,12 +253,15 @@ class GxLibrary {
   /// Index every audio file under [dir]. Unchanged files (same mtime) are
   /// skipped; entries for files that vanished from [dir] are removed.
   /// [onProgress] gets (done, total).
-  Future<GxScanResult> scan(Directory dir,
-      {void Function(int done, int total)? onProgress}) async {
+  Future<GxScanResult> scan(
+    Directory dir, {
+    void Function(int done, int total)? onProgress,
+  }) async {
     final files = <File>[];
-    await for (final e in dir.list(recursive: true, followLinks: false)
-        .handleError((_) {})) {
-      if (e is File && gxAudioExts.contains(p.extension(e.path).toLowerCase())) {
+    await for (final e
+        in dir.list(recursive: true, followLinks: false).handleError((_) {})) {
+      if (e is File &&
+          gxAudioExts.contains(p.extension(e.path).toLowerCase())) {
         files.add(e);
       }
     }
@@ -246,21 +285,28 @@ class GxLibrary {
       if (todo.isNotEmpty) {
         final paths = todo.keys.toList();
         final tags = await Isolate.run(
-            () => [for (final path in paths) GxMetadata.readSync(path, cover: false)]);
+          () => [
+            for (final path in paths) GxMetadata.readSync(path, cover: false),
+          ],
+        );
         for (var k = 0; k < paths.length; k++) {
           final path = paths[k];
           final g = tags[k];
           final old = entries[path];
-          if (g.title == null && g.artist == null && g.duration == null) failed++;
-          final e = GxEntry(path, g.title ?? p.basenameWithoutExtension(path),
-              artist: g.artist,
-              album: g.album,
-              genre: g.genre,
-              trackNumber: g.trackNumber,
-              year: g.year,
-              durationMs: g.duration?.inMilliseconds,
-              mtimeMs: todo[path]!,
-              addedMs: old?.addedMs ?? now);
+          if (g.title == null && g.artist == null && g.duration == null)
+            failed++;
+          final e = GxEntry(
+            path,
+            g.title ?? p.basenameWithoutExtension(path),
+            artist: g.artist,
+            album: g.album,
+            genre: g.genre,
+            trackNumber: g.trackNumber,
+            year: g.year,
+            durationMs: g.duration?.inMilliseconds,
+            mtimeMs: todo[path]!,
+            addedMs: old?.addedMs ?? now,
+          );
           entries[path] = e;
           old == null ? added++ : updated++;
         }
@@ -281,17 +327,18 @@ class GxLibrary {
   // --- JSON ------------------------------------------------------------------
 
   Map<String, dynamic> toJson() => {
-        'version': 1,
-        'roots': roots,
-        'entries': [for (final e in entries.values) e.toJson()],
-        'favorites': favorites.toList(),
-        'recent': recent,
-        'playlists': playlists,
-      };
+    'version': 1,
+    'roots': roots,
+    'entries': [for (final e in entries.values) e.toJson()],
+    'favorites': favorites.toList(),
+    'recent': recent,
+    'playlists': playlists,
+  };
 
   static GxLibrary fromJson(Map<String, dynamic> j) {
     final l = GxLibrary();
-    if (j['roots'] is List) l.roots.addAll((j['roots'] as List).whereType<String>());
+    if (j['roots'] is List)
+      l.roots.addAll((j['roots'] as List).whereType<String>());
     if (j['entries'] is List) {
       for (final x in j['entries'] as List) {
         final e = GxEntry.fromJson(x);
@@ -302,12 +349,15 @@ class GxLibrary {
       l.favorites.addAll((j['favorites'] as List).whereType<String>());
     }
     if (j['recent'] is List) {
-      l.recent.addAll((j['recent'] as List).whereType<String>().take(maxRecent));
+      l.recent.addAll(
+        (j['recent'] as List).whereType<String>().take(maxRecent),
+      );
     }
     final pl = j['playlists'];
     if (pl is Map) {
       pl.forEach((k, v) {
-        if (k is String && v is List) l.playlists[k] = v.whereType<String>().toList();
+        if (k is String && v is List)
+          l.playlists[k] = v.whereType<String>().toList();
       });
     }
     return l;

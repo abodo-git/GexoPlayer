@@ -11,7 +11,7 @@ class GxSleepTimer {
   final DateTime Function() _now;
 
   GxSleepTimer({required this.onFire, this.onTick, DateTime Function()? now})
-      : _now = now ?? (() => clock.now());
+    : _now = now ?? (() => clock.now());
 
   bool get active => _timer != null;
 

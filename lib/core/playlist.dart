@@ -1,4 +1,5 @@
 import 'dart:math';
+
 import 'track.dart';
 
 enum GxRepeat { off, all, one }
@@ -12,6 +13,7 @@ class GxPlaylist {
   bool shuffle = false;
   GxRepeat repeat = GxRepeat.off;
   final Random _rng;
+
   /// "Play next" queue: consumed before the normal order.
   final List<GxTrack> queue = [];
 
@@ -132,10 +134,12 @@ class GxPlaylist {
         case GxSort.fileName:
           return s(a.fileName).compareTo(s(b.fileName));
         case GxSort.duration:
-          return (a.duration ?? Duration.zero)
-              .compareTo(b.duration ?? Duration.zero);
+          return (a.duration ?? Duration.zero).compareTo(
+            b.duration ?? Duration.zero,
+          );
       }
     }
+
     tracks.sort(descending ? (a, b) => cmp(b, a) : cmp);
     if (cur != null) index = tracks.indexOf(cur);
   }
@@ -146,10 +150,11 @@ class GxPlaylist {
     final q = query.trim().toLowerCase();
     return [
       for (var i = 0; i < tracks.length; i++)
-        if (q.isEmpty || _hay(tracks[i]).contains(q)) i
+        if (q.isEmpty || _hay(tracks[i]).contains(q)) i,
     ];
   }
 
   static String _hay(GxTrack t) =>
-      '${t.title} ${t.artist ?? ''} ${t.album ?? ''} ${t.fileName}'.toLowerCase();
+      '${t.title} ${t.artist ?? ''} ${t.album ?? ''} ${t.fileName}'
+          .toLowerCase();
 }

@@ -9,26 +9,32 @@ import 'package:gexoplayer/ui/player_page.dart';
 
 import 'support.dart';
 
-Future<FakeBackend> pump(WidgetTester tester,
-    {GxThemeMode theme = GxThemeMode.modern, Size size = const Size(420, 820), GlobalKey? key}) async {
+Future<FakeBackend> pump(
+  WidgetTester tester, {
+  GxThemeMode theme = GxThemeMode.modern,
+  Size size = const Size(420, 820),
+  GlobalKey? key,
+}) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1.0;
   addTearDown(tester.view.resetPhysicalSize);
   final fake = FakeBackend();
   final cover = File('test/fixtures/cover.png').readAsBytesSync();
-  await tester.pumpWidget(RepaintBoundary(
-    key: key,
-    child: MaterialApp(
-      debugShowCheckedModeBanner: false,
-      theme: ThemeData(brightness: Brightness.dark, useMaterial3: true),
-      home: PlayerPage(
-        backend: fake,
-        persist: false,
-        initialTheme: theme,
-        initialTracks: demoTracks(cover: cover),
+  await tester.pumpWidget(
+    RepaintBoundary(
+      key: key,
+      child: MaterialApp(
+        debugShowCheckedModeBanner: false,
+        theme: ThemeData(brightness: Brightness.dark, useMaterial3: true),
+        home: PlayerPage(
+          backend: fake,
+          persist: false,
+          initialTheme: theme,
+          initialTracks: demoTracks(cover: cover),
+        ),
       ),
     ),
-  ));
+  );
   await tester.pump();
   return fake;
 }
@@ -36,7 +42,9 @@ Future<FakeBackend> pump(WidgetTester tester,
 void main() {
   setUpAll(loadTestFonts);
 
-  testWidgets('shows tracks with artist and length, current track in LCD', (tester) async {
+  testWidgets('shows tracks with artist and length, current track in LCD', (
+    tester,
+  ) async {
     await pump(tester);
     expect(find.text('Gexo Quartet - Blue Hour'), findsOneWidget);
     expect(find.text('3:41'), findsOneWidget);
@@ -56,7 +64,9 @@ void main() {
     expect(fake.isPlaying, isFalse);
   });
 
-  testWidgets('search filters the playlist and shows no-match state', (tester) async {
+  testWidgets('search filters the playlist and shows no-match state', (
+    tester,
+  ) async {
     await pump(tester);
     await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
     await tester.sendKeyEvent(LogicalKeyboardKey.keyF);
@@ -113,14 +123,18 @@ void main() {
     testWidgets('screenshot phone ${t.name}', (tester) async {
       final key = GlobalKey();
       await pump(tester, theme: t, key: key);
-      await tester.runAsync(() => Future.delayed(const Duration(milliseconds: 300)));
+      await tester.runAsync(
+        () => Future.delayed(const Duration(milliseconds: 300)),
+      );
       await tester.pumpAndSettle();
       await savePng(tester, key, '${dir!}/phone_${t.name}.png');
     }, skip: dir == null);
     testWidgets('screenshot desktop ${t.name}', (tester) async {
       final key = GlobalKey();
       await pump(tester, theme: t, key: key, size: const Size(900, 640));
-      await tester.runAsync(() => Future.delayed(const Duration(milliseconds: 300)));
+      await tester.runAsync(
+        () => Future.delayed(const Duration(milliseconds: 300)),
+      );
       await tester.pumpAndSettle();
       await savePng(tester, key, '${dir!}/desktop_${t.name}.png');
     }, skip: dir == null);

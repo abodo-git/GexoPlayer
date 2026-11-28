@@ -16,8 +16,10 @@ class AudioEngine {
   final GxPlaylist playlist = GxPlaylist();
   final GxEq eq = GxEq();
   final void Function() onChanged;
+
   /// Check that files exist before playing (off for demo/test paths).
   final bool checkFiles;
+
   /// Called when a track actually starts (history, scrobbling).
   void Function(GxTrack)? onTrackStarted;
   late final GxSleepTimer sleep;
@@ -34,8 +36,11 @@ class AudioEngine {
   Duration? loopA, loopB;
   bool get looping => loopA != null && loopB != null;
 
-  AudioEngine({required this.onChanged, AudioBackend? backend, this.checkFiles = true})
-      : backend = backend ?? MediaKitBackend() {
+  AudioEngine({
+    required this.onChanged,
+    AudioBackend? backend,
+    this.checkFiles = true,
+  }) : backend = backend ?? MediaKitBackend() {
     unawaited(this.backend.setOption('gapless-audio', 'yes'));
     unawaited(this.backend.setOption('prefetch-playlist', 'yes'));
     this.backend.errors.listen((_) => _onPlayError());
@@ -58,7 +63,10 @@ class AudioEngine {
 
   /// Apply a saved [GxPlayerState] and cue the current track at [resumeAt]
   /// without autoplaying.
-  Future<void> restore(GxPlayerState s, {Duration resumeAt = Duration.zero}) async {
+  Future<void> restore(
+    GxPlayerState s, {
+    Duration resumeAt = Duration.zero,
+  }) async {
     eq.copyFrom(s.eq);
     _volume = s.volume;
     _speed = s.speed;
@@ -76,9 +84,11 @@ class AudioEngine {
         await backend.open(current.path, play: false);
         unawaited(_loadMeta(current));
         if (resumeAt > Duration.zero) {
-          unawaited(Future.delayed(const Duration(milliseconds: 400), () {
-            backend.seek(resumeAt);
-          }));
+          unawaited(
+            Future.delayed(const Duration(milliseconds: 400), () {
+              backend.seek(resumeAt);
+            }),
+          );
         }
       } catch (_) {}
     }
@@ -158,8 +168,10 @@ class AudioEngine {
       await backend.stop();
       return;
     }
-    await _play(forward ? playlist.next(auto: true) : playlist.previous(),
-        forward: forward);
+    await _play(
+      forward ? playlist.next(auto: true) : playlist.previous(),
+      forward: forward,
+    );
   }
 
   void _onPlayError() {
@@ -171,7 +183,10 @@ class AudioEngine {
 
   Future<void> setReplayGain(GxReplayGain m) async {
     _rg = m;
-    await backend.setOption('replaygain', m == GxReplayGain.off ? 'no' : m.name);
+    await backend.setOption(
+      'replaygain',
+      m == GxReplayGain.off ? 'no' : m.name,
+    );
     onChanged();
   }
 
@@ -231,8 +246,9 @@ class AudioEngine {
   }
 
   Future<void> _applyVolume() async {
-    final out =
-        _muted ? 0.0 : (_volume * 100 * eq.preampGain).clamp(0.0, 130.0).toDouble();
+    final out = _muted
+        ? 0.0
+        : (_volume * 100 * eq.preampGain).clamp(0.0, 130.0).toDouble();
     await backend.setVolume(out);
   }
 

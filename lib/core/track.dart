@@ -14,6 +14,7 @@ class GxTrack {
   Duration? duration;
   Uint8List? cover;
   bool metaLoaded = false;
+
   /// Set when the file could not be found or played; skipped on advance.
   bool missing = false;
 
@@ -23,7 +24,8 @@ class GxTrack {
       GxTrack(path, p.basenameWithoutExtension(path));
 
   /// "Artist - Title" when the artist is known, otherwise just the title.
-  String get display => (artist == null || artist!.isEmpty) ? title : '$artist - $title';
+  String get display =>
+      (artist == null || artist!.isEmpty) ? title : '$artist - $title';
 
   String get fileName => p.basename(path);
 }

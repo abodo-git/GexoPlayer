@@ -1,16 +1,23 @@
 import 'dart:math';
+
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gexoplayer/core/playlist.dart';
 import 'package:gexoplayer/core/sleep_timer.dart';
 import 'package:gexoplayer/core/track.dart';
 
-GxTrack tr(String path, String title, {String? artist, String? album, int? n, int? sec}) =>
-    GxTrack(path, title)
-      ..artist = artist
-      ..album = album
-      ..trackNumber = n
-      ..duration = sec == null ? null : Duration(seconds: sec);
+GxTrack tr(
+  String path,
+  String title, {
+  String? artist,
+  String? album,
+  int? n,
+  int? sec,
+}) => GxTrack(path, title)
+  ..artist = artist
+  ..album = album
+  ..trackNumber = n
+  ..duration = sec == null ? null : Duration(seconds: sec);
 
 GxPlaylist lib() => GxPlaylist(rng: Random(1))
   ..add([
@@ -85,7 +92,8 @@ void main() {
     test('cancel prevents firing', () {
       fakeAsync((a) {
         var fired = 0;
-        final t = GxSleepTimer(onFire: () => fired++)..start(const Duration(seconds: 2));
+        final t = GxSleepTimer(onFire: () => fired++)
+          ..start(const Duration(seconds: 2));
         t.cancel();
         a.elapse(const Duration(seconds: 5));
         expect(fired, 0);

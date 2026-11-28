@@ -26,31 +26,37 @@ void main() {
     expect(fake.options['replaygain'], 'no');
     final s = GxPlayerState()..replayGain = GxReplayGain.track;
     expect(GxPlayerState.fromJson(s.toJson()).replayGain, GxReplayGain.track);
-    expect(GxPlayerState.fromJson({'replayGain': 'bogus'}).replayGain, GxReplayGain.off);
+    expect(
+      GxPlayerState.fromJson({'replayGain': 'bogus'}).replayGain,
+      GxReplayGain.off,
+    );
     await e.restore(s);
     expect(fake.options['replaygain'], 'track');
   });
 
-  test('A-B loop: set A, set B, clear; B before A is ignored; new track clears', () async {
-    await e.addTracks([GxTrack.fromPath(good), GxTrack.fromPath(good2)]);
-    await e.cycleLoop(const Duration(seconds: 1));
-    expect(e.loopA, const Duration(seconds: 1));
-    expect(fake.loopA, isNull);
-    await e.cycleLoop(const Duration(milliseconds: 500)); // before A: ignored
-    expect(e.looping, isFalse);
-    await e.cycleLoop(const Duration(seconds: 2));
-    expect(e.looping, isTrue);
-    expect(fake.loopA, const Duration(seconds: 1));
-    expect(fake.loopB, const Duration(seconds: 2));
-    await e.next();
-    expect(e.looping, isFalse);
-    expect(fake.loopA, isNull);
-    await e.cycleLoop(const Duration(seconds: 1));
-    await e.cycleLoop(const Duration(seconds: 2));
-    await e.cycleLoop(Duration.zero); // third press clears
-    expect(e.loopA, isNull);
-    expect(fake.loopB, isNull);
-  });
+  test(
+    'A-B loop: set A, set B, clear; B before A is ignored; new track clears',
+    () async {
+      await e.addTracks([GxTrack.fromPath(good), GxTrack.fromPath(good2)]);
+      await e.cycleLoop(const Duration(seconds: 1));
+      expect(e.loopA, const Duration(seconds: 1));
+      expect(fake.loopA, isNull);
+      await e.cycleLoop(const Duration(milliseconds: 500)); // before A: ignored
+      expect(e.looping, isFalse);
+      await e.cycleLoop(const Duration(seconds: 2));
+      expect(e.looping, isTrue);
+      expect(fake.loopA, const Duration(seconds: 1));
+      expect(fake.loopB, const Duration(seconds: 2));
+      await e.next();
+      expect(e.looping, isFalse);
+      expect(fake.loopA, isNull);
+      await e.cycleLoop(const Duration(seconds: 1));
+      await e.cycleLoop(const Duration(seconds: 2));
+      await e.cycleLoop(Duration.zero); // third press clears
+      expect(e.loopA, isNull);
+      expect(fake.loopB, isNull);
+    },
+  );
 
   test('missing files are marked and skipped on advance', () async {
     await e.addTracks([

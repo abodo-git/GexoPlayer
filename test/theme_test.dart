@@ -1,0 +1,113 @@
+import 'dart:io';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:gexoplayer/core/backend.dart';
+import 'package:gexoplayer/core/state.dart';
+import 'package:gexoplayer/ui/player_page.dart';
+import 'package:gexoplayer/ui/theme.dart';
+
+import 'support.dart';
+
+void main() {
+  setUpAll(loadTestFonts);
+
+  test('every theme has a palette; light is the only light one', () {
+    for (final m in GxThemeMode.values) {
+      final p = paletteFor(m);
+      expect(p.name, isNotEmpty);
+      expect(p.light, m == GxThemeMode.light);
+    }
+    expect(
+      GxThemeMode.values.map((m) => paletteFor(m).name).toSet().length,
+      GxThemeMode.values.length,
+    );
+  });
+
+  test('accent override changes accent and selection tint only', () {
+    final base = paletteFor(GxThemeMode.ocean);
+    final p = paletteFor(GxThemeMode.ocean, accent: 0xFFEC407A);
+    expect(p.accent, const Color(0xFFEC407A));
+    expect(p.windowBg, base.windowBg);
+    expect(p.playlistSelectedBg, isNot(base.playlistSelectedBg));
+  });
+
+  test('theme and accent persist; bad values fall back', () {
+    final s = GxPlayerState()
+      ..theme = GxThemeMode.sunset
+      ..accent = 0xFF26C6DA;
+    final back = GxPlayerState.fromJson(s.toJson());
+    expect(back.theme, GxThemeMode.sunset);
+    expect(back.accent, 0xFF26C6DA);
+    expect(
+      GxPlayerState.fromJson({'theme': 'neon', 'accent': 'red'}).theme,
+      GxThemeMode.modern,
+    );
+    expect(GxPlayerState.fromJson({'accent': 'red'}).accent, isNull);
+    expect(
+      GxPlayerState.fromJson({'accent': 0x00112233}).accent,
+      0xFF112233,
+    ); // opaque
+  });
+
+  Future<GlobalKey> pump(WidgetTester tester) async {
+    tester.view.physicalSize = const Size(420, 820);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    final key = GlobalKey();
+    await tester.pumpWidget(
+      RepaintBoundary(
+        key: key,
+        child: MaterialApp(
+          debugShowCheckedModeBanner: false,
+          home: PlayerPage(
+            backend: FakeBackend(),
+            persist: false,
+            initialTracks: demoTracks(
+              cover: File('test/fixtures/cover.png').readAsBytesSync(),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    return key;
+  }
+
+  testWidgets('appearance sheet switches theme and accent', (tester) async {
+    await pump(tester);
+    await tester.tap(find.byTooltip('Appearance'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('theme-light')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(ValueKey('accent-${accentChoices[5]}')));
+    await tester.pumpAndSettle();
+    final scaffold = tester.widget<Scaffold>(find.byType(Scaffold).first);
+    expect(scaffold.body, isNotNull);
+    final theme = Theme.of(tester.element(find.byType(Scaffold).first));
+    expect(theme.brightness, Brightness.light);
+    expect(theme.colorScheme.primary, Color(accentChoices[5]));
+    await tester.tap(find.byKey(const ValueKey('accent-default')));
+    await tester.pumpAndSettle();
+    expect(
+      Theme.of(tester.element(find.byType(Scaffold).first)).colorScheme.primary,
+      lightPalette.accent,
+    );
+  });
+
+  final dir = Platform.environment['SHOTS_DIR'];
+  for (final m in [GxThemeMode.light, GxThemeMode.ocean]) {
+    testWidgets('screenshot ${m.name}', (tester) async {
+      final key = await pump(tester);
+      await tester.tap(find.byTooltip('Appearance'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(ValueKey('theme-${m.name}')));
+      await tester.pumpAndSettle();
+      await tester.runAsync(
+        () => Future.delayed(const Duration(milliseconds: 200)),
+      );
+      await tester.pumpAndSettle();
+      await savePng(tester, key, '${dir!}/theme_${m.name}_sheet.png');
+    }, skip: dir == null);
+  }
+}

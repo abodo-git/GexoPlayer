@@ -21,16 +21,19 @@ void main() {
     expect(g.trackNumber, 1);
   });
 
-  test('untagged and broken files keep the file-name title and never throw', () async {
-    final t = GxTrack.fromPath('test/fixtures/untagged_song.mp3');
-    await GxMetadata.load(t, cover: false);
-    expect(t.title, 'untagged_song');
-    expect(t.artist, isNull);
-    final b = GxTrack.fromPath('test/fixtures/broken.mp3');
-    await GxMetadata.load(b);
-    expect(b.title, 'broken');
-    expect(b.metaLoaded, isTrue);
-  });
+  test(
+    'untagged and broken files keep the file-name title and never throw',
+    () async {
+      final t = GxTrack.fromPath('test/fixtures/untagged_song.mp3');
+      await GxMetadata.load(t, cover: false);
+      expect(t.title, 'untagged_song');
+      expect(t.artist, isNull);
+      final b = GxTrack.fromPath('test/fixtures/broken.mp3');
+      await GxMetadata.load(b);
+      expect(b.title, 'broken');
+      expect(b.metaLoaded, isTrue);
+    },
+  );
 
   test('load applies tags to the track off the UI isolate', () async {
     final t = GxTrack.fromPath('test/fixtures/tagged.mp3');

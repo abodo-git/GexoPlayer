@@ -4,8 +4,11 @@ import 'package:gexoplayer/core/equalizer.dart';
 void main() {
   test('every preset has 10 bands within range', () {
     for (final entry in GxEq.presets.entries) {
-      expect(entry.value.length, GxEq.bandFreqs.length,
-          reason: entry.value.toString());
+      expect(
+        entry.value.length,
+        GxEq.bandFreqs.length,
+        reason: entry.value.toString(),
+      );
       for (final g in entry.value) {
         expect(g, inInclusiveRange(GxEq.minDb, GxEq.maxDb));
       }
@@ -24,8 +27,10 @@ void main() {
       ..enabled = true
       ..setBand(0, -3.5)
       ..setBand(4, 2);
-    expect(eq.toMpvFilter(),
-        'equalizer=f=60:t=q:w=1:g=-3.5,equalizer=f=1000:t=q:w=1:g=2.0');
+    expect(
+      eq.toMpvFilter(),
+      'equalizer=f=60:t=q:w=1:g=-3.5,equalizer=f=1000:t=q:w=1:g=2.0',
+    );
   });
 
   test('band gains clamp to the Winamp range', () {

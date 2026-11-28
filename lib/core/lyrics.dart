@@ -13,7 +13,13 @@ class GxLyrics {
   final List<GxLyricLine> lines;
   final String? title, artist, album;
   final bool synced;
-  const GxLyrics(this.lines, {this.title, this.artist, this.album, this.synced = true});
+  const GxLyrics(
+    this.lines, {
+    this.title,
+    this.artist,
+    this.album,
+    this.synced = true,
+  });
 
   bool get isEmpty => lines.isEmpty;
 
@@ -56,20 +62,32 @@ class GxLyrics {
         if (fracRaw != null) {
           ms = int.parse(fracRaw.padRight(3, '0').substring(0, 3));
         }
-        out.add(GxLyricLine(
-            Duration(milliseconds: (min * 60 + sec) * 1000 + ms), body));
+        out.add(
+          GxLyricLine(
+            Duration(milliseconds: (min * 60 + sec) * 1000 + ms),
+            body,
+          ),
+        );
       }
     }
     if (out.isEmpty) {
-      return GxLyrics([for (final l in plain) GxLyricLine(Duration.zero, l)],
-          title: ti, artist: ar, album: al, synced: false);
+      return GxLyrics(
+        [for (final l in plain) GxLyricLine(Duration.zero, l)],
+        title: ti,
+        artist: ar,
+        album: al,
+        synced: false,
+      );
     }
     // Positive offset means lyrics appear earlier (LRC convention).
     final shifted = [
       for (final l in out)
         GxLyricLine(
-            Duration(milliseconds: (l.time.inMilliseconds - offset).clamp(0, 1 << 40)),
-            l.text)
+          Duration(
+            milliseconds: (l.time.inMilliseconds - offset).clamp(0, 1 << 40),
+          ),
+          l.text,
+        ),
     ]..sort((a, b) => a.time.compareTo(b.time));
     return GxLyrics(shifted, title: ti, artist: ar, album: al);
   }

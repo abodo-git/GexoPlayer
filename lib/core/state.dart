@@ -2,7 +2,7 @@ import 'equalizer.dart';
 import 'playlist.dart';
 
 /// Visual theme choice.
-enum GxThemeMode { modern, classic }
+enum GxThemeMode { modern, classic, ocean, sunset, forest, light }
 
 /// ReplayGain mode (volume normalisation from file tags).
 enum GxReplayGain { off, track, album }
@@ -17,6 +17,9 @@ class GxPlayerState {
   int positionMs = 0;
   double volume = 0.8;
   GxThemeMode theme = GxThemeMode.modern;
+
+  /// Custom accent colour (0xAARRGGBB) or null for the theme's own.
+  int? accent;
   bool showRemaining = false;
   double speed = 1.0;
   GxReplayGain replayGain = GxReplayGain.off;
@@ -25,19 +28,20 @@ class GxPlayerState {
   static const schemaVersion = 2;
 
   Map<String, dynamic> toJson() => {
-        'version': schemaVersion,
-        'tracks': tracks,
-        'index': index,
-        'shuffle': shuffle,
-        'repeat': repeat.name,
-        'positionMs': positionMs,
-        'volume': volume,
-        'theme': theme.name,
-        'showRemaining': showRemaining,
-        'speed': speed,
-        'replayGain': replayGain.name,
-        'eq': eq.toJson(),
-      };
+    'version': schemaVersion,
+    'tracks': tracks,
+    'index': index,
+    'shuffle': shuffle,
+    'repeat': repeat.name,
+    'positionMs': positionMs,
+    'volume': volume,
+    'theme': theme.name,
+    'accent': accent,
+    'showRemaining': showRemaining,
+    'speed': speed,
+    'replayGain': replayGain.name,
+    'eq': eq.toJson(),
+  };
 
   /// Tolerant parse: any missing or malformed field falls back to default.
   static GxPlayerState fromJson(Map<String, dynamic> j) {
@@ -52,8 +56,9 @@ class GxPlayerState {
     if (pm is int && pm >= 0) s.positionMs = pm;
     final v = j['volume'];
     if (v is num) s.volume = v.toDouble().clamp(0.0, 1.0).toDouble();
-    s.theme =
-        GxThemeMode.values.asNameMap()[j['theme']] ?? GxThemeMode.modern;
+    s.theme = GxThemeMode.values.asNameMap()[j['theme']] ?? GxThemeMode.modern;
+    final ac = j['accent'];
+    if (ac is int) s.accent = ac & 0xFFFFFFFF | 0xFF000000;
     s.showRemaining = j['showRemaining'] == true;
     final sp = j['speed'];
     if (sp is num) s.speed = sp.toDouble().clamp(0.5, 2.0).toDouble();

@@ -31,24 +31,24 @@ Future<void> loadTestFonts() async {
 
 /// Demo library with tags (no files needed).
 List<GxTrack> demoTracks({Uint8List? cover}) => [
-      GxTrack('/demo/blue_hour.mp3', 'Blue Hour')
-        ..artist = 'Gexo Quartet'
-        ..album = 'Tone Poems'
-        ..duration = const Duration(minutes: 3, seconds: 41)
-        ..cover = cover
-        ..metaLoaded = true,
-      GxTrack('/demo/amber.flac', 'Amber')
-        ..artist = 'Alpha Trio'
-        ..album = 'Tone Poems'
-        ..duration = const Duration(minutes: 4, seconds: 12)
-        ..metaLoaded = true,
-      GxTrack('/demo/night_drive.mp3', 'Night Drive')
-        ..artist = 'Neon Harbor'
-        ..album = 'After Dark'
-        ..duration = const Duration(minutes: 5, seconds: 3)
-        ..metaLoaded = true,
-      GxTrack('/demo/untagged.ogg', 'untagged')..metaLoaded = true,
-    ];
+  GxTrack('/demo/blue_hour.mp3', 'Blue Hour')
+    ..artist = 'Gexo Quartet'
+    ..album = 'Tone Poems'
+    ..duration = const Duration(minutes: 3, seconds: 41)
+    ..cover = cover
+    ..metaLoaded = true,
+  GxTrack('/demo/amber.flac', 'Amber')
+    ..artist = 'Alpha Trio'
+    ..album = 'Tone Poems'
+    ..duration = const Duration(minutes: 4, seconds: 12)
+    ..metaLoaded = true,
+  GxTrack('/demo/night_drive.mp3', 'Night Drive')
+    ..artist = 'Neon Harbor'
+    ..album = 'After Dark'
+    ..duration = const Duration(minutes: 5, seconds: 3)
+    ..metaLoaded = true,
+  GxTrack('/demo/untagged.ogg', 'untagged')..metaLoaded = true,
+];
 
 /// Render the widget under [key] to a PNG file.
 Future<void> savePng(WidgetTester tester, GlobalKey key, String path) async {

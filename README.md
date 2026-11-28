@@ -2,7 +2,7 @@
 
 A fast, Winamp-inspired music player. One Flutter/Dart codebase for **Windows** and **Android** (Linux builds for development). Audio is played by libmpv through [media_kit](https://pub.dev/packages/media_kit): gapless-capable, wide format support.
 
-## Status (v0.7)
+## Status (v0.8)
 - Now-playing screen (tap the player card): large cover, accent colour taken from the cover art, synced lyrics from a .lrc file next to the track (tap a line to seek)
 
 ### v0.6
@@ -24,7 +24,7 @@ A fast, Winamp-inspired music player. One Flutter/Dart codebase for **Windows** 
 ### Earlier (v0.2)
 - Playlist persists across restarts (tracks, position, shuffle/repeat, volume, theme, EQ)
 - Compact Winamp-style volume slider in the transport bar
-- Two themes: Modern and Classic (green-on-black Winamp look with LCD readouts)
+- Six themes (Modern, Classic, Ocean, Sunset, Forest, Light) plus an accent colour picker, saved with your settings
 - 10-band equalizer with the classic Winamp presets and preamp (applied through libmpv)
 - Drag-to-reorder playlist, remove per track, clear with Undo
 - Add files or whole folders (recursive scan); M3U/M3U8 import and export

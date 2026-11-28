@@ -22,9 +22,9 @@ class GexoPlayerApp extends StatelessWidget {
   const GexoPlayerApp({super.key, this.session, this.launchFiles = const []});
   @override
   Widget build(BuildContext context) => MaterialApp(
-        title: 'GexoPlayer',
-        debugShowCheckedModeBanner: false,
-        theme: ThemeData(brightness: Brightness.dark, useMaterial3: true),
-        home: PlayerPage(sessionPort: session, launchFiles: launchFiles),
-      );
+    title: 'GexoPlayer',
+    debugShowCheckedModeBanner: false,
+    theme: ThemeData(brightness: Brightness.dark, useMaterial3: true),
+    home: PlayerPage(sessionPort: session, launchFiles: launchFiles),
+  );
 }

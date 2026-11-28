@@ -37,7 +37,9 @@ class GxMetadata {
       final m = readMetadata(File(path), getImage: cover);
       Uint8List? art;
       if (cover && m.pictures.isNotEmpty) {
-        final front = m.pictures.where((x) => x.pictureType == PictureType.coverFront);
+        final front = m.pictures.where(
+          (x) => x.pictureType == PictureType.coverFront,
+        );
         art = (front.isNotEmpty ? front.first : m.pictures.first).bytes;
       }
       return GxTags(

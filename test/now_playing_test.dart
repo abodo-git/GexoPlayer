@@ -11,7 +11,8 @@ import 'package:gexoplayer/ui/theme.dart';
 
 import 'support.dart';
 
-const lrc = '[ti:Blue Hour]\n[00:00.00]Streetlights hum along the shore\n[00:05.00]Waves keep time on the empty pier\n'
+const lrc =
+    '[ti:Blue Hour]\n[00:00.00]Streetlights hum along the shore\n[00:05.00]Waves keep time on the empty pier\n'
     '[00:10.00]Hold the colour of the evening\n[00:15.00]Before it fades from here\n[00:20.00]Blue hour, blue hour\n[00:25.00]Stay a little longer\n';
 
 void main() {
@@ -29,39 +30,53 @@ void main() {
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.resetPhysicalSize);
     fake = FakeBackend();
-    engine = AudioEngine(backend: fake, onChanged: () => tick.value++, checkFiles: false);
+    engine = AudioEngine(
+      backend: fake,
+      onChanged: () => tick.value++,
+      checkFiles: false,
+    );
     engine.playlist.add(demoTracks(cover: cover));
     pos.value = Duration.zero;
     final key = GlobalKey();
-    await tester.pumpWidget(RepaintBoundary(
-      key: key,
-      child: MaterialApp(
-        debugShowCheckedModeBanner: false,
-        home: NowPlayingPage(
-          engine: engine,
-          changes: tick,
-          position: pos,
-          duration: dur,
-          palette: modernPalette,
-          lyricsLoader: (_) async => withLyrics ? GxLyrics.parse(lrc) : null,
+    await tester.pumpWidget(
+      RepaintBoundary(
+        key: key,
+        child: MaterialApp(
+          debugShowCheckedModeBanner: false,
+          home: NowPlayingPage(
+            engine: engine,
+            changes: tick,
+            position: pos,
+            duration: dur,
+            palette: modernPalette,
+            lyricsLoader: (_) async => withLyrics ? GxLyrics.parse(lrc) : null,
+          ),
         ),
       ),
-    ));
-    await tester.runAsync(() => Future.delayed(const Duration(milliseconds: 300)));
+    );
+    await tester.runAsync(
+      () => Future.delayed(const Duration(milliseconds: 300)),
+    );
     await tester.pumpAndSettle();
     return key;
   }
 
-  testWidgets('shows title, artist, lyrics, and highlights the current line', (tester) async {
+  testWidgets('shows title, artist, lyrics, and highlights the current line', (
+    tester,
+  ) async {
     await pump(tester);
     expect(find.text('Blue Hour'), findsOneWidget);
     expect(find.textContaining('Gexo Quartet'), findsOneWidget);
     expect(find.text('Streetlights hum along the shore'), findsOneWidget);
     pos.value = const Duration(seconds: 11);
     await tester.pumpAndSettle();
-    final style = tester.widget<Text>(find.text('Hold the colour of the evening')).style!;
+    final style = tester
+        .widget<Text>(find.text('Hold the colour of the evening'))
+        .style!;
     expect(style.fontWeight, FontWeight.bold);
-    final other = tester.widget<Text>(find.text('Waves keep time on the empty pier')).style!;
+    final other = tester
+        .widget<Text>(find.text('Waves keep time on the empty pier'))
+        .style!;
     expect(other.fontWeight, FontWeight.normal);
   });
 
@@ -87,13 +102,21 @@ void main() {
     expect(fake.opened, '/demo/amber.flac');
   });
 
-  testWidgets('tapping the player card opens the now-playing screen', (tester) async {
+  testWidgets('tapping the player card opens the now-playing screen', (
+    tester,
+  ) async {
     tester.view.physicalSize = const Size(420, 820);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.resetPhysicalSize);
-    await tester.pumpWidget(MaterialApp(
-      home: PlayerPage(backend: FakeBackend(), persist: false, initialTracks: demoTracks(cover: cover)),
-    ));
+    await tester.pumpWidget(
+      MaterialApp(
+        home: PlayerPage(
+          backend: FakeBackend(),
+          persist: false,
+          initialTracks: demoTracks(cover: cover),
+        ),
+      ),
+    );
     await tester.pump();
     await tester.tap(find.text('Blue Hour').first);
     await tester.pumpAndSettle();

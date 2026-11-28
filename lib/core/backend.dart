@@ -14,14 +14,18 @@ abstract class AudioBackend {
   Future<void> playOrPause();
   Future<void> stop();
   Future<void> seek(Duration d);
+
   /// 0..130, 100 is unity.
   Future<void> setVolume(double v);
   Future<void> setSpeed(double s);
   Future<void> setFilter(String af);
+
   /// Raw backend option (mpv property name and value). Best effort.
   Future<void> setOption(String name, String value);
+
   /// A-B loop; null clears an end. Both null clears the loop.
   Future<void> setAbLoop(Duration? a, Duration? b);
+
   /// Playback errors (unreadable or unsupported file).
   Stream<String> get errors;
   Future<void> dispose();
@@ -86,7 +90,8 @@ class MediaKitBackend implements AudioBackend {
 
   @override
   Future<void> setAbLoop(Duration? a, Duration? b) async {
-    String f(Duration? d) => d == null ? 'no' : (d.inMilliseconds / 1000).toStringAsFixed(3);
+    String f(Duration? d) =>
+        d == null ? 'no' : (d.inMilliseconds / 1000).toStringAsFixed(3);
     await setOption('ab-loop-a', f(a));
     await setOption('ab-loop-b', f(b));
   }
@@ -159,7 +164,8 @@ class FakeBackend implements AudioBackend {
   @override
   Future<void> setFilter(String af) async => filter = af;
   @override
-  Future<void> setOption(String name, String value) async => options[name] = value;
+  Future<void> setOption(String name, String value) async =>
+      options[name] = value;
   @override
   Future<void> setAbLoop(Duration? a, Duration? b) async {
     loopA = a;

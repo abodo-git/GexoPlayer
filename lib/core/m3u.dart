@@ -24,7 +24,10 @@ class GxM3u {
       final line = raw.trim();
       if (line.isEmpty || line.startsWith('#')) continue;
       final isRemote = line.contains('://');
-      if (baseDir != null && baseDir.isNotEmpty && !isRemote && !p.isAbsolute(line)) {
+      if (baseDir != null &&
+          baseDir.isNotEmpty &&
+          !isRemote &&
+          !p.isAbsolute(line)) {
         out.add(p.normalize(p.join(baseDir, line)));
       } else {
         out.add(line);

@@ -27,9 +27,9 @@ void main() {
   });
 
   List<GxTrack> two() => [
-        GxTrack('/a.mp3', 'A')..artist = 'X',
-        GxTrack('/b.mp3', 'B'),
-      ];
+    GxTrack('/a.mp3', 'A')..artist = 'X',
+    GxTrack('/b.mp3', 'B'),
+  ];
 
   test('publishes track, play state, and next/previous availability', () async {
     await e.addTracks(two());
@@ -51,25 +51,28 @@ void main() {
     expect(port.published.length, n);
   });
 
-  test('republishes on pause, track change, speed change and seek jump', () async {
-    await e.addTracks(two());
-    await b.sync();
-    await e.toggle();
-    await b.sync();
-    expect(port.last['playing'], false);
-    await e.next();
-    await b.sync();
-    expect(port.last['track'], '/b.mp3');
-    await e.setSpeed(1.5);
-    await b.sync();
-    expect(port.last['speed'], 1.5);
-    final n = port.published.length;
-    fake.emitPosition(const Duration(seconds: 90));
-    await Future<void>.delayed(Duration.zero);
-    await b.sync();
-    expect(port.published.length, n + 1);
-    expect(port.last['position'], const Duration(seconds: 90));
-  });
+  test(
+    'republishes on pause, track change, speed change and seek jump',
+    () async {
+      await e.addTracks(two());
+      await b.sync();
+      await e.toggle();
+      await b.sync();
+      expect(port.last['playing'], false);
+      await e.next();
+      await b.sync();
+      expect(port.last['track'], '/b.mp3');
+      await e.setSpeed(1.5);
+      await b.sync();
+      expect(port.last['speed'], 1.5);
+      final n = port.published.length;
+      fake.emitPosition(const Duration(seconds: 90));
+      await Future<void>.delayed(Duration.zero);
+      await b.sync();
+      expect(port.published.length, n + 1);
+      expect(port.last['position'], const Duration(seconds: 90));
+    },
+  );
 
   test('OS commands drive the engine', () async {
     await e.addTracks(two());
@@ -97,27 +100,42 @@ void main() {
   group('launch args', () {
     bool all(String _) => true;
     test('keeps audio files, drops flags, other types and missing files', () {
-      final r = audioFromArgs(
-          ['--debug', 'C:/m/a.MP3', 'notes.txt', '/m/b.flac', '/m/b.flac', '/x/gone.ogg'],
-          exists: (f) => f != '/x/gone.ogg');
+      final r = audioFromArgs([
+        '--debug',
+        'C:/m/a.MP3',
+        'notes.txt',
+        '/m/b.flac',
+        '/m/b.flac',
+        '/x/gone.ogg',
+      ], exists: (f) => f != '/x/gone.ogg');
       expect(r, ['C:/m/a.MP3', '/m/b.flac']);
     });
     test('accepts file URIs', () {
-      expect(audioFromArgs(['file:///m/My%20Song.mp3'], exists: all), ['/m/My Song.mp3']);
+      expect(audioFromArgs(['file:///m/My%20Song.mp3'], exists: all), [
+        '/m/My Song.mp3',
+      ]);
     });
     test('empty args', () => expect(audioFromArgs([]), isEmpty));
   });
 
-  testWidgets('media keys control playback; session gets published', (tester) async {
+  testWidgets('media keys control playback; session gets published', (
+    tester,
+  ) async {
     tester.view.physicalSize = const Size(420, 820);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.resetPhysicalSize);
     final f = FakeBackend();
     final p = FakeSessionPort();
-    await tester.pumpWidget(MaterialApp(
-      home: PlayerPage(
-          backend: f, persist: false, initialTracks: demoTracks(), sessionPort: p),
-    ));
+    await tester.pumpWidget(
+      MaterialApp(
+        home: PlayerPage(
+          backend: f,
+          persist: false,
+          initialTracks: demoTracks(),
+          sessionPort: p,
+        ),
+      ),
+    );
     await tester.pump();
     await tester.tap(find.text('Alpha Trio - Amber'));
     await tester.pump();

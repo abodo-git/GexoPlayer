@@ -3,7 +3,16 @@ import 'dart:math';
 /// Winamp-style 10-band graphic equalizer state. Pure Dart, unit tested.
 class GxEq {
   static const bandFreqs = <double>[
-    60, 170, 310, 600, 1000, 3000, 6000, 12000, 14000, 16000
+    60,
+    170,
+    310,
+    600,
+    1000,
+    3000,
+    6000,
+    12000,
+    14000,
+    16000,
   ];
   static const minDb = -12.0;
   static const maxDb = 12.0;
@@ -71,7 +80,8 @@ class GxEq {
       final g = bands[i];
       if (g == 0) continue;
       parts.add(
-          'equalizer=f=${bandFreqs[i].toInt()}:t=q:w=1:g=${g.toStringAsFixed(1)}');
+        'equalizer=f=${bandFreqs[i].toInt()}:t=q:w=1:g=${g.toStringAsFixed(1)}',
+      );
     }
     return parts.join(',');
   }
@@ -82,8 +92,11 @@ class GxEq {
     return pow(10, preampDb / 20).toDouble().clamp(0.25, 4.0).toDouble();
   }
 
-  Map<String, dynamic> toJson() =>
-      {'enabled': enabled, 'preampDb': preampDb, 'bands': bands};
+  Map<String, dynamic> toJson() => {
+    'enabled': enabled,
+    'preampDb': preampDb,
+    'bands': bands,
+  };
 
   void loadJson(Map<String, dynamic> j) {
     enabled = j['enabled'] == true;
