@@ -10,6 +10,7 @@ import 'package:path/path.dart' as p;
 import '../core/audio_engine.dart';
 import '../core/backend.dart';
 import '../core/library.dart';
+import '../core/media_session.dart';
 import 'library_page.dart';
 import 'package:path_provider/path_provider.dart';
 import '../core/m3u.dart';
@@ -28,13 +29,19 @@ class PlayerPage extends StatefulWidget {
   /// Pre-filled playlist for tests and screenshots (skips the file pickers).
   final List<GxTrack>? initialTracks;
   final GxLibrary? initialLibrary;
+  /// OS media session (notification, lock screen, headset buttons).
+  final MediaSessionPort? sessionPort;
+  /// Files passed on the command line / "Open with": play them now.
+  final List<String> launchFiles;
   const PlayerPage(
       {super.key,
       this.backend,
       this.persist = true,
       this.initialTheme,
       this.initialTracks,
-      this.initialLibrary});
+      this.initialLibrary,
+      this.sessionPort,
+      this.launchFiles = const []});
   @override
   State<PlayerPage> createState() => _PlayerPageState();
 }
@@ -45,8 +52,10 @@ class _PlayerPageState extends State<PlayerPage> {
     checkFiles: widget.backend == null,
     onChanged: () {
       if (mounted) setState(() {});
+      _binder?.sync();
     },
   );
+  GxSessionBinder? _binder;
   final TextEditingController _searchCtl = TextEditingController();
   final FocusNode _searchFocus = FocusNode();
   final FocusNode _rootFocus = FocusNode();
@@ -86,6 +95,9 @@ class _PlayerPageState extends State<PlayerPage> {
     engine.duration.listen((d) {
       if (mounted) setState(() => dur = d);
     });
+    if (widget.sessionPort != null) {
+      _binder = GxSessionBinder(engine, widget.sessionPort!);
+    }
     engine.onTrackStarted = (t) {
       library.played(t.path);
       _libChanged();
@@ -112,12 +124,18 @@ class _PlayerPageState extends State<PlayerPage> {
     await engine.restore(s, resumeAt: Duration(milliseconds: s.positionMs));
     if (!mounted) return;
     setState(() => _restored = true);
+    if (widget.launchFiles.isNotEmpty) {
+      await engine.replaceAndPlay(
+          widget.launchFiles.map(GxTrack.fromPath).toList(), 0);
+      _persistSoon();
+    }
   }
 
   @override
   void dispose() {
     _saveTimer?.cancel();
     _libSaveTimer?.cancel();
+    _binder?.dispose();
     if (widget.persist) unawaited(_libStore.save(library));
     _posTimer?.cancel();
     _searchCtl.dispose();
@@ -390,6 +408,12 @@ class _PlayerPageState extends State<PlayerPage> {
 
     return {
       const SingleActivator(LogicalKeyboardKey.space): () => guard(engine.toggle),
+      const SingleActivator(LogicalKeyboardKey.mediaPlayPause): engine.toggle,
+      const SingleActivator(LogicalKeyboardKey.mediaTrackNext): () => engine.next(),
+      const SingleActivator(LogicalKeyboardKey.mediaTrackPrevious): () => engine.previous(),
+      const SingleActivator(LogicalKeyboardKey.mediaStop): () {
+        if (engine.playing) engine.toggle();
+      },
       const SingleActivator(LogicalKeyboardKey.arrowRight): () => guard(() => seekBy(5)),
       const SingleActivator(LogicalKeyboardKey.arrowLeft): () => guard(() => seekBy(-5)),
       const SingleActivator(LogicalKeyboardKey.arrowRight, shift: true): () =>
