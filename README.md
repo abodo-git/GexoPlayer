@@ -2,7 +2,7 @@
 
 A fast, Winamp-inspired music player. One Flutter/Dart codebase for **Windows** and **Android** (Linux builds for development). Audio is played by libmpv through [media_kit](https://pub.dev/packages/media_kit): gapless-capable, wide format support.
 
-## Status (v0.13)
+## Status (v0.14)
 - Now-playing screen (tap the player card): large cover, accent colour taken from the cover art, synced lyrics from a .lrc file next to the track (tap a line to seek)
 
 ### v0.6
@@ -29,6 +29,7 @@ A fast, Winamp-inspired music player. One Flutter/Dart codebase for **Windows** 
 - New app icon (Android and Windows); seek and volume sliders announce position and volume to screen readers
 - Library Genres tab (grouped by genre tag, biggest first)
 - Long tracks (20 min or more) remember where you stopped and resume there
+- Tag editor (track menu): title, artist, album, genre, year, track number. Edits are stored by Gexo Player and layered over the file tags; the audio file is not modified
 - Settings sheet (menu): language (English or Arabic with right-to-left layout), ReplayGain, show remaining time. Arabic covers the player, library, now-playing and equalizer titles and buttons (some messages and EQ band labels are still English)
 - 10-band equalizer with the classic Winamp presets and preamp (applied through libmpv)
 - Drag-to-reorder playlist, remove per track, clear with Undo

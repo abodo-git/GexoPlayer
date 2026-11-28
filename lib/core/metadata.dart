@@ -4,6 +4,7 @@ import 'dart:typed_data';
 
 import 'package:audio_metadata_reader/audio_metadata_reader.dart';
 
+import 'tag_overrides.dart';
 import 'track.dart';
 
 /// Plain tag data, safe to send between isolates.
@@ -66,6 +67,7 @@ class GxMetadata {
     t.year = g.year;
     t.duration = g.duration;
     t.cover = g.cover;
+    GxTagOverrides.instance.applyTo(t);
     t.metaLoaded = true;
   }
 

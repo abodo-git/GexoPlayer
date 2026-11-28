@@ -1,6 +1,8 @@
 import 'dart:async';
 
+import '../core/metadata.dart';
 import '../core/strings.dart';
+import '../core/tag_overrides.dart';
 
 import 'dart:convert';
 import 'dart:io';
@@ -82,6 +84,122 @@ class _PlayerPageState extends State<PlayerPage> {
     return File(p.join(dir.path, 'gexoplayer_library.json'));
   });
   Timer? _libSaveTimer;
+  Future<File> _tagsFile() async {
+    final dir = await getApplicationSupportDirectory();
+    return File(p.join(dir.path, 'gexoplayer_tags.json'));
+  }
+
+  Future<void> _loadTagEdits() async {
+    if (!widget.persist) return;
+    GxTagOverrides.instance = await GxTagOverrides.load(await _tagsFile());
+    for (final t in engine.playlist.tracks) {
+      GxTagOverrides.instance.applyTo(t);
+    }
+    if (mounted) setState(() {});
+  }
+
+  Future<void> _editTags(int i) async {
+    final t = engine.playlist.tracks[i];
+    final cur = GxTagOverrides.instance.of(t.path);
+    final ctl = {
+      'title': TextEditingController(text: t.title),
+      'artist': TextEditingController(text: t.artist ?? ''),
+      'album': TextEditingController(text: t.album ?? ''),
+      'genre': TextEditingController(text: t.genre ?? ''),
+      'year': TextEditingController(text: t.year?.toString() ?? ''),
+      'track': TextEditingController(text: t.trackNumber?.toString() ?? ''),
+    };
+    final labels = {
+      'title': 'Title',
+      'artist': 'Artist',
+      'album': 'Album',
+      'genre': 'Genre',
+      'year': 'Year',
+      'track': 'Track number',
+    };
+    final action = await showDialog<String>(
+      context: context,
+      builder: (ctx) => Directionality(
+        textDirection: GxL10n.rtl ? TextDirection.rtl : TextDirection.ltr,
+        child: AlertDialog(
+          backgroundColor: palette.panelBg,
+          title: Text(tr('Edit tags'), style: TextStyle(color: palette.text)),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                for (final k in ctl.keys)
+                  TextField(
+                    key: ValueKey('tag-$k'),
+                    controller: ctl[k],
+                    style: TextStyle(color: palette.text),
+                    decoration: InputDecoration(labelText: tr(labels[k]!)),
+                  ),
+                const SizedBox(height: 8),
+                Text(
+                  tr(
+                    'Saved in Gexo Player only; the audio file is not changed.',
+                  ),
+                  style: TextStyle(
+                    color: palette.text.withValues(alpha: 0.6),
+                    fontSize: 11,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            if (cur != null)
+              TextButton(
+                key: const ValueKey('tag-reset'),
+                onPressed: () => Navigator.pop(ctx, 'reset'),
+                child: Text(tr('Reset to file tags')),
+              ),
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: Text(tr('Cancel')),
+            ),
+            TextButton(
+              key: const ValueKey('tag-save'),
+              onPressed: () => Navigator.pop(ctx, 'save'),
+              child: Text(tr('Save')),
+            ),
+          ],
+        ),
+      ),
+    );
+    String? v(String k) {
+      final x = ctl[k]!.text.trim();
+      return x.isEmpty ? null : x;
+    }
+
+    if (action == 'save') {
+      GxTagOverrides.instance.set(
+        t.path,
+        GxTagEdit(
+          title: v('title'),
+          artist: v('artist'),
+          album: v('album'),
+          genre: v('genre'),
+          year: int.tryParse(v('year') ?? ''),
+          trackNumber: int.tryParse(v('track') ?? ''),
+        ),
+      );
+      GxTagOverrides.instance.applyTo(t);
+      library.applyEdit(t.path, GxTagOverrides.instance.of(t.path));
+      _libChanged();
+    } else if (action == 'reset') {
+      GxTagOverrides.instance.clear(t.path);
+      t.metaLoaded = false;
+      await GxMetadata.load(t);
+    } else {
+      return;
+    }
+    if (widget.persist) {
+      unawaited(GxTagOverrides.instance.save(await _tagsFile()));
+    }
+    if (mounted) setState(() {});
+  }
 
   void _libChanged() {
     if (!widget.persist) return;
@@ -107,6 +225,7 @@ class _PlayerPageState extends State<PlayerPage> {
   @override
   void initState() {
     super.initState();
+    unawaited(_loadTagEdits());
     engine.position.listen((d) {
       _posN.value = d;
       if (mounted) setState(() => pos = d);
@@ -1169,10 +1288,13 @@ class _PlayerPageState extends State<PlayerPage> {
                     setState(() => pl.playNext(i));
                   case 'remove':
                     _removeAt(i);
+                  case 'edit':
+                    _editTags(i);
                 }
               },
               itemBuilder: (_) => [
                 PopupMenuItem(value: 'next', child: Text(tr('Play next'))),
+                PopupMenuItem(value: 'edit', child: Text(tr('Edit tags'))),
                 PopupMenuItem(value: 'remove', child: Text(tr('Remove'))),
               ],
             ),

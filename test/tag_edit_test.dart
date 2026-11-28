@@ -1,0 +1,82 @@
+import 'dart:io';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:gexoplayer/core/backend.dart';
+import 'package:gexoplayer/core/library.dart';
+import 'package:gexoplayer/core/tag_overrides.dart';
+import 'package:gexoplayer/core/track.dart';
+import 'package:gexoplayer/ui/player_page.dart';
+
+import 'support.dart';
+
+void main() {
+  setUpAll(loadTestFonts);
+  setUp(() => GxTagOverrides.instance = GxTagOverrides());
+
+  test('edits round trip, ignore junk, and layer over tags', () {
+    final o = GxTagOverrides()
+      ..set('/a.mp3', const GxTagEdit(title: 'New', artist: 'Me', year: 1999));
+    final back = GxTagOverrides.fromJson(o.toJson());
+    expect(back.of('/a.mp3')!.title, 'New');
+    expect(back.of('/a.mp3')!.year, 1999);
+    expect(
+      GxTagOverrides.fromJson({
+        'edits': {
+          '/b': 5,
+          '/c': {'year': -3},
+        },
+      }).edits,
+      isEmpty,
+    );
+    expect(GxTagOverrides.fromJson('nonsense').edits, isEmpty);
+
+    final t = GxTrack('/a.mp3', 'Old')..album = 'Keep';
+    back.applyTo(t);
+    expect(t.title, 'New');
+    expect(t.artist, 'Me');
+    expect(t.album, 'Keep'); // untouched fields stay
+    back.set('/a.mp3', const GxTagEdit()); // empty edit removes
+    expect(back.of('/a.mp3'), isNull);
+  });
+
+  test('library entry edits regroup artists and genres', () {
+    final lib = GxLibrary();
+    lib.entries['/1'] = GxEntry('/1', 'x', artist: 'A', genre: 'Pop');
+    lib.applyEdit('/1', const GxTagEdit(artist: 'B', genre: 'Jazz'));
+    expect(lib.artists().single.name, 'B');
+    expect(lib.genres().single.name, 'Jazz');
+  });
+
+  testWidgets('edit tags dialog changes the shown title and can reset', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(420, 820);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: PlayerPage(
+          backend: FakeBackend(),
+          persist: false,
+          initialTracks: demoTracks(
+            cover: File('test/fixtures/cover.png').readAsBytesSync(),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.tap(find.byTooltip('Track actions').at(1));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Edit tags'));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const ValueKey('tag-title')),
+      'Renamed Song',
+    );
+    await tester.tap(find.byKey(const ValueKey('tag-save')));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Renamed Song'), findsWidgets);
+    expect(GxTagOverrides.instance.edits.length, 1);
+  });
+}

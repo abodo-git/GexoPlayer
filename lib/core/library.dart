@@ -5,6 +5,7 @@ import 'dart:isolate';
 import 'package:path/path.dart' as p;
 
 import 'metadata.dart';
+import 'tag_overrides.dart';
 import 'track.dart';
 
 const gxAudioExts = {
@@ -93,6 +94,7 @@ class GxEntry {
           ? null
           : Duration(milliseconds: durationMs!)
       ..metaLoaded = true;
+    GxTagOverrides.instance.applyTo(t);
     return t;
   }
 }
@@ -190,6 +192,20 @@ class GxLibrary {
 
   /// Tracks grouped by genre tag (case-insensitive). Untagged files are
   /// listed under [unknownGenre]. Biggest genres first.
+  /// Layer a user tag edit over the indexed entry so albums, artists and
+  /// genres regroup. [e] null means the edit was removed (the next scan
+  /// restores the file's own tags).
+  void applyEdit(String path, GxTagEdit? e) {
+    final en = entries[path];
+    if (en == null || e == null) return;
+    if (e.title != null) en.title = e.title!;
+    if (e.artist != null) en.artist = e.artist;
+    if (e.album != null) en.album = e.album;
+    if (e.genre != null) en.genre = e.genre;
+    if (e.year != null) en.year = e.year;
+    if (e.trackNumber != null) en.trackNumber = e.trackNumber;
+  }
+
   List<GxGenre> genres() {
     final m = <String, List<GxEntry>>{};
     final names = <String, String>{};
