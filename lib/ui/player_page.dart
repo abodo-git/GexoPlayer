@@ -976,16 +976,39 @@ class _PlayerPageState extends State<PlayerPage> {
             autofocus: true,
             child: Scaffold(
               body: SafeArea(
-                child: Column(
-                  children: [
-                    _header(),
-                    _nowPlaying(),
-                    if (!mini && _searching) _searchBar(),
-                    if (mini) Spacer() else Expanded(child: _playlistView(pl)),
-                    _seekCluster(),
-                    if (!mini) _toolsRow(),
-                    _transport(pl),
-                  ],
+                child: Builder(
+                  builder: (context) {
+                    final wide =
+                        !mini && MediaQuery.sizeOf(context).width >= 1000;
+                    final main = Column(
+                      children: [
+                        if (!wide) _nowPlaying(),
+                        if (!mini && _searching) _searchBar(),
+                        if (mini)
+                          Spacer()
+                        else
+                          Expanded(child: _playlistView(pl)),
+                        _seekCluster(),
+                        if (!mini) _toolsRow(),
+                        _transport(pl),
+                      ],
+                    );
+                    return Column(
+                      children: [
+                        _header(),
+                        Expanded(
+                          child: wide
+                              ? Row(
+                                  children: [
+                                    SizedBox(width: 380, child: _widePane()),
+                                    Expanded(child: main),
+                                  ],
+                                )
+                              : main,
+                        ),
+                      ],
+                    );
+                  },
                 ),
               ),
             ),
@@ -1184,6 +1207,59 @@ class _PlayerPageState extends State<PlayerPage> {
           position: _posN,
           duration: _durN,
           palette: palette,
+        ),
+      ),
+    );
+  }
+
+  Widget _widePane() {
+    final t = engine.playlist.current;
+    final sub = [
+      if (t?.artist != null) t!.artist!,
+      if (t?.album != null) t!.album!,
+    ].join('  \u2022  ');
+    return GestureDetector(
+      onTap: _openNowPlaying,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 16, 8, 8),
+        child: LayoutBuilder(
+          builder: (context, c) {
+            final size = (c.maxWidth - 8).clamp(120.0, 340.0);
+            final h = c.maxHeight;
+            return SingleChildScrollView(
+              child: ConstrainedBox(
+                constraints: BoxConstraints(minHeight: h),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    _cover(t, size),
+                    const SizedBox(height: 16),
+                    Text(
+                      t == null ? tr('GexoPlayer ready') : t.title,
+                      maxLines: 2,
+                      textAlign: TextAlign.center,
+                      overflow: TextOverflow.ellipsis,
+                      style: lcdStyle(palette, size: 18),
+                    ),
+                    if (sub.isNotEmpty)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 6),
+                        child: Text(
+                          sub,
+                          maxLines: 2,
+                          textAlign: TextAlign.center,
+                          overflow: TextOverflow.ellipsis,
+                          style: lcdStyle(palette, size: 13).copyWith(
+                            color: palette.lcdText.withValues(alpha: 0.7),
+                          ),
+                        ),
+                      ),
+                    _favButton(t),
+                  ],
+                ),
+              ),
+            );
+          },
         ),
       ),
     );

@@ -131,7 +131,7 @@ void main() {
     }, skip: dir == null);
     testWidgets('screenshot desktop ${t.name}', (tester) async {
       final key = GlobalKey();
-      await pump(tester, theme: t, key: key, size: const Size(900, 640));
+      await pump(tester, theme: t, key: key, size: const Size(1280, 720));
       await tester.runAsync(
         () => Future.delayed(const Duration(milliseconds: 300)),
       );
