@@ -95,6 +95,8 @@ class AudioEngine {
     _volume = s.volume;
     _speed = s.speed;
     _rg = s.replayGain;
+    _meter = s.meter;
+    if (_meter) await backend.setLevelMeter(true);
     await backend.setOption('replaygain', _rg.name == 'off' ? 'no' : _rg.name);
     playlist.tracks
       ..clear()
@@ -218,6 +220,16 @@ class AudioEngine {
     t.missing = true;
     unawaited(_skip(true));
   }
+
+  bool _meter = false;
+  bool get meter => _meter;
+  Future<void> setMeter(bool on) async {
+    _meter = on;
+    await backend.setLevelMeter(on);
+    onChanged();
+  }
+
+  Future<double?> level() => backend.level();
 
   Future<void> setReplayGain(GxReplayGain m) async {
     _rg = m;

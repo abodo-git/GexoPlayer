@@ -66,6 +66,9 @@ const _ar = <String, String>{
   'Off': 'إيقاف',
   'Track': 'المقطع',
   'Album': 'الألبوم',
+  'Level meter (experimental)': 'مقياس المستوى (تجريبي)',
+  'Shows real output loudness, not a spectrum':
+      'يعرض شدة الصوت الفعلية، وليس طيفاً',
   'Edit tags': 'تعديل الوسوم',
   'Title': 'العنوان',
   'Artist': 'الفنان',

@@ -2,6 +2,7 @@ import 'dart:async';
 
 import '../core/metadata.dart';
 import '../core/strings.dart';
+import 'level_meter.dart';
 import '../core/tag_overrides.dart';
 
 import 'dart:convert';
@@ -311,6 +312,7 @@ class _PlayerPageState extends State<PlayerPage> {
       ..accent = accentColor
       ..mini = mini
       ..lang = GxL10n.lang
+      ..meter = engine.meter
       ..showRemaining = showRemaining;
     engine.noteProgress();
     s.resume = Map.of(engine.resume);
@@ -564,6 +566,24 @@ class _PlayerPageState extends State<PlayerPage> {
                                   apply(() => engine.setReplayGain(m)),
                             ),
                         ],
+                      ),
+                      SwitchListTile(
+                        key: const ValueKey('level-meter-switch'),
+                        contentPadding: EdgeInsets.zero,
+                        title: Text(
+                          tr('Level meter (experimental)'),
+                          style: TextStyle(color: palette.text),
+                        ),
+                        subtitle: Text(
+                          tr('Shows real output loudness, not a spectrum'),
+                          style: TextStyle(
+                            color: palette.text.withValues(alpha: 0.6),
+                            fontSize: 11,
+                          ),
+                        ),
+                        value: engine.meter,
+                        onChanged: (v) =>
+                            apply(() => unawaited(engine.setMeter(v))),
                       ),
                       SwitchListTile(
                         key: const ValueKey('show-remaining'),
@@ -1500,6 +1520,7 @@ class _PlayerPageState extends State<PlayerPage> {
       padding: const EdgeInsets.symmetric(horizontal: 12),
       child: Column(
         children: [
+          if (engine.meter) GxLevelMeter(engine: engine, palette: palette),
           Slider(
             semanticFormatterCallback: (v) =>
                 '${tr('Position')} ${_fmt(Duration(milliseconds: v.toInt()))}',

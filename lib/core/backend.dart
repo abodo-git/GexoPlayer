@@ -26,9 +26,29 @@ abstract class AudioBackend {
   /// A-B loop; null clears an end. Both null clears the loop.
   Future<void> setAbLoop(Duration? a, Duration? b);
 
+  /// Turn the loudness probe on or off. Off by default so the normal audio
+  /// path is untouched.
+  Future<void> setLevelMeter(bool on);
+
+  /// Current output peak level, 0..1 (from dB, -60 dB or lower is 0), or
+  /// null when the meter is off or the backend cannot measure it.
+  Future<double?> level();
+
   /// Playback errors (unreadable or unsupported file).
   Stream<String> get errors;
   Future<void> dispose();
+}
+
+/// dB (peak) to 0..1 for the meter. -60 dB and below, or non-numbers such
+/// as "-inf", are silence.
+double? gxDbToLevel(String? raw) {
+  if (raw == null) return null;
+  final t = raw.trim();
+  if (t.isEmpty) return null;
+  if (t.contains('inf')) return 0.0;
+  final db = double.tryParse(t);
+  if (db == null || db.isNaN) return null;
+  return ((db + 60) / 60).clamp(0.0, 1.0).toDouble();
 }
 
 class MediaKitBackend implements AudioBackend {
@@ -68,13 +88,46 @@ class MediaKitBackend implements AudioBackend {
   Future<void> setVolume(double v) => _p.setVolume(v);
   @override
   Future<void> setSpeed(double s) => _p.setRate(s);
+  String _eqChain = '';
+  bool _meter = false;
+
+  Future<void> _applyChain() async {
+    final platform = _p.platform;
+    if (platform is! NativePlayer) return;
+    final parts = [
+      if (_eqChain.isNotEmpty) _eqChain,
+      if (_meter) '@gxlvl:lavfi=[astats=metadata=1:reset=1:length=0.05]',
+    ];
+    try {
+      await platform.setProperty('af', parts.join(','));
+    } catch (_) {}
+  }
+
   @override
   Future<void> setFilter(String af) async {
+    _eqChain = af;
+    await _applyChain();
+  }
+
+  @override
+  Future<void> setLevelMeter(bool on) async {
+    if (_meter == on) return;
+    _meter = on;
+    await _applyChain();
+  }
+
+  @override
+  Future<double?> level() async {
+    if (!_meter) return null;
     final platform = _p.platform;
-    if (platform is NativePlayer) {
-      try {
-        await platform.setProperty('af', af);
-      } catch (_) {}
+    if (platform is! NativePlayer) return null;
+    try {
+      final raw = await platform.getProperty(
+        'af-metadata/gxlvl/lavfi.astats.Overall.Peak_level',
+      );
+      return gxDbToLevel(raw);
+    } catch (_) {
+      return null;
     }
   }
 
@@ -163,6 +216,12 @@ class FakeBackend implements AudioBackend {
   Future<void> setSpeed(double s) async => speed = s;
   @override
   Future<void> setFilter(String af) async => filter = af;
+  bool meterOn = false;
+  double? nextLevel;
+  @override
+  Future<void> setLevelMeter(bool on) async => meterOn = on;
+  @override
+  Future<double?> level() async => meterOn ? nextLevel : null;
   @override
   Future<void> setOption(String name, String value) async =>
       options[name] = value;
