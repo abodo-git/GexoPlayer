@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'atomic_file.dart';
 import 'track.dart';
 
 /// User edits to a track's tags. They are stored by Gexo Player and layered
@@ -109,10 +110,7 @@ class GxTagOverrides {
 
   Future<void> save(File f) async {
     try {
-      await f.parent.create(recursive: true);
-      final tmp = File('${f.path}.tmp');
-      await tmp.writeAsString(jsonEncode(toJson()));
-      await tmp.rename(f.path);
+      await writeAtomic(f, jsonEncode(toJson()));
     } catch (_) {}
   }
 }

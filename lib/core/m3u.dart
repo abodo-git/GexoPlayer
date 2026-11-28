@@ -20,8 +20,16 @@ class GxM3u {
   /// Relative paths resolve against [baseDir] (the .m3u file's folder).
   static List<String> decode(String content, {String? baseDir}) {
     final out = <String>[];
+    if (content.startsWith('\uFEFF')) content = content.substring(1);
     for (final raw in const LineSplitter().convert(content)) {
-      final line = raw.trim();
+      var line = raw.trim();
+      if (line.startsWith('file://')) {
+        try {
+          line = Uri.parse(line).toFilePath();
+        } catch (_) {
+          continue;
+        }
+      }
       if (line.isEmpty || line.startsWith('#')) continue;
       final isRemote = line.contains('://');
       if (baseDir != null &&

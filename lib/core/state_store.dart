@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
+import 'atomic_file.dart';
 import 'state.dart';
 
 /// Loads/saves [GxPlayerState] as JSON in the app support directory.
@@ -17,6 +18,9 @@ class StateStore {
     final dir = await getApplicationSupportDirectory();
     return _file = File(p.join(dir.path, 'gexoplayer_state.json'));
   }
+
+  /// For tests: use a fixed file instead of the app support directory.
+  StateStore({File? file}) : _file = file;
 
   Future<GxPlayerState> load() async {
     try {
@@ -33,7 +37,7 @@ class StateStore {
   Future<void> save(GxPlayerState s) async {
     try {
       final f = await _target();
-      await f.writeAsString(jsonEncode(s.toJson()));
+      await writeAtomic(f, jsonEncode(s.toJson()));
     } catch (_) {
       // Best-effort only.
     }

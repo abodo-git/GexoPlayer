@@ -4,6 +4,7 @@ import 'dart:isolate';
 
 import 'package:path/path.dart' as p;
 
+import 'atomic_file.dart';
 import 'metadata.dart';
 import 'tag_overrides.dart';
 import 'track.dart';
@@ -426,7 +427,7 @@ class GxLibraryStore {
   Future<void> save(GxLibrary l) async {
     try {
       final f = await _target();
-      await f.writeAsString(jsonEncode(l.toJson()));
+      await writeAtomic(f, jsonEncode(l.toJson()));
     } catch (_) {}
   }
 }
