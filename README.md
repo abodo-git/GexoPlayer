@@ -2,7 +2,10 @@
 
 A fast, Winamp-inspired music player. One Flutter/Dart codebase for **Windows** and **Android** (Linux builds for development). Audio is played by libmpv through [media_kit](https://pub.dev/packages/media_kit): gapless-capable, wide format support.
 
-## Status (v0.6)
+## Status (v0.7)
+- Now-playing screen (tap the player card): large cover, accent colour taken from the cover art, synced lyrics from a .lrc file next to the track (tap a line to seek)
+
+### v0.6
 - Android media session: notification and lock-screen controls, headset buttons (needs on-device check)
 - Media keys while the app is focused; files passed on the command line / Open with start playing
 

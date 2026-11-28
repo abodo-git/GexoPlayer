@@ -1,0 +1,104 @@
+import 'dart:io';
+
+import 'package:path/path.dart' as p;
+
+class GxLyricLine {
+  final Duration time;
+  final String text;
+  const GxLyricLine(this.time, this.text);
+}
+
+/// Synced lyrics from an LRC file. Pure Dart.
+class GxLyrics {
+  final List<GxLyricLine> lines;
+  final String? title, artist, album;
+  final bool synced;
+  const GxLyrics(this.lines, {this.title, this.artist, this.album, this.synced = true});
+
+  bool get isEmpty => lines.isEmpty;
+
+  static final _stamp = RegExp(r'\[(\d{1,3}):(\d{1,2})(?:[.:](\d{1,3}))?\]');
+  static final _tag = RegExp(r'^\[([a-zA-Z]+):(.*)\]\s*$');
+
+  /// Parse LRC text. Supports several timestamps per line, [offset:ms],
+  /// metadata tags, CRLF, and BOM. Text without timestamps becomes plain
+  /// (unsynced) lyrics.
+  static GxLyrics parse(String raw) {
+    final text = raw.startsWith('\uFEFF') ? raw.substring(1) : raw;
+    final out = <GxLyricLine>[];
+    final plain = <String>[];
+    String? ti, ar, al;
+    var offset = 0;
+    for (final lineRaw in text.split(RegExp(r'\r?\n'))) {
+      final line = lineRaw.trimRight();
+      if (line.isEmpty) continue;
+      final stamps = _stamp.allMatches(line).toList();
+      if (stamps.isEmpty) {
+        final t = _tag.firstMatch(line);
+        if (t != null) {
+          final k = t.group(1)!.toLowerCase();
+          final v = t.group(2)!.trim();
+          if (k == 'ti') ti = v;
+          if (k == 'ar') ar = v;
+          if (k == 'al') al = v;
+          if (k == 'offset') offset = int.tryParse(v) ?? 0;
+          continue;
+        }
+        plain.add(line);
+        continue;
+      }
+      final body = line.substring(stamps.last.end).trim();
+      for (final m in stamps) {
+        final min = int.parse(m.group(1)!);
+        final sec = int.parse(m.group(2)!);
+        final fracRaw = m.group(3);
+        var ms = 0;
+        if (fracRaw != null) {
+          ms = int.parse(fracRaw.padRight(3, '0').substring(0, 3));
+        }
+        out.add(GxLyricLine(
+            Duration(milliseconds: (min * 60 + sec) * 1000 + ms), body));
+      }
+    }
+    if (out.isEmpty) {
+      return GxLyrics([for (final l in plain) GxLyricLine(Duration.zero, l)],
+          title: ti, artist: ar, album: al, synced: false);
+    }
+    // Positive offset means lyrics appear earlier (LRC convention).
+    final shifted = [
+      for (final l in out)
+        GxLyricLine(
+            Duration(milliseconds: (l.time.inMilliseconds - offset).clamp(0, 1 << 40)),
+            l.text)
+    ]..sort((a, b) => a.time.compareTo(b.time));
+    return GxLyrics(shifted, title: ti, artist: ar, album: al);
+  }
+
+  /// Index of the line being sung at [pos], or -1 before the first line.
+  int indexAt(Duration pos) {
+    if (!synced || lines.isEmpty) return -1;
+    var lo = 0, hi = lines.length - 1, ans = -1;
+    while (lo <= hi) {
+      final mid = (lo + hi) >> 1;
+      if (lines[mid].time <= pos) {
+        ans = mid;
+        lo = mid + 1;
+      } else {
+        hi = mid - 1;
+      }
+    }
+    return ans;
+  }
+
+  /// Find and parse `<track>.lrc` next to [audioPath]. Null when absent.
+  static Future<GxLyrics?> forTrack(String audioPath) async {
+    try {
+      final f = File(p.setExtension(audioPath, '.lrc'));
+      if (!await f.exists()) return null;
+      final l = parse(await f.readAsString());
+      return l.isEmpty ? null : l;
+    } catch (_) {
+      return null;
+    }
+  }
+}

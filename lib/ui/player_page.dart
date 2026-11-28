@@ -12,6 +12,7 @@ import '../core/backend.dart';
 import '../core/library.dart';
 import '../core/media_session.dart';
 import 'library_page.dart';
+import 'now_playing_page.dart';
 import 'package:path_provider/path_provider.dart';
 import '../core/m3u.dart';
 import '../core/playlist.dart';
@@ -52,10 +53,14 @@ class _PlayerPageState extends State<PlayerPage> {
     checkFiles: widget.backend == null,
     onChanged: () {
       if (mounted) setState(() {});
+      _tick.value++;
       _binder?.sync();
     },
   );
   GxSessionBinder? _binder;
+  final ValueNotifier<int> _tick = ValueNotifier(0);
+  final ValueNotifier<Duration> _posN = ValueNotifier(Duration.zero);
+  final ValueNotifier<Duration> _durN = ValueNotifier(Duration.zero);
   final TextEditingController _searchCtl = TextEditingController();
   final FocusNode _searchFocus = FocusNode();
   final FocusNode _rootFocus = FocusNode();
@@ -90,9 +95,11 @@ class _PlayerPageState extends State<PlayerPage> {
   void initState() {
     super.initState();
     engine.position.listen((d) {
+      _posN.value = d;
       if (mounted) setState(() => pos = d);
     });
     engine.duration.listen((d) {
+      _durN.value = d;
       if (mounted) setState(() => dur = d);
     });
     if (widget.sessionPort != null) {
@@ -136,6 +143,9 @@ class _PlayerPageState extends State<PlayerPage> {
     _saveTimer?.cancel();
     _libSaveTimer?.cancel();
     _binder?.dispose();
+    _tick.dispose();
+    _posN.dispose();
+    _durN.dispose();
     if (widget.persist) unawaited(_libStore.save(library));
     _posTimer?.cancel();
     _searchCtl.dispose();
@@ -651,11 +661,25 @@ class _PlayerPageState extends State<PlayerPage> {
   Widget _noArt(double size) => Icon(Icons.music_note,
       size: size * 0.5, color: palette.text.withValues(alpha: 0.35));
 
+  void _openNowPlaying() {
+    Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (_) => NowPlayingPage(
+        engine: engine,
+        changes: _tick,
+        position: _posN,
+        duration: _durN,
+        palette: palette,
+      ),
+    ));
+  }
+
   Widget _nowPlaying() {
     final t = engine.playlist.current;
     final sub = [if (t?.artist != null) t!.artist!, if (t?.album != null) t!.album!]
         .join('  \u2022  ');
-    return Container(
+    return GestureDetector(
+      onTap: _openNowPlaying,
+      child: Container(
       width: double.infinity,
       margin: const EdgeInsets.fromLTRB(12, 10, 12, 4),
       padding: const EdgeInsets.all(8),
@@ -688,7 +712,7 @@ class _PlayerPageState extends State<PlayerPage> {
         ),
         _favButton(t),
       ]),
-    );
+    ));
   }
 
   Widget _row(GxPlaylist pl, int i, {Key? key}) {
