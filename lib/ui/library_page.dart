@@ -456,14 +456,15 @@ class _EntryListState extends State<_EntryList> {
       children: [
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 12),
-          child: Row(
+          child: Wrap(
+            spacing: 8,
+            runSpacing: 4,
             children: [
               FilledButton.icon(
                 onPressed: () => widget.onPlay(0),
                 icon: const Icon(Icons.play_arrow),
                 label: Text(tr('Play all')),
               ),
-              const SizedBox(width: 8),
               OutlinedButton.icon(
                 onPressed: widget.onAdd,
                 icon: const Icon(Icons.playlist_add),

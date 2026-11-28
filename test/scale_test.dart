@@ -22,8 +22,13 @@ void main() {
     }
     final lib = GxLibrary();
     for (final t in pl.tracks) {
-      lib.entries[t.path] = GxEntry(t.path, t.title,
-          artist: t.artist, album: t.album, genre: t.genre);
+      lib.entries[t.path] = GxEntry(
+        t.path,
+        t.title,
+        artist: t.artist,
+        album: t.album,
+        genre: t.genre,
+      );
     }
     expect(lib.artists().length, 300);
     expect(lib.albums().length, greaterThan(800));

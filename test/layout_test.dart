@@ -24,36 +24,47 @@ void main() {
   for (final e in sizes.entries) {
     for (final scale in [1.0, 1.6]) {
       for (final ar in [false, true]) {
-        testWidgets('${e.key} text x$scale ${ar ? 'ar' : 'en'} has no overflow',
-            (tester) async {
+        testWidgets('${e.key} text x$scale ${ar ? 'ar' : 'en'} has no overflow', (
+          tester,
+        ) async {
           if (ar) GxL10n.lang = GxLang.ar;
           tester.view.physicalSize = e.value;
           tester.view.devicePixelRatio = 1.0;
           addTearDown(tester.view.resetPhysicalSize);
           final key = GlobalKey();
-          await tester.pumpWidget(RepaintBoundary(
-            key: key,
-            child: MediaQuery(
-              data: MediaQueryData(
-                  size: e.value, textScaler: TextScaler.linear(scale)),
-              child: MaterialApp(
-                debugShowCheckedModeBanner: false,
-                home: PlayerPage(
+          await tester.pumpWidget(
+            RepaintBoundary(
+              key: key,
+              child: MediaQuery(
+                data: MediaQueryData(
+                  size: e.value,
+                  textScaler: TextScaler.linear(scale),
+                ),
+                child: MaterialApp(
+                  debugShowCheckedModeBanner: false,
+                  home: PlayerPage(
                     backend: FakeBackend(),
                     persist: false,
                     initialTracks: demoTracks(
-                        cover: File('test/fixtures/cover.png').readAsBytesSync())),
+                      cover: File('test/fixtures/cover.png').readAsBytesSync(),
+                    ),
+                  ),
+                ),
               ),
             ),
-          ));
+          );
           await tester.pumpAndSettle();
           expect(tester.takeException(), isNull);
           if (dir != null && scale == 1.6 && !ar) {
             await tester.runAsync(
-                () => Future.delayed(const Duration(milliseconds: 150)));
+              () => Future.delayed(const Duration(milliseconds: 150)),
+            );
             await tester.pumpAndSettle();
-            await savePng(tester, key,
-                '$dir/layout_${e.value.width.toInt()}x${e.value.height.toInt()}.png');
+            await savePng(
+              tester,
+              key,
+              '$dir/layout_${e.value.width.toInt()}x${e.value.height.toInt()}.png',
+            );
           }
         });
       }

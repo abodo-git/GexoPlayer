@@ -503,7 +503,7 @@ class _PlayerPageState extends State<PlayerPage> {
             child: Material(
               color: palette.panelBg,
               child: SafeArea(
-                child: Padding(
+                child: SingleChildScrollView(
                   padding: const EdgeInsets.all(16),
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
@@ -621,7 +621,7 @@ class _PlayerPageState extends State<PlayerPage> {
           return Container(
             color: palette.panelBg,
             child: SafeArea(
-              child: Padding(
+              child: SingleChildScrollView(
                 padding: const EdgeInsets.all(16),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,

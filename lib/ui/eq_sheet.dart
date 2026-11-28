@@ -80,12 +80,15 @@ class _GxEqSheetState extends State<GxEqSheet> {
           children: [
             Row(
               children: [
-                Text(
-                  tr('Equalizer'),
-                  style: TextStyle(
-                    color: p.text,
-                    fontSize: 18,
-                    fontWeight: FontWeight.bold,
+                Flexible(
+                  child: Text(
+                    tr('Equalizer'),
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: p.text,
+                      fontSize: 18,
+                      fontWeight: FontWeight.bold,
+                    ),
                   ),
                 ),
                 const Spacer(),
@@ -168,13 +171,19 @@ class _GxEqSheetState extends State<GxEqSheet> {
                   icon: const Icon(Icons.refresh, size: 18),
                   label: Text(tr('Reset')),
                 ),
-                const Spacer(),
-                Text(
-                  '${eq.bands.map((b) => b.toStringAsFixed(1)).join('  ')} dB',
-                  style: TextStyle(
-                    fontFamily: 'monospace',
-                    fontSize: 9,
-                    color: p.text.withValues(alpha: 0.6),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: AlignmentDirectional.centerEnd,
+                    child: Text(
+                      '${eq.bands.map((b) => b.toStringAsFixed(1)).join('  ')} dB',
+                      style: TextStyle(
+                        fontFamily: 'monospace',
+                        fontSize: 9,
+                        color: p.text.withValues(alpha: 0.6),
+                      ),
+                    ),
                   ),
                 ),
               ],
