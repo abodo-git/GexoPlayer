@@ -132,32 +132,29 @@ class _PlayerPageState extends State<PlayerPage> {
       palette: palette,
       builder: (ctx) => Directionality(
         textDirection: GxL10n.rtl ? TextDirection.rtl : TextDirection.ltr,
-        child: AlertDialog(
-          backgroundColor: palette.panelBg,
-          title: Text(tr('Edit tags'), style: TextStyle(color: palette.text)),
-          content: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                for (final k in ctl.keys)
-                  TextField(
-                    key: ValueKey('tag-$k'),
-                    controller: ctl[k],
-                    style: TextStyle(color: palette.text),
-                    decoration: InputDecoration(labelText: tr(labels[k]!)),
-                  ),
-                const SizedBox(height: 8),
-                Text(
-                  tr(
-                    'Saved in Gexo Player only; the audio file is not changed.',
-                  ),
-                  style: TextStyle(
-                    color: palette.text.withValues(alpha: 0.6),
-                    fontSize: 11,
-                  ),
+        child: GxDialogFrame(
+          palette: palette,
+          title: Text(tr('Edit tags')),
+          body: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (final k in ctl.keys)
+                TextField(
+                  key: ValueKey('tag-$k'),
+                  controller: ctl[k],
+                  style: TextStyle(color: palette.text),
+                  decoration: InputDecoration(labelText: tr(labels[k]!)),
                 ),
-              ],
-            ),
+              const SizedBox(height: 8),
+              Text(
+                tr('Saved in Gexo Player only; the audio file is not changed.'),
+                style: TextStyle(
+                  color: palette.text.withValues(alpha: 0.6),
+                  fontSize: 11,
+                ),
+              ),
+            ],
           ),
           actions: [
             if (cur != null)
@@ -1854,6 +1851,9 @@ class _PlayerPageState extends State<PlayerPage> {
   @override
   Widget build(BuildContext context) {
     final pl = engine.playlist;
+    // Read the keyboard inset above the Scaffold: the Scaffold consumes it for
+    // its body, so inside it the value is always zero.
+    final keyboardOpen = MediaQuery.viewInsetsOf(context).bottom > 0;
     return Directionality(
       textDirection: GxL10n.rtl ? TextDirection.rtl : TextDirection.ltr,
       child: Theme(
@@ -1869,9 +1869,14 @@ class _PlayerPageState extends State<PlayerPage> {
                   builder: (context) {
                     final wide =
                         !mini && MediaQuery.sizeOf(context).width >= 1000;
+                    // With the software keyboard up the viewport can lose half
+                    // its height. The decorative blocks (cover art, tool row)
+                    // give way so the queue, the seek row and the transport
+                    // still fit instead of overflowing.
+                    final typing = keyboardOpen;
                     final main = Column(
                       children: [
-                        if (!wide) _nowPlaying(),
+                        if (!wide && !typing) _nowPlaying(),
                         if (!mini && _searching) _searchBar(),
                         if (mini)
                           Spacer()
@@ -1879,7 +1884,7 @@ class _PlayerPageState extends State<PlayerPage> {
                           Expanded(child: _playlistView(pl)),
                         if (!mini && _selecting) _selectionBar(),
                         _seekCluster(),
-                        if (!mini) _toolsRow(),
+                        if (!mini && !typing) _toolsRow(),
                         _transport(pl),
                       ],
                     );

@@ -296,6 +296,75 @@ Future<T?> showGxSheet<T>({
   builder: (ctx) => themedModal(palette, Builder(builder: builder)),
 );
 
+/// A dialog with a pinned title, a scrollable body and pinned actions.
+///
+/// The default [AlertDialog] has no edge between the body and the actions, so
+/// when the body is clipped - a short screen with the keyboard up - the last
+/// line of content looks like it bled into the buttons. This frame draws a
+/// divider there and tightens its insets when the keyboard is open, which
+/// gives the body the height it needs on a small phone.
+class GxDialogFrame extends StatelessWidget {
+  const GxDialogFrame({
+    super.key,
+    required this.palette,
+    required this.title,
+    required this.body,
+    required this.actions,
+  });
+
+  final GxPalette palette;
+  final Widget title;
+  final Widget body;
+  final List<Widget> actions;
+
+  @override
+  Widget build(BuildContext context) {
+    final tight = MediaQuery.viewInsetsOf(context).bottom > 0;
+    return Dialog(
+      backgroundColor: palette.panelBg,
+      insetPadding: tight
+          ? const EdgeInsets.symmetric(horizontal: 12, vertical: 8)
+          : const EdgeInsets.symmetric(horizontal: 40, vertical: 24),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 420),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsetsDirectional.fromSTEB(24, 20, 24, 2),
+              child: DefaultTextStyle.merge(
+                style: TextStyle(
+                  color: palette.text,
+                  fontSize: 20,
+                  fontWeight: FontWeight.w500,
+                ),
+                child: title,
+              ),
+            ),
+            Flexible(
+              child: SingleChildScrollView(
+                padding: const EdgeInsetsDirectional.fromSTEB(24, 10, 24, 16),
+                child: body,
+              ),
+            ),
+            Divider(height: 1, thickness: 1, color: palette.border),
+            Padding(
+              padding: const EdgeInsetsDirectional.fromSTEB(12, 8, 12, 10),
+              child: OverflowBar(
+                alignment: MainAxisAlignment.end,
+                spacing: 8,
+                overflowSpacing: 4,
+                children: actions,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 /// A dialog that inherits the palette theme.
 Future<T?> showGxDialog<T>({
   required BuildContext context,
