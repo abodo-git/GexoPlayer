@@ -566,7 +566,10 @@ class _LibraryPageState extends State<LibraryPage> {
                       Tooltip(
                         message: '$miss ${tr('missing')}',
                         child: Icon(
-                          Icons.error_outline,
+                          // Filled when every track is gone, ring when some
+                          // are: the shape carries the severity for anyone who
+                          // cannot read the two hues apart.
+                          severe ? Icons.error : Icons.error_outline,
                           key: ValueKey('lib-pl-miss-${p.id}'),
                           size: 16,
                           color: severe ? pal.alertText : Colors.amber.shade600,
