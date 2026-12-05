@@ -2,9 +2,13 @@
 
 A fast, Winamp-inspired music player. One Flutter/Dart codebase for **Windows** and **Android** (Linux builds for development). Audio is played by libmpv through [media_kit](https://pub.dev/packages/media_kit): gapless-capable, wide format support.
 
-## Status (v0.25)
+## Status (v0.25.1)
 - Wide windows (1000 px and up) use a two-pane layout: large cover on the left, playlist and controls on the right
 - Now-playing screen (tap the player card): large cover, accent colour taken from the cover art, synced lyrics from a .lrc file next to the track (tap a line to seek)
+
+### v0.25.1
+- The playlist sheet is now covered by the same layout sweep as the rest of the app: 280, 320, 360, 999, 1000 and 1280 px wide, text scale 1.0 and 1.6, English and Arabic, with long names, duplicates and missing files in the fixture
+- The product name in the header shrinks to fit instead of truncating, so it stays whole even at 280 px with large text
 
 ### v0.25
 - Library-wide search: the magnifier in the library searches titles, artists, albums and genres across the whole collection, with Play all and Add to queue on the results

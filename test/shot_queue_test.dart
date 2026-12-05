@@ -9,7 +9,11 @@ import 'package:gexoplayer/ui/player_page.dart';
 
 import 'support.dart';
 
-Future<GlobalKey> pump(WidgetTester tester, Size size) async {
+Future<GlobalKey> pump(
+  WidgetTester tester,
+  Size size, {
+  double scale = 1.0,
+}) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1.0;
   addTearDown(tester.view.resetPhysicalSize);
@@ -17,14 +21,17 @@ Future<GlobalKey> pump(WidgetTester tester, Size size) async {
   await tester.pumpWidget(
     RepaintBoundary(
       key: key,
-      child: MaterialApp(
-        debugShowCheckedModeBanner: false,
-        theme: ThemeData(brightness: Brightness.dark, useMaterial3: true),
-        home: PlayerPage(
-          backend: FakeBackend(),
-          persist: false,
-          initialTracks: demoTracks(),
-          initialLibrary: demoLibrary(),
+      child: MediaQuery(
+        data: MediaQueryData(size: size, textScaler: TextScaler.linear(scale)),
+        child: MaterialApp(
+          debugShowCheckedModeBanner: false,
+          theme: ThemeData(brightness: Brightness.dark, useMaterial3: true),
+          home: PlayerPage(
+            backend: FakeBackend(),
+            persist: false,
+            initialTracks: demoTracks(),
+            initialLibrary: demoLibrary(),
+          ),
         ),
       ),
     ),
@@ -138,6 +145,17 @@ void main() {
     await tester.pumpAndSettle();
     if (dir.isNotEmpty) {
       await savePng(tester, key, '$dir/shortcuts_320.png');
+    }
+  }, skip: dir.isEmpty);
+
+  testWidgets('playlist sheet at 280 wide, text x1.6, Arabic', (tester) async {
+    GxL10n.lang = GxLang.ar;
+    addTearDown(() => GxL10n.lang = GxLang.en);
+    final key = await pump(tester, const Size(280, 700), scale: 1.6);
+    await tester.tap(find.byKey(const ValueKey('playlist-chip')));
+    await tester.pumpAndSettle();
+    if (dir.isNotEmpty) {
+      await savePng(tester, key, '$dir/playlist_sheet_280_ar16.png');
     }
   }, skip: dir.isEmpty);
 

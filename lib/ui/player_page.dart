@@ -1602,15 +1602,18 @@ class _PlayerPageState extends State<PlayerPage> {
           SizedBox(width: 8),
           Flexible(
             flex: 4,
-            child: Text(
-              'GexoPlayer',
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                color: palette.text,
-                fontSize: compact ? 14.5 : 16,
-                fontWeight: FontWeight.bold,
-                letterSpacing: compact ? 0.2 : 0.5,
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: AlignmentDirectional.centerStart,
+              child: Text(
+                'GexoPlayer',
+                maxLines: 1,
+                style: TextStyle(
+                  color: palette.text,
+                  fontSize: compact ? 14.5 : 16,
+                  fontWeight: FontWeight.bold,
+                  letterSpacing: compact ? 0.2 : 0.5,
+                ),
               ),
             ),
           ),

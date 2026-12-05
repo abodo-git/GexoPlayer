@@ -48,6 +48,32 @@ GxLibrary lib() {
   return l;
 }
 
+/// Many playlists, long names, duplicates and paths that are not on disk.
+GxLibrary playlistHeavyLib() {
+  final l = GxLibrary();
+  for (final t in demoTracks()) {
+    l.entries[t.path] = GxEntry(t.path, t.title)
+      ..artist = t.artist
+      ..album = t.album
+      ..durationMs = t.duration?.inMilliseconds;
+  }
+  l.createPlaylist('Morning drive', paths: ['/demo/blue_hour.mp3'], id: 'p1');
+  l.createPlaylist(
+    'Night shift with a very long name that keeps going',
+    paths: ['/demo/amber.flac', '/demo/amber.flac', '/missing/gone.mp3'],
+    id: 'p2',
+  );
+  l.createPlaylist(
+    'قائمة عربية باسم طويل جدا للاختبار',
+    paths: ['/demo/night_drive.mp3'],
+    id: 'p3',
+  );
+  for (var i = 4; i <= 9; i++) {
+    l.createPlaylist('Playlist $i', paths: ['/demo/blue_hour.mp3'], id: 'p$i');
+  }
+  return l;
+}
+
 const lrc =
     '[00:00.00]Streetlights hum along the shore and the very long line wraps\n[00:05.00]Waves\n';
 
@@ -107,6 +133,32 @@ void main() {
             await tester.tap(find.text(tab), warnIfMissed: false);
             await tester.pumpAndSettle();
           }
+          expect(tester.takeException(), isNull);
+        });
+
+        testWidgets('playlist sheet $tag', (tester) async {
+          if (ar) GxL10n.lang = GxLang.ar;
+          tester.view.physicalSize = e.value;
+          tester.view.devicePixelRatio = 1.0;
+          addTearDown(tester.view.resetPhysicalSize);
+          await tester.pumpWidget(
+            host(
+              e.value,
+              scale,
+              PlayerPage(
+                backend: FakeBackend(),
+                persist: false,
+                initialTracks: demoTracks(cover: cover),
+                initialLibrary: playlistHeavyLib(),
+              ),
+            ),
+          );
+          await tester.pumpAndSettle();
+          await tester.tap(find.byKey(const ValueKey('playlist-chip')));
+          await tester.pumpAndSettle();
+          // The sheet really opened, not just a missed tap.
+          expect(find.text(tr('Playlists')), findsWidgets);
+          expect(find.text(tr('Favorites')), findsOneWidget);
           expect(tester.takeException(), isNull);
         });
 
