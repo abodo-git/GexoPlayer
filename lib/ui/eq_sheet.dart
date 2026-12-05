@@ -25,8 +25,9 @@ class GxEqSheet extends StatefulWidget {
     required GxPalette palette,
     required VoidCallback onChanged,
   }) {
-    return showModalBottomSheet(
+    return showGxSheet(
       context: context,
+      palette: palette,
       isScrollControlled: true,
       backgroundColor: palette.panelBg,
       builder: (_) => Padding(
@@ -96,7 +97,7 @@ class _GxEqSheetState extends State<GxEqSheet> {
                   eq.enabled ? 'ON' : 'OFF',
                   style: TextStyle(
                     color: eq.enabled
-                        ? p.accent
+                        ? p.accentText
                         : p.text.withValues(alpha: 0.5),
                     fontWeight: FontWeight.bold,
                   ),
@@ -219,7 +220,7 @@ class _BandSlider extends StatelessWidget {
             fontFamily: 'monospace',
             color: value == 0
                 ? palette.text.withValues(alpha: 0.4)
-                : palette.accent,
+                : palette.accentText,
           ),
         ),
         Expanded(
@@ -277,7 +278,7 @@ class _PreampSlider extends StatelessWidget {
               fontFamily: 'monospace',
               color: value == 0
                   ? palette.text.withValues(alpha: 0.4)
-                  : palette.accent,
+                  : palette.accentText,
             ),
           ),
           Expanded(

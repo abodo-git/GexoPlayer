@@ -23,8 +23,9 @@ class GxShortcutsSheet {
   ];
 
   static Future<void> show(BuildContext context, GxPalette palette) {
-    return showModalBottomSheet<void>(
+    return showGxSheet<void>(
       context: context,
+      palette: palette,
       isScrollControlled: true,
       backgroundColor: palette.windowBg,
       builder: (ctx) => SafeArea(

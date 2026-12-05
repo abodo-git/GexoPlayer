@@ -54,7 +54,12 @@ class _NowPlayingPageState extends State<NowPlayingPage> {
   static const _lineH = 38.0;
 
   GxPalette get pal => widget.palette;
+
+  /// Saturated tone for gradients, glows and fills.
   Color get accent => _accent ?? pal.accent;
+
+  /// Readable tone for text and icons drawn on the window background.
+  Color get accentText => ensureContrast(accent, pal.windowBg);
 
   @override
   void initState() {
@@ -106,8 +111,8 @@ class _NowPlayingPageState extends State<NowPlayingPage> {
     return Theme(
       data: pal.material().copyWith(
         colorScheme: pal.material().colorScheme.copyWith(
-          primary: accent,
-          secondary: accent,
+          primary: accentText,
+          secondary: accentText,
         ),
       ),
       child: Scaffold(
@@ -190,7 +195,7 @@ class _NowPlayingPageState extends State<NowPlayingPage> {
           visualDensity: VisualDensity.compact,
           icon: Icon(
             fav ? Icons.favorite : Icons.favorite_border,
-            color: fav ? accent : pal.text,
+            color: fav ? accentText : pal.text,
             size: 20,
           ),
           onPressed: () {
@@ -294,7 +299,7 @@ class _NowPlayingPageState extends State<NowPlayingPage> {
                     fontSize: on ? 17 : 14,
                     fontWeight: on ? FontWeight.bold : FontWeight.normal,
                     color: on
-                        ? accent
+                        ? accentText
                         : pal.text.withValues(alpha: l.synced ? 0.5 : 0.8),
                   ),
                 ),
@@ -357,7 +362,7 @@ class _NowPlayingPageState extends State<NowPlayingPage> {
       children: [
         IconButton(
           tooltip: tr('Shuffle'),
-          icon: Icon(Icons.shuffle, color: pl.shuffle ? accent : pal.text),
+          icon: Icon(Icons.shuffle, color: pl.shuffle ? accentText : pal.text),
           onPressed: () {
             pl.shuffle = !pl.shuffle;
             e.onChanged();
@@ -374,7 +379,7 @@ class _NowPlayingPageState extends State<NowPlayingPage> {
           iconSize: 64,
           icon: Icon(
             e.playing ? Icons.pause_circle_filled : Icons.play_circle_fill,
-            color: accent,
+            color: accentText,
           ),
           onPressed: e.toggle,
         ),
@@ -388,7 +393,7 @@ class _NowPlayingPageState extends State<NowPlayingPage> {
           tooltip: tr('Repeat'),
           icon: Icon(
             pl.repeat == GxRepeat.one ? Icons.repeat_one : Icons.repeat,
-            color: pl.repeat == GxRepeat.off ? pal.text : accent,
+            color: pl.repeat == GxRepeat.off ? pal.text : accentText,
           ),
           onPressed: () {
             pl.repeat =

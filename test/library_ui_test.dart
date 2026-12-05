@@ -50,6 +50,7 @@ void main() {
     GxLibrary lib, {
     List<List<GxTrack>>? played,
     List<List<GxTrack>>? added,
+    List<List<GxTrack>>? next,
   }) async {
     tester.view.physicalSize = const Size(420, 820);
     tester.view.devicePixelRatio = 1.0;
@@ -68,6 +69,7 @@ void main() {
             onChanged: () {},
             onPlay: (t, s) async => played?.add([...t.skip(s)]),
             onAdd: (t) async => added?.add(t),
+            onPlayNext: (t) async => next?.add(t),
           ),
         ),
       ),
@@ -107,6 +109,31 @@ void main() {
     await tester.tap(find.text('Add to queue'));
     await tester.pumpAndSettle();
     expect(added.single.map((t) => t.title), ['Night Drive', 'Afterglow']);
+  });
+
+  testWidgets('play next from a row menu and from a selection', (tester) async {
+    final next = <List<GxTrack>>[];
+    await pumpLib(tester, demoLib(), next: next);
+    await tester.tap(find.text('Tone Poems'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('Song actions').first);
+    await tester.pumpAndSettle();
+    final menuItem = find.widgetWithText(PopupMenuItem<String>, 'Play next');
+    expect(menuItem, findsOneWidget);
+    await tester.tap(menuItem);
+    await tester.pumpAndSettle();
+    expect(next.single.map((t) => t.title), ['Blue Hour']);
+
+    // The selection bar offers it for several rows at once.
+    await tester.longPress(find.text('Blue Hour'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Amber'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Play next'));
+    await tester.pumpAndSettle();
+    expect(next.last.map((t) => t.title), ['Blue Hour', 'Amber']);
+    expect(find.byType(Checkbox), findsNothing);
   });
 
   testWidgets('long-press selects rows and adds several to the queue', (
@@ -270,6 +297,15 @@ void main() {
     await tester.tap(find.text('Tone Poems'));
     await tester.pumpAndSettle();
     await savePng(tester, key, '${dir!}/library_album_sheet.png');
+  }, skip: dir == null);
+
+  testWidgets('screenshot library row menu', (tester) async {
+    final key = await pumpLib(tester, demoLib());
+    await tester.tap(find.text('Tone Poems'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Song actions').first);
+    await tester.pumpAndSettle();
+    await savePng(tester, key, '${dir!}/library_row_menu.png');
   }, skip: dir == null);
 
   testWidgets('screenshot library multi-select', (tester) async {

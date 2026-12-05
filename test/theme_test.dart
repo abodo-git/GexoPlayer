@@ -98,12 +98,17 @@ void main() {
     expect(scaffold.body, isNotNull);
     final theme = Theme.of(tester.element(find.byType(Scaffold).first));
     expect(theme.brightness, Brightness.light);
-    expect(theme.colorScheme.primary, Color(accentChoices[5]));
+    // Primary is the readable tone derived from the chosen accent, not the
+    // raw swatch (a11y suite holds the 4.5:1 line).
+    expect(
+      theme.colorScheme.primary,
+      lightPalette.withAccent(Color(accentChoices[5])).accentText,
+    );
     await tester.tap(find.byKey(const ValueKey('accent-default')));
     await tester.pumpAndSettle();
     expect(
       Theme.of(tester.element(find.byType(Scaffold).first)).colorScheme.primary,
-      lightPalette.accent,
+      lightPalette.accentText,
     );
   });
 

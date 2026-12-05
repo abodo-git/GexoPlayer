@@ -32,6 +32,24 @@ void main() {
     expect(fake.isPlaying, isFalse); // repeat off, ran out
   });
 
+  test('addNext plays a library pick right after the current track', () async {
+    await e.addTracks(files());
+    final extra = GxTrack.fromPath('test/fixtures/cover.png');
+    await e.addNext([extra]);
+    // Appended to the list, but queued to play before the natural next.
+    expect(e.playlist.tracks.length, 4);
+    expect(e.playlist.tracks.last, extra);
+    fake.finishTrack();
+    await Future<void>.delayed(Duration.zero);
+    expect(fake.opened, 'test/fixtures/cover.png');
+
+    // On an empty player it just starts, and is not queued twice.
+    final e2 = AudioEngine(backend: FakeBackend(), onChanged: () {});
+    await e2.addNext([extra]);
+    expect(e2.playlist.tracks.single, extra);
+    expect(e2.playlist.queue, isEmpty);
+  });
+
   test('play next queue is honoured on auto advance', () async {
     await e.addTracks(files());
     e.playlist.playNext(2);

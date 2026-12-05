@@ -32,8 +32,9 @@ class GxPlaylistPicker {
     void Function()? onChanged,
   }) {
     if (paths.isEmpty) return Future.value(null);
-    return showModalBottomSheet<GxSavedPlaylist>(
+    return showGxSheet<GxSavedPlaylist>(
       context: context,
+      palette: palette,
       isScrollControlled: true,
       backgroundColor: palette.windowBg,
       builder: (ctx) => StatefulBuilder(
@@ -107,8 +108,9 @@ class GxPlaylistPicker {
                     ),
                     onTap: () async {
                       final ctl = TextEditingController();
-                      final name = await showDialog<String>(
+                      final name = await showGxDialog<String>(
                         context: ctx,
+                        palette: palette,
                         builder: (d) => AlertDialog(
                           title: Text(tr('New playlist')),
                           content: TextField(

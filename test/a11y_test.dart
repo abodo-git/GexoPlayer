@@ -1,11 +1,30 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gexoplayer/core/backend.dart';
+import 'package:gexoplayer/core/library.dart';
+import 'package:gexoplayer/core/track.dart';
+import 'package:gexoplayer/ui/library_page.dart';
 import 'package:gexoplayer/ui/player_page.dart';
+import 'package:gexoplayer/ui/theme.dart';
 
 import 'support.dart';
+
+/// The colour a piece of text is actually painted with.
+Color? painted(WidgetTester tester, Finder f) =>
+    tester.renderObject<RenderParagraph>(f).text.style?.color;
+
+void expectReadable(Color? fg, Color bg, String what) {
+  expect(fg, isNotNull, reason: '$what has no resolved colour');
+  final ratio = contrastRatio(fg!, bg);
+  expect(
+    ratio,
+    greaterThanOrEqualTo(4.5),
+    reason: '$what: $fg on $bg is ${ratio.toStringAsFixed(2)}:1, needs 4.5:1',
+  );
+}
 
 void main() {
   setUpAll(loadTestFonts);
@@ -39,5 +58,106 @@ void main() {
     expect(tree, contains('Position 0:00'));
     expect(tree, contains('Volume 80%'));
     h.dispose();
+  });
+
+  test('every palette keeps text readable on its own surfaces', () {
+    final palettes = [
+      classicPalette,
+      modernPalette,
+      oceanPalette,
+      sunsetPalette,
+      forestPalette,
+      lightPalette,
+    ];
+    for (final base in palettes) {
+      final variants = [
+        base,
+        for (final c in accentChoices) base.withAccent(Color(c)),
+      ];
+      for (final p in variants) {
+        final tag = '${p.name} accent ${p.accent.toARGB32().toRadixString(16)}';
+        for (final bg in [p.windowBg, p.panelBg]) {
+          expectReadable(p.text, bg, '$tag body text');
+          expectReadable(p.accentText, bg, '$tag accent text');
+          expectReadable(
+            p.material().colorScheme.primary,
+            bg,
+            '$tag theme primary (text buttons, tab labels)',
+          );
+        }
+        expectReadable(p.onAccent, p.accent, '$tag text on a filled accent');
+        expectReadable(p.playlistText, p.playlistBg, '$tag playlist text');
+        expectReadable(
+          p.playlistSelectedText,
+          p.playlistSelectedBg,
+          '$tag selected row',
+        );
+        expectReadable(p.lcdText, p.lcdBg, '$tag LCD readout');
+      }
+    }
+  });
+
+  testWidgets('library tab strip and sheet buttons meet contrast', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(420, 820);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    final lib = GxLibrary();
+    for (final n in ['Blue Hour', 'Amber']) {
+      lib.entries['/m/a/$n.mp3'] = GxEntry(
+        '/m/a/$n.mp3',
+        n,
+        artist: 'Gexo',
+        album: 'Tone Poems',
+      );
+    }
+    // The real app hosts pages under a plain dark MaterialApp theme, so the
+    // page has to carry its own readable tones.
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: ThemeData(brightness: Brightness.dark, useMaterial3: true),
+        home: LibraryPage(
+          library: lib,
+          palette: modernPalette,
+          onChanged: () {},
+          onPlay: (t, s) async {},
+          onAdd: (t) async {},
+          onPlayNext: (t) async {},
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // Selected tab label against the app bar it sits on.
+    expectReadable(
+      painted(tester, find.text('Albums').first),
+      modernPalette.panelBg,
+      'selected tab label',
+    );
+    expectReadable(
+      painted(tester, find.text('Artists').first),
+      modernPalette.panelBg,
+      'unselected tab label',
+    );
+
+    // Selection bar inside the album sheet.
+    await tester.tap(find.text('Tone Poems'));
+    await tester.pumpAndSettle();
+    final sheet = tester.widget<BottomSheet>(find.byType(BottomSheet));
+    final surface = sheet.backgroundColor ?? modernPalette.windowBg;
+    await tester.longPress(find.text('Blue Hour'));
+    await tester.pumpAndSettle();
+    expect(find.text('Selected: 1'), findsOneWidget);
+    for (final label in [
+      'Play next',
+      'Add to playlist',
+      'Add to queue',
+      'Done',
+    ]) {
+      expectReadable(painted(tester, find.text(label)), surface, label);
+    }
+    expectReadable(painted(tester, find.text('Selected: 1')), surface, 'count');
+    expectReadable(painted(tester, find.text('Blue Hour')), surface, 'row');
   });
 }

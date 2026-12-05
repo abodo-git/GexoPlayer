@@ -2,6 +2,30 @@ import 'package:flutter/material.dart';
 
 import '../core/state.dart' show GxThemeMode;
 
+/// WCAG contrast ratio between two opaque colours (1.0 to 21.0).
+double contrastRatio(Color a, Color b) {
+  final la = a.computeLuminance();
+  final lb = b.computeLuminance();
+  final hi = la > lb ? la : lb;
+  final lo = la > lb ? lb : la;
+  return (hi + 0.05) / (lo + 0.05);
+}
+
+/// [fg] nudged toward white or black until it clears [min] against [bg].
+///
+/// Used for accent colours that double as text or icons: the saturated
+/// accent stays right for borders, fills and indicators, but as a glyph on a
+/// dark surface it is often too dim to read.
+Color ensureContrast(Color fg, Color bg, {double min = 4.5}) {
+  if (contrastRatio(fg, bg) >= min) return fg;
+  final towards = bg.computeLuminance() > 0.18 ? Colors.black : Colors.white;
+  for (var i = 1; i <= 20; i++) {
+    final c = Color.lerp(fg, towards, i / 20)!;
+    if (contrastRatio(c, bg) >= min) return c;
+  }
+  return towards;
+}
+
 /// Hand-tuned palettes: the modern Material look and the classic
 /// Winamp look (green-on-black playlist, LCD-style readouts).
 class GxPalette {
@@ -35,6 +59,21 @@ class GxPalette {
     this.light = false,
   });
 
+  /// [accent] made readable as text or an icon on [panelBg] and [windowBg].
+  /// Borders, fills and indicators keep the saturated [accent].
+  Color get accentText {
+    // Both surfaces matter, so clear the harder one last.
+    final onPanel = ensureContrast(accent, panelBg);
+    return ensureContrast(onPanel, windowBg);
+  }
+
+  /// Readable variant against the window background.
+  Color get accentTextOnWindow => accentText;
+
+  /// Text/icon colour that sits on a filled [accent] surface.
+  Color get onAccent =>
+      contrastRatio(Colors.white, accent) >= 4.5 ? Colors.white : Colors.black;
+
   GxPalette withAccent(Color c) => GxPalette(
     name: name,
     windowBg: windowBg,
@@ -56,9 +95,14 @@ class GxPalette {
     brightness: light ? Brightness.light : Brightness.dark,
     scaffoldBackgroundColor: windowBg,
     colorScheme: (light ? ColorScheme.light : ColorScheme.dark)(
-      primary: accent,
-      secondary: accent,
+      // Text buttons, tab labels and anything else drawn *in* the primary
+      // colour need the readable tone; filled buttons then take onPrimary.
+      primary: accentText,
+      onPrimary: onAccent,
+      secondary: accentText,
+      onSecondary: onAccent,
       surface: panelBg,
+      onSurface: text,
     ),
     iconTheme: IconThemeData(color: text),
     sliderTheme: const SliderThemeData(
@@ -189,6 +233,41 @@ const accentChoices = <int>[
   0xFFEC407A,
   0xFFEF5350,
 ];
+
+/// Wraps modal content (bottom sheets, dialogs) in the app theme.
+///
+/// A route opened with showModalBottomSheet or showDialog is built by the
+/// navigator, above the page's own Theme, so without this its buttons and
+/// controls fall back to the Material default colour scheme instead of the
+/// palette's readable tones.
+Widget themedModal(GxPalette p, Widget child) =>
+    Theme(data: p.material(), child: child);
+
+/// A bottom sheet that inherits the palette theme.
+Future<T?> showGxSheet<T>({
+  required BuildContext context,
+  required GxPalette palette,
+  required WidgetBuilder builder,
+  bool isScrollControlled = false,
+  Color? backgroundColor,
+}) => showModalBottomSheet<T>(
+  context: context,
+  isScrollControlled: isScrollControlled,
+  backgroundColor: backgroundColor,
+  builder: (ctx) => themedModal(palette, Builder(builder: builder)),
+);
+
+/// A dialog that inherits the palette theme.
+Future<T?> showGxDialog<T>({
+  required BuildContext context,
+  required GxPalette palette,
+  required WidgetBuilder builder,
+  bool barrierDismissible = true,
+}) => showDialog<T>(
+  context: context,
+  barrierDismissible: barrierDismissible,
+  builder: (ctx) => themedModal(palette, Builder(builder: builder)),
+);
 
 /// Monospace LCD-style text used for time readouts.
 TextStyle lcdStyle(GxPalette p, {double size = 15}) => TextStyle(

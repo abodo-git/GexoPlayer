@@ -23,6 +23,9 @@ class LibraryPage extends StatefulWidget {
   /// Append [tracks] to the queue.
   final Future<void> Function(List<GxTrack> tracks) onAdd;
 
+  /// Put [tracks] right after the playing track instead of at the end.
+  final Future<void> Function(List<GxTrack> tracks)? onPlayNext;
+
   /// Pick a folder and scan it; returns a short result message (or null).
   final Future<String?> Function()? onScan;
   final void Function() onChanged;
@@ -37,6 +40,7 @@ class LibraryPage extends StatefulWidget {
     required this.onPlay,
     required this.onAdd,
     required this.onChanged,
+    this.onPlayNext,
     this.onScan,
     this.coverLoader,
   });
@@ -155,7 +159,7 @@ class _LibraryPageState extends State<LibraryPage> {
                     isScrollable: true,
                     tabAlignment: TabAlignment.start,
                     indicatorColor: pal.accent,
-                    labelColor: pal.accent,
+                    labelColor: pal.accentText,
                     unselectedLabelColor: pal.text,
                     tabs: [
                       Tab(text: tr('Albums')),
@@ -243,6 +247,9 @@ class _LibraryPageState extends State<LibraryPage> {
             onPlay: (i) =>
                 widget.onPlay([for (final e in hits) e.toTrack()], i),
             onAdd: (es) => widget.onAdd([for (final e in es) e.toTrack()]),
+            onPlayNext: widget.onPlayNext == null
+                ? null
+                : (es) => widget.onPlayNext!([for (final e in es) e.toTrack()]),
             onFavoriteChanged: () => setState(widget.onChanged),
           ),
         ),
@@ -339,7 +346,7 @@ class _LibraryPageState extends State<LibraryPage> {
             backgroundColor: pal.panelBg,
             child: Text(
               a.name.isEmpty ? '?' : a.name[0].toUpperCase(),
-              style: TextStyle(color: pal.accent),
+              style: TextStyle(color: pal.accentText),
             ),
           ),
           title: Text(a.name, style: TextStyle(color: pal.text)),
@@ -365,7 +372,7 @@ class _LibraryPageState extends State<LibraryPage> {
         return ListTile(
           key: ValueKey('genre-${g.name}'),
           dense: true,
-          leading: Icon(Icons.piano, color: pal.accent),
+          leading: Icon(Icons.piano, color: pal.accentText),
           title: Text(tr(g.name), style: TextStyle(color: pal.text)),
           subtitle: Text(
             '${g.tracks.length} tracks',
@@ -388,7 +395,7 @@ class _LibraryPageState extends State<LibraryPage> {
         final f = folders[i];
         return ListTile(
           dense: true,
-          leading: Icon(Icons.folder, color: pal.accent),
+          leading: Icon(Icons.folder, color: pal.accentText),
           title: Text(
             f.path,
             maxLines: 1,
@@ -424,6 +431,9 @@ class _LibraryPageState extends State<LibraryPage> {
       fmt: _fmt,
       onPlay: (i) => widget.onPlay(entries.map((e) => e.toTrack()).toList(), i),
       onAdd: (es) => widget.onAdd(es.map((e) => e.toTrack()).toList()),
+      onPlayNext: widget.onPlayNext == null
+          ? null
+          : (es) => widget.onPlayNext!(es.map((e) => e.toTrack()).toList()),
       onFavoriteChanged: () => setState(widget.onChanged),
     );
   }
@@ -436,7 +446,7 @@ class _LibraryPageState extends State<LibraryPage> {
           ListTile(
             key: ValueKey('lib-smart-${s.name}'),
             dense: true,
-            leading: Icon(smartIcon(s), color: pal.accent),
+            leading: Icon(smartIcon(s), color: pal.accentText),
             title: Text(smartLabel(s), style: TextStyle(color: pal.text)),
             subtitle: Text(
               trTracks(lib.smart(s).length),
@@ -474,7 +484,7 @@ class _LibraryPageState extends State<LibraryPage> {
               return ListTile(
                 key: ValueKey('lib-pl-${p.id}'),
                 dense: true,
-                leading: Icon(Icons.queue_music, color: pal.accent),
+                leading: Icon(Icons.queue_music, color: pal.accentText),
                 title: Text(
                   p.name,
                   maxLines: 1,
@@ -588,8 +598,9 @@ class _LibraryPageState extends State<LibraryPage> {
   }) async {
     final ctl = TextEditingController(text: initial);
     String? error;
-    final v = await showDialog<String>(
+    final v = await showGxDialog<String>(
       context: context,
+      palette: pal,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setD) {
           void submit() {
@@ -628,8 +639,9 @@ class _LibraryPageState extends State<LibraryPage> {
   }
 
   void _open(String title, List<GxEntry> entries, {String? subtitle}) {
-    showModalBottomSheet<void>(
+    showGxSheet<void>(
       context: context,
+      palette: pal,
       isScrollControlled: true,
       backgroundColor: pal.windowBg,
       builder: (ctx) => DraggableScrollableSheet(
@@ -663,6 +675,11 @@ class _LibraryPageState extends State<LibraryPage> {
                   Navigator.of(ctx).pop();
                   Navigator.of(context).maybePop();
                 },
+                onPlayNext: widget.onPlayNext == null
+                    ? null
+                    : (es) => widget.onPlayNext!(
+                        es.map((e) => e.toTrack()).toList(),
+                      ),
                 onAdd: (es) {
                   widget.onAdd(es.map((e) => e.toTrack()).toList());
                   Navigator.of(ctx).pop();
@@ -684,6 +701,7 @@ class _EntryList extends StatefulWidget {
   final String Function(Duration) fmt;
   final void Function(int index) onPlay;
   final void Function(List<GxEntry> entries) onAdd;
+  final Future<void> Function(List<GxEntry> entries)? onPlayNext;
   final VoidCallback onFavoriteChanged;
   final ScrollController? controller;
   const _EntryList({
@@ -693,6 +711,7 @@ class _EntryList extends StatefulWidget {
     required this.fmt,
     required this.onPlay,
     required this.onAdd,
+    this.onPlayNext,
     required this.onFavoriteChanged,
     this.controller,
   });
@@ -746,6 +765,13 @@ class _EntryListState extends State<_EntryList> {
     if (mounted) _cancel();
   }
 
+  Future<void> _playPickedNext() async {
+    final picked = _picked;
+    if (picked.isEmpty) return;
+    await widget.onPlayNext!(picked);
+    if (mounted) _cancel();
+  }
+
   void _addPickedToQueue() {
     final picked = _picked;
     if (picked.isEmpty) return;
@@ -770,6 +796,15 @@ class _EntryListState extends State<_EntryList> {
             '${tr('Selected')}: ${_sel.length}',
             style: TextStyle(color: pal.text, fontSize: 12),
           ),
+          if (widget.onPlayNext != null)
+            TextButton(
+              style: TextButton.styleFrom(
+                visualDensity: VisualDensity.compact,
+                minimumSize: const Size(0, 30),
+              ),
+              onPressed: _sel.isEmpty ? null : _playPickedNext,
+              child: Text(tr('Play next')),
+            ),
           TextButton(
             style: TextButton.styleFrom(
               visualDensity: VisualDensity.compact,
@@ -822,6 +857,12 @@ class _EntryListState extends State<_EntryList> {
                   icon: const Icon(Icons.playlist_add),
                   label: Text(tr('Add to queue')),
                 ),
+                if (widget.onPlayNext != null)
+                  OutlinedButton.icon(
+                    onPressed: () => widget.onPlayNext!(widget.entries),
+                    icon: const Icon(Icons.playlist_play),
+                    label: Text(tr('Play next')),
+                  ),
               ],
             ),
           ),
@@ -875,22 +916,6 @@ class _EntryListState extends State<_EntryList> {
                               ),
                             ),
                           IconButton(
-                            tooltip: tr('Add to playlist'),
-                            visualDensity: VisualDensity.compact,
-                            icon: Icon(
-                              Icons.playlist_add,
-                              size: 18,
-                              color: pal.text,
-                            ),
-                            onPressed: () => GxPlaylistPicker.show(
-                              context,
-                              library: widget.library,
-                              paths: [e.path],
-                              palette: pal,
-                              onChanged: widget.onFavoriteChanged,
-                            ),
-                          ),
-                          IconButton(
                             tooltip: tr(
                               fav ? 'Remove favorite' : 'Add favorite',
                             ),
@@ -898,13 +923,53 @@ class _EntryListState extends State<_EntryList> {
                             icon: Icon(
                               fav ? Icons.favorite : Icons.favorite_border,
                               size: 18,
-                              color: fav ? pal.accent : pal.text,
+                              color: fav ? pal.accentText : pal.text,
                             ),
                             onPressed: () {
                               widget.library.toggleFavorite(e.path);
                               setState(() {});
                               widget.onFavoriteChanged();
                             },
+                          ),
+                          PopupMenuButton<String>(
+                            tooltip: tr('Song actions'),
+                            icon: Icon(
+                              Icons.more_vert,
+                              size: 18,
+                              color: pal.text,
+                            ),
+                            padding: EdgeInsets.zero,
+                            onSelected: (v) {
+                              switch (v) {
+                                case 'next':
+                                  widget.onPlayNext?.call([e]);
+                                case 'queue':
+                                  widget.onAdd([e]);
+                                case 'playlist':
+                                  GxPlaylistPicker.show(
+                                    context,
+                                    library: widget.library,
+                                    paths: [e.path],
+                                    palette: pal,
+                                    onChanged: widget.onFavoriteChanged,
+                                  );
+                              }
+                            },
+                            itemBuilder: (_) => [
+                              if (widget.onPlayNext != null)
+                                PopupMenuItem(
+                                  value: 'next',
+                                  child: Text(tr('Play next')),
+                                ),
+                              PopupMenuItem(
+                                value: 'queue',
+                                child: Text(tr('Add to queue')),
+                              ),
+                              PopupMenuItem(
+                                value: 'playlist',
+                                child: Text(tr('Add to playlist')),
+                              ),
+                            ],
                           ),
                         ],
                       ),

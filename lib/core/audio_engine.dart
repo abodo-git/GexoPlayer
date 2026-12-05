@@ -149,6 +149,27 @@ class AudioEngine {
     onChanged();
   }
 
+  /// Append [t] and mark it to play right after the current track.
+  ///
+  /// This is the library's "Play next": the tracks go on the playlist so the
+  /// list keeps them, and onto the play-next queue so the engine jumps to
+  /// them before continuing in order. On an empty player they simply start.
+  Future<void> addNext(Iterable<GxTrack> t) async {
+    final list = t.toList();
+    if (list.isEmpty) return;
+    final wasEmpty = playlist.tracks.isEmpty;
+    playlist.add(list);
+    if (!wasEmpty) {
+      for (final x in list) {
+        playlist.queue.remove(x);
+        playlist.queue.add(x);
+      }
+    }
+    if (wasEmpty) await _play(playlist.current);
+    unawaited(loadAllMetadata());
+    onChanged();
+  }
+
   Future<void> _loadMeta(GxTrack t) async {
     await GxMetadata.load(t);
     onChanged();

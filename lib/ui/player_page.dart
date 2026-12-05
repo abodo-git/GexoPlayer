@@ -126,8 +126,9 @@ class _PlayerPageState extends State<PlayerPage> {
       'year': 'Year',
       'track': 'Track number',
     };
-    final action = await showDialog<String>(
+    final action = await showGxDialog<String>(
       context: context,
+      palette: palette,
       builder: (ctx) => Directionality(
         textDirection: GxL10n.rtl ? TextDirection.rtl : TextDirection.ltr,
         child: AlertDialog(
@@ -600,8 +601,9 @@ class _PlayerPageState extends State<PlayerPage> {
   // --- Appearance ------------------------------------------------------------
 
   void _settings() {
-    showModalBottomSheet<void>(
+    showGxSheet<void>(
       context: context,
+      palette: palette,
       backgroundColor: Colors.transparent,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setSheet) {
@@ -720,8 +722,9 @@ class _PlayerPageState extends State<PlayerPage> {
   }
 
   void _appearance() {
-    showModalBottomSheet<void>(
+    showGxSheet<void>(
       context: context,
+      palette: palette,
       backgroundColor: Colors.transparent,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setSheet) {
@@ -867,6 +870,10 @@ class _PlayerPageState extends State<PlayerPage> {
             await engine.addTracks(tracks);
             _persistSoon();
           },
+          onPlayNext: (tracks) async {
+            await engine.addNext(tracks);
+            _persistSoon();
+          },
         ),
       ),
     );
@@ -879,8 +886,9 @@ class _PlayerPageState extends State<PlayerPage> {
       return;
     }
     final ctl = TextEditingController();
-    final name = await showDialog<String>(
+    final name = await showGxDialog<String>(
       context: context,
+      palette: palette,
       builder: (ctx) => AlertDialog(
         title: Text(tr('Save playlist')),
         content: TextField(
@@ -955,8 +963,9 @@ class _PlayerPageState extends State<PlayerPage> {
   Future<bool> _keepOrDrop() async {
     if (!_queueDirty) return true;
     final p = _currentPlaylist;
-    final r = await showDialog<String>(
+    final r = await showGxDialog<String>(
       context: context,
+      palette: palette,
       builder: (ctx) => AlertDialog(
         title: Text(tr('Unsaved changes')),
         content: Text('${tr('Save changes to')} "${p?.name ?? ''}"?'),
@@ -990,8 +999,9 @@ class _PlayerPageState extends State<PlayerPage> {
   }) async {
     final ctl = TextEditingController(text: initial);
     String? error;
-    final v = await showDialog<String>(
+    final v = await showGxDialog<String>(
       context: context,
+      palette: palette,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setD) {
           void submit() {
@@ -1067,8 +1077,9 @@ class _PlayerPageState extends State<PlayerPage> {
   }
 
   Future<void> _playlistSheet() async {
-    await showModalBottomSheet<void>(
+    await showGxSheet<void>(
       context: context,
+      palette: palette,
       isScrollControlled: true,
       backgroundColor: palette.windowBg,
       builder: (ctx) => StatefulBuilder(
@@ -1131,10 +1142,13 @@ class _PlayerPageState extends State<PlayerPage> {
                     ListTile(
                       key: const ValueKey('save-current'),
                       dense: true,
-                      leading: Icon(Icons.save, color: palette.accent),
+                      leading: Icon(Icons.save, color: palette.accentText),
                       title: Text(
                         '${tr('Save changes to')} "${current.name}"',
-                        style: TextStyle(color: palette.accent, fontSize: 13),
+                        style: TextStyle(
+                          color: palette.accentText,
+                          fontSize: 13,
+                        ),
                       ),
                       onTap: () {
                         _saveCurrentQueue();
@@ -1165,7 +1179,7 @@ class _PlayerPageState extends State<PlayerPage> {
                                 ? Icons.playlist_play
                                 : Icons.queue_music,
                             color: p.id == _playlistId
-                                ? palette.accent
+                                ? palette.accentText
                                 : palette.text,
                           ),
                           title: Text(
@@ -1620,7 +1634,7 @@ class _PlayerPageState extends State<PlayerPage> {
       ),
       child: Row(
         children: [
-          Icon(Icons.graphic_eq, color: palette.accent, size: 20),
+          Icon(Icons.graphic_eq, color: palette.accentText, size: 20),
           SizedBox(width: 8),
           Flexible(
             flex: 4,
@@ -1656,7 +1670,7 @@ class _PlayerPageState extends State<PlayerPage> {
             visualDensity: VisualDensity.compact,
             icon: Icon(
               mini ? Icons.open_in_full : Icons.close_fullscreen,
-              color: mini ? palette.accent : palette.text,
+              color: mini ? palette.accentText : palette.text,
             ),
             onPressed: () {
               setState(() => mini = !mini);
@@ -1669,7 +1683,7 @@ class _PlayerPageState extends State<PlayerPage> {
               visualDensity: VisualDensity.compact,
               icon: Icon(
                 Icons.search,
-                color: _searching ? palette.accent : palette.text,
+                color: _searching ? palette.accentText : palette.text,
               ),
               onPressed: _toggleSearch,
             ),
@@ -1679,7 +1693,7 @@ class _PlayerPageState extends State<PlayerPage> {
               visualDensity: VisualDensity.compact,
               icon: Icon(
                 Icons.tune,
-                color: engine.eq.enabled ? palette.accent : palette.text,
+                color: engine.eq.enabled ? palette.accentText : palette.text,
               ),
               onPressed: () => GxEqSheet.show(
                 context,
@@ -1994,7 +2008,7 @@ class _PlayerPageState extends State<PlayerPage> {
                 child: Text(
                   'Q${queued + 1}',
                   style: TextStyle(
-                    color: palette.accent,
+                    color: palette.accentText,
                     fontSize: 11,
                     fontWeight: FontWeight.bold,
                   ),
@@ -2124,7 +2138,7 @@ class _PlayerPageState extends State<PlayerPage> {
                     Icon(
                       current == null ? Icons.queue_music : Icons.playlist_play,
                       size: 14,
-                      color: palette.accent,
+                      color: palette.accentText,
                     ),
                     const SizedBox(width: 4),
                     Flexible(
@@ -2172,7 +2186,7 @@ class _PlayerPageState extends State<PlayerPage> {
               padding: EdgeInsets.zero,
               constraints: const BoxConstraints(minWidth: 28, minHeight: 24),
               iconSize: 15,
-              icon: Icon(Icons.save, color: palette.accent),
+              icon: Icon(Icons.save, color: palette.accentText),
               onPressed: () {
                 _saveCurrentQueue();
                 setState(() {});
@@ -2187,7 +2201,7 @@ class _PlayerPageState extends State<PlayerPage> {
             iconSize: 16,
             icon: Icon(
               _selecting ? Icons.close : Icons.checklist,
-              color: _selecting ? palette.accent : palette.text,
+              color: _selecting ? palette.accentText : palette.text,
             ),
             onPressed: () {
               if (_selecting) {
@@ -2494,7 +2508,7 @@ class _PlayerPageState extends State<PlayerPage> {
             icon: Icon(
               Icons.shuffle,
               size: 20,
-              color: pl.shuffle ? palette.accent : palette.text,
+              color: pl.shuffle ? palette.accentText : palette.text,
             ),
             onPressed: () {
               setState(() => pl.shuffle = !pl.shuffle);
@@ -2517,7 +2531,7 @@ class _PlayerPageState extends State<PlayerPage> {
               engine.playing
                   ? Icons.pause_circle_filled
                   : Icons.play_circle_fill,
-              color: palette.accent,
+              color: palette.accentText,
             ),
             onPressed: () async {
               await engine.toggle();
@@ -2539,7 +2553,9 @@ class _PlayerPageState extends State<PlayerPage> {
             icon: Icon(
               pl.repeat == GxRepeat.one ? Icons.repeat_one : Icons.repeat,
               size: 20,
-              color: pl.repeat == GxRepeat.off ? palette.text : palette.accent,
+              color: pl.repeat == GxRepeat.off
+                  ? palette.text
+                  : palette.accentText,
             ),
             onPressed: () {
               setState(
@@ -2577,7 +2593,7 @@ class _PlayerPageState extends State<PlayerPage> {
         engine.muted ? Icons.volume_off : Icons.volume_up,
         size: 18,
         color: engine.muted
-            ? palette.accent
+            ? palette.accentText
             : palette.text.withValues(alpha: 0.8),
       ),
       onPressed: engine.toggleMute,
