@@ -85,6 +85,13 @@ void main() {
             '$tag theme primary (text buttons, tab labels)',
           );
         }
+        // A dialog's hairline is a non-text boundary: 3:1 is the WCAG floor,
+        // and it is the light theme that sits closest to it.
+        expect(
+          contrastRatio(p.dialogDivider, p.panelBg),
+          greaterThanOrEqualTo(3.3),
+          reason: '$tag dialog hairline is not perceptible',
+        );
         expectReadable(p.onAccent, p.accent, '$tag text on a filled accent');
         expectReadable(
           p.onAccentText,

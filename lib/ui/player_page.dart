@@ -602,7 +602,7 @@ class _PlayerPageState extends State<PlayerPage> {
     showGxSheet<void>(
       context: context,
       palette: palette,
-      backgroundColor: Colors.transparent,
+      backgroundColor: palette.panelBg,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setSheet) {
           void apply(VoidCallback f) {
@@ -723,7 +723,7 @@ class _PlayerPageState extends State<PlayerPage> {
     showGxSheet<void>(
       context: context,
       palette: palette,
-      backgroundColor: Colors.transparent,
+      backgroundColor: palette.panelBg,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setSheet) {
           void apply(VoidCallback f) {

@@ -91,7 +91,9 @@ class GxPalette {
     // code and be invisible on screen.
     Color.alphaBlend(text.withValues(alpha: 0.45), panelBg),
     panelBg,
-    min: 3,
+    // 3:1 is the WCAG floor for a non-text boundary; the light theme lands just
+    // above it, so aim a little higher to keep headroom on pale surfaces.
+    min: 3.3,
   );
 
   /// Text/icon colour that sits on a filled [accent] surface.
@@ -158,6 +160,12 @@ class GxPalette {
     snackBarTheme: SnackBarThemeData(
       backgroundColor: panelBg,
       contentTextStyle: TextStyle(color: text),
+    ),
+    bottomSheetTheme: BottomSheetThemeData(
+      backgroundColor: panelBg,
+      // The handle is the one dismissal route a scrollable sheet cannot
+      // swallow, so it has to be visible: a faint tone reads as a smudge.
+      dragHandleColor: Color.alphaBlend(text.withValues(alpha: 0.4), panelBg),
     ),
   );
 }
@@ -297,16 +305,23 @@ Widget themedModal(GxPalette p, Widget child) => Theme(
 );
 
 /// A bottom sheet that inherits the palette theme.
+///
+/// Every sheet gets a drag handle. A sheet whose body is a scroll view swallows
+/// the drag, so without a handle the only way out is tapping the barrier - and
+/// on a tall sheet the barrier is off screen. The handle keeps one dismissal
+/// route available whatever the body does.
 Future<T?> showGxSheet<T>({
   required BuildContext context,
   required GxPalette palette,
   required WidgetBuilder builder,
   bool isScrollControlled = false,
   Color? backgroundColor,
+  bool showDragHandle = true,
 }) => showModalBottomSheet<T>(
   context: context,
   isScrollControlled: isScrollControlled,
   backgroundColor: backgroundColor,
+  showDragHandle: showDragHandle,
   builder: (ctx) => themedModal(palette, Builder(builder: builder)),
 );
 

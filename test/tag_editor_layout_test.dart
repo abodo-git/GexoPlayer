@@ -173,7 +173,7 @@ void main() {
     final colour = divider.color!;
     expect(
       contrastRatio(colour, modernPalette.panelBg),
-      greaterThanOrEqualTo(3.0),
+      greaterThanOrEqualTo(3.3),
     );
   });
 
