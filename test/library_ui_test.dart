@@ -109,6 +109,33 @@ void main() {
     expect(added.single.map((t) => t.title), ['Night Drive', 'Afterglow']);
   });
 
+  testWidgets('library-wide search finds tracks and plays from the results', (
+    tester,
+  ) async {
+    final played = <List<GxTrack>>[];
+    await pumpLib(tester, demoLib(), played: played);
+    await tester.tap(find.byKey(const ValueKey('lib-search')));
+    await tester.pumpAndSettle();
+    expect(
+      find.text('Type to search titles, artists, albums and genres'),
+      findsOneWidget,
+    );
+
+    await tester.enterText(find.byType(TextField), 'neon');
+    await tester.pumpAndSettle();
+    expect(find.text('2 results'), findsOneWidget);
+    expect(find.text('Night Drive'), findsOneWidget);
+    expect(find.text('Blue Hour'), findsNothing);
+
+    await tester.tap(find.text('Night Drive'));
+    await tester.pumpAndSettle();
+    expect(played.single.map((t) => t.title), ['Night Drive', 'Afterglow']);
+
+    await tester.enterText(find.byType(TextField), 'zzzz');
+    await tester.pumpAndSettle();
+    expect(find.text('Nothing matches that'), findsOneWidget);
+  });
+
   testWidgets('artists, favorites, recent and playlists tabs', (tester) async {
     final played = <List<GxTrack>>[];
     await pumpLib(tester, demoLib(), played: played);
@@ -192,5 +219,14 @@ void main() {
     await tester.tap(find.text('Tone Poems'));
     await tester.pumpAndSettle();
     await savePng(tester, key, '${dir!}/library_album_sheet.png');
+  }, skip: dir == null);
+
+  testWidgets('screenshot library search', (tester) async {
+    final key = await pumpLib(tester, demoLib());
+    await tester.tap(find.byKey(const ValueKey('lib-search')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'neon');
+    await tester.pumpAndSettle();
+    await savePng(tester, key, '${dir!}/library_search.png');
   }, skip: dir == null);
 }

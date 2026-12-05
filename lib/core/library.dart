@@ -270,9 +270,10 @@ class GxLibrary {
     if (q.isEmpty) return entries.values.toList();
     return entries.values
         .where(
-          (e) => '${e.title} ${e.artist ?? ''} ${e.album ?? ''}'
-              .toLowerCase()
-              .contains(q),
+          (e) =>
+              '${e.title} ${e.artist ?? ''} ${e.album ?? ''} ${e.genre ?? ''}'
+                  .toLowerCase()
+                  .contains(q),
         )
         .toList();
   }

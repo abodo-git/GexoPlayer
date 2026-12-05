@@ -126,6 +126,12 @@ const _ar = <String, String>{
   'Favorites': 'المفضلة',
   'Recent': 'الأخيرة',
   'Playlists': 'قوائم التشغيل',
+  'Search the whole library': 'ابحث في المكتبة كلها',
+  'Type to search titles, artists, albums and genres':
+      'اكتب للبحث في العناوين والفنانين والألبومات والأنواع',
+  'Nothing matches that': 'لا شيء يطابق ذلك',
+  'results': 'نتيجة',
+  'result': 'نتيجة',
   'Keyboard shortcuts': 'اختصارات لوحة المفاتيح',
   'Play or pause': 'تشغيل أو إيقاف مؤقت',
   'Next / previous track': 'المقطع التالي / السابق',

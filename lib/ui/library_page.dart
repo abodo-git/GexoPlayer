@@ -48,6 +48,32 @@ class LibraryPage extends StatefulWidget {
 class _LibraryPageState extends State<LibraryPage> {
   final Map<String, Future<Uint8List?>> _covers = {};
   bool _scanning = false;
+  bool _searching = false;
+  String _q = '';
+  final TextEditingController _searchCtl = TextEditingController();
+  final FocusNode _searchFocus = FocusNode();
+
+  @override
+  void dispose() {
+    _searchCtl.dispose();
+    _searchFocus.dispose();
+    super.dispose();
+  }
+
+  void _toggleSearch() {
+    setState(() {
+      _searching = !_searching;
+      if (!_searching) {
+        _q = '';
+        _searchCtl.clear();
+      }
+    });
+    if (_searching) {
+      WidgetsBinding.instance.addPostFrameCallback(
+        (_) => _searchFocus.requestFocus(),
+      );
+    }
+  }
 
   GxLibrary get lib => widget.library;
   GxPalette get pal => widget.palette;
@@ -83,11 +109,33 @@ class _LibraryPageState extends State<LibraryPage> {
         child: Scaffold(
           appBar: AppBar(
             backgroundColor: pal.panelBg,
-            title: Text(
-              '${tr('Library')}  (${lib.length})',
-              style: TextStyle(color: pal.text, fontSize: 16),
-            ),
+            title: _searching
+                ? TextField(
+                    controller: _searchCtl,
+                    focusNode: _searchFocus,
+                    style: TextStyle(color: pal.text, fontSize: 15),
+                    decoration: InputDecoration(
+                      isDense: true,
+                      border: InputBorder.none,
+                      hintText: tr('Search the whole library'),
+                      hintStyle: TextStyle(
+                        color: pal.text.withValues(alpha: 0.5),
+                        fontSize: 14,
+                      ),
+                    ),
+                    onChanged: (v) => setState(() => _q = v),
+                  )
+                : Text(
+                    '${tr('Library')}  (${lib.length})',
+                    style: TextStyle(color: pal.text, fontSize: 16),
+                  ),
             actions: [
+              IconButton(
+                key: const ValueKey('lib-search'),
+                tooltip: tr(_searching ? 'Close the search' : 'Search'),
+                icon: Icon(_searching ? Icons.close : Icons.search),
+                onPressed: _toggleSearch,
+              ),
               if (widget.onScan != null)
                 IconButton(
                   tooltip: tr('Add folder to library'),
@@ -101,24 +149,28 @@ class _LibraryPageState extends State<LibraryPage> {
                   onPressed: _scanning ? null : _scan,
                 ),
             ],
-            bottom: TabBar(
-              isScrollable: true,
-              tabAlignment: TabAlignment.start,
-              indicatorColor: pal.accent,
-              labelColor: pal.accent,
-              unselectedLabelColor: pal.text,
-              tabs: [
-                Tab(text: tr('Albums')),
-                Tab(text: tr('Artists')),
-                Tab(text: tr('Genres')),
-                Tab(text: tr('Folders')),
-                Tab(text: tr('Favorites')),
-                Tab(text: tr('Recent')),
-                Tab(text: tr('Playlists')),
-              ],
-            ),
+            bottom: _searching
+                ? null
+                : TabBar(
+                    isScrollable: true,
+                    tabAlignment: TabAlignment.start,
+                    indicatorColor: pal.accent,
+                    labelColor: pal.accent,
+                    unselectedLabelColor: pal.text,
+                    tabs: [
+                      Tab(text: tr('Albums')),
+                      Tab(text: tr('Artists')),
+                      Tab(text: tr('Genres')),
+                      Tab(text: tr('Folders')),
+                      Tab(text: tr('Favorites')),
+                      Tab(text: tr('Recent')),
+                      Tab(text: tr('Playlists')),
+                    ],
+                  ),
           ),
-          body: lib.length == 0 && lib.playlists.isEmpty
+          body: _searching
+              ? _searchResults()
+              : lib.length == 0 && lib.playlists.isEmpty
               ? Center(
                   child: Text(
                     tr(
@@ -144,6 +196,57 @@ class _LibraryPageState extends State<LibraryPage> {
                 ),
         ),
       ),
+    );
+  }
+
+  /// Flat results across the whole library, whatever the current tab.
+  Widget _searchResults() {
+    if (_q.trim().isEmpty) {
+      return Center(
+        child: Text(
+          tr('Type to search titles, artists, albums and genres'),
+          textAlign: TextAlign.center,
+          style: TextStyle(color: pal.text.withValues(alpha: 0.6)),
+        ),
+      );
+    }
+    final hits = lib.search(_q);
+    if (hits.isEmpty) {
+      return Center(
+        child: Text(
+          tr('Nothing matches that'),
+          style: TextStyle(color: pal.text.withValues(alpha: 0.6)),
+        ),
+      );
+    }
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 10, 16, 4),
+          child: Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: Text(
+              '${hits.length} ${tr(hits.length == 1 ? 'result' : 'results')}',
+              style: TextStyle(
+                color: pal.text.withValues(alpha: 0.6),
+                fontSize: 12,
+              ),
+            ),
+          ),
+        ),
+        Expanded(
+          child: _EntryList(
+            library: lib,
+            entries: hits,
+            palette: pal,
+            fmt: _fmt,
+            onPlay: (i) =>
+                widget.onPlay([for (final e in hits) e.toTrack()], i),
+            onAdd: () => widget.onAdd([for (final e in hits) e.toTrack()]),
+            onFavoriteChanged: () => setState(widget.onChanged),
+          ),
+        ),
+      ],
     );
   }
 
