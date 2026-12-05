@@ -184,9 +184,7 @@ class _LibraryPageState extends State<LibraryPage> {
                       Padding(
                         padding: const EdgeInsets.symmetric(horizontal: 24),
                         child: Text(
-                          tr(
-                            'Library is empty.\nUse the folder button to scan your music.',
-                          ),
+                          tr('Library is empty.'),
                           textAlign: TextAlign.center,
                           style: TextStyle(
                             color: pal.text.withValues(alpha: 0.7),

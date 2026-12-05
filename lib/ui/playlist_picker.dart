@@ -86,13 +86,14 @@ class GxPlaylistPicker {
                         final n = library.addToPlaylist(p.id, paths);
                         onChanged?.call();
                         Navigator.of(ctx).pop(p);
-                        final messenger = ScaffoldMessenger.maybeOf(context);
-                        messenger?.showSnackBar(
+                        // Say where they went: the sheet closes on the same
+                        // tap, so the destination would otherwise vanish.
+                        ScaffoldMessenger.maybeOf(context)?.showSnackBar(
                           SnackBar(
                             content: Text(
                               n == 0
                                   ? '${tr('Already in')} "${p.name}"'
-                                  : '$n ${tr('added to')} "${p.name}"',
+                                  : '${trTracks(n)} ${tr('added to')} "${p.name}"',
                             ),
                           ),
                         );
@@ -147,6 +148,13 @@ class GxPlaylistPicker {
                       }
                       onChanged?.call();
                       if (ctx.mounted) Navigator.of(ctx).pop(p);
+                      ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+                        SnackBar(
+                          content: Text(
+                            '${trTracks(paths.length)} ${tr('added to')} "${p.name}"',
+                          ),
+                        ),
+                      );
                     },
                   ),
                 ],

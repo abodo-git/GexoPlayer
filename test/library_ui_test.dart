@@ -252,6 +252,22 @@ void main() {
     expect(lib.favorites, isEmpty);
   });
 
+  testWidgets('adding to a playlist says where the tracks went', (
+    tester,
+  ) async {
+    final lib = demoLib();
+    await pumpLib(tester, lib);
+    await tester.tap(find.text('Tone Poems'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Song actions').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Add to playlist'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Night shift'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('added to "Night shift"'), findsOneWidget);
+  });
+
   testWidgets('a playlist whose tracks are all gone offers a way out', (
     tester,
   ) async {

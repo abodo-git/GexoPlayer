@@ -2255,7 +2255,8 @@ class _PlayerPageState extends State<PlayerPage> {
                 ],
               ),
             ),
-            _favButton(t),
+            // Nothing playing means nothing to favourite.
+            if (t != null) _favButton(t),
           ],
         ),
       ),
@@ -2601,19 +2602,31 @@ class _PlayerPageState extends State<PlayerPage> {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Text(
-                      tr('Add music to start  (menu, top right)'),
+                      tr('Nothing queued yet.'),
                       textAlign: TextAlign.center,
                       style: TextStyle(
                         color: palette.playlistText.withValues(alpha: 0.7),
                       ),
                     ),
                     const SizedBox(height: 12),
+                    // Two first-run paths: files straight into the queue, or a
+                    // folder into the library, which is what a new user wants
+                    // when the library is still empty.
                     FilledButton.icon(
                       key: const ValueKey('empty-add-files'),
                       onPressed: _addFiles,
                       icon: const Icon(Icons.library_music),
                       label: Text(tr('Add files')),
                     ),
+                    if (widget.persist) ...[
+                      const SizedBox(height: 6),
+                      TextButton.icon(
+                        key: const ValueKey('empty-scan-folder'),
+                        onPressed: _scanFolder,
+                        icon: const Icon(Icons.create_new_folder),
+                        label: Text(tr('Scan a folder')),
+                      ),
+                    ],
                   ],
                 ),
               )
