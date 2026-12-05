@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gexoplayer/core/backend.dart';
 import 'package:gexoplayer/core/library.dart';
+import 'package:gexoplayer/core/strings.dart';
 import 'package:gexoplayer/ui/player_page.dart';
 
 import 'support.dart';
@@ -79,6 +80,44 @@ void main() {
     await savePng(tester, key, '${dir!}/playlist_editor.png');
   }, skip: dir == null);
 
+  testWidgets('screenshot playlist track editor in Arabic at 320', (
+    tester,
+  ) async {
+    GxL10n.lang = GxLang.ar;
+    addTearDown(() => GxL10n.lang = GxLang.en);
+    tester.view.physicalSize = const Size(320, 640);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    final key = GlobalKey();
+    await tester.pumpWidget(
+      RepaintBoundary(
+        key: key,
+        child: MaterialApp(
+          debugShowCheckedModeBanner: false,
+          home: PlayerPage(
+            backend: FakeBackend(),
+            persist: false,
+            initialTracks: demoTracks(),
+            initialLibrary: twoPlaylists(),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    await openSheet(tester);
+    if (find.byTooltip(tr('Playlist actions')).evaluate().isEmpty) {
+      await tester.drag(find.byType(ListView).last, const Offset(0, -320));
+      await tester.pumpAndSettle();
+    }
+    await tester.tap(find.byTooltip(tr('Playlist actions')).first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(tr('Edit tracks')));
+    await tester.pumpAndSettle();
+    if (dir != null) {
+      await savePng(tester, key, '$dir/playlist_editor_320_ar.png');
+    }
+  }, skip: dir == null);
+
   testWidgets('edit tracks: remove, undo, and drag to reorder', (tester) async {
     final lib = await pump(tester);
     await openSheet(tester);
@@ -115,7 +154,7 @@ void main() {
     expect(morning.paths, ['/demo/amber.flac', '/demo/blue_hour.mp3']);
   });
 
-  setUpAll(loadTestFonts);
+  setUpAll(() => loadTestFonts(arabic: true));
 
   testWidgets('chip opens the sheet; tapping a playlist loads and names it', (
     tester,

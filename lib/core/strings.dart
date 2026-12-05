@@ -7,12 +7,30 @@ class GxL10n {
   static bool get rtl => lang == GxLang.ar;
 }
 
+/// Every key that has an Arabic translation. Tests use this to catch gaps.
+Set<String> get arabicKeys => _ar.keys.toSet();
+
 String tr(String en) => GxL10n.lang == GxLang.ar ? (_ar[en] ?? en) : en;
 
 /// "1 track" / "2 tracks", translated.
 String trTracks(int n) => '$n ${tr(n == 1 ? 'track' : 'tracks')}';
 
 const _ar = <String, String>{
+  'Add to playlist': 'إضافة إلى قائمة',
+  'Already in': 'موجود بالفعل في',
+  'Close': 'إغلاق',
+  'Could not read that playlist file': 'تعذر قراءة ملف القائمة',
+  'Could not save the playlist': 'تعذر حفظ القائمة',
+  'Could not scan that folder': 'تعذر فحص هذا المجلد',
+  'Edit tracks': 'تعديل المقطوعات',
+  'No audio files found in that folder': 'لا توجد ملفات صوتية في هذا المجلد',
+  'PRE': 'مسبق',
+  'Remove from playlist': 'إزالة من القائمة',
+  'Search': 'بحث',
+  'Song actions': 'خيارات المقطع',
+  'That playlist file is empty': 'ملف القائمة فارغ',
+  'Undo remove': 'تراجع عن الإزالة',
+  'added to': 'أضيفت إلى',
   'Add files': 'إضافة ملفات',
   'Add folder': 'إضافة مجلد',
   'Cancel sleep timer': 'إلغاء مؤقت النوم',
