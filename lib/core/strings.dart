@@ -15,6 +15,10 @@ String tr(String en) => GxL10n.lang == GxLang.ar ? (_ar[en] ?? en) : en;
 /// "1 track" / "2 tracks", translated.
 String trTracks(int n) => '$n ${tr(n == 1 ? 'track' : 'tracks')}';
 
+/// "2 tracks removed" - the batch undo toast after a playlist edit session.
+String trRemoved(int n) =>
+    '$n ${tr(n == 1 ? 'track removed' : 'tracks removed')}';
+
 const _ar = <String, String>{
   'Add to playlist': 'إضافة إلى قائمة',
   'Already in': 'موجود بالفعل في',
@@ -94,6 +98,8 @@ const _ar = <String, String>{
   'Name': 'الاسم',
   'Search title, artist, album': 'ابحث بالعنوان أو الفنان أو الألبوم',
   'Undo': 'تراجع',
+  'track removed': 'مقطع محذوف',
+  'tracks removed': 'مقاطع محذوفة',
   'Appearance': 'المظهر',
   'Equalizer': 'المعادل الصوتي',
   'Mute (M)': 'كتم (M)',

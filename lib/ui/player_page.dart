@@ -1335,9 +1335,28 @@ class _PlayerPageState extends State<PlayerPage> {
         },
       ),
     );
+    // The editor writes through, so closing it keeps the edits - but the undo
+    // history used to die with the sheet. The batch is carried out to the
+    // playlists sheet, which shows one toast once that sheet is gone too: a
+    // toast behind a sheet cannot be tapped.
+    if (removed.isNotEmpty) {
+      _undoRemovals.addAll(removed);
+      _undoPlaylist = p;
+    }
+    // The editor's Close can pop the playlists sheet underneath it too, in
+    // which case that sheet's own close handler has already run and will never
+    // see this batch. Whichever one runs last shows the toast.
+    if (!_playlistsSheetOpen) _showUndoToast();
   }
 
+  /// Removals made in a playlist edit session, kept until the playlists sheet
+  /// closes so the undo toast can sit on the player instead of behind a sheet.
+  final List<MapEntry<int, String>> _undoRemovals = [];
+  GxSavedPlaylist? _undoPlaylist;
+  bool _playlistsSheetOpen = false;
+
   Future<void> _playlistSheet() async {
+    _playlistsSheetOpen = true;
     await showGxSheet<void>(
       context: context,
       palette: palette,
@@ -1671,6 +1690,42 @@ class _PlayerPageState extends State<PlayerPage> {
             ),
           );
         },
+      ),
+    );
+    _playlistsSheetOpen = false;
+    _showUndoToast();
+  }
+
+  void _showUndoToast() {
+    final undoPaths = _undoPlaylist;
+    if (_undoRemovals.isEmpty || undoPaths == null || !mounted) return;
+    final batch = List<MapEntry<int, String>>.from(_undoRemovals);
+    _undoRemovals.clear();
+    _undoPlaylist = null;
+    final messenger = ScaffoldMessenger.of(context);
+    messenger.hideCurrentSnackBar();
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text(trRemoved(batch.length)),
+        duration: const Duration(seconds: 6),
+        action: SnackBarAction(
+          label: tr('Undo'),
+          onPressed: () {
+            // One batch, restored in order, so the playlist comes back
+            // exactly as it was before the session.
+            final restore = batch.toList()
+              ..sort((a, b) => a.key.compareTo(b.key));
+            for (final e in restore) {
+              undoPaths.paths.insert(
+                e.key.clamp(0, undoPaths.paths.length),
+                e.value,
+              );
+            }
+            library.setPlaylistTracks(undoPaths.id, undoPaths.paths);
+            _libChanged();
+            if (mounted) setState(() {});
+          },
+        ),
       ),
     );
   }

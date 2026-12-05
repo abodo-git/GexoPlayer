@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gexoplayer/core/backend.dart';
 import 'package:gexoplayer/core/strings.dart';
@@ -8,9 +9,8 @@ import 'package:gexoplayer/ui/player_page.dart';
 
 import 'support.dart';
 
-/// A sheet must not strand the user. Dragging its handle has to close it even
-/// when the body is a scroll view that swallows the drag, and tapping the
-/// barrier has to close it whenever the barrier is reachable.
+/// A sheet must not strand the user: an informational sheet has to close on a
+/// drag from its top edge, a scrim tap, the back gesture and Escape.
 void main() {
   setUpAll(loadTestFonts);
   tearDown(() => GxL10n.lang = GxLang.en);
@@ -43,17 +43,6 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  /// The handle is the one strip a scrollable body cannot swallow, so a sheet
-  /// without it has no guaranteed way out. Assert it exists, then use it.
-  void expectHandle(WidgetTester tester) {
-    final sheet = tester.widget<BottomSheet>(find.byType(BottomSheet));
-    expect(
-      sheet.showDragHandle,
-      isTrue,
-      reason: 'sheet has no drag handle, so nothing guarantees a way out',
-    );
-  }
-
   Future<void> dragHandleDown(WidgetTester tester) async {
     final sheet = find.byType(BottomSheet);
     expect(sheet, findsOneWidget, reason: 'no sheet is open');
@@ -70,27 +59,29 @@ void main() {
   };
 
   for (final e in sheets.entries) {
-    testWidgets('${e.key} sheet closes by dragging its handle', (tester) async {
+    testWidgets('${e.key} sheet closes on a drag from its top edge', (
+      tester,
+    ) async {
       await pumpPlayer(tester);
       await e.value(tester);
       expect(find.byType(BottomSheet), findsOneWidget);
-      expectHandle(tester);
       await dragHandleDown(tester);
       expect(find.byType(BottomSheet), findsNothing);
     });
   }
 
-  testWidgets('playlists sheet closes by dragging its handle', (tester) async {
+  testWidgets('playlists sheet closes on a drag from its top edge', (
+    tester,
+  ) async {
     await pumpPlayer(tester);
     await tester.tap(find.byKey(const ValueKey('playlist-chip')));
     await tester.pumpAndSettle();
     expect(find.byType(BottomSheet), findsOneWidget);
-    expectHandle(tester);
     await dragHandleDown(tester);
     expect(find.byType(BottomSheet), findsNothing);
   });
 
-  testWidgets('a tall sheet still closes by dragging its handle', (
+  testWidgets('a tall sheet still closes on a drag from its top edge', (
     tester,
   ) async {
     // 320x568 is where a scroll-controlled sheet covers the whole screen, so
@@ -98,8 +89,38 @@ void main() {
     await pumpPlayer(tester, size: const Size(320, 568));
     await tester.tap(find.byKey(const ValueKey('playlist-chip')));
     await tester.pumpAndSettle();
-    expectHandle(tester);
     await dragHandleDown(tester);
+    expect(find.byType(BottomSheet), findsNothing);
+  });
+  // Class B sheets are informational or apply immediately, so every standard
+  // dismissal has to work: the scrim, the back gesture, and Escape.
+  testWidgets('an informational sheet closes on a scrim tap', (tester) async {
+    await pumpPlayer(tester);
+    await openFromMenu(tester, 'Settings');
+    expect(find.byType(BottomSheet), findsOneWidget);
+    final top = tester.getRect(find.byType(BottomSheet)).top;
+    await tester.tapAt(Offset(tester.view.physicalSize.width / 2, top - 40));
+    await tester.pumpAndSettle();
+    expect(find.byType(BottomSheet), findsNothing);
+  });
+
+  testWidgets('an informational sheet closes on Escape', (tester) async {
+    await pumpPlayer(tester);
+    await openFromMenu(tester, 'Settings');
+    expect(find.byType(BottomSheet), findsOneWidget);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(find.byType(BottomSheet), findsNothing);
+  });
+
+  testWidgets('an informational sheet closes on a back gesture', (
+    tester,
+  ) async {
+    await pumpPlayer(tester);
+    await openFromMenu(tester, 'Settings');
+    expect(find.byType(BottomSheet), findsOneWidget);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
     expect(find.byType(BottomSheet), findsNothing);
   });
 }

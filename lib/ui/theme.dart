@@ -122,7 +122,22 @@ class GxPalette {
     light: light,
   );
 
-  ThemeData material() => ThemeData(
+  ThemeData material() {
+    final t = _material();
+    // The snackbar's content style is applied on its own, not merged over the
+    // text theme, so it has to carry the family too - otherwise a toast drops
+    // to the platform default font.
+    return t.copyWith(
+      snackBarTheme: SnackBarThemeData(
+        backgroundColor: panelBg,
+        contentTextStyle: t.textTheme.bodyMedium?.copyWith(color: text),
+        // The default resolves to black on this surface: 1.25:1, invisible.
+        actionTextColor: accentText,
+      ),
+    );
+  }
+
+  ThemeData _material() => ThemeData(
     useMaterial3: true,
     brightness: light ? Brightness.light : Brightness.dark,
     scaffoldBackgroundColor: windowBg,
@@ -156,10 +171,6 @@ class GxPalette {
       trackHeight: 2,
       thumbShape: RoundSliderThumbShape(enabledThumbRadius: 6),
       overlayShape: RoundSliderOverlayShape(overlayRadius: 12),
-    ),
-    snackBarTheme: SnackBarThemeData(
-      backgroundColor: panelBg,
-      contentTextStyle: TextStyle(color: text),
     ),
     bottomSheetTheme: BottomSheetThemeData(
       backgroundColor: panelBg,
@@ -306,17 +317,27 @@ Widget themedModal(GxPalette p, Widget child) => Theme(
 
 /// A bottom sheet that inherits the palette theme.
 ///
-/// Every sheet gets a drag handle. A sheet whose body is a scroll view swallows
-/// the drag, so without a handle the only way out is tapping the barrier - and
-/// on a tall sheet the barrier is off screen. The handle keeps one dismissal
-/// route available whatever the body does.
+/// The rule for the next sheet someone adds: a sheet that only shows
+/// information, or applies its changes immediately, is dismissible by scrim,
+/// back, Escape and the drag handle - all on by default. A sheet that carries
+/// unsaved state (a draft the user has not committed) must not be silently
+/// dismissible at all: pass `showDragHandle: false` and give it an explicit
+/// exit that names what happens to the edit. Nothing needs that today; the
+/// playlist editor writes through, so it keeps the handle.
+///
+/// A drag handle is opt-in: pass `showDragHandle: true` for a sheet whose body
+/// is a plain scroll view, where the body swallows the drag and the barrier may
+/// be off screen. It is off by default because it does not compose with a
+/// builder that returns its own DraggableScrollableSheet: the handle takes the
+/// top of the sheet and the scrollable lays its content out at the bottom,
+/// leaving a gap between them. Fix that composition before turning it on.
 Future<T?> showGxSheet<T>({
   required BuildContext context,
   required GxPalette palette,
   required WidgetBuilder builder,
   bool isScrollControlled = false,
   Color? backgroundColor,
-  bool showDragHandle = true,
+  bool showDragHandle = false,
 }) => showModalBottomSheet<T>(
   context: context,
   isScrollControlled: isScrollControlled,
