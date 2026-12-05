@@ -192,7 +192,15 @@ void main() {
             ),
           );
           await tester.pumpAndSettle();
-          await tester.tap(find.byIcon(Icons.palette));
+          // Narrow windows keep appearance in the overflow menu; wide ones
+          // have the palette button in the header.
+          if (find.byIcon(Icons.palette).evaluate().isNotEmpty) {
+            await tester.tap(find.byIcon(Icons.palette));
+          } else {
+            await tester.tap(find.byIcon(Icons.more_vert));
+            await tester.pumpAndSettle();
+            await tester.tap(find.text(tr('Appearance')));
+          }
           await tester.pumpAndSettle();
           expect(tester.takeException(), isNull);
           await tester.tapAt(const Offset(2, 2));

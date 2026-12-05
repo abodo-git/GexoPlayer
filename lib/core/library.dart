@@ -382,6 +382,21 @@ class GxLibrary {
     return createPlaylist(name, paths: src.paths);
   }
 
+  /// Append the paths that are not already there. Returns how many were added.
+  int addToPlaylist(String id, Iterable<String> paths) {
+    final p = playlistById(id);
+    if (p == null) return 0;
+    var n = 0;
+    for (final path in paths) {
+      if (!p.paths.contains(path)) {
+        p.paths.add(path);
+        n++;
+      }
+    }
+    if (n > 0) p.updated = _now();
+    return n;
+  }
+
   /// Replace the tracks of a playlist, keeping its identity and name.
   bool setPlaylistTracks(String id, Iterable<String> paths) {
     final p = playlistById(id);

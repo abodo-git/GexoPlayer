@@ -1494,6 +1494,9 @@ class _PlayerPageState extends State<PlayerPage> {
   }
 
   Widget _header() {
+    // Narrow phones keep only the essentials in the header so the product
+    // name is never truncated; the rest moves into the overflow menu.
+    final compact = MediaQuery.sizeOf(context).width < 520;
     return Container(
       padding: EdgeInsets.symmetric(horizontal: 12, vertical: 6),
       decoration: BoxDecoration(
@@ -1505,19 +1508,20 @@ class _PlayerPageState extends State<PlayerPage> {
           Icon(Icons.graphic_eq, color: palette.accent, size: 20),
           SizedBox(width: 8),
           Flexible(
+            flex: 4,
             child: Text(
               'GexoPlayer',
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
                 color: palette.text,
-                fontSize: 16,
+                fontSize: compact ? 14.5 : 16,
                 fontWeight: FontWeight.bold,
-                letterSpacing: 0.5,
+                letterSpacing: compact ? 0.2 : 0.5,
               ),
             ),
           ),
-          if (MediaQuery.sizeOf(context).width >= 520) ...[
+          if (!compact) ...[
             SizedBox(width: 8),
             Text(
               palette.name,
@@ -1527,7 +1531,7 @@ class _PlayerPageState extends State<PlayerPage> {
               ),
             ),
           ],
-          const Spacer(),
+          const Spacer(flex: 1),
           IconButton(
             key: const ValueKey('mini-toggle'),
             tooltip: tr(mini ? 'Full player' : 'Mini player'),
@@ -1551,30 +1555,41 @@ class _PlayerPageState extends State<PlayerPage> {
               ),
               onPressed: _toggleSearch,
             ),
-          IconButton(
-            tooltip: tr('Equalizer'),
-            visualDensity: VisualDensity.compact,
-            icon: Icon(
-              Icons.tune,
-              color: engine.eq.enabled ? palette.accent : palette.text,
+          if (!compact)
+            IconButton(
+              tooltip: tr('Equalizer'),
+              visualDensity: VisualDensity.compact,
+              icon: Icon(
+                Icons.tune,
+                color: engine.eq.enabled ? palette.accent : palette.text,
+              ),
+              onPressed: () => GxEqSheet.show(
+                context,
+                engine: engine,
+                palette: palette,
+                onChanged: _persistSoon,
+              ),
             ),
-            onPressed: () => GxEqSheet.show(
-              context,
-              engine: engine,
-              palette: palette,
-              onChanged: _persistSoon,
+          if (!compact)
+            IconButton(
+              tooltip: tr('Appearance'),
+              visualDensity: VisualDensity.compact,
+              icon: Icon(Icons.palette, color: palette.text),
+              onPressed: _appearance,
             ),
-          ),
-          IconButton(
-            tooltip: tr('Appearance'),
-            visualDensity: VisualDensity.compact,
-            icon: Icon(Icons.palette, color: palette.text),
-            onPressed: _appearance,
-          ),
           PopupMenuButton<String>(
             icon: Icon(Icons.more_vert, color: palette.text),
             onSelected: (v) {
               switch (v) {
+                case 'equalizer':
+                  GxEqSheet.show(
+                    context,
+                    engine: engine,
+                    palette: palette,
+                    onChanged: _persistSoon,
+                  );
+                case 'appearance':
+                  _appearance();
                 case 'library':
                   _openLibrary();
                 case 'settings':
@@ -1600,6 +1615,14 @@ class _PlayerPageState extends State<PlayerPage> {
               }
             },
             itemBuilder: (_) => [
+              if (compact) ...[
+                PopupMenuItem(value: 'equalizer', child: Text(tr('Equalizer'))),
+                PopupMenuItem(
+                  value: 'appearance',
+                  child: Text(tr('Appearance')),
+                ),
+                const PopupMenuDivider(),
+              ],
               PopupMenuItem(value: 'library', child: Text(tr('Library'))),
               PopupMenuItem(value: 'settings', child: Text(tr('Settings'))),
               PopupMenuItem(
@@ -2065,7 +2088,7 @@ class _PlayerPageState extends State<PlayerPage> {
         crossAxisAlignment: WrapCrossAlignment.center,
         children: [
           Text(
-            '${_sel.length} ${tr('selected')}',
+            '${tr('Selected')}: ${_sel.length}',
             style: TextStyle(color: palette.text, fontSize: 12),
           ),
           TextButton(

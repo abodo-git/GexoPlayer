@@ -74,10 +74,22 @@ void main() {
     return key;
   }
 
+  /// Opens the appearance sheet from wherever the header keeps it: the palette
+  /// button on wide windows, the overflow menu on narrow ones.
+  Future<void> openAppearance(WidgetTester tester) async {
+    if (find.byTooltip('Appearance').evaluate().isNotEmpty) {
+      await tester.tap(find.byTooltip('Appearance'));
+    } else {
+      await tester.tap(find.byIcon(Icons.more_vert));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Appearance'));
+    }
+    await tester.pumpAndSettle();
+  }
+
   testWidgets('appearance sheet switches theme and accent', (tester) async {
     await pump(tester);
-    await tester.tap(find.byTooltip('Appearance'));
-    await tester.pumpAndSettle();
+    await openAppearance(tester);
     await tester.tap(find.byKey(const ValueKey('theme-light')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(ValueKey('accent-${accentChoices[5]}')));
@@ -99,8 +111,7 @@ void main() {
   for (final m in [GxThemeMode.light, GxThemeMode.ocean]) {
     testWidgets('screenshot ${m.name}', (tester) async {
       final key = await pump(tester);
-      await tester.tap(find.byTooltip('Appearance'));
-      await tester.pumpAndSettle();
+      await openAppearance(tester);
       await tester.tap(find.byKey(ValueKey('theme-${m.name}')));
       await tester.pumpAndSettle();
       await tester.runAsync(

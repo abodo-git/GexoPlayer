@@ -31,15 +31,11 @@ void main() {
     await tester.pumpAndSettle();
     final tree = tester.binding.pipelineOwner.semanticsOwner!.rootSemanticsNode!
         .toStringDeep();
-    for (final label in [
-      'Next',
-      'Previous',
-      'Equalizer',
-      'Appearance',
-      'Mini player',
-    ]) {
+    for (final label in ['Next', 'Previous', 'Mini player']) {
       expect(tree, contains('"$label"'), reason: label);
     }
+    // Equalizer and Appearance live in the overflow menu on narrow windows.
+    expect(find.byIcon(Icons.more_vert), findsOneWidget);
     expect(tree, contains('Position 0:00'));
     expect(tree, contains('Volume 80%'));
     h.dispose();

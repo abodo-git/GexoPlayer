@@ -46,7 +46,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Alpha Trio - Amber'), findsNothing);
       expect(find.byTooltip('Next'), findsOneWidget);
-      expect(find.byTooltip('Equalizer'), findsOneWidget);
+      expect(find.byTooltip('Search (Ctrl+F)'), findsNothing);
       final dir = Platform.environment['SHOTS_DIR'];
       if (dir != null) {
         await tester.runAsync(

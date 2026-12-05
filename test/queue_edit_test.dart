@@ -147,11 +147,11 @@ void main() {
         await pump(tester);
         await tester.longPress(find.text('Gexo Quartet - Blue Hour'));
         await tester.pump();
-        expect(find.text('1 selected'), findsOneWidget);
+        expect(find.text('Selected: 1'), findsOneWidget);
 
         await tester.tap(find.text('Alpha Trio - Amber'));
         await tester.pump();
-        expect(find.text('2 selected'), findsOneWidget);
+        expect(find.text('Selected: 2'), findsOneWidget);
 
         await tester.tap(find.widgetWithText(TextButton, 'Remove'));
         await tester.pumpAndSettle();
@@ -216,7 +216,7 @@ void main() {
       await pump(tester, size: const Size(320, 640));
       await tester.longPress(find.text('Gexo Quartet - Blue Hour'));
       await tester.pump();
-      expect(find.text('1 selected'), findsOneWidget);
+      expect(find.text('Selected: 1'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
 
@@ -226,7 +226,7 @@ void main() {
       await pump(tester, size: const Size(360, 720));
       await tester.longPress(find.text('Gexo Quartet - Blue Hour'));
       await tester.pump();
-      expect(find.text('1 محدد'), findsOneWidget);
+      expect(find.text('المحدد: 1'), findsOneWidget);
       expect(find.text('تم'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });

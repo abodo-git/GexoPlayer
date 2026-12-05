@@ -43,6 +43,7 @@ const _ar = <String, String>{
   'Removed': 'تم الحذف',
   'removed': 'عنصر محذوف',
   'selected': 'محدد',
+  'Selected': 'المحدد',
   'tracks': 'مقاطع',
   'track': 'مقطع',
   'Select tracks': 'تحديد مقاطع',

@@ -9,7 +9,7 @@ import 'package:gexoplayer/core/track.dart';
 
 /// flutter test renders with a block font by default; load real fonts so
 /// screenshots are readable. Fonts are bundled in test/fonts so results match CI.
-Future<void> loadTestFonts() async {
+Future<void> loadTestFonts({bool arabic = false}) async {
   Future<void> load(String family, List<String> paths) async {
     final loader = FontLoader(family);
     var any = false;
@@ -24,7 +24,13 @@ Future<void> loadTestFonts() async {
   }
 
   const d = 'test/fonts';
-  await load('Roboto', ['$d/Roboto-Regular.ttf', '$d/Roboto-Bold.ttf']);
+  // Arabic needs a face with Arabic glyphs; DejaVu also keeps Latin readable.
+  // (Test-only: the real build uses the system font.)
+  if (arabic) {
+    await load('Roboto', ['$d/DejaVuSans.ttf']);
+  } else {
+    await load('Roboto', ['$d/Roboto-Regular.ttf', '$d/Roboto-Bold.ttf']);
+  }
   await load('MaterialIcons', ['$d/MaterialIcons-Regular.otf']);
   await load('monospace', ['$d/DejaVuSansMono.ttf']);
 }

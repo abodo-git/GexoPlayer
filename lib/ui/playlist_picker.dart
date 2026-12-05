@@ -1,0 +1,142 @@
+import 'package:flutter/material.dart';
+
+import '../core/library.dart';
+import '../core/saved_playlist.dart';
+import '../core/strings.dart';
+import 'theme.dart';
+
+/// Bottom sheet that adds one or more track paths to a playlist, with a
+/// "new playlist" escape hatch. Shared by the library and the player.
+class GxPlaylistPicker {
+  /// Returns the playlist the paths landed in, or null when cancelled.
+  static Future<GxSavedPlaylist?> show(
+    BuildContext context, {
+    required GxLibrary library,
+    required List<String> paths,
+    required GxPalette palette,
+    void Function()? onChanged,
+  }) {
+    if (paths.isEmpty) return Future.value(null);
+    return showModalBottomSheet<GxSavedPlaylist>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: palette.windowBg,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setSheet) {
+          final list = library.playlistsByName();
+          return SafeArea(
+            child: DraggableScrollableSheet(
+              expand: false,
+              initialChildSize: 0.55,
+              builder: (_, scroll) => ListView(
+                controller: scroll,
+                children: [
+                  ListTile(
+                    title: Text(
+                      tr('Add to playlist'),
+                      style: TextStyle(
+                        color: palette.text,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    subtitle: Text(
+                      '${paths.length} ${tr(paths.length == 1 ? 'track' : 'tracks')}',
+                      style: TextStyle(
+                        color: palette.text.withValues(alpha: 0.6),
+                        fontSize: 12,
+                      ),
+                    ),
+                  ),
+                  for (final p in list)
+                    ListTile(
+                      key: ValueKey('pick-${p.id}'),
+                      dense: true,
+                      leading: Icon(Icons.queue_music, color: palette.accent),
+                      title: Text(
+                        p.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(color: palette.text),
+                      ),
+                      subtitle: Text(
+                        trTracks(p.length),
+                        style: TextStyle(
+                          color: palette.text.withValues(alpha: 0.6),
+                          fontSize: 12,
+                        ),
+                      ),
+                      onTap: () {
+                        final n = library.addToPlaylist(p.id, paths);
+                        onChanged?.call();
+                        Navigator.of(ctx).pop(p);
+                        final messenger = ScaffoldMessenger.maybeOf(context);
+                        messenger?.showSnackBar(
+                          SnackBar(
+                            content: Text(
+                              n == 0
+                                  ? '${tr('Already in')} "${p.name}"'
+                                  : '$n ${tr('added to')} "${p.name}"',
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+                  const Divider(height: 1),
+                  ListTile(
+                    key: const ValueKey('pick-new'),
+                    dense: true,
+                    leading: Icon(Icons.add, color: palette.text),
+                    title: Text(
+                      tr('New playlist'),
+                      style: TextStyle(color: palette.text),
+                    ),
+                    onTap: () async {
+                      final ctl = TextEditingController();
+                      final name = await showDialog<String>(
+                        context: ctx,
+                        builder: (d) => AlertDialog(
+                          title: Text(tr('New playlist')),
+                          content: TextField(
+                            controller: ctl,
+                            autofocus: true,
+                            decoration: InputDecoration(hintText: tr('Name')),
+                            onSubmitted: (v) => Navigator.of(d).pop(v),
+                          ),
+                          actions: [
+                            TextButton(
+                              onPressed: () => Navigator.of(d).pop(),
+                              child: Text(tr('Cancel')),
+                            ),
+                            FilledButton(
+                              onPressed: () => Navigator.of(d).pop(ctl.text),
+                              child: Text(tr('Save')),
+                            ),
+                          ],
+                        ),
+                      );
+                      final n = name?.trim();
+                      if (n == null || n.isEmpty) return;
+                      final p = library.createPlaylist(n, paths: paths);
+                      if (p == null) {
+                        if (ctx.mounted) {
+                          ScaffoldMessenger.of(ctx).showSnackBar(
+                            SnackBar(
+                              content: Text(tr('That name is already used')),
+                            ),
+                          );
+                        }
+                        return;
+                      }
+                      onChanged?.call();
+                      if (ctx.mounted) Navigator.of(ctx).pop(p);
+                    },
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+}

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gexoplayer/core/backend.dart';
 import 'package:gexoplayer/core/library.dart';
+import 'package:gexoplayer/core/strings.dart';
 import 'package:gexoplayer/ui/player_page.dart';
 
 import 'support.dart';
@@ -54,7 +55,7 @@ GxLibrary demoLibrary() {
 }
 
 void main() {
-  setUpAll(loadTestFonts);
+  setUpAll(() => loadTestFonts(arabic: true));
   final dir = Platform.environment['SHOTS_DIR'] ?? '';
 
   testWidgets('selection mode at 420 wide', (tester) async {
@@ -85,6 +86,47 @@ void main() {
     await tester.pumpAndSettle();
     if (dir.isNotEmpty) {
       await savePng(tester, key, '$dir/playlist_sheet_420.png');
+    }
+  }, skip: dir.isEmpty);
+
+  testWidgets('selection mode at 320 wide in Arabic', (tester) async {
+    GxL10n.lang = GxLang.ar;
+    addTearDown(() => GxL10n.lang = GxLang.en);
+    final key = await pump(tester, const Size(320, 640));
+    await tester.longPress(find.text('Gexo Quartet - Blue Hour'));
+    await tester.pump();
+    await tester.tap(find.text('Neon Harbor - Night Drive'));
+    await tester.pumpAndSettle();
+    if (dir.isNotEmpty) {
+      await savePng(tester, key, '$dir/queue_select_320_ar.png');
+    }
+  }, skip: dir.isEmpty);
+
+  testWidgets('playlist sheet with unsaved changes', (tester) async {
+    final key = await pump(tester, const Size(420, 820));
+    await tester.tap(find.byKey(const ValueKey('playlist-chip')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Morning drive'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(Icons.more_horiz).first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Remove'));
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('playlist-chip')));
+    await tester.pumpAndSettle();
+    if (dir.isNotEmpty) {
+      await savePng(tester, key, '$dir/playlist_sheet_dirty_420.png');
+    }
+  }, skip: dir.isEmpty);
+
+  testWidgets('header at 320 and 420 wide', (tester) async {
+    for (final w in [320.0, 420.0]) {
+      final key = await pump(tester, Size(w, 700));
+      if (dir.isNotEmpty) {
+        await savePng(tester, key, '$dir/header_${w.toInt()}.png');
+      }
     }
   }, skip: dir.isEmpty);
 

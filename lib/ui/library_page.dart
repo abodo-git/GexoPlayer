@@ -8,6 +8,7 @@ import '../core/strings.dart';
 import '../core/library.dart';
 import '../core/metadata.dart';
 import '../core/track.dart';
+import 'playlist_picker.dart';
 import 'theme.dart';
 
 /// Browse the library by album, artist and folder, plus favorites,
@@ -566,6 +567,18 @@ class _EntryListState extends State<_EntryList> {
                           fontSize: 12,
                         ),
                       ),
+                    IconButton(
+                      tooltip: tr('Add to playlist'),
+                      visualDensity: VisualDensity.compact,
+                      icon: Icon(Icons.playlist_add, size: 18, color: pal.text),
+                      onPressed: () => GxPlaylistPicker.show(
+                        context,
+                        library: widget.library,
+                        paths: [e.path],
+                        palette: pal,
+                        onChanged: widget.onFavoriteChanged,
+                      ),
+                    ),
                     IconButton(
                       tooltip: tr(fav ? 'Remove favorite' : 'Add favorite'),
                       visualDensity: VisualDensity.compact,
