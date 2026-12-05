@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gexoplayer/core/backend.dart';
@@ -48,6 +50,71 @@ Future<void> openSheet(WidgetTester tester) async {
 }
 
 void main() {
+  final dir = Platform.environment['SHOTS_DIR'];
+  testWidgets('screenshot playlist track editor', (tester) async {
+    tester.view.physicalSize = const Size(420, 820);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    final key = GlobalKey();
+    await tester.pumpWidget(
+      RepaintBoundary(
+        key: key,
+        child: MaterialApp(
+          debugShowCheckedModeBanner: false,
+          home: PlayerPage(
+            backend: FakeBackend(),
+            persist: false,
+            initialTracks: demoTracks(),
+            initialLibrary: twoPlaylists(),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    await openSheet(tester);
+    await tester.tap(find.byTooltip('Playlist actions').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Edit tracks'));
+    await tester.pumpAndSettle();
+    await savePng(tester, key, '${dir!}/playlist_editor.png');
+  }, skip: dir == null);
+
+  testWidgets('edit tracks: remove, undo, and drag to reorder', (tester) async {
+    final lib = await pump(tester);
+    await openSheet(tester);
+    await tester.tap(find.byTooltip('Playlist actions').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Edit tracks'));
+    await tester.pumpAndSettle();
+    // One in the queue behind the sheet, one in the editor.
+    expect(find.text('Gexo Quartet - Blue Hour'), findsNWidgets(2));
+
+    final morning = lib.playlistById('pl-a')!;
+    expect(morning.paths, ['/demo/blue_hour.mp3', '/demo/amber.flac']);
+
+    // Remove the first track, then put it back.
+    await tester.tap(find.byTooltip('Remove from playlist').first);
+    await tester.pumpAndSettle();
+    expect(morning.paths, ['/demo/amber.flac']);
+    await tester.tap(find.byKey(const ValueKey('edit-undo')));
+    await tester.pumpAndSettle();
+    expect(morning.paths, ['/demo/blue_hour.mp3', '/demo/amber.flac']);
+
+    // Drag the second row above the first.
+    final first = tester.getCenter(find.byIcon(Icons.drag_handle).first);
+    final second = tester.getCenter(find.byIcon(Icons.drag_handle).last);
+    final g = await tester.startGesture(second);
+    await tester.pump(const Duration(milliseconds: 100));
+    final dy = (second.dy - first.dy) / 8;
+    for (var i = 0; i < 9; i++) {
+      await g.moveBy(Offset(0, -dy));
+      await tester.pump(const Duration(milliseconds: 40));
+    }
+    await g.up();
+    await tester.pumpAndSettle();
+    expect(morning.paths, ['/demo/amber.flac', '/demo/blue_hour.mp3']);
+  });
+
   setUpAll(loadTestFonts);
 
   testWidgets('chip opens the sheet; tapping a playlist loads and names it', (

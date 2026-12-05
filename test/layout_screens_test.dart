@@ -136,6 +136,48 @@ void main() {
           expect(tester.takeException(), isNull);
         });
 
+        testWidgets('playlist track editor $tag', (tester) async {
+          if (ar) GxL10n.lang = GxLang.ar;
+          tester.view.physicalSize = e.value;
+          tester.view.devicePixelRatio = 1.0;
+          addTearDown(tester.view.resetPhysicalSize);
+          await tester.pumpWidget(
+            host(
+              e.value,
+              scale,
+              PlayerPage(
+                backend: FakeBackend(),
+                persist: false,
+                initialTracks: demoTracks(cover: cover),
+                initialLibrary: playlistHeavyLib(),
+              ),
+            ),
+          );
+          await tester.pumpAndSettle();
+          await tester.tap(find.byKey(const ValueKey('playlist-chip')));
+          await tester.pumpAndSettle();
+          // At the smallest heights the playlist rows start below the fold.
+          if (find.byTooltip(tr('Playlist actions')).evaluate().isEmpty) {
+            await tester.drag(find.byType(ListView).last, const Offset(0, -320));
+            await tester.pumpAndSettle();
+          }
+          final pop = find.byTooltip(tr('Playlist actions')).first;
+          await tester.ensureVisible(pop);
+          await tester.pumpAndSettle();
+          await tester.tap(pop);
+          await tester.pumpAndSettle();
+          final editItem = find.text(tr('Edit tracks'));
+          await tester.ensureVisible(editItem);
+          await tester.pumpAndSettle();
+          await tester.tap(editItem);
+          await tester.pumpAndSettle();
+          // The editor is open when its own controls are on screen.
+          expect(find.byTooltip(tr('Close')), findsOneWidget);
+          expect(find.byTooltip(tr('Remove from playlist')), findsWidgets);
+          expect(find.byIcon(Icons.drag_handle), findsWidgets);
+          expect(tester.takeException(), isNull);
+        });
+
         testWidgets('library selection $tag', (tester) async {
           if (ar) GxL10n.lang = GxLang.ar;
           tester.view.physicalSize = e.value;

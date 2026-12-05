@@ -455,9 +455,11 @@ class GxLibrary {
   bool setPlaylistTracks(String id, Iterable<String> paths) {
     final p = playlistById(id);
     if (p == null) return false;
+    // Copy first: callers pass the playlist's own list when reordering.
+    final next = List.of(paths);
     p.paths
       ..clear()
-      ..addAll(paths);
+      ..addAll(next);
     p.updated = _now();
     return true;
   }

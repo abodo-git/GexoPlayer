@@ -1076,6 +1076,171 @@ class _PlayerPageState extends State<PlayerPage> {
     _persistSoon();
   }
 
+  /// Edit a saved playlist's tracks without loading it into the queue:
+  /// drag to reorder, remove with an undo, and clear missing or duplicate
+  /// entries. Changes go straight to the stored playlist.
+  Future<void> _editTracks(GxSavedPlaylist p) async {
+    final removed = <MapEntry<int, String>>[];
+    await showGxSheet<void>(
+      context: context,
+      palette: palette,
+      isScrollControlled: true,
+      backgroundColor: palette.windowBg,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setSheet) {
+          void save() {
+            library.setPlaylistTracks(p.id, p.paths);
+            _libChanged();
+            setSheet(() {});
+            if (mounted) setState(() {});
+          }
+
+          final miss = library.missingIn(p).length;
+          final dupes = library.duplicateCount(p);
+          return SafeArea(
+            child: SizedBox(
+              height: MediaQuery.of(ctx).size.height * 0.8,
+              child: Column(
+                children: [
+                  ListTile(
+                    title: Text(
+                      p.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: palette.text,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    subtitle: Text(
+                      trTracks(p.length),
+                      style: TextStyle(
+                        color: palette.text.withValues(alpha: 0.6),
+                        fontSize: 12,
+                      ),
+                    ),
+                    trailing: IconButton(
+                      tooltip: tr('Close'),
+                      icon: Icon(Icons.close, color: palette.text),
+                      onPressed: () => Navigator.of(ctx).pop(),
+                    ),
+                  ),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 4,
+                    children: [
+                      if (removed.isNotEmpty)
+                        TextButton.icon(
+                          key: const ValueKey('edit-undo'),
+                          onPressed: () {
+                            final e = removed.removeLast();
+                            p.paths.insert(
+                              e.key.clamp(0, p.paths.length),
+                              e.value,
+                            );
+                            save();
+                          },
+                          icon: const Icon(Icons.undo, size: 18),
+                          label: Text(tr('Undo remove')),
+                        ),
+                      if (miss > 0)
+                        TextButton(
+                          onPressed: () {
+                            library.removeMissingFrom(p.id);
+                            _libChanged();
+                            setSheet(() {});
+                            if (mounted) setState(() {});
+                          },
+                          child: Text('${tr('Remove missing')} ($miss)'),
+                        ),
+                      if (dupes > 0)
+                        TextButton(
+                          onPressed: () {
+                            library.dedupePlaylist(p.id);
+                            _libChanged();
+                            setSheet(() {});
+                            if (mounted) setState(() {});
+                          },
+                          child: Text('${tr('Remove duplicates')} ($dupes)'),
+                        ),
+                    ],
+                  ),
+                  Expanded(
+                    child: p.paths.isEmpty
+                        ? Center(
+                            child: Text(
+                              tr('Playlist is empty'),
+                              style: TextStyle(
+                                color: palette.text.withValues(alpha: 0.6),
+                              ),
+                            ),
+                          )
+                        : ReorderableListView.builder(
+                            buildDefaultDragHandles: false,
+                            itemCount: p.paths.length,
+                            onReorder: (oldIndex, newIndex) {
+                              if (newIndex > oldIndex) newIndex -= 1;
+                              final path = p.paths.removeAt(oldIndex);
+                              p.paths.insert(newIndex, path);
+                              save();
+                            },
+                            itemBuilder: (_, i) {
+                              final path = p.paths[i];
+                              final e = library.entries[path];
+                              final gone = !File(path).existsSync();
+                              return ListTile(
+                                key: ValueKey('edit-$i-$path'),
+                                dense: true,
+                                leading: ReorderableDragStartListener(
+                                  index: i,
+                                  child: Icon(
+                                    Icons.drag_handle,
+                                    color: palette.text.withValues(alpha: 0.7),
+                                  ),
+                                ),
+                                title: Text(
+                                  e == null
+                                      ? path.split('/').last
+                                      : (e.artist == null
+                                            ? e.title
+                                            : '${e.artist} - ${e.title}'),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    color: gone
+                                        ? Colors.redAccent
+                                        : palette.text,
+                                    decoration: gone
+                                        ? TextDecoration.lineThrough
+                                        : null,
+                                  ),
+                                ),
+                                trailing: IconButton(
+                                  tooltip: tr('Remove from playlist'),
+                                  icon: Icon(
+                                    Icons.remove_circle_outline,
+                                    size: 18,
+                                    color: palette.text,
+                                  ),
+                                  onPressed: () {
+                                    removed.add(MapEntry(i, path));
+                                    p.paths.removeAt(i);
+                                    save();
+                                  },
+                                ),
+                              );
+                            },
+                          ),
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+
   Future<void> _playlistSheet() async {
     await showGxSheet<void>(
       context: context,
@@ -1229,6 +1394,10 @@ class _PlayerPageState extends State<PlayerPage> {
                                 tooltip: tr('Playlist actions'),
                                 onSelected: (v) async {
                                   switch (v) {
+                                    case 'edit':
+                                      if (ctx.mounted) Navigator.of(ctx).pop();
+                                      await _editTracks(p);
+                                      refresh();
                                     case 'rename':
                                       final n = await _nameDialog(
                                         tr('Rename playlist'),
@@ -1292,6 +1461,10 @@ class _PlayerPageState extends State<PlayerPage> {
                                   PopupMenuItem(
                                     value: 'rename',
                                     child: Text(tr('Rename')),
+                                  ),
+                                  PopupMenuItem(
+                                    value: 'edit',
+                                    child: Text(tr('Edit tracks')),
                                   ),
                                   PopupMenuItem(
                                     value: 'duplicate',
