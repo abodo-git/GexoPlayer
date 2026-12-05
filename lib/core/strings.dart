@@ -35,6 +35,7 @@ const _ar = <String, String>{
   'That playlist file is empty': 'ملف القائمة فارغ',
   'Undo remove': 'تراجع عن الإزالة',
   'added to': 'أضيفت إلى',
+  'Adding to': 'الإضافة إلى',
   'Tap a row, Ctrl + Up / Down': 'اضغط على سطر ثم Ctrl + أعلى / أسفل',
   'Move that track in the playlist editor': 'لتحريك المقطع في محرر القائمة',
   'Tap a row, Delete': 'اضغط على سطر ثم Delete',

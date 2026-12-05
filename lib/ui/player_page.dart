@@ -874,12 +874,15 @@ class _PlayerPageState extends State<PlayerPage> {
     }
   }
 
-  void _openLibrary() {
+  void _openLibrary({GxSavedPlaylist? forPlaylist}) {
     Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (_) => LibraryPage(
           library: library,
           palette: palette,
+          // Opened from an empty playlist: carry it, so the destination is
+          // answered before the first tap.
+          targetPlaylist: forPlaylist,
           onScan: widget.persist ? _scanFolder : null,
           onChanged: _libChanged,
           onPlay: (tracks, start) async {
@@ -2732,7 +2735,9 @@ class _PlayerPageState extends State<PlayerPage> {
                     if (_emptyPlaylistName != null)
                       FilledButton.icon(
                         key: const ValueKey('empty-add-library'),
-                        onPressed: _openLibrary,
+                        onPressed: () => _openLibrary(
+                          forPlaylist: library.playlistById(_playlistId),
+                        ),
                         icon: const Icon(Icons.library_music),
                         label: Text(tr('Add from the library')),
                       )

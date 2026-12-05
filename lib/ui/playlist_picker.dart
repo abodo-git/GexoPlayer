@@ -31,8 +31,9 @@ class GxPlaylistPicker {
     required List<String> paths,
     required GxPalette palette,
     void Function()? onChanged,
+    bool selectOnly = false,
   }) {
-    if (paths.isEmpty) return Future.value(null);
+    if (paths.isEmpty && !selectOnly) return Future.value(null);
     return showGxSheet<GxSavedPlaylist>(
       context: context,
       palette: palette,
@@ -56,13 +57,15 @@ class GxPlaylistPicker {
                         fontWeight: FontWeight.bold,
                       ),
                     ),
-                    subtitle: Text(
-                      '${paths.length} ${tr(paths.length == 1 ? 'track' : 'tracks')}',
-                      style: TextStyle(
-                        color: palette.text.withValues(alpha: 0.6),
-                        fontSize: 12,
-                      ),
-                    ),
+                    subtitle: selectOnly
+                        ? null
+                        : Text(
+                            '${paths.length} ${tr(paths.length == 1 ? 'track' : 'tracks')}',
+                            style: TextStyle(
+                              color: palette.text.withValues(alpha: 0.6),
+                              fontSize: 12,
+                            ),
+                          ),
                   ),
                   for (final p in list)
                     ListTile(
@@ -83,6 +86,10 @@ class GxPlaylistPicker {
                         ),
                       ),
                       onTap: () {
+                        if (selectOnly) {
+                          Navigator.of(ctx).pop(p);
+                          return;
+                        }
                         final n = library.addToPlaylist(p.id, paths);
                         onChanged?.call();
                         Navigator.of(ctx).pop(p);

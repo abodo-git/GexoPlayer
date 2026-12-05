@@ -35,6 +35,10 @@ class LibraryPage extends StatefulWidget {
   /// Test hook: cover loader (defaults to reading tags).
   final Future<Uint8List?> Function(String path)? coverLoader;
 
+  /// The playlist the user is filling, when the library was opened from that
+  /// playlist. The chip names it and the add step is already answered.
+  final GxSavedPlaylist? targetPlaylist;
+
   LibraryPage({
     super.key,
     required this.library,
@@ -45,6 +49,7 @@ class LibraryPage extends StatefulWidget {
     this.onPlayNext,
     this.onScan,
     this.coverLoader,
+    this.targetPlaylist,
   });
 
   @override
@@ -58,6 +63,15 @@ class _LibraryPageState extends State<LibraryPage> {
   String _q = '';
   final TextEditingController _searchCtl = TextEditingController();
   final FocusNode _searchFocus = FocusNode();
+
+  /// Where the selection goes; null means ask which playlist.
+  GxSavedPlaylist? _target;
+
+  @override
+  void initState() {
+    super.initState();
+    _target = widget.targetPlaylist;
+  }
 
   @override
   void dispose() {
@@ -174,52 +188,111 @@ class _LibraryPageState extends State<LibraryPage> {
                     ],
                   ),
           ),
-          body: _searching
-              ? _searchResults()
-              : lib.length == 0 && lib.playlists.isEmpty
-              ? Center(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 24),
-                        child: Text(
-                          tr('Library is empty.'),
-                          textAlign: TextAlign.center,
-                          style: TextStyle(
-                            color: pal.text.withValues(alpha: 0.7),
+          body: Column(
+            children: [
+              if (_target != null) _targetChip(),
+              Expanded(
+                child: _searching
+                    ? _searchResults()
+                    : lib.length == 0 && lib.playlists.isEmpty
+                    ? Center(
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 24,
+                              ),
+                              child: Text(
+                                tr('Library is empty.'),
+                                textAlign: TextAlign.center,
+                                style: TextStyle(
+                                  color: pal.text.withValues(alpha: 0.7),
+                                ),
+                              ),
+                            ),
+                            if (widget.onScan != null) ...[
+                              const SizedBox(height: 16),
+                              FilledButton.icon(
+                                key: const ValueKey('empty-scan'),
+                                onPressed: _scanning ? null : _scan,
+                                icon: const Icon(Icons.create_new_folder),
+                                label: Text(tr('Add folder')),
+                              ),
+                            ],
+                          ],
+                        ),
+                      )
+                    : TabBarView(
+                        children: [
+                          _albums(),
+                          _artists(),
+                          _genres(),
+                          _folders(),
+                          _flat(
+                            lib.favoriteEntries(),
+                            'No favorites yet. Tap the heart on the player.',
                           ),
-                        ),
+                          _flat(lib.recentEntries(), 'Nothing played yet.'),
+                          _playlists(),
+                        ],
                       ),
-                      if (widget.onScan != null) ...[
-                        const SizedBox(height: 16),
-                        FilledButton.icon(
-                          key: const ValueKey('empty-scan'),
-                          onPressed: _scanning ? null : _scan,
-                          icon: const Icon(Icons.create_new_folder),
-                          label: Text(tr('Add folder')),
-                        ),
-                      ],
-                    ],
-                  ),
-                )
-              : TabBarView(
-                  children: [
-                    _albums(),
-                    _artists(),
-                    _genres(),
-                    _folders(),
-                    _flat(
-                      lib.favoriteEntries(),
-                      'No favorites yet. Tap the heart on the player.',
-                    ),
-                    _flat(lib.recentEntries(), 'Nothing played yet.'),
-                    _playlists(),
-                  ],
-                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
+  }
+
+  /// The destination, shown as a chip so the playlist step is answered before
+  /// the first tap. Tapping it changes the destination.
+  Widget _targetChip() {
+    final t = _target!;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+      child: Align(
+        alignment: AlignmentDirectional.centerStart,
+        child: InkWell(
+          key: const ValueKey('lib-target-chip'),
+          borderRadius: BorderRadius.circular(16),
+          onTap: _changeTarget,
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+            decoration: BoxDecoration(
+              border: Border.all(color: pal.accent),
+              borderRadius: BorderRadius.circular(16),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(Icons.playlist_add, size: 16, color: pal.accentText),
+                const SizedBox(width: 6),
+                Flexible(
+                  child: UserText(
+                    '${tr('Adding to')} "${t.name}"',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(color: pal.text, fontSize: 12),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _changeTarget() async {
+    final p = await GxPlaylistPicker.show(
+      context,
+      library: lib,
+      paths: const [],
+      palette: pal,
+      selectOnly: true,
+    );
+    if (p != null && mounted) setState(() => _target = p);
   }
 
   /// Flat results across the whole library, whatever the current tab.
@@ -270,6 +343,7 @@ class _LibraryPageState extends State<LibraryPage> {
                 ? null
                 : (es) => widget.onPlayNext!([for (final e in es) e.toTrack()]),
             onFavoriteChanged: () => setState(widget.onChanged),
+            target: _target,
           ),
         ),
       ],
@@ -792,6 +866,7 @@ class _LibraryPageState extends State<LibraryPage> {
                   Navigator.of(ctx).pop();
                 },
                 onFavoriteChanged: () => setState(widget.onChanged),
+                target: _target,
               ),
             ),
           ],
@@ -811,6 +886,10 @@ class _EntryList extends StatefulWidget {
   final Future<void> Function(List<GxEntry> entries)? onPlayNext;
   final VoidCallback onFavoriteChanged;
   final ScrollController? controller;
+
+  /// The playlist the selection goes to, when the library was opened to fill
+  /// one. Null means ask which playlist.
+  final GxSavedPlaylist? target;
   const _EntryList({
     required this.entries,
     required this.library,
@@ -821,6 +900,7 @@ class _EntryList extends StatefulWidget {
     this.onPlayNext,
     required this.onFavoriteChanged,
     this.controller,
+    this.target,
   });
   @override
   State<_EntryList> createState() => _EntryListState();
@@ -862,6 +942,24 @@ class _EntryListState extends State<_EntryList> {
     final picked = _picked;
     if (picked.isEmpty) return;
     final paths = [for (final e in picked) e.path];
+    final target = widget.target;
+    if (target != null) {
+      final n = widget.library.addToPlaylist(target.id, paths);
+      widget.onFavoriteChanged();
+      if (mounted) {
+        _cancel();
+        ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+          SnackBar(
+            content: Text(
+              n == 0
+                  ? '${tr('Already in')} "${target.name}"'
+                  : '${trTracks(n)} ${tr('added to')} "${target.name}"',
+            ),
+          ),
+        );
+      }
+      return;
+    }
     await GxPlaylistPicker.show(
       context,
       library: widget.library,
