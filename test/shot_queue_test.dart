@@ -65,6 +65,28 @@ void main() {
   setUpAll(() => loadTestFonts(arabic: true));
   final dir = Platform.environment['SHOTS_DIR'] ?? '';
 
+  testWidgets('empty queue offers adding files', (tester) async {
+    tester.view.physicalSize = const Size(420, 820);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    final key = GlobalKey();
+    await tester.pumpWidget(
+      RepaintBoundary(
+        key: key,
+        child: MaterialApp(
+          debugShowCheckedModeBanner: false,
+          theme: ThemeData(brightness: Brightness.dark, useMaterial3: true),
+          home: PlayerPage(backend: FakeBackend(), persist: false),
+        ),
+      ),
+    );
+    await tester.pump();
+    expect(find.byKey(const ValueKey('empty-add-files')), findsOneWidget);
+    if (dir.isNotEmpty) {
+      await savePng(tester, key, '$dir/queue_empty.png');
+    }
+  }, skip: dir.isEmpty);
+
   testWidgets('selection mode at 420 wide', (tester) async {
     final key = await pump(tester, const Size(420, 820));
     await tester.longPress(find.text('Gexo Quartet - Blue Hour'));

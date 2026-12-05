@@ -178,12 +178,31 @@ class _LibraryPageState extends State<LibraryPage> {
               ? _searchResults()
               : lib.length == 0 && lib.playlists.isEmpty
               ? Center(
-                  child: Text(
-                    tr(
-                      'Library is empty.\nUse the folder button to scan your music.',
-                    ),
-                    textAlign: TextAlign.center,
-                    style: TextStyle(color: pal.text.withValues(alpha: 0.6)),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 24),
+                        child: Text(
+                          tr(
+                            'Library is empty.\nUse the folder button to scan your music.',
+                          ),
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            color: pal.text.withValues(alpha: 0.7),
+                          ),
+                        ),
+                      ),
+                      if (widget.onScan != null) ...[
+                        const SizedBox(height: 16),
+                        FilledButton.icon(
+                          key: const ValueKey('empty-scan'),
+                          onPressed: _scanning ? null : _scan,
+                          icon: const Icon(Icons.create_new_folder),
+                          label: Text(tr('Add folder')),
+                        ),
+                      ],
+                    ],
                   ),
                 )
               : TabBarView(

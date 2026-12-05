@@ -41,6 +41,7 @@ const _ar = <String, String>{
   'None of these tracks can be found': 'لا يمكن العثور على أي من هذه المقطوعات',
   'Delete playlist': 'حذف القائمة',
   'Add from the library': 'إضافة من المكتبة',
+  'Menu': 'القائمة',
   'Add files': 'إضافة ملفات',
   'Add folder': 'إضافة مجلد',
   'Cancel sleep timer': 'إلغاء مؤقت النوم',

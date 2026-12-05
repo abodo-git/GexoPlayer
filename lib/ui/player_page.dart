@@ -1996,6 +1996,7 @@ class _PlayerPageState extends State<PlayerPage> {
               onPressed: _appearance,
             ),
           PopupMenuButton<String>(
+            tooltip: tr('Menu'),
             icon: Icon(Icons.more_vert, color: palette.text),
             onSelected: (v) {
               switch (v) {
@@ -2596,11 +2597,24 @@ class _PlayerPageState extends State<PlayerPage> {
         color: palette.playlistBg,
         child: pl.tracks.isEmpty
             ? Center(
-                child: Text(
-                  tr('Add music to start  (menu, top right)'),
-                  style: TextStyle(
-                    color: palette.playlistText.withValues(alpha: 0.5),
-                  ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      tr('Add music to start  (menu, top right)'),
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        color: palette.playlistText.withValues(alpha: 0.7),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    FilledButton.icon(
+                      key: const ValueKey('empty-add-files'),
+                      onPressed: _addFiles,
+                      icon: const Icon(Icons.library_music),
+                      label: Text(tr('Add files')),
+                    ),
+                  ],
                 ),
               )
             : filtering

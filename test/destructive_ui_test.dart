@@ -1,0 +1,198 @@
+import 'dart:io';
+
+import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:gexoplayer/core/backend.dart';
+import 'package:gexoplayer/core/library.dart';
+import 'package:gexoplayer/ui/library_page.dart';
+import 'package:gexoplayer/ui/player_page.dart';
+import 'package:gexoplayer/ui/theme.dart';
+
+import 'support.dart';
+
+GxLibrary libWithPlaylists() {
+  final l = GxLibrary();
+  for (final t in demoTracks()) {
+    l.entries[t.path] = GxEntry(t.path, t.title)..artist = t.artist;
+  }
+  l.createPlaylist(
+    'Morning',
+    paths: ['/demo/blue_hour.mp3', '/demo/amber.flac'],
+    id: 'pl-a',
+  );
+  l.createPlaylist('Gone', paths: ['/m/zzz/1.mp3'], id: 'pl-gone');
+  l.createPlaylist('Empty', paths: [], id: 'pl-empty');
+  return l;
+}
+
+Color? painted(WidgetTester tester, Finder f) =>
+    tester.renderObject<RenderParagraph>(f).text.style?.color;
+
+Future<void> pumpPlayer(WidgetTester tester, GxLibrary lib) async {
+  tester.view.physicalSize = const Size(420, 820);
+  tester.view.devicePixelRatio = 1.0;
+  addTearDown(tester.view.resetPhysicalSize);
+  await tester.pumpWidget(
+    MaterialApp(
+      home: PlayerPage(
+        backend: FakeBackend(),
+        persist: false,
+        initialTracks: demoTracks(),
+        initialLibrary: lib,
+      ),
+    ),
+  );
+  await tester.pump();
+}
+
+Future<void> openSwitcher(WidgetTester tester) async {
+  await tester.tap(find.byKey(const ValueKey('playlist-chip')));
+  await tester.pumpAndSettle();
+}
+
+/// Every IconButton on screen must name itself for a screen reader.
+void expectLabelledIcons(WidgetTester tester, String screen) {
+  for (final b in tester.widgetList<IconButton>(find.byType(IconButton))) {
+    expect(
+      b.tooltip,
+      isNotNull,
+      reason: '$screen: an icon button has no tooltip',
+    );
+  }
+  for (final b in tester.widgetList<PopupMenuButton<String>>(
+    find.byType(PopupMenuButton<String>),
+  )) {
+    expect(
+      b.tooltip,
+      isNotNull,
+      reason: '$screen: a menu button has no tooltip',
+    );
+  }
+}
+
+void main() {
+  setUpAll(loadTestFonts);
+
+  testWidgets('playlist menu delete: danger tone and an icon', (tester) async {
+    await pumpPlayer(tester, libWithPlaylists());
+    await openSwitcher(tester);
+    await tester.tap(find.byTooltip('Playlist actions').first);
+    await tester.pumpAndSettle();
+    expect(find.byIcon(Icons.delete_outline), findsOneWidget);
+    expect(painted(tester, find.text('Delete')), modernPalette.dangerText);
+  });
+
+  testWidgets('queue menu: clear and remove are destructive and iconic', (
+    tester,
+  ) async {
+    await pumpPlayer(tester, libWithPlaylists());
+    await tester.tap(find.byIcon(Icons.more_horiz).first);
+    await tester.pumpAndSettle();
+    expect(find.byIcon(Icons.remove_circle_outline), findsOneWidget);
+    expect(painted(tester, find.text('Remove')), modernPalette.dangerText);
+    // Close the row menu before opening the page menu.
+    await tester.tapAt(const Offset(200, 120));
+    await tester.pumpAndSettle();
+
+    // The queue's own menu carries Clear playlist.
+    await tester.tap(find.byIcon(Icons.more_vert).first);
+    await tester.pumpAndSettle();
+    expect(find.byIcon(Icons.delete_sweep_outlined), findsOneWidget);
+    expect(
+      painted(tester, find.text('Clear playlist')),
+      modernPalette.dangerText,
+    );
+  });
+
+  testWidgets('selection bar remove: danger tone and an icon', (tester) async {
+    await pumpPlayer(tester, libWithPlaylists());
+    await tester.longPress(find.text('Gexo Quartet - Blue Hour'));
+    await tester.pump();
+    expect(find.byIcon(Icons.remove_circle_outline), findsOneWidget);
+    expect(painted(tester, find.text('Remove')), modernPalette.dangerText);
+  });
+
+  testWidgets('empty editor delete: danger tone and an icon', (tester) async {
+    await pumpPlayer(tester, libWithPlaylists());
+    await openSwitcher(tester);
+    final pop = find.descendant(
+      of: find.byKey(const ValueKey('pl-pl-empty')),
+      matching: find.byTooltip('Playlist actions'),
+    );
+    await tester.ensureVisible(pop);
+    await tester.pumpAndSettle();
+    await tester.tap(pop);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Edit tracks'));
+    await tester.pumpAndSettle();
+    expect(find.byIcon(Icons.delete_outline), findsOneWidget);
+    expect(
+      painted(tester, find.text('Delete playlist')),
+      modernPalette.dangerText,
+    );
+  });
+
+  testWidgets('all-missing dialog delete: danger tone and an icon', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(420, 820);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    final lib = libWithPlaylists();
+    await tester.pumpWidget(
+      MaterialApp(
+        home: LibraryPage(
+          library: lib,
+          palette: modernPalette,
+          onChanged: () {},
+          onPlay: (t, s) async {},
+          onAdd: (t) async {},
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Playlists'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Playlists'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Gone'));
+    await tester.pumpAndSettle();
+    expect(find.byIcon(Icons.delete_outline), findsOneWidget);
+    expect(
+      painted(tester, find.text('Delete playlist')),
+      modernPalette.dangerText,
+    );
+  });
+
+  testWidgets('icon-only controls are all labelled', (tester) async {
+    await pumpPlayer(tester, libWithPlaylists());
+    expectLabelledIcons(tester, 'player');
+    await openSwitcher(tester);
+    expectLabelledIcons(tester, 'playlist switcher');
+    await tester.tap(find.byTooltip('Playlist actions').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Edit tracks'));
+    await tester.pumpAndSettle();
+    expectLabelledIcons(tester, 'playlist editor');
+  });
+
+  testWidgets('library controls are all labelled', (tester) async {
+    tester.view.physicalSize = const Size(420, 820);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: LibraryPage(
+          library: libWithPlaylists(),
+          palette: modernPalette,
+          onChanged: () {},
+          onPlay: (t, s) async {},
+          onAdd: (t) async {},
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expectLabelledIcons(tester, 'library');
+  });
+}

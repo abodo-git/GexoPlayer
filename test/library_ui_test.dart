@@ -362,6 +362,32 @@ void main() {
     await savePng(tester, key, '${dir!}/library_row_menu.png');
   }, skip: dir == null);
 
+  testWidgets('screenshot empty library', (tester) async {
+    tester.view.physicalSize = const Size(420, 820);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    final key = GlobalKey();
+    await tester.pumpWidget(
+      RepaintBoundary(
+        key: key,
+        child: MaterialApp(
+          debugShowCheckedModeBanner: false,
+          home: LibraryPage(
+            library: GxLibrary(),
+            palette: modernPalette,
+            onChanged: () {},
+            onPlay: (t, s) async {},
+            onAdd: (t) async {},
+            onScan: () async => 'Scanning',
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('empty-scan')), findsOneWidget);
+    await savePng(tester, key, '${dir!}/library_empty.png');
+  }, skip: dir == null);
+
   testWidgets('screenshot all-missing playlist', (tester) async {
     final lib = demoLib();
     final key = await pumpLib(tester, lib);
