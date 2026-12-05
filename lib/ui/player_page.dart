@@ -472,7 +472,8 @@ class _PlayerPageState extends State<PlayerPage> {
     unawaited(engine.clearPlaylist().then((_) => _persistSoon()));
     setState(() {});
     messenger.showSnackBar(
-      SnackBar(
+      gxActionSnackBar(
+        context,
         content: Text(tr('Playlist cleared')),
         action: SnackBarAction(
           label: tr('Undo'),
@@ -497,7 +498,8 @@ class _PlayerPageState extends State<PlayerPage> {
     unawaited(engine.removeTrack(i).then((_) => _persistSoon()));
     setState(() {});
     messenger.showSnackBar(
-      SnackBar(
+      gxActionSnackBar(
+        context,
         content: Text(tr('Removed')),
         action: SnackBarAction(
           label: tr('Undo'),
@@ -551,7 +553,8 @@ class _PlayerPageState extends State<PlayerPage> {
     unawaited(engine.removeTracks(idx).then((_) => _persistSoon()));
     _exitSelect();
     messenger.showSnackBar(
-      SnackBar(
+      gxActionSnackBar(
+        context,
         content: Text('$n ${tr('removed')}'),
         action: SnackBarAction(
           label: tr('Undo'),
@@ -1346,17 +1349,14 @@ class _PlayerPageState extends State<PlayerPage> {
     // The editor's Close can pop the playlists sheet underneath it too, in
     // which case that sheet's own close handler has already run and will never
     // see this batch. Whichever one runs last shows the toast.
-    if (!_playlistsSheetOpen) _showUndoToast();
+    _endEditSession();
   }
 
   /// Removals made in a playlist edit session, kept until the playlists sheet
   /// closes so the undo toast can sit on the player instead of behind a sheet.
   final List<MapEntry<int, String>> _undoRemovals = [];
   GxSavedPlaylist? _undoPlaylist;
-  bool _playlistsSheetOpen = false;
-
   Future<void> _playlistSheet() async {
-    _playlistsSheetOpen = true;
     await showGxSheet<void>(
       context: context,
       palette: palette,
@@ -1557,7 +1557,8 @@ class _PlayerPageState extends State<PlayerPage> {
                                         ScaffoldMessenger.of(
                                           context,
                                         ).showSnackBar(
-                                          SnackBar(
+                                          gxActionSnackBar(
+                                            context,
                                             content: Text(
                                               '${tr('Deleted')} "${backup.name}"',
                                             ),
@@ -1692,11 +1693,16 @@ class _PlayerPageState extends State<PlayerPage> {
         },
       ),
     );
-    _playlistsSheetOpen = false;
-    _showUndoToast();
+    _endEditSession();
   }
 
-  void _showUndoToast() {
+  /// Hand the batch of removals to the user exactly once.
+  ///
+  /// Both the editor and the sheet it sits on can close first, and a third
+  /// route may close it later still, so this is idempotent rather than
+  /// "whichever runs last wins": the batch is taken and cleared here, and a
+  /// second call finds nothing to do.
+  void _endEditSession() {
     final undoPaths = _undoPlaylist;
     if (_undoRemovals.isEmpty || undoPaths == null || !mounted) return;
     final batch = List<MapEntry<int, String>>.from(_undoRemovals);
@@ -1705,7 +1711,8 @@ class _PlayerPageState extends State<PlayerPage> {
     final messenger = ScaffoldMessenger.of(context);
     messenger.hideCurrentSnackBar();
     messenger.showSnackBar(
-      SnackBar(
+      gxActionSnackBar(
+        context,
         content: Text(trRemoved(batch.length)),
         duration: const Duration(seconds: 6),
         action: SnackBarAction(

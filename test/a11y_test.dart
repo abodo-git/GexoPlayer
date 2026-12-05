@@ -85,6 +85,21 @@ void main() {
             '$tag theme primary (text buttons, tab labels)',
           );
         }
+        // A snackbar action does not inherit the palette's accent by default
+        // (it resolved to black at 1.25:1 once), so the theme's own toast
+        // colours are checked here for every palette rather than per widget.
+        final snack = p.material().snackBarTheme;
+        expect(snack.backgroundColor, isNotNull, reason: '$tag toast surface');
+        expectReadable(
+          snack.actionTextColor ?? snack.backgroundColor!,
+          snack.backgroundColor!,
+          '$tag toast action',
+        );
+        expectReadable(
+          snack.contentTextStyle?.color ?? snack.backgroundColor!,
+          snack.backgroundColor!,
+          '$tag toast text',
+        );
         // A dialog's hairline is a non-text boundary: 3:1 is the WCAG floor,
         // and it is the light theme that sits closest to it.
         expect(

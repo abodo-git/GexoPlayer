@@ -86,6 +86,9 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.textContaining('2 tracks removed'), findsOneWidget);
+    // Exactly one toast: the hand-off is idempotent, so a second caller must
+    // find nothing left to show rather than posting a duplicate.
+    expect(find.byType(SnackBar), findsOneWidget);
     if (dir.isNotEmpty) {
       await savePng(tester, key, '$dir/undo_toast.png');
     }
@@ -121,5 +124,90 @@ void main() {
     await tester.tapAt(const Offset(210, 40));
     await tester.pumpAndSettle();
     expect(find.text(tr('Undo')), findsNothing);
+  });
+  testWidgets('the undo toast clears the gesture bar', (tester) async {
+    final lib = libWithPlaylist();
+    tester.view.padding = const FakeViewPadding(bottom: 34);
+    tester.view.viewPadding = const FakeViewPadding(bottom: 34);
+    addTearDown(tester.view.reset);
+    await openEditor(tester, lib);
+    await tester.tap(find.byTooltip(tr('Remove from playlist')).first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip(tr('Close')));
+    await tester.pumpAndSettle();
+    await tester.tapAt(const Offset(210, 40));
+    await tester.pumpAndSettle();
+    final bar = tester.getRect(find.byType(SnackBar));
+    final action = tester.getRect(find.text(tr('Undo')));
+    final gestureLine = 820 - 34;
+    // A tap on the action must not land in the system gesture strip.
+    expect(action.bottom, lessThanOrEqualTo(gestureLine.toDouble()));
+    expect(bar.bottom, greaterThan(gestureLine.toDouble()));
+  });
+
+  testWidgets('a two-digit count fits the toast at 320 wide', (tester) async {
+    final lib = GxLibrary();
+    final paths = <String>[];
+    for (var i = 0; i < 13; i++) {
+      final path = '/m/album/$i.mp3';
+      paths.add(path);
+      lib.entries[path] = GxEntry(path, 'Track $i')..durationMs = 1000;
+    }
+    lib.createPlaylist('Long one', paths: paths, id: 'p1');
+    await openEditor(tester, lib);
+    for (var i = 0; i < 12; i++) {
+      await tester.tap(find.byTooltip(tr('Remove from playlist')).first);
+      await tester.pumpAndSettle();
+    }
+    // The toast is what we are measuring, so shrink to a phone before showing
+    // it: the editor itself needs the taller screen to list 13 rows.
+    tester.view.physicalSize = const Size(320, 568);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip(tr('Close')));
+    await tester.pumpAndSettle();
+    await tester.tapAt(const Offset(160, 30));
+    await tester.pumpAndSettle();
+
+    final label = find.text('12 tracks removed');
+    expect(label, findsOneWidget);
+    final text = tester.getRect(label);
+    final action = tester.getRect(find.text(tr('Undo')));
+    // One line each, in reading order, and both inside the screen.
+    expect(text.height, lessThan(24));
+    expect(text.right, lessThanOrEqualTo(action.left));
+    expect(action.right, lessThanOrEqualTo(320));
+  });
+  testWidgets('the two-digit toast fits at 320 wide in Arabic', (tester) async {
+    GxL10n.lang = GxLang.ar;
+    final lib = GxLibrary();
+    final paths = <String>[];
+    for (var i = 0; i < 13; i++) {
+      final path = '/m/album/$i.mp3';
+      paths.add(path);
+      lib.entries[path] = GxEntry(path, 'Track $i')..durationMs = 1000;
+    }
+    lib.createPlaylist('Long one', paths: paths, id: 'p1');
+    await openEditor(tester, lib);
+    for (var i = 0; i < 12; i++) {
+      await tester.tap(find.byTooltip(tr('Remove from playlist')).first);
+      await tester.pumpAndSettle();
+    }
+    tester.view.physicalSize = const Size(320, 568);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip(tr('Close')));
+    await tester.pumpAndSettle();
+    await tester.tapAt(const Offset(160, 30));
+    await tester.pumpAndSettle();
+
+    final label = find.text(trRemoved(12));
+    expect(label, findsOneWidget);
+    final text = tester.getRect(label);
+    final action = tester.getRect(find.text(tr('Undo')));
+    // Mirrored: the action sits at the leading edge, which is the left in RTL,
+    // and neither piece is clipped.
+    expect(action.left, lessThan(text.left));
+    expect(action.left, greaterThanOrEqualTo(0));
+    expect(text.right, lessThanOrEqualTo(320));
+    expect(text.height, lessThan(24));
   });
 }

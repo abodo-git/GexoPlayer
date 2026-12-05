@@ -431,6 +431,29 @@ Future<T?> showGxDialog<T>({
   builder: (ctx) => themedModal(palette, Builder(builder: builder)),
 );
 
+/// A snackbar that carries an action.
+///
+/// A fixed snackbar sits flush against the bottom of the screen, and on a phone
+/// the system gesture bar occupies exactly that strip, so an action button there
+/// competes with the home indicator for the same taps. This lifts the content
+/// clear of the inset.
+SnackBar gxActionSnackBar(
+  BuildContext context, {
+  required Widget content,
+  required SnackBarAction action,
+  Duration duration = const Duration(seconds: 4),
+}) => SnackBar(
+  content: content,
+  action: action,
+  duration: duration,
+  padding: EdgeInsetsDirectional.fromSTEB(
+    16,
+    12,
+    16,
+    12 + MediaQuery.viewPaddingOf(context).bottom,
+  ),
+);
+
 /// Whether a hardware keyboard is plausible on this device. Used to keep
 /// keyboard hints off phone screens, where they are dead weight.
 bool hasHardwareKeyboard(BuildContext context) {
