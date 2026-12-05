@@ -86,6 +86,11 @@ void main() {
           );
         }
         expectReadable(p.onAccent, p.accent, '$tag text on a filled accent');
+        expectReadable(
+          p.onAccentText,
+          p.accentText,
+          '$tag text on the readable accent fill',
+        );
         expectReadable(p.playlistText, p.playlistBg, '$tag playlist text');
         expectReadable(
           p.playlistSelectedText,
@@ -146,6 +151,20 @@ void main() {
     await tester.pumpAndSettle();
     final sheet = tester.widget<BottomSheet>(find.byType(BottomSheet));
     final surface = sheet.backgroundColor ?? modernPalette.windowBg;
+    // Filled buttons keep the saturated fill, so their label is measured
+    // against the colour the button is actually painted with.
+    final fill = tester
+        .widget<Material>(
+          find
+              .descendant(
+                of: find.byType(FilledButton).first,
+                matching: find.byType(Material),
+              )
+              .first,
+        )
+        .color!;
+    expectReadable(painted(tester, find.text('Play all')), fill, 'Play all');
+
     await tester.longPress(find.text('Blue Hour'));
     await tester.pumpAndSettle();
     expect(find.text('Selected: 1'), findsOneWidget);

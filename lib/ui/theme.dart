@@ -71,8 +71,14 @@ class GxPalette {
   Color get accentTextOnWindow => accentText;
 
   /// Text/icon colour that sits on a filled [accent] surface.
-  Color get onAccent =>
-      contrastRatio(Colors.white, accent) >= 4.5 ? Colors.white : Colors.black;
+  Color get onAccent => _on(accent);
+
+  /// Text/icon colour that sits on the readable [accentText] tone.
+  Color get onAccentText => _on(accentText);
+
+  /// Whichever of white or black reads better on [bg].
+  static Color _on(Color bg) =>
+      contrastRatio(Colors.white, bg) >= 4.5 ? Colors.white : Colors.black;
 
   GxPalette withAccent(Color c) => GxPalette(
     name: name,
@@ -98,11 +104,22 @@ class GxPalette {
       // Text buttons, tab labels and anything else drawn *in* the primary
       // colour need the readable tone; filled buttons then take onPrimary.
       primary: accentText,
-      onPrimary: onAccent,
+      onPrimary: onAccentText,
       secondary: accentText,
-      onSecondary: onAccent,
+      onSecondary: onAccentText,
       surface: panelBg,
       onSurface: text,
+    ),
+    // Filled buttons keep the saturated accent as their fill, so their label
+    // takes the on-colour computed against that fill rather than the theme's
+    // onPrimary (which belongs to the readable tone).
+    filledButtonTheme: FilledButtonThemeData(
+      style: FilledButton.styleFrom(
+        backgroundColor: accent,
+        foregroundColor: onAccent,
+        disabledBackgroundColor: accent.withValues(alpha: 0.38),
+        disabledForegroundColor: onAccent.withValues(alpha: 0.6),
+      ),
     ),
     iconTheme: IconThemeData(color: text),
     sliderTheme: const SliderThemeData(
