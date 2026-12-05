@@ -129,6 +129,11 @@ class AudioEngine {
   Future<void> replaceAndPlay(List<GxTrack> tracks, int start) async {
     playlist.clear();
     playlist.add(tracks);
+    if (tracks.isEmpty) {
+      await _play(null);
+      onChanged();
+      return;
+    }
     playlist.select(start.clamp(0, tracks.length - 1));
     await _play(playlist.current);
     unawaited(loadAllMetadata());

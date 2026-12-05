@@ -6,6 +6,7 @@ import 'package:path/path.dart' as p;
 
 import 'atomic_file.dart';
 import 'metadata.dart';
+import 'saved_playlist.dart';
 import 'tag_overrides.dart';
 import 'track.dart';
 
@@ -146,7 +147,7 @@ class GxLibrary {
   final Map<String, GxEntry> entries = {};
   final Set<String> favorites = {};
   final List<String> recent = [];
-  final Map<String, List<String>> playlists = {};
+  final List<GxSavedPlaylist> playlists = [];
   final List<String> roots = [];
 
   int get length => entries.length;
@@ -285,13 +286,119 @@ class GxLibrary {
   }
 
   /// Save [paths] as playlist [name] (replaces an existing one).
-  void savePlaylist(String name, Iterable<String> paths) {
+  /// Returns the playlist, or null when the name is empty.
+  GxSavedPlaylist? savePlaylist(String name, Iterable<String> paths) {
     final n = name.trim();
-    if (n.isEmpty) return;
-    playlists[n] = paths.toList();
+    if (n.isEmpty) return null;
+    final existing = playlistNamed(n);
+    if (existing != null) {
+      setPlaylistTracks(existing.id, paths);
+      return existing;
+    }
+    return createPlaylist(n, paths: paths);
   }
 
-  bool deletePlaylist(String name) => playlists.remove(name) != null;
+  // --- Named playlists ------------------------------------------------------
+
+  int _seq = 0;
+  int _now() => DateTime.now().millisecondsSinceEpoch;
+  String _newId() => 'p${DateTime.now().microsecondsSinceEpoch}_${_seq++}';
+
+  GxSavedPlaylist? playlistById(String? id) {
+    if (id == null || id.isEmpty) return null;
+    for (final p in playlists) {
+      if (p.id == id) return p;
+    }
+    return null;
+  }
+
+  /// Case-insensitive name lookup, so "Gym" and "gym" are one playlist.
+  GxSavedPlaylist? playlistNamed(String name) {
+    final n = name.trim().toLowerCase();
+    if (n.isEmpty) return null;
+    for (final p in playlists) {
+      if (p.name.toLowerCase() == n) return p;
+    }
+    return null;
+  }
+
+  bool playlistNameTaken(String name, {String? exceptId}) {
+    final n = name.trim().toLowerCase();
+    if (n.isEmpty) return false;
+    for (final p in playlists) {
+      if (p.id != exceptId && p.name.toLowerCase() == n) return true;
+    }
+    return false;
+  }
+
+  /// Create a playlist. Returns null when the name is empty or already used.
+  GxSavedPlaylist? createPlaylist(
+    String name, {
+    Iterable<String>? paths,
+    String? id,
+  }) {
+    final n = name.trim();
+    if (n.isEmpty || playlistNameTaken(n)) return null;
+    final now = _now();
+    final p = GxSavedPlaylist(
+      id: id ?? _newId(),
+      name: n,
+      paths: paths?.toList() ?? <String>[],
+      created: now,
+      updated: now,
+    );
+    playlists.add(p);
+    return p;
+  }
+
+  bool renamePlaylist(String id, String name) {
+    final n = name.trim();
+    final p = playlistById(id);
+    if (p == null || n.isEmpty || playlistNameTaken(n, exceptId: id)) {
+      return false;
+    }
+    p.name = n;
+    p.updated = _now();
+    return true;
+  }
+
+  bool deletePlaylist(String id) {
+    final i = playlists.indexWhere((p) => p.id == id);
+    if (i < 0) return false;
+    playlists.removeAt(i);
+    return true;
+  }
+
+  /// Copy a playlist under a free name ("Mix copy", "Mix copy 2", ...).
+  GxSavedPlaylist? duplicatePlaylist(String id) {
+    final src = playlistById(id);
+    if (src == null) return null;
+    var name = '${src.name} copy';
+    var n = 2;
+    while (playlistNameTaken(name)) {
+      name = '${src.name} copy $n';
+      n++;
+    }
+    return createPlaylist(name, paths: src.paths);
+  }
+
+  /// Replace the tracks of a playlist, keeping its identity and name.
+  bool setPlaylistTracks(String id, Iterable<String> paths) {
+    final p = playlistById(id);
+    if (p == null) return false;
+    p.paths
+      ..clear()
+      ..addAll(paths);
+    p.updated = _now();
+    return true;
+  }
+
+  /// Playlists ordered by name, for menus and the library tab.
+  List<GxSavedPlaylist> playlistsByName() {
+    final out = List<GxSavedPlaylist>.of(playlists);
+    out.sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
+    return out;
+  }
 
   // --- Scan ------------------------------------------------------------------
 
@@ -372,12 +479,12 @@ class GxLibrary {
   // --- JSON ------------------------------------------------------------------
 
   Map<String, dynamic> toJson() => {
-    'version': 1,
+    'version': 2,
     'roots': roots,
     'entries': [for (final e in entries.values) e.toJson()],
     'favorites': favorites.toList(),
     'recent': recent,
-    'playlists': playlists,
+    'playlists': [for (final p in playlists) p.toJson()],
   };
 
   static GxLibrary fromJson(Map<String, dynamic> j) {
@@ -399,10 +506,22 @@ class GxLibrary {
       );
     }
     final pl = j['playlists'];
-    if (pl is Map) {
+    if (pl is List) {
+      for (final x in pl) {
+        final p = GxSavedPlaylist.fromJson(x);
+        if (p != null && l.playlistById(p.id) == null) l.playlists.add(p);
+      }
+    } else if (pl is Map) {
+      // Version 1 stored a plain name -> paths map: give each one an id.
+      var i = 0;
       pl.forEach((k, v) {
-        if (k is String && v is List)
-          l.playlists[k] = v.whereType<String>().toList();
+        if (k is String && v is List) {
+          final p = GxSavedPlaylist.fromJson({
+            'name': k,
+            'paths': v.whereType<String>().toList(),
+          }, fallbackId: 'legacy${i++}');
+          if (p != null && !l.playlistNameTaken(p.name)) l.playlists.add(p);
+        }
       });
     }
     return l;

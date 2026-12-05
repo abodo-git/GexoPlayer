@@ -2,9 +2,15 @@
 
 A fast, Winamp-inspired music player. One Flutter/Dart codebase for **Windows** and **Android** (Linux builds for development). Audio is played by libmpv through [media_kit](https://pub.dev/packages/media_kit): gapless-capable, wide format support.
 
-## Status (v0.19)
+## Status (v0.20)
 - Wide windows (1000 px and up) use a two-pane layout: large cover on the left, playlist and controls on the right
 - Now-playing screen (tap the player card): large cover, accent colour taken from the cover art, synced lyrics from a .lrc file next to the track (tap a line to seek)
+
+### v0.20
+- Named playlists are real objects: create, rename, duplicate, delete and switch between them from the playlist chip above the queue
+- The queue stays attached to the playlist it came from, so edits show a save button and switching away with unsaved edits asks first
+- Every playlist exports to its own M3U; the library Playlists tab can rename and duplicate as well as delete
+- Playlist identity survives a rename, and a library file from the old version is migrated on load
 
 ### v0.19
 - Queue editing: per-track menu with move up, move down, move to top, move to bottom, remove (with Undo) and edit tags

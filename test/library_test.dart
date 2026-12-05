@@ -101,11 +101,13 @@ void main() {
     expect(lib.recent.length, GxLibrary.maxRecent);
     expect(lib.recent.first, '/t10');
     expect(lib.recent.where((x) => x == '/t10').length, 1);
-    lib.savePlaylist('  Gym ', ['/a', '/b']);
-    expect(lib.playlists['Gym'], ['/a', '/b']);
-    lib.savePlaylist('', ['/a']);
+    final gym = lib.savePlaylist('  Gym ', ['/a', '/b']);
+    expect(gym!.name, 'Gym');
+    expect(lib.playlistNamed('Gym')!.paths, ['/a', '/b']);
+    expect(lib.savePlaylist('', ['/a']), isNull);
     expect(lib.playlists.length, 1);
-    expect(lib.deletePlaylist('Gym'), isTrue);
+    expect(lib.deletePlaylist(gym.id), isTrue);
+    expect(lib.playlists, isEmpty);
   });
 
   test('search matches title, artist and album', () async {
@@ -126,7 +128,7 @@ void main() {
     expect(back.length, lib.length);
     expect(back.favorites, lib.favorites);
     expect(back.recent, lib.recent);
-    expect(back.playlists['Mix'], lib.playlists['Mix']);
+    expect(back.playlistNamed('Mix')!.paths, lib.playlistNamed('Mix')!.paths);
     final junk = GxLibrary.fromJson({
       'entries': [
         1,
@@ -142,7 +144,7 @@ void main() {
     });
     expect(junk.length, 1);
     expect(junk.favorites, {'/x.mp3'});
-    expect(junk.playlists['ok'], ['/x.mp3']);
+    expect(junk.playlistNamed('ok')!.paths, ['/x.mp3']);
   });
 
   test('store survives missing and corrupt files', () async {

@@ -36,7 +36,11 @@ class GxPlayerState {
   /// Saved positions (ms) for long tracks, keyed by path.
   Map<String, int> resume = {};
 
-  static const schemaVersion = 2;
+  /// The saved playlist this queue belongs to, if any. Edits to the queue are
+  /// offered back to that playlist instead of silently forking a new one.
+  String? playlistId;
+
+  static const schemaVersion = 3;
 
   Map<String, dynamic> toJson() => {
     'version': schemaVersion,
@@ -56,6 +60,7 @@ class GxPlayerState {
     'replayGain': replayGain.name,
     'eq': eq.toJson(),
     'resume': resume,
+    'playlistId': playlistId,
   };
 
   /// Tolerant parse: any missing or malformed field falls back to default.
@@ -90,6 +95,8 @@ class GxPlayerState {
         }
       }
     }
+    final pid = j['playlistId'];
+    if (pid is String && pid.isNotEmpty) s.playlistId = pid;
     final e = j['eq'];
     if (e is Map<String, dynamic>) s.eq.loadJson(e);
     return s;

@@ -9,6 +9,9 @@ class GxL10n {
 
 String tr(String en) => GxL10n.lang == GxLang.ar ? (_ar[en] ?? en) : en;
 
+/// "1 track" / "2 tracks", translated.
+String trTracks(int n) => '$n ${tr(n == 1 ? 'track' : 'tracks')}';
+
 const _ar = <String, String>{
   'Add files': 'إضافة ملفات',
   'Add folder': 'إضافة مجلد',
@@ -20,11 +23,28 @@ const _ar = <String, String>{
   'Library': 'المكتبة',
   'Play next': 'تشغيل التالي',
   'Playlist cleared': 'تم مسح القائمة',
+  'Queue': 'قائمة الانتظار',
+  'Tap a playlist to play it': 'اضغط على قائمة لتشغيلها',
+  'Save changes': 'حفظ التعديلات',
+  'Save changes to': 'حفظ التعديلات في',
+  'Unsaved changes': 'تعديلات غير محفوظة',
+  'Discard': 'تجاهل',
+  'No playlists yet': 'لا توجد قوائم بعد',
+  'Rename': 'إعادة تسمية',
+  'Duplicate': 'نسخ',
+  'Delete': 'حذف',
+  'Playlist actions': 'خيارات القائمة',
+  'Rename playlist': 'إعادة تسمية القائمة',
+  'New playlist': 'قائمة جديدة',
+  'New playlist from the queue': 'قائمة جديدة من قائمة الانتظار',
+  'New empty playlist': 'قائمة فارغة جديدة',
+  'That name is already used': 'هذا الاسم مستخدم بالفعل',
   'Remove': 'إزالة',
   'Removed': 'تم الحذف',
   'removed': 'عنصر محذوف',
   'selected': 'محدد',
-  'tracks': 'مقطع',
+  'tracks': 'مقاطع',
+  'track': 'مقطع',
   'Select tracks': 'تحديد مقاطع',
   'Move up': 'تحريك لأعلى',
   'Move down': 'تحريك لأسفل',

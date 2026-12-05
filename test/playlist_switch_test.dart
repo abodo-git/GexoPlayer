@@ -1,0 +1,136 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:gexoplayer/core/backend.dart';
+import 'package:gexoplayer/core/library.dart';
+import 'package:gexoplayer/ui/player_page.dart';
+
+import 'support.dart';
+
+GxLibrary twoPlaylists() {
+  final l = GxLibrary();
+  for (final t in demoTracks()) {
+    l.entries[t.path] = GxEntry(t.path, t.title)
+      ..artist = t.artist
+      ..album = t.album
+      ..durationMs = t.duration?.inMilliseconds;
+  }
+  l.createPlaylist(
+    'Morning',
+    paths: ['/demo/blue_hour.mp3', '/demo/amber.flac'],
+    id: 'pl-a',
+  );
+  l.createPlaylist('Night', paths: ['/demo/night_drive.mp3'], id: 'pl-b');
+  return l;
+}
+
+Future<GxLibrary> pump(WidgetTester tester) async {
+  tester.view.physicalSize = const Size(420, 820);
+  tester.view.devicePixelRatio = 1.0;
+  addTearDown(tester.view.resetPhysicalSize);
+  final lib = twoPlaylists();
+  await tester.pumpWidget(
+    MaterialApp(
+      home: PlayerPage(
+        backend: FakeBackend(),
+        persist: false,
+        initialTracks: demoTracks(),
+        initialLibrary: lib,
+      ),
+    ),
+  );
+  await tester.pump();
+  return lib;
+}
+
+Future<void> openSheet(WidgetTester tester) async {
+  await tester.tap(find.byKey(const ValueKey('playlist-chip')));
+  await tester.pumpAndSettle();
+}
+
+void main() {
+  setUpAll(loadTestFonts);
+
+  testWidgets('chip opens the sheet; tapping a playlist loads and names it', (
+    tester,
+  ) async {
+    await pump(tester);
+    expect(find.text('Queue'), findsOneWidget);
+
+    await openSheet(tester);
+    expect(find.text('Morning'), findsOneWidget);
+    expect(find.text('Night'), findsOneWidget);
+
+    await tester.tap(find.text('Morning'));
+    await tester.pumpAndSettle();
+
+    // Morning has two tracks: the queue is now just those two.
+    expect(find.text('Neon Harbor - Night Drive'), findsNothing);
+    expect(find.text('Gexo Quartet - Blue Hour'), findsOneWidget);
+    expect(find.text('Morning'), findsOneWidget); // the chip
+    expect(find.text('2 tracks  ·  7:53'), findsOneWidget);
+  });
+
+  testWidgets('editing the queue marks it modified and save writes it back', (
+    tester,
+  ) async {
+    final lib = await pump(tester);
+    await openSheet(tester);
+    await tester.tap(find.text('Morning'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('queue-save')), findsNothing);
+
+    // Remove the first track from the queue.
+    await tester.tap(find.byIcon(Icons.more_horiz).first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Remove'));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const ValueKey('queue-save')), findsOneWidget);
+    expect(lib.playlistById('pl-a')!.paths.length, 2); // not saved yet
+
+    await tester.tap(find.byKey(const ValueKey('queue-save')));
+    await tester.pumpAndSettle();
+    expect(lib.playlistById('pl-a')!.paths, ['/demo/amber.flac']);
+    expect(find.byKey(const ValueKey('queue-save')), findsNothing);
+  });
+
+  testWidgets('switching away with unsaved edits asks before dropping them', (
+    tester,
+  ) async {
+    await pump(tester);
+    await openSheet(tester);
+    await tester.tap(find.text('Morning'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byIcon(Icons.more_horiz).first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Remove'));
+    await tester.pumpAndSettle();
+
+    await openSheet(tester);
+    await tester.tap(find.text('Night'));
+    await tester.pumpAndSettle();
+    expect(find.text('Unsaved changes'), findsOneWidget);
+
+    await tester.tap(find.text('Discard'));
+    await tester.pumpAndSettle();
+    expect(find.text('Neon Harbor - Night Drive'), findsOneWidget);
+    expect(find.text('Gexo Quartet - Blue Hour'), findsNothing);
+  });
+
+  testWidgets('new playlist from the queue appears in the sheet', (
+    tester,
+  ) async {
+    final lib = await pump(tester);
+    await openSheet(tester);
+    await tester.tap(find.byKey(const ValueKey('new-from-queue')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'Road trip');
+    await tester.tap(find.widgetWithText(FilledButton, 'Save'));
+    await tester.pumpAndSettle();
+
+    expect(lib.playlistNamed('Road trip'), isNotNull);
+    expect(lib.playlistNamed('Road trip')!.paths.length, 4);
+    expect(find.text('Road trip'), findsWidgets);
+  });
+}

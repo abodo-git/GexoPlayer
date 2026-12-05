@@ -325,8 +325,8 @@ class _LibraryPageState extends State<LibraryPage> {
   }
 
   Widget _playlists() {
-    final names = lib.playlists.keys.toList()..sort();
-    if (names.isEmpty) {
+    final list = lib.playlistsByName();
+    if (list.isEmpty) {
       return Center(
         child: Text(
           tr('No saved playlists. Use "Save playlist" in the player menu.'),
@@ -336,43 +336,98 @@ class _LibraryPageState extends State<LibraryPage> {
     }
     return ListView(
       children: [
-        for (final n in names)
-          Dismissible(
-            key: ValueKey(n),
-            direction: DismissDirection.endToStart,
-            background: Container(
-              color: Colors.red.shade900,
-              alignment: Alignment.centerRight,
-              padding: const EdgeInsets.only(right: 16),
-              child: const Icon(Icons.delete),
+        for (final p in list)
+          ListTile(
+            key: ValueKey('lib-pl-${p.id}'),
+            dense: true,
+            leading: Icon(Icons.queue_music, color: pal.accent),
+            title: Text(
+              p.name,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(color: pal.text),
             ),
-            onDismissed: (_) {
-              lib.deletePlaylist(n);
-              setState(widget.onChanged);
-            },
-            child: ListTile(
-              dense: true,
-              leading: Icon(Icons.queue_music, color: pal.accent),
-              title: Text(n, style: TextStyle(color: pal.text)),
-              subtitle: Text(
-                '${lib.playlists[n]!.length} tracks',
-                style: TextStyle(
-                  color: pal.text.withValues(alpha: 0.6),
-                  fontSize: 12,
-                ),
+            subtitle: Text(
+              trTracks(p.length),
+              style: TextStyle(
+                color: pal.text.withValues(alpha: 0.6),
+                fontSize: 12,
               ),
-              onTap: () {
-                final es = [
-                  for (final p in lib.playlists[n]!)
-                    lib.entries[p]?.toTrack() ?? GxTrack.fromPath(p),
-                ];
-                widget.onPlay(es, 0);
-                Navigator.of(context).maybePop();
+            ),
+            onTap: () {
+              if (p.paths.isEmpty) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(content: Text(tr('Playlist is empty'))),
+                );
+                return;
+              }
+              final es = [
+                for (final path in p.paths)
+                  lib.entries[path]?.toTrack() ?? GxTrack.fromPath(path),
+              ];
+              widget.onPlay(es, 0);
+              Navigator.of(context).maybePop();
+            },
+            trailing: PopupMenuButton<String>(
+              tooltip: tr('Playlist actions'),
+              onSelected: (v) async {
+                switch (v) {
+                  case 'rename':
+                    final n = await _askName(tr('Rename playlist'), p.name);
+                    if (n != null && !lib.renamePlaylist(p.id, n)) {
+                      if (!mounted) return;
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Text(tr('That name is already used')),
+                        ),
+                      );
+                    }
+                    setState(widget.onChanged);
+                  case 'duplicate':
+                    lib.duplicatePlaylist(p.id);
+                    setState(widget.onChanged);
+                  case 'delete':
+                    lib.deletePlaylist(p.id);
+                    setState(widget.onChanged);
+                }
               },
+              itemBuilder: (_) => [
+                PopupMenuItem(value: 'rename', child: Text(tr('Rename'))),
+                PopupMenuItem(value: 'duplicate', child: Text(tr('Duplicate'))),
+                PopupMenuItem(value: 'delete', child: Text(tr('Delete'))),
+              ],
             ),
           ),
       ],
     );
+  }
+
+  Future<String?> _askName(String title, [String initial = '']) async {
+    final ctl = TextEditingController(text: initial);
+    final v = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(title),
+        content: TextField(
+          controller: ctl,
+          autofocus: true,
+          decoration: InputDecoration(hintText: tr('Name')),
+          onSubmitted: (x) => Navigator.of(ctx).pop(x),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: Text(tr('Cancel')),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(ctx).pop(ctl.text),
+            child: Text(tr('Save')),
+          ),
+        ],
+      ),
+    );
+    final n = v?.trim();
+    return (n == null || n.isEmpty) ? null : n;
   }
 
   void _open(String title, List<GxEntry> entries, {String? subtitle}) {

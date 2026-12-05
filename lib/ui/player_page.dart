@@ -24,6 +24,7 @@ import 'package:path_provider/path_provider.dart';
 
 import '../core/m3u.dart';
 import '../core/playlist.dart';
+import '../core/saved_playlist.dart';
 import '../core/state.dart';
 import '../core/state_store.dart';
 import '../core/track.dart';
@@ -272,6 +273,7 @@ class _PlayerPageState extends State<PlayerPage> {
     mini = s.mini;
     GxL10n.lang = s.lang;
     showRemaining = s.showRemaining;
+    _playlistId = s.playlistId;
     await engine.restore(s, resumeAt: Duration(milliseconds: s.positionMs));
     if (!mounted) return;
     setState(() => _restored = true);
@@ -318,7 +320,8 @@ class _PlayerPageState extends State<PlayerPage> {
       ..mini = mini
       ..lang = GxL10n.lang
       ..meter = engine.meter
-      ..showRemaining = showRemaining;
+      ..showRemaining = showRemaining
+      ..playlistId = _playlistId;
     engine.noteProgress();
     s.resume = Map.of(engine.resume);
     s.eq.copyFrom(engine.eq);
@@ -897,10 +900,365 @@ class _PlayerPageState extends State<PlayerPage> {
       ),
     );
     if (name == null || name.trim().isEmpty) return;
-    library.savePlaylist(name, engine.playlist.tracks.map((t) => t.path));
+    final p = library.savePlaylist(
+      name,
+      engine.playlist.tracks.map((t) => t.path),
+    );
+    if (p != null) setState(() => _playlistId = p.id);
     _libChanged();
     messenger.showSnackBar(
       SnackBar(content: Text('Saved playlist "${name.trim()}"')),
+    );
+  }
+
+  // --- Saved playlists -----------------------------------------------------
+
+  String? _playlistId;
+
+  GxSavedPlaylist? get _currentPlaylist => library.playlistById(_playlistId);
+
+  /// True when the queue no longer matches the playlist it belongs to.
+  bool get _queueDirty {
+    final p = _currentPlaylist;
+    if (p == null) return false;
+    final q = engine.playlist.tracks;
+    if (q.length != p.paths.length) return true;
+    for (var i = 0; i < q.length; i++) {
+      if (q[i].path != p.paths[i]) return true;
+    }
+    return false;
+  }
+
+  List<GxTrack> _tracksFor(GxSavedPlaylist p) => [
+    for (final path in p.paths)
+      library.entries[path]?.toTrack() ?? GxTrack.fromPath(path),
+  ];
+
+  Future<void> _openPlaylist(GxSavedPlaylist p, {int start = 0}) async {
+    setState(() => _playlistId = p.id);
+    await engine.replaceAndPlay(_tracksFor(p), start);
+    _persistSoon();
+  }
+
+  void _saveCurrentQueue() {
+    final p = _currentPlaylist;
+    if (p == null) return;
+    library.setPlaylistTracks(p.id, engine.playlist.tracks.map((t) => t.path));
+    _libChanged();
+    setState(() {});
+  }
+
+  /// Ask what to do with unsaved queue edits. Returns false when the caller
+  /// should stay where it is.
+  Future<bool> _keepOrDrop() async {
+    if (!_queueDirty) return true;
+    final p = _currentPlaylist;
+    final r = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(tr('Unsaved changes')),
+        content: Text('${tr('Save changes to')} "${p?.name ?? ''}"?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop('cancel'),
+            child: Text(tr('Cancel')),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop('discard'),
+            child: Text(tr('Discard')),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(ctx).pop('save'),
+            child: Text(tr('Save')),
+          ),
+        ],
+      ),
+    );
+    if (r == 'save') {
+      _saveCurrentQueue();
+      return true;
+    }
+    return r == 'discard';
+  }
+
+  Future<String?> _nameDialog(String title, {String initial = ''}) async {
+    final ctl = TextEditingController(text: initial);
+    final v = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(title),
+        content: TextField(
+          controller: ctl,
+          autofocus: true,
+          decoration: InputDecoration(hintText: tr('Name')),
+          onSubmitted: (x) => Navigator.of(ctx).pop(x),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: Text(tr('Cancel')),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(ctx).pop(ctl.text),
+            child: Text(tr('Save')),
+          ),
+        ],
+      ),
+    );
+    final n = v?.trim();
+    return (n == null || n.isEmpty) ? null : n;
+  }
+
+  Future<void> _exportPlaylistM3u(GxSavedPlaylist p) async {
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      final bytes = Uint8List.fromList(
+        utf8.encode(GxM3u.encode(_tracksFor(p))),
+      );
+      final out = await FilePicker.saveFile(
+        dialogTitle: 'Save playlist',
+        fileName: '${p.name}.m3u',
+        bytes: bytes,
+      );
+      if (out != null) {
+        messenger.showSnackBar(SnackBar(content: Text('Playlist saved: $out')));
+      }
+    } catch (_) {
+      messenger.showSnackBar(
+        SnackBar(content: Text(tr('Could not save the playlist'))),
+      );
+    }
+  }
+
+  Future<void> _playlistSheet() async {
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: palette.windowBg,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setSheet) {
+          void refresh() {
+            setSheet(() {});
+            if (mounted) setState(() {});
+          }
+
+          final current = _currentPlaylist;
+          final list = library.playlistsByName();
+          final dirty = _queueDirty;
+          return SafeArea(
+            child: DraggableScrollableSheet(
+              expand: false,
+              initialChildSize: 0.6,
+              builder: (_, scroll) => ListView(
+                controller: scroll,
+                children: [
+                  ListTile(
+                    title: Text(
+                      tr('Playlists'),
+                      style: TextStyle(
+                        color: palette.text,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    subtitle: Text(
+                      tr('Tap a playlist to play it'),
+                      style: TextStyle(
+                        color: palette.text.withValues(alpha: 0.6),
+                        fontSize: 12,
+                      ),
+                    ),
+                  ),
+                  if (current != null && dirty)
+                    ListTile(
+                      key: const ValueKey('save-current'),
+                      dense: true,
+                      leading: Icon(Icons.save, color: palette.accent),
+                      title: Text(
+                        '${tr('Save changes to')} "${current.name}"',
+                        style: TextStyle(color: palette.accent, fontSize: 13),
+                      ),
+                      onTap: () {
+                        _saveCurrentQueue();
+                        refresh();
+                      },
+                    ),
+                  if (list.isEmpty)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+                      child: Text(
+                        tr('No playlists yet'),
+                        style: TextStyle(
+                          color: palette.text.withValues(alpha: 0.6),
+                        ),
+                      ),
+                    ),
+                  for (final p in list)
+                    ListTile(
+                      key: ValueKey('pl-${p.id}'),
+                      dense: true,
+                      selected: p.id == _playlistId,
+                      leading: Icon(
+                        p.id == _playlistId
+                            ? Icons.playlist_play
+                            : Icons.queue_music,
+                        color: p.id == _playlistId
+                            ? palette.accent
+                            : palette.text,
+                      ),
+                      title: Text(
+                        p.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: palette.text,
+                          fontWeight: p.id == _playlistId
+                              ? FontWeight.bold
+                              : FontWeight.normal,
+                        ),
+                      ),
+                      subtitle: Text(
+                        trTracks(p.length),
+                        style: TextStyle(
+                          color: palette.text.withValues(alpha: 0.6),
+                          fontSize: 12,
+                        ),
+                      ),
+                      onTap: () async {
+                        if (p.id == _playlistId) {
+                          Navigator.of(ctx).pop();
+                          return;
+                        }
+                        final go = await _keepOrDrop();
+                        if (!go) return;
+                        if (ctx.mounted) Navigator.of(ctx).pop();
+                        await _openPlaylist(p);
+                      },
+                      trailing: PopupMenuButton<String>(
+                        tooltip: tr('Playlist actions'),
+                        onSelected: (v) async {
+                          switch (v) {
+                            case 'rename':
+                              final n = await _nameDialog(
+                                tr('Rename playlist'),
+                                initial: p.name,
+                              );
+                              if (n != null &&
+                                  !library.renamePlaylist(p.id, n)) {
+                                if (mounted) {
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    SnackBar(
+                                      content: Text(
+                                        tr('That name is already used'),
+                                      ),
+                                    ),
+                                  );
+                                }
+                              }
+                              refresh();
+                            case 'duplicate':
+                              library.duplicatePlaylist(p.id);
+                              _libChanged();
+                              refresh();
+                            case 'export':
+                              await _exportPlaylistM3u(p);
+                            case 'delete':
+                              library.deletePlaylist(p.id);
+                              if (_playlistId == p.id) {
+                                setState(() => _playlistId = null);
+                              }
+                              _libChanged();
+                              refresh();
+                          }
+                        },
+                        itemBuilder: (_) => [
+                          PopupMenuItem(
+                            value: 'rename',
+                            child: Text(tr('Rename')),
+                          ),
+                          PopupMenuItem(
+                            value: 'duplicate',
+                            child: Text(tr('Duplicate')),
+                          ),
+                          PopupMenuItem(
+                            value: 'export',
+                            child: Text(tr('Export as M3U')),
+                          ),
+                          const PopupMenuDivider(),
+                          PopupMenuItem(
+                            value: 'delete',
+                            child: Text(tr('Delete')),
+                          ),
+                        ],
+                      ),
+                    ),
+                  const Divider(height: 1),
+                  ListTile(
+                    key: const ValueKey('new-from-queue'),
+                    dense: true,
+                    leading: Icon(Icons.playlist_add, color: palette.text),
+                    title: Text(
+                      tr('New playlist from the queue'),
+                      style: TextStyle(color: palette.text),
+                    ),
+                    onTap: () async {
+                      final n = await _nameDialog(tr('New playlist'));
+                      if (n == null) return;
+                      final p = library.createPlaylist(
+                        n,
+                        paths: engine.playlist.tracks.map((t) => t.path),
+                      );
+                      if (p == null) {
+                        if (mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content: Text(tr('That name is already used')),
+                            ),
+                          );
+                        }
+                        return;
+                      }
+                      setState(() => _playlistId = p.id);
+                      _libChanged();
+                      refresh();
+                    },
+                  ),
+                  ListTile(
+                    key: const ValueKey('new-empty'),
+                    dense: true,
+                    leading: Icon(Icons.add, color: palette.text),
+                    title: Text(
+                      tr('New empty playlist'),
+                      style: TextStyle(color: palette.text),
+                    ),
+                    onTap: () async {
+                      final n = await _nameDialog(tr('New playlist'));
+                      if (n == null) return;
+                      final p = library.createPlaylist(n);
+                      if (p == null) {
+                        if (mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content: Text(tr('That name is already used')),
+                            ),
+                          );
+                        }
+                        return;
+                      }
+                      final go = await _keepOrDrop();
+                      if (!go) return;
+                      _libChanged();
+                      setState(() => _playlistId = p.id);
+                      await engine.clearPlaylist();
+                      _persistSoon();
+                      refresh();
+                    },
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
     );
   }
 
@@ -1593,14 +1951,57 @@ class _PlayerPageState extends State<PlayerPage> {
     final found = filtering ? pl.search(_query).length : 0;
     final label = filtering
         ? '$found / $n'
-        : '$n ${tr('tracks')}  ·  ${_fmt(total)}';
+        : '${trTracks(n)}  ·  ${_fmt(total)}';
+    final current = _currentPlaylist;
+    final dirty = _queueDirty;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(14, 4, 6, 0),
+      padding: const EdgeInsets.fromLTRB(10, 2, 4, 0),
       child: Row(
         children: [
-          Icon(Icons.queue_music, size: 14, color: palette.accent),
+          Flexible(
+            flex: 5,
+            child: InkWell(
+              key: const ValueKey('playlist-chip'),
+              onTap: _playlistSheet,
+              borderRadius: BorderRadius.circular(12),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 3),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      current == null ? Icons.queue_music : Icons.playlist_play,
+                      size: 14,
+                      color: palette.accent,
+                    ),
+                    const SizedBox(width: 4),
+                    Flexible(
+                      child: Text(
+                        current?.name ?? tr('Queue'),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: palette.text,
+                          fontSize: 12,
+                          fontWeight: current == null
+                              ? FontWeight.normal
+                              : FontWeight.bold,
+                        ),
+                      ),
+                    ),
+                    Icon(
+                      Icons.arrow_drop_down,
+                      size: 16,
+                      color: palette.text.withValues(alpha: 0.6),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
           const SizedBox(width: 6),
-          Expanded(
+          Flexible(
+            flex: 4,
             child: Text(
               label,
               maxLines: 1,
@@ -1611,6 +2012,20 @@ class _PlayerPageState extends State<PlayerPage> {
               ),
             ),
           ),
+          if (dirty)
+            IconButton(
+              key: const ValueKey('queue-save'),
+              tooltip: tr('Save changes'),
+              visualDensity: VisualDensity.compact,
+              padding: EdgeInsets.zero,
+              constraints: const BoxConstraints(minWidth: 28, minHeight: 24),
+              iconSize: 15,
+              icon: Icon(Icons.save, color: palette.accent),
+              onPressed: () {
+                _saveCurrentQueue();
+                setState(() {});
+              },
+            ),
           IconButton(
             key: const ValueKey('queue-select'),
             tooltip: tr(_selecting ? 'Done' : 'Select tracks'),

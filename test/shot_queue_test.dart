@@ -1,15 +1,14 @@
 import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gexoplayer/core/backend.dart';
+import 'package:gexoplayer/core/library.dart';
 import 'package:gexoplayer/ui/player_page.dart';
 
 import 'support.dart';
 
-Future<GlobalKey> pump(
-  WidgetTester tester,
-  Size size,
-) async {
+Future<GlobalKey> pump(WidgetTester tester, Size size) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1.0;
   addTearDown(tester.view.resetPhysicalSize);
@@ -24,12 +23,34 @@ Future<GlobalKey> pump(
           backend: FakeBackend(),
           persist: false,
           initialTracks: demoTracks(),
+          initialLibrary: demoLibrary(),
         ),
       ),
     ),
   );
   await tester.pump();
   return key;
+}
+
+GxLibrary demoLibrary() {
+  final l = GxLibrary();
+  for (final t in demoTracks()) {
+    l.entries[t.path] = GxEntry(t.path, t.title)
+      ..artist = t.artist
+      ..album = t.album
+      ..durationMs = t.duration?.inMilliseconds;
+  }
+  l.createPlaylist(
+    'Morning drive',
+    paths: ['/demo/blue_hour.mp3', '/demo/amber.flac'],
+    id: 'pl-a',
+  );
+  l.createPlaylist(
+    'Night shift with a long name',
+    paths: ['/demo/night_drive.mp3'],
+    id: 'pl-b',
+  );
+  return l;
 }
 
 void main() {
@@ -55,6 +76,15 @@ void main() {
     await tester.pumpAndSettle();
     if (dir.isNotEmpty) {
       await savePng(tester, key, '$dir/queue_select_320.png');
+    }
+  }, skip: dir.isEmpty);
+
+  testWidgets('playlist sheet at 420 wide', (tester) async {
+    final key = await pump(tester, const Size(420, 820));
+    await tester.tap(find.byKey(const ValueKey('playlist-chip')));
+    await tester.pumpAndSettle();
+    if (dir.isNotEmpty) {
+      await savePng(tester, key, '$dir/playlist_sheet_420.png');
     }
   }, skip: dir.isEmpty);
 
