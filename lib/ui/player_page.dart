@@ -1592,11 +1592,21 @@ class _PlayerPageState extends State<PlayerPage> {
                                   const PopupMenuDivider(),
                                   PopupMenuItem(
                                     value: 'delete',
-                                    child: Text(
-                                      tr('Delete'),
-                                      style: TextStyle(
-                                        color: palette.dangerText,
-                                      ),
+                                    child: Row(
+                                      children: [
+                                        Icon(
+                                          Icons.delete_outline,
+                                          size: 18,
+                                          color: palette.dangerText,
+                                        ),
+                                        const SizedBox(width: 10),
+                                        Text(
+                                          tr('Delete'),
+                                          style: TextStyle(
+                                            color: palette.dangerText,
+                                          ),
+                                        ),
+                                      ],
                                     ),
                                   ),
                                 ],
@@ -2076,9 +2086,19 @@ class _PlayerPageState extends State<PlayerPage> {
               PopupMenuDivider(),
               PopupMenuItem(
                 value: 'clear',
-                child: Text(
-                  tr('Clear playlist'),
-                  style: TextStyle(color: palette.dangerText),
+                child: Row(
+                  children: [
+                    Icon(
+                      Icons.delete_sweep_outlined,
+                      size: 18,
+                      color: palette.dangerText,
+                    ),
+                    const SizedBox(width: 10),
+                    Text(
+                      tr('Clear playlist'),
+                      style: TextStyle(color: palette.dangerText),
+                    ),
+                  ],
                 ),
               ),
             ],
@@ -2368,9 +2388,19 @@ class _PlayerPageState extends State<PlayerPage> {
                   const PopupMenuDivider(),
                   PopupMenuItem(
                     value: 'remove',
-                    child: Text(
-                      tr('Remove'),
-                      style: TextStyle(color: palette.dangerText),
+                    child: Row(
+                      children: [
+                        Icon(
+                          Icons.remove_circle_outline,
+                          size: 18,
+                          color: palette.dangerText,
+                        ),
+                        const SizedBox(width: 10),
+                        Text(
+                          tr('Remove'),
+                          style: TextStyle(color: palette.dangerText),
+                        ),
+                      ],
                     ),
                   ),
                 ],
@@ -2530,13 +2560,14 @@ class _PlayerPageState extends State<PlayerPage> {
             onPressed: _sel.isEmpty ? null : _moveSelectedTop,
             child: Text(tr('Move to top')),
           ),
-          TextButton(
+          TextButton.icon(
             style: dangerButtonStyle(palette).copyWith(
               visualDensity: VisualDensity.compact,
               minimumSize: const WidgetStatePropertyAll(Size(0, 30)),
             ),
             onPressed: _sel.isEmpty ? null : _removeSelected,
-            child: Text(tr('Remove')),
+            icon: const Icon(Icons.remove_circle_outline, size: 16),
+            label: Text(tr('Remove')),
           ),
           TextButton(
             style: TextButton.styleFrom(

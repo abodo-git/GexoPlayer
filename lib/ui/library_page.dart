@@ -466,11 +466,12 @@ class _LibraryPageState extends State<LibraryPage> {
             child: Text(tr('Remove missing')),
           ),
           // Destructive, so it goes last and carries the danger tone.
-          TextButton(
+          TextButton.icon(
             key: const ValueKey('all-missing-delete'),
             style: dangerButtonStyle(pal),
             onPressed: () => Navigator.of(ctx).pop('delete'),
-            child: Text(tr('Delete playlist')),
+            icon: const Icon(Icons.delete_outline, size: 18),
+            label: Text(tr('Delete playlist')),
           ),
         ],
       ),
@@ -635,9 +636,19 @@ class _LibraryPageState extends State<LibraryPage> {
                         const PopupMenuDivider(),
                         PopupMenuItem(
                           value: 'delete',
-                          child: Text(
-                            tr('Delete'),
-                            style: TextStyle(color: pal.dangerText),
+                          child: Row(
+                            children: [
+                              Icon(
+                                Icons.delete_outline,
+                                size: 18,
+                                color: pal.dangerText,
+                              ),
+                              const SizedBox(width: 10),
+                              Text(
+                                tr('Delete'),
+                                style: TextStyle(color: pal.dangerText),
+                              ),
+                            ],
                           ),
                         ),
                       ],
