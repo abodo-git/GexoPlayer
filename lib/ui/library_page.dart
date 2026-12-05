@@ -8,6 +8,7 @@ import '../core/strings.dart';
 import '../core/library.dart';
 import '../core/metadata.dart';
 import '../core/track.dart';
+import 'bidi_text.dart';
 import 'playlist_picker.dart';
 import 'theme.dart';
 
@@ -308,7 +309,7 @@ class _LibraryPageState extends State<LibraryPage> {
                 ),
               ),
               const SizedBox(height: 6),
-              Text(
+              UserText(
                 a.name,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
@@ -349,7 +350,7 @@ class _LibraryPageState extends State<LibraryPage> {
               style: TextStyle(color: pal.accentText),
             ),
           ),
-          title: Text(a.name, style: TextStyle(color: pal.text)),
+          title: UserText(a.name, style: TextStyle(color: pal.text)),
           subtitle: Text(
             '${a.albumCount} albums, ${a.tracks.length} tracks',
             style: TextStyle(
@@ -396,7 +397,7 @@ class _LibraryPageState extends State<LibraryPage> {
         return ListTile(
           dense: true,
           leading: Icon(Icons.folder, color: pal.accentText),
-          title: Text(
+          title: UserText(
             f.path,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
@@ -485,7 +486,7 @@ class _LibraryPageState extends State<LibraryPage> {
                 key: ValueKey('lib-pl-${p.id}'),
                 dense: true,
                 leading: Icon(Icons.queue_music, color: pal.accentText),
-                title: Text(
+                title: UserText(
                   p.name,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
@@ -650,7 +651,7 @@ class _LibraryPageState extends State<LibraryPage> {
         builder: (_, scroll) => Column(
           children: [
             ListTile(
-              title: Text(
+              title: UserText(
                 title,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
@@ -658,7 +659,7 @@ class _LibraryPageState extends State<LibraryPage> {
               ),
               subtitle: subtitle == null
                   ? null
-                  : Text(
+                  : UserText(
                       subtitle,
                       style: TextStyle(color: pal.text.withValues(alpha: 0.6)),
                     ),
@@ -884,13 +885,13 @@ class _EntryListState extends State<_EntryList> {
                         onChanged: (_) => _toggle(e.path),
                       )
                     : null,
-                title: Text(
+                title: UserText(
                   e.title,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(color: pal.text),
                 ),
-                subtitle: Text(
+                subtitle: UserText(
                   [
                     if (e.artist != null) e.artist!,
                     if (e.album != null) e.album!,

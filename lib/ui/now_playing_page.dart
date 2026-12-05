@@ -10,6 +10,7 @@ import '../core/library.dart';
 import 'playlist_picker.dart';
 import '../core/playlist.dart';
 import '../core/track.dart';
+import 'bidi_text.dart';
 import 'theme.dart';
 
 /// Full-screen now playing: big cover, accent colour from the art,
@@ -148,7 +149,7 @@ class _NowPlayingPageState extends State<NowPlayingPage> {
         children: [
           _cover(t),
           const SizedBox(height: 12),
-          Text(
+          UserText(
             t?.title ?? 'Nothing playing',
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
@@ -161,7 +162,7 @@ class _NowPlayingPageState extends State<NowPlayingPage> {
           if (t?.artist != null || t?.album != null)
             Padding(
               padding: const EdgeInsets.only(top: 2),
-              child: Text(
+              child: UserText(
                 [
                   if (t?.artist != null) t!.artist!,
                   if (t?.album != null) t!.album!,

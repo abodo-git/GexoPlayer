@@ -17,6 +17,7 @@ import '../core/audio_engine.dart';
 import '../core/backend.dart';
 import '../core/library.dart';
 import '../core/media_session.dart';
+import 'bidi_text.dart';
 import 'library_page.dart';
 import 'now_playing_page.dart';
 
@@ -1103,7 +1104,7 @@ class _PlayerPageState extends State<PlayerPage> {
               child: Column(
                 children: [
                   ListTile(
-                    title: Text(
+                    title: UserText(
                       p.name,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
@@ -1198,7 +1199,7 @@ class _PlayerPageState extends State<PlayerPage> {
                                     color: palette.text.withValues(alpha: 0.7),
                                   ),
                                 ),
-                                title: Text(
+                                title: UserText(
                                   e == null
                                       ? path.split('/').last
                                       : (e.artist == null
@@ -1347,7 +1348,7 @@ class _PlayerPageState extends State<PlayerPage> {
                                 ? palette.accentText
                                 : palette.text,
                           ),
-                          title: Text(
+                          title: UserText(
                             p.name,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
@@ -2160,7 +2161,7 @@ class _PlayerPageState extends State<PlayerPage> {
                   ),
                 ),
               ),
-        title: Text(
+        title: UserText(
           t.missing ? '${t.display}  (file missing)' : t.display,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
@@ -2315,7 +2316,7 @@ class _PlayerPageState extends State<PlayerPage> {
                     ),
                     const SizedBox(width: 4),
                     Flexible(
-                      child: Text(
+                      child: UserText(
                         current?.name ?? tr('Queue'),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../core/library.dart';
 import '../core/saved_playlist.dart';
 import '../core/strings.dart';
+import 'bidi_text.dart';
 import 'theme.dart';
 
 /// Icon and label for the computed lists, shared by the player and the library.
@@ -68,7 +69,7 @@ class GxPlaylistPicker {
                       key: ValueKey('pick-${p.id}'),
                       dense: true,
                       leading: Icon(Icons.queue_music, color: palette.accent),
-                      title: Text(
+                      title: UserText(
                         p.name,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
