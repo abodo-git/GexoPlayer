@@ -454,6 +454,54 @@ class GxLibrary {
     return true;
   }
 
+  /// Paths in [p] that are not on disk. [exists] is injectable for tests.
+  List<String> missingIn(GxSavedPlaylist p, {bool Function(String)? exists}) {
+    final check = exists ?? (path) => File(path).existsSync();
+    return [
+      for (final path in p.paths)
+        if (!check(path)) path,
+    ];
+  }
+
+  /// Drop the paths that are no longer on disk. Returns how many went.
+  int removeMissingFrom(String id, {bool Function(String)? exists}) {
+    final p = playlistById(id);
+    if (p == null) return 0;
+    final gone = missingIn(p, exists: exists).toSet();
+    if (gone.isEmpty) return 0;
+    p.paths.removeWhere(gone.contains);
+    p.updated = _now();
+    return gone.length;
+  }
+
+  /// Paths that appear more than once, counting the extra copies.
+  int duplicateCount(GxSavedPlaylist p) {
+    final seen = <String>{};
+    var dupes = 0;
+    for (final path in p.paths) {
+      if (!seen.add(path)) dupes++;
+    }
+    return dupes;
+  }
+
+  /// Keep the first copy of each path. Returns how many were dropped.
+  int dedupePlaylist(String id) {
+    final p = playlistById(id);
+    if (p == null) return 0;
+    final seen = <String>{};
+    final keep = <String>[];
+    for (final path in p.paths) {
+      if (seen.add(path)) keep.add(path);
+    }
+    final dropped = p.paths.length - keep.length;
+    if (dropped == 0) return 0;
+    p.paths
+      ..clear()
+      ..addAll(keep);
+    p.updated = _now();
+    return dropped;
+  }
+
   /// Playlists ordered by name, for menus and the library tab.
   List<GxSavedPlaylist> playlistsByName() {
     final out = List<GxSavedPlaylist>.of(playlists);

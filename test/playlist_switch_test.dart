@@ -134,6 +134,25 @@ void main() {
     expect(find.byKey(const ValueKey('queue-save')), findsNothing);
   });
 
+  testWidgets('a playlist whose files are gone is flagged and can be cleaned', (
+    tester,
+  ) async {
+    final lib = await pump(tester);
+    await openSheet(tester);
+    expect(find.byIcon(Icons.error_outline), findsNWidgets(2));
+
+    await tester.tap(
+      find.descendant(
+        of: find.byKey(const ValueKey('pl-pl-a')),
+        matching: find.byType(PopupMenuButton<String>),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Remove missing (2)'));
+    await tester.pumpAndSettle();
+    expect(lib.playlistById('pl-a')!.paths, isEmpty);
+  });
+
   testWidgets('new playlist from the queue appears in the sheet', (
     tester,
   ) async {

@@ -110,6 +110,23 @@ void main() {
     expect(lib.playlists, isEmpty);
   });
 
+  test('missing files and duplicates can be cleaned out of a playlist', () {
+    final lib = GxLibrary();
+    final p = lib.createPlaylist(
+      'Mix',
+      paths: ['/a.mp3', '/b.mp3', '/a.mp3', '/gone.mp3'],
+    )!;
+    bool exists(String path) => path != '/gone.mp3';
+    expect(lib.duplicateCount(p), 1);
+    expect(lib.missingIn(p, exists: exists), ['/gone.mp3']);
+    expect(lib.removeMissingFrom(p.id, exists: exists), 1);
+    expect(p.paths, ['/a.mp3', '/b.mp3', '/a.mp3']);
+    expect(lib.dedupePlaylist(p.id), 1);
+    expect(p.paths, ['/a.mp3', '/b.mp3']);
+    expect(lib.dedupePlaylist(p.id), 0);
+    expect(lib.removeMissingFrom('nope', exists: exists), 0);
+  });
+
   test('play counts feed the smart lists', () async {
     final lib = GxLibrary();
     await lib.scan(tmp);

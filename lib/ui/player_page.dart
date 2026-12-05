@@ -1133,103 +1133,153 @@ class _PlayerPageState extends State<PlayerPage> {
                       ),
                     ),
                   for (final p in list)
-                    ListTile(
-                      key: ValueKey('pl-${p.id}'),
-                      dense: true,
-                      selected: p.id == _playlistId,
-                      leading: Icon(
-                        p.id == _playlistId
-                            ? Icons.playlist_play
-                            : Icons.queue_music,
-                        color: p.id == _playlistId
-                            ? palette.accent
-                            : palette.text,
-                      ),
-                      title: Text(
-                        p.name,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          color: palette.text,
-                          fontWeight: p.id == _playlistId
-                              ? FontWeight.bold
-                              : FontWeight.normal,
-                        ),
-                      ),
-                      subtitle: Text(
-                        trTracks(p.length),
-                        style: TextStyle(
-                          color: palette.text.withValues(alpha: 0.6),
-                          fontSize: 12,
-                        ),
-                      ),
-                      onTap: () async {
-                        if (p.id == _playlistId) {
-                          Navigator.of(ctx).pop();
-                          return;
-                        }
-                        final go = await _keepOrDrop();
-                        if (!go) return;
-                        if (ctx.mounted) Navigator.of(ctx).pop();
-                        await _openPlaylist(p);
-                      },
-                      trailing: PopupMenuButton<String>(
-                        tooltip: tr('Playlist actions'),
-                        onSelected: (v) async {
-                          switch (v) {
-                            case 'rename':
-                              final n = await _nameDialog(
-                                tr('Rename playlist'),
-                                initial: p.name,
-                              );
-                              if (n != null &&
-                                  !library.renamePlaylist(p.id, n)) {
-                                if (mounted) {
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    SnackBar(
-                                      content: Text(
-                                        tr('That name is already used'),
-                                      ),
+                    Builder(
+                      builder: (_) {
+                        final miss = library.missingIn(p).length;
+                        final dupes = library.duplicateCount(p);
+                        return ListTile(
+                          key: ValueKey('pl-${p.id}'),
+                          dense: true,
+                          selected: p.id == _playlistId,
+                          leading: Icon(
+                            p.id == _playlistId
+                                ? Icons.playlist_play
+                                : Icons.queue_music,
+                            color: p.id == _playlistId
+                                ? palette.accent
+                                : palette.text,
+                          ),
+                          title: Text(
+                            p.name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              color: palette.text,
+                              fontWeight: p.id == _playlistId
+                                  ? FontWeight.bold
+                                  : FontWeight.normal,
+                            ),
+                          ),
+                          subtitle: Text(
+                            trTracks(p.length),
+                            style: TextStyle(
+                              color: palette.text.withValues(alpha: 0.6),
+                              fontSize: 12,
+                            ),
+                          ),
+                          onTap: () async {
+                            if (p.id == _playlistId) {
+                              Navigator.of(ctx).pop();
+                              return;
+                            }
+                            final go = await _keepOrDrop();
+                            if (!go) return;
+                            if (ctx.mounted) Navigator.of(ctx).pop();
+                            await _openPlaylist(p);
+                          },
+                          trailing: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              if (miss > 0)
+                                Padding(
+                                  padding: const EdgeInsets.only(right: 2),
+                                  child: Tooltip(
+                                    message: '$miss ${tr('missing')}',
+                                    child: Icon(
+                                      Icons.error_outline,
+                                      size: 16,
+                                      color: Colors.amber.shade600,
                                     ),
-                                  );
-                                }
-                              }
-                              refresh();
-                            case 'duplicate':
-                              library.duplicatePlaylist(p.id);
-                              _libChanged();
-                              refresh();
-                            case 'export':
-                              await _exportPlaylistM3u(p);
-                            case 'delete':
-                              library.deletePlaylist(p.id);
-                              if (_playlistId == p.id) {
-                                setState(() => _playlistId = null);
-                              }
-                              _libChanged();
-                              refresh();
-                          }
-                        },
-                        itemBuilder: (_) => [
-                          PopupMenuItem(
-                            value: 'rename',
-                            child: Text(tr('Rename')),
+                                  ),
+                                ),
+                              PopupMenuButton<String>(
+                                tooltip: tr('Playlist actions'),
+                                onSelected: (v) async {
+                                  switch (v) {
+                                    case 'rename':
+                                      final n = await _nameDialog(
+                                        tr('Rename playlist'),
+                                        initial: p.name,
+                                      );
+                                      if (n != null &&
+                                          !library.renamePlaylist(p.id, n)) {
+                                        if (mounted) {
+                                          ScaffoldMessenger.of(
+                                            context,
+                                          ).showSnackBar(
+                                            SnackBar(
+                                              content: Text(
+                                                tr('That name is already used'),
+                                              ),
+                                            ),
+                                          );
+                                        }
+                                      }
+                                      refresh();
+                                    case 'duplicate':
+                                      library.duplicatePlaylist(p.id);
+                                      _libChanged();
+                                      refresh();
+                                    case 'export':
+                                      await _exportPlaylistM3u(p);
+                                    case 'missing':
+                                      library.removeMissingFrom(p.id);
+                                      _libChanged();
+                                      refresh();
+                                    case 'dupes':
+                                      library.dedupePlaylist(p.id);
+                                      _libChanged();
+                                      refresh();
+                                    case 'delete':
+                                      library.deletePlaylist(p.id);
+                                      if (_playlistId == p.id) {
+                                        setState(() => _playlistId = null);
+                                      }
+                                      _libChanged();
+                                      refresh();
+                                  }
+                                },
+                                itemBuilder: (_) => [
+                                  PopupMenuItem(
+                                    value: 'rename',
+                                    child: Text(tr('Rename')),
+                                  ),
+                                  PopupMenuItem(
+                                    value: 'duplicate',
+                                    child: Text(tr('Duplicate')),
+                                  ),
+                                  PopupMenuItem(
+                                    value: 'export',
+                                    child: Text(tr('Export as M3U')),
+                                  ),
+                                  if (miss > 0 || dupes > 0) ...[
+                                    const PopupMenuDivider(),
+                                    if (miss > 0)
+                                      PopupMenuItem(
+                                        value: 'missing',
+                                        child: Text(
+                                          '${tr('Remove missing')} ($miss)',
+                                        ),
+                                      ),
+                                    if (dupes > 0)
+                                      PopupMenuItem(
+                                        value: 'dupes',
+                                        child: Text(
+                                          '${tr('Remove duplicates')} ($dupes)',
+                                        ),
+                                      ),
+                                  ],
+                                  const PopupMenuDivider(),
+                                  PopupMenuItem(
+                                    value: 'delete',
+                                    child: Text(tr('Delete')),
+                                  ),
+                                ],
+                              ),
+                            ],
                           ),
-                          PopupMenuItem(
-                            value: 'duplicate',
-                            child: Text(tr('Duplicate')),
-                          ),
-                          PopupMenuItem(
-                            value: 'export',
-                            child: Text(tr('Export as M3U')),
-                          ),
-                          const PopupMenuDivider(),
-                          PopupMenuItem(
-                            value: 'delete',
-                            child: Text(tr('Delete')),
-                          ),
-                        ],
-                      ),
+                        );
+                      },
                     ),
                   const Divider(height: 1),
                   ListTile(

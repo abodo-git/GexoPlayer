@@ -364,66 +364,122 @@ class _LibraryPageState extends State<LibraryPage> {
             ),
           ),
         for (final p in list)
-          ListTile(
-            key: ValueKey('lib-pl-${p.id}'),
-            dense: true,
-            leading: Icon(Icons.queue_music, color: pal.accent),
-            title: Text(
-              p.name,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(color: pal.text),
-            ),
-            subtitle: Text(
-              trTracks(p.length),
-              style: TextStyle(
-                color: pal.text.withValues(alpha: 0.6),
-                fontSize: 12,
-              ),
-            ),
-            onTap: () {
-              if (p.paths.isEmpty) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(content: Text(tr('Playlist is empty'))),
-                );
-                return;
-              }
-              final es = [
-                for (final path in p.paths)
-                  lib.entries[path]?.toTrack() ?? GxTrack.fromPath(path),
-              ];
-              widget.onPlay(es, 0);
-              Navigator.of(context).maybePop();
-            },
-            trailing: PopupMenuButton<String>(
-              tooltip: tr('Playlist actions'),
-              onSelected: (v) async {
-                switch (v) {
-                  case 'rename':
-                    final n = await _askName(tr('Rename playlist'), p.name);
-                    if (n != null && !lib.renamePlaylist(p.id, n)) {
-                      if (!mounted) return;
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(
-                          content: Text(tr('That name is already used')),
+          Builder(
+            builder: (_) {
+              final miss = lib.missingIn(p).length;
+              final dupes = lib.duplicateCount(p);
+              return ListTile(
+                key: ValueKey('lib-pl-${p.id}'),
+                dense: true,
+                leading: Icon(Icons.queue_music, color: pal.accent),
+                title: Text(
+                  p.name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(color: pal.text),
+                ),
+                subtitle: Text(
+                  trTracks(p.length),
+                  style: TextStyle(
+                    color: pal.text.withValues(alpha: 0.6),
+                    fontSize: 12,
+                  ),
+                ),
+                onTap: () {
+                  if (p.paths.isEmpty) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(content: Text(tr('Playlist is empty'))),
+                    );
+                    return;
+                  }
+                  final es = [
+                    for (final path in p.paths)
+                      lib.entries[path]?.toTrack() ?? GxTrack.fromPath(path),
+                  ];
+                  widget.onPlay(es, 0);
+                  Navigator.of(context).maybePop();
+                },
+                trailing: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (miss > 0)
+                      Tooltip(
+                        message: '$miss ${tr('missing')}',
+                        child: Icon(
+                          Icons.error_outline,
+                          size: 16,
+                          color: Colors.amber.shade600,
                         ),
-                      );
-                    }
-                    setState(widget.onChanged);
-                  case 'duplicate':
-                    lib.duplicatePlaylist(p.id);
-                    setState(widget.onChanged);
-                  case 'delete':
-                    lib.deletePlaylist(p.id);
-                    setState(widget.onChanged);
-                }
-              },
-              itemBuilder: (_) => [
-                PopupMenuItem(value: 'rename', child: Text(tr('Rename'))),
-                PopupMenuItem(value: 'duplicate', child: Text(tr('Duplicate'))),
-                PopupMenuItem(value: 'delete', child: Text(tr('Delete'))),
-              ],
-            ),
+                      ),
+                    PopupMenuButton<String>(
+                      tooltip: tr('Playlist actions'),
+                      onSelected: (v) async {
+                        switch (v) {
+                          case 'rename':
+                            final n = await _askName(
+                              tr('Rename playlist'),
+                              p.name,
+                            );
+                            if (n != null && !lib.renamePlaylist(p.id, n)) {
+                              if (!mounted) return;
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(
+                                  content: Text(
+                                    tr('That name is already used'),
+                                  ),
+                                ),
+                              );
+                            }
+                            setState(widget.onChanged);
+                          case 'duplicate':
+                            lib.duplicatePlaylist(p.id);
+                            setState(widget.onChanged);
+                          case 'missing':
+                            lib.removeMissingFrom(p.id);
+                            setState(widget.onChanged);
+                          case 'dupes':
+                            lib.dedupePlaylist(p.id);
+                            setState(widget.onChanged);
+                          case 'delete':
+                            lib.deletePlaylist(p.id);
+                            setState(widget.onChanged);
+                        }
+                      },
+                      itemBuilder: (_) => [
+                        PopupMenuItem(
+                          value: 'rename',
+                          child: Text(tr('Rename')),
+                        ),
+                        PopupMenuItem(
+                          value: 'duplicate',
+                          child: Text(tr('Duplicate')),
+                        ),
+                        if (miss > 0 || dupes > 0) ...[
+                          const PopupMenuDivider(),
+                          if (miss > 0)
+                            PopupMenuItem(
+                              value: 'missing',
+                              child: Text('${tr('Remove missing')} ($miss)'),
+                            ),
+                          if (dupes > 0)
+                            PopupMenuItem(
+                              value: 'dupes',
+                              child: Text(
+                                '${tr('Remove duplicates')} ($dupes)',
+                              ),
+                            ),
+                        ],
+                        const PopupMenuDivider(),
+                        PopupMenuItem(
+                          value: 'delete',
+                          child: Text(tr('Delete')),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              );
+            },
           ),
       ],
     );
