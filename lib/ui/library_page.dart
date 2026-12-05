@@ -242,7 +242,7 @@ class _LibraryPageState extends State<LibraryPage> {
             fmt: _fmt,
             onPlay: (i) =>
                 widget.onPlay([for (final e in hits) e.toTrack()], i),
-            onAdd: () => widget.onAdd([for (final e in hits) e.toTrack()]),
+            onAdd: (es) => widget.onAdd([for (final e in es) e.toTrack()]),
             onFavoriteChanged: () => setState(widget.onChanged),
           ),
         ),
@@ -423,7 +423,7 @@ class _LibraryPageState extends State<LibraryPage> {
       palette: pal,
       fmt: _fmt,
       onPlay: (i) => widget.onPlay(entries.map((e) => e.toTrack()).toList(), i),
-      onAdd: () => widget.onAdd(entries.map((e) => e.toTrack()).toList()),
+      onAdd: (es) => widget.onAdd(es.map((e) => e.toTrack()).toList()),
       onFavoriteChanged: () => setState(widget.onChanged),
     );
   }
@@ -663,8 +663,8 @@ class _LibraryPageState extends State<LibraryPage> {
                   Navigator.of(ctx).pop();
                   Navigator.of(context).maybePop();
                 },
-                onAdd: () {
-                  widget.onAdd(entries.map((e) => e.toTrack()).toList());
+                onAdd: (es) {
+                  widget.onAdd(es.map((e) => e.toTrack()).toList());
                   Navigator.of(ctx).pop();
                 },
                 onFavoriteChanged: () => setState(widget.onChanged),
@@ -683,7 +683,7 @@ class _EntryList extends StatefulWidget {
   final GxPalette palette;
   final String Function(Duration) fmt;
   final void Function(int index) onPlay;
-  final VoidCallback onAdd;
+  final void Function(List<GxEntry> entries) onAdd;
   final VoidCallback onFavoriteChanged;
   final ScrollController? controller;
   const _EntryList({
@@ -701,30 +701,130 @@ class _EntryList extends StatefulWidget {
 }
 
 class _EntryListState extends State<_EntryList> {
+  bool _selecting = false;
+  final Set<String> _sel = {};
+
+  GxPalette get pal => widget.palette;
+
+  void _toggle(String path) {
+    setState(() {
+      if (!_sel.remove(path)) _sel.add(path);
+    });
+  }
+
+  void _start(String path) {
+    setState(() {
+      _selecting = true;
+      _sel.add(path);
+    });
+  }
+
+  void _cancel() {
+    setState(() {
+      _selecting = false;
+      _sel.clear();
+    });
+  }
+
+  /// The selected entries, in list order.
+  List<GxEntry> get _picked => [
+    for (final e in widget.entries)
+      if (_sel.contains(e.path)) e,
+  ];
+
+  Future<void> _addPickedToPlaylist() async {
+    final picked = _picked;
+    if (picked.isEmpty) return;
+    final paths = [for (final e in picked) e.path];
+    await GxPlaylistPicker.show(
+      context,
+      library: widget.library,
+      paths: paths,
+      palette: pal,
+      onChanged: widget.onFavoriteChanged,
+    );
+    if (mounted) _cancel();
+  }
+
+  void _addPickedToQueue() {
+    final picked = _picked;
+    if (picked.isEmpty) return;
+    widget.onAdd(picked);
+    _cancel();
+  }
+
+  Widget _selectionBar() {
+    return Container(
+      margin: const EdgeInsets.fromLTRB(12, 4, 12, 4),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      decoration: BoxDecoration(
+        border: Border.all(color: pal.accent),
+        borderRadius: BorderRadius.circular(4),
+      ),
+      child: Wrap(
+        spacing: 10,
+        runSpacing: 2,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          Text(
+            '${tr('Selected')}: ${_sel.length}',
+            style: TextStyle(color: pal.text, fontSize: 12),
+          ),
+          TextButton(
+            style: TextButton.styleFrom(
+              visualDensity: VisualDensity.compact,
+              minimumSize: const Size(0, 30),
+            ),
+            onPressed: _sel.isEmpty ? null : _addPickedToPlaylist,
+            child: Text(tr('Add to playlist')),
+          ),
+          TextButton(
+            style: TextButton.styleFrom(
+              visualDensity: VisualDensity.compact,
+              minimumSize: const Size(0, 30),
+            ),
+            onPressed: _sel.isEmpty ? null : _addPickedToQueue,
+            child: Text(tr('Add to queue')),
+          ),
+          TextButton(
+            style: TextButton.styleFrom(
+              visualDensity: VisualDensity.compact,
+              minimumSize: const Size(0, 30),
+            ),
+            onPressed: _cancel,
+            child: Text(tr('Done')),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    final pal = widget.palette;
     return Column(
       children: [
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12),
-          child: Wrap(
-            spacing: 8,
-            runSpacing: 4,
-            children: [
-              FilledButton.icon(
-                onPressed: () => widget.onPlay(0),
-                icon: const Icon(Icons.play_arrow),
-                label: Text(tr('Play all')),
-              ),
-              OutlinedButton.icon(
-                onPressed: widget.onAdd,
-                icon: const Icon(Icons.playlist_add),
-                label: Text(tr('Add to queue')),
-              ),
-            ],
+        if (_selecting)
+          _selectionBar()
+        else
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            child: Wrap(
+              spacing: 8,
+              runSpacing: 4,
+              children: [
+                FilledButton.icon(
+                  onPressed: () => widget.onPlay(0),
+                  icon: const Icon(Icons.play_arrow),
+                  label: Text(tr('Play all')),
+                ),
+                OutlinedButton.icon(
+                  onPressed: () => widget.onAdd(widget.entries),
+                  icon: const Icon(Icons.playlist_add),
+                  label: Text(tr('Add to queue')),
+                ),
+              ],
+            ),
           ),
-        ),
         Expanded(
           child: ListView.builder(
             controller: widget.controller,
@@ -732,8 +832,17 @@ class _EntryListState extends State<_EntryList> {
             itemBuilder: (_, i) {
               final e = widget.entries[i];
               final fav = widget.library.favorites.contains(e.path);
+              final picked = _sel.contains(e.path);
               return ListTile(
                 dense: true,
+                selected: _selecting && picked,
+                leading: _selecting
+                    ? Checkbox(
+                        value: picked,
+                        visualDensity: VisualDensity.compact,
+                        onChanged: (_) => _toggle(e.path),
+                      )
+                    : null,
                 title: Text(
                   e.title,
                   maxLines: 1,
@@ -752,46 +861,61 @@ class _EntryListState extends State<_EntryList> {
                     fontSize: 12,
                   ),
                 ),
-                trailing: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    if (e.durationMs != null)
-                      Text(
-                        widget.fmt(Duration(milliseconds: e.durationMs!)),
-                        style: TextStyle(
-                          color: pal.text.withValues(alpha: 0.6),
-                          fontSize: 12,
-                        ),
+                trailing: _selecting
+                    ? null
+                    : Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          if (e.durationMs != null)
+                            Text(
+                              widget.fmt(Duration(milliseconds: e.durationMs!)),
+                              style: TextStyle(
+                                color: pal.text.withValues(alpha: 0.6),
+                                fontSize: 12,
+                              ),
+                            ),
+                          IconButton(
+                            tooltip: tr('Add to playlist'),
+                            visualDensity: VisualDensity.compact,
+                            icon: Icon(
+                              Icons.playlist_add,
+                              size: 18,
+                              color: pal.text,
+                            ),
+                            onPressed: () => GxPlaylistPicker.show(
+                              context,
+                              library: widget.library,
+                              paths: [e.path],
+                              palette: pal,
+                              onChanged: widget.onFavoriteChanged,
+                            ),
+                          ),
+                          IconButton(
+                            tooltip: tr(
+                              fav ? 'Remove favorite' : 'Add favorite',
+                            ),
+                            visualDensity: VisualDensity.compact,
+                            icon: Icon(
+                              fav ? Icons.favorite : Icons.favorite_border,
+                              size: 18,
+                              color: fav ? pal.accent : pal.text,
+                            ),
+                            onPressed: () {
+                              widget.library.toggleFavorite(e.path);
+                              setState(() {});
+                              widget.onFavoriteChanged();
+                            },
+                          ),
+                        ],
                       ),
-                    IconButton(
-                      tooltip: tr('Add to playlist'),
-                      visualDensity: VisualDensity.compact,
-                      icon: Icon(Icons.playlist_add, size: 18, color: pal.text),
-                      onPressed: () => GxPlaylistPicker.show(
-                        context,
-                        library: widget.library,
-                        paths: [e.path],
-                        palette: pal,
-                        onChanged: widget.onFavoriteChanged,
-                      ),
-                    ),
-                    IconButton(
-                      tooltip: tr(fav ? 'Remove favorite' : 'Add favorite'),
-                      visualDensity: VisualDensity.compact,
-                      icon: Icon(
-                        fav ? Icons.favorite : Icons.favorite_border,
-                        size: 18,
-                        color: fav ? pal.accent : pal.text,
-                      ),
-                      onPressed: () {
-                        widget.library.toggleFavorite(e.path);
-                        setState(() {});
-                        widget.onFavoriteChanged();
-                      },
-                    ),
-                  ],
-                ),
-                onTap: () => widget.onPlay(i),
+                onTap: () {
+                  if (_selecting) {
+                    _toggle(e.path);
+                  } else {
+                    widget.onPlay(i);
+                  }
+                },
+                onLongPress: () => _start(e.path),
               );
             },
           ),

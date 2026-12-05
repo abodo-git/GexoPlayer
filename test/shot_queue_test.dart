@@ -159,6 +159,15 @@ void main() {
     }
   }, skip: dir.isEmpty);
 
+  testWidgets('now playing with playlist actions', (tester) async {
+    final key = await pump(tester, const Size(420, 820));
+    await tester.tap(find.text('Blue Hour'));
+    await tester.pumpAndSettle();
+    if (dir.isNotEmpty) {
+      await savePng(tester, key, '$dir/now_playing_420.png');
+    }
+  }, skip: dir.isEmpty);
+
   testWidgets('row menu open at 1000 wide', (tester) async {
     final key = await pump(tester, const Size(1000, 700));
     await tester.tap(find.byIcon(Icons.more_horiz).first);

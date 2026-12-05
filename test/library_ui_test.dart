@@ -109,6 +109,57 @@ void main() {
     expect(added.single.map((t) => t.title), ['Night Drive', 'Afterglow']);
   });
 
+  testWidgets('long-press selects rows and adds several to the queue', (
+    tester,
+  ) async {
+    final added = <List<GxTrack>>[];
+    await pumpLib(tester, demoLib(), added: added);
+    await tester.tap(find.text('Tone Poems'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(Checkbox), findsNothing);
+    await tester.longPress(find.text('Blue Hour'));
+    await tester.pumpAndSettle();
+    expect(find.byType(Checkbox), findsNWidgets(2));
+    expect(find.text('Selected: 1'), findsOneWidget);
+    expect(find.text('Play all'), findsNothing);
+
+    await tester.tap(find.text('Amber'));
+    await tester.pumpAndSettle();
+    expect(find.text('Selected: 2'), findsOneWidget);
+
+    // Deselecting one row takes it back out of the count.
+    await tester.tap(find.text('Blue Hour'));
+    await tester.pumpAndSettle();
+    expect(find.text('Selected: 1'), findsOneWidget);
+
+    await tester.tap(find.text('Add to queue'));
+    await tester.pumpAndSettle();
+    expect(added.single.map((t) => t.title), ['Amber']);
+    // The sheet closes after queueing, and nothing stays selected.
+    expect(find.byType(Checkbox), findsNothing);
+    expect(find.text('Play all'), findsNothing);
+    expect(find.text('Tone Poems'), findsWidgets);
+  });
+
+  testWidgets('Done leaves selection mode without queueing anything', (
+    tester,
+  ) async {
+    final added = <List<GxTrack>>[];
+    final played = <List<GxTrack>>[];
+    await pumpLib(tester, demoLib(), added: added, played: played);
+    await tester.tap(find.text('After Dark'));
+    await tester.pumpAndSettle();
+    await tester.longPress(find.text('Night Drive'));
+    await tester.pumpAndSettle();
+    expect(find.text('Selected: 1'), findsOneWidget);
+    await tester.tap(find.text('Done'));
+    await tester.pumpAndSettle();
+    expect(added, isEmpty);
+    expect(played, isEmpty);
+    expect(find.byType(Checkbox), findsNothing);
+  });
+
   testWidgets('library-wide search finds tracks and plays from the results', (
     tester,
   ) async {
@@ -219,6 +270,17 @@ void main() {
     await tester.tap(find.text('Tone Poems'));
     await tester.pumpAndSettle();
     await savePng(tester, key, '${dir!}/library_album_sheet.png');
+  }, skip: dir == null);
+
+  testWidgets('screenshot library multi-select', (tester) async {
+    final key = await pumpLib(tester, demoLib());
+    await tester.tap(find.text('Tone Poems'));
+    await tester.pumpAndSettle();
+    await tester.longPress(find.text('Blue Hour'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Amber'));
+    await tester.pumpAndSettle();
+    await savePng(tester, key, '${dir!}/library_multiselect.png');
   }, skip: dir == null);
 
   testWidgets('screenshot library search', (tester) async {

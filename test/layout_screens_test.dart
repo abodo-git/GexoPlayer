@@ -136,6 +136,35 @@ void main() {
           expect(tester.takeException(), isNull);
         });
 
+        testWidgets('library selection $tag', (tester) async {
+          if (ar) GxL10n.lang = GxLang.ar;
+          tester.view.physicalSize = e.value;
+          tester.view.devicePixelRatio = 1.0;
+          addTearDown(tester.view.resetPhysicalSize);
+          await tester.pumpWidget(
+            host(
+              e.value,
+              scale,
+              LibraryPage(
+                library: lib(),
+                palette: modernPalette,
+                coverLoader: (p) async => cover,
+                onChanged: () {},
+                onPlay: (t, s) async {},
+                onAdd: (t) async {},
+              ),
+            ),
+          );
+          await tester.pumpAndSettle();
+          await tester.tap(find.text('Tone Poems Deluxe Edition'));
+          await tester.pumpAndSettle();
+          await tester.longPress(find.text('Amber'));
+          await tester.pump();
+          expect(find.textContaining(tr('Selected')), findsOneWidget);
+          expect(find.text(tr('Done')), findsOneWidget);
+          expect(tester.takeException(), isNull);
+        });
+
         testWidgets('queue selection $tag', (tester) async {
           if (ar) GxL10n.lang = GxLang.ar;
           tester.view.physicalSize = e.value;
