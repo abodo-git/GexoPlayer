@@ -158,7 +158,10 @@ void main() {
           await tester.pumpAndSettle();
           // At the smallest heights the playlist rows start below the fold.
           if (find.byTooltip(tr('Playlist actions')).evaluate().isEmpty) {
-            await tester.drag(find.byType(ListView).last, const Offset(0, -320));
+            await tester.drag(
+              find.byType(ListView).last,
+              const Offset(0, -320),
+            );
             await tester.pumpAndSettle();
           }
           final pop = find.byTooltip(tr('Playlist actions')).first;

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../core/state.dart' show GxThemeMode;
+import '../core/strings.dart';
 
 /// WCAG contrast ratio between two opaque colours (1.0 to 21.0).
 double contrastRatio(Color a, Color b) {
@@ -257,8 +258,16 @@ const accentChoices = <int>[
 /// navigator, above the page's own Theme, so without this its buttons and
 /// controls fall back to the Material default colour scheme instead of the
 /// palette's readable tones.
-Widget themedModal(GxPalette p, Widget child) =>
-    Theme(data: p.material(), child: child);
+Widget themedModal(GxPalette p, Widget child) => Theme(
+  data: p.material(),
+  // A modal route is built by the navigator, above the page that opened it,
+  // so it inherits neither the palette theme nor the page's reading
+  // direction. Both have to be supplied here.
+  child: Directionality(
+    textDirection: GxL10n.rtl ? TextDirection.rtl : TextDirection.ltr,
+    child: child,
+  ),
+);
 
 /// A bottom sheet that inherits the palette theme.
 Future<T?> showGxSheet<T>({

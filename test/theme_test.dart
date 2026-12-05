@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:gexoplayer/core/backend.dart';
 import 'package:gexoplayer/core/state.dart';
 import 'package:gexoplayer/ui/player_page.dart';
+import 'package:gexoplayer/core/strings.dart';
 import 'package:gexoplayer/ui/theme.dart';
 
 import 'support.dart';
@@ -77,12 +78,12 @@ void main() {
   /// Opens the appearance sheet from wherever the header keeps it: the palette
   /// button on wide windows, the overflow menu on narrow ones.
   Future<void> openAppearance(WidgetTester tester) async {
-    if (find.byTooltip('Appearance').evaluate().isNotEmpty) {
-      await tester.tap(find.byTooltip('Appearance'));
+    if (find.byTooltip(tr('Appearance')).evaluate().isNotEmpty) {
+      await tester.tap(find.byTooltip(tr('Appearance')));
     } else {
       await tester.tap(find.byIcon(Icons.more_vert));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Appearance'));
+      await tester.tap(find.text(tr('Appearance')));
     }
     await tester.pumpAndSettle();
   }
@@ -109,6 +110,19 @@ void main() {
     expect(
       Theme.of(tester.element(find.byType(Scaffold).first)).colorScheme.primary,
       lightPalette.accentText,
+    );
+  });
+
+  testWidgets('appearance sheet inherits the Arabic reading direction', (
+    tester,
+  ) async {
+    GxL10n.lang = GxLang.ar;
+    addTearDown(() => GxL10n.lang = GxLang.en);
+    await pump(tester);
+    await openAppearance(tester);
+    expect(
+      Directionality.of(tester.element(find.text(tr('Theme')))),
+      TextDirection.rtl,
     );
   });
 

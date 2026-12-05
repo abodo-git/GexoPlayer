@@ -51,6 +51,39 @@ Future<void> openSheet(WidgetTester tester) async {
 }
 
 void main() {
+  testWidgets('editor mirrors in Arabic: handles lead on the right', (
+    tester,
+  ) async {
+    GxL10n.lang = GxLang.ar;
+    addTearDown(() => GxL10n.lang = GxLang.en);
+    await pump(tester);
+    await openSheet(tester);
+    if (find.byTooltip(tr('Playlist actions')).evaluate().isEmpty) {
+      await tester.drag(find.byType(ListView).last, const Offset(0, -320));
+      await tester.pumpAndSettle();
+    }
+    await tester.tap(find.byTooltip(tr('Playlist actions')).first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(tr('Edit tracks')));
+    await tester.pumpAndSettle();
+
+    final handle = tester.getCenter(find.byIcon(Icons.drag_handle).first);
+    final remove = tester.getCenter(
+      find.byIcon(Icons.remove_circle_outline).first,
+    );
+    final close = tester.getCenter(find.byIcon(Icons.close).first);
+    final title = tester.getCenter(find.text('Morning'));
+
+    // Leading controls sit on the right, trailing on the left, and the
+    // header's close button moves to the left.
+    expect(handle.dx, greaterThan(remove.dx));
+    expect(close.dx, lessThan(title.dx));
+    expect(
+      Directionality.of(tester.element(find.text('Morning'))),
+      TextDirection.rtl,
+    );
+  });
+
   final dir = Platform.environment['SHOTS_DIR'];
   testWidgets('screenshot playlist track editor', (tester) async {
     tester.view.physicalSize = const Size(420, 820);
