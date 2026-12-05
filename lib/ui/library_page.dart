@@ -459,13 +459,16 @@ class _LibraryPageState extends State<LibraryPage> {
             onPressed: () => Navigator.of(ctx).pop('cancel'),
             child: Text(tr('Cancel')),
           ),
-          TextButton(
+          // The recovery most people want, as the primary action.
+          FilledButton(
             key: const ValueKey('all-missing-clear'),
             onPressed: () => Navigator.of(ctx).pop('clear'),
             child: Text(tr('Remove missing')),
           ),
+          // Destructive, so it goes last and carries the danger tone.
           TextButton(
             key: const ValueKey('all-missing-delete'),
+            style: dangerButtonStyle(pal),
             onPressed: () => Navigator.of(ctx).pop('delete'),
             child: Text(tr('Delete playlist')),
           ),
@@ -632,7 +635,10 @@ class _LibraryPageState extends State<LibraryPage> {
                         const PopupMenuDivider(),
                         PopupMenuItem(
                           value: 'delete',
-                          child: Text(tr('Delete')),
+                          child: Text(
+                            tr('Delete'),
+                            style: TextStyle(color: pal.dangerText),
+                          ),
                         ),
                       ],
                     ),

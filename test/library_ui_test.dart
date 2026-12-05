@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gexoplayer/core/backend.dart';
 import 'package:gexoplayer/core/library.dart';
@@ -10,6 +11,9 @@ import 'package:gexoplayer/ui/player_page.dart';
 import 'package:gexoplayer/ui/theme.dart';
 
 import 'support.dart';
+
+Color? painted(WidgetTester tester, Finder f) =>
+    tester.renderObject<RenderParagraph>(f).text.style?.color;
 
 GxLibrary demoLib() {
   final l = GxLibrary();
@@ -279,7 +283,20 @@ void main() {
     // Deleting takes the playlist away.
     await tester.tap(find.text('Gone too'));
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('all-missing-delete')));
+    // Destructive action: danger tone, not the accent, and last in the row.
+    final delete = find.byKey(const ValueKey('all-missing-delete'));
+    final clear = find.byKey(const ValueKey('all-missing-clear'));
+    expect(
+      painted(tester, find.text('Delete playlist')),
+      modernPalette.dangerText,
+    );
+    expect(tester.widget(clear), isA<FilledButton>());
+    expect(
+      tester.getCenter(delete).dx,
+      greaterThan(tester.getCenter(clear).dx),
+    );
+
+    await tester.tap(delete);
     await tester.pumpAndSettle();
     expect(lib.playlistNamed('Gone too'), isNull);
   });

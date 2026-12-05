@@ -1247,6 +1247,7 @@ class _PlayerPageState extends State<PlayerPage> {
                                     const SizedBox(height: 6),
                                     TextButton.icon(
                                       key: const ValueKey('empty-delete'),
+                                      style: dangerButtonStyle(palette),
                                       onPressed: () {
                                         library.deletePlaylist(p.id);
                                         _libChanged();
@@ -1591,7 +1592,12 @@ class _PlayerPageState extends State<PlayerPage> {
                                   const PopupMenuDivider(),
                                   PopupMenuItem(
                                     value: 'delete',
-                                    child: Text(tr('Delete')),
+                                    child: Text(
+                                      tr('Delete'),
+                                      style: TextStyle(
+                                        color: palette.dangerText,
+                                      ),
+                                    ),
                                   ),
                                 ],
                               ),
@@ -2068,7 +2074,13 @@ class _PlayerPageState extends State<PlayerPage> {
                 child: Text(tr('Sort by length')),
               ),
               PopupMenuDivider(),
-              PopupMenuItem(value: 'clear', child: Text(tr('Clear playlist'))),
+              PopupMenuItem(
+                value: 'clear',
+                child: Text(
+                  tr('Clear playlist'),
+                  style: TextStyle(color: palette.dangerText),
+                ),
+              ),
             ],
           ),
         ],
@@ -2354,7 +2366,13 @@ class _PlayerPageState extends State<PlayerPage> {
                     child: Text(tr('Move to bottom')),
                   ),
                   const PopupMenuDivider(),
-                  PopupMenuItem(value: 'remove', child: Text(tr('Remove'))),
+                  PopupMenuItem(
+                    value: 'remove',
+                    child: Text(
+                      tr('Remove'),
+                      style: TextStyle(color: palette.dangerText),
+                    ),
+                  ),
                 ],
               ),
           ],
@@ -2513,9 +2531,9 @@ class _PlayerPageState extends State<PlayerPage> {
             child: Text(tr('Move to top')),
           ),
           TextButton(
-            style: TextButton.styleFrom(
+            style: dangerButtonStyle(palette).copyWith(
               visualDensity: VisualDensity.compact,
-              minimumSize: const Size(0, 30),
+              minimumSize: const WidgetStatePropertyAll(Size(0, 30)),
             ),
             onPressed: _sel.isEmpty ? null : _removeSelected,
             child: Text(tr('Remove')),

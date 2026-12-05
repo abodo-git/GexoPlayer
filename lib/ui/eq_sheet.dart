@@ -165,6 +165,8 @@ class _GxEqSheetState extends State<GxEqSheet> {
             Row(
               children: [
                 TextButton.icon(
+                  // Throws away the user's tuning, so it reads as destructive.
+                  style: dangerButtonStyle(p),
                   onPressed: () {
                     eq.zero();
                     _apply();

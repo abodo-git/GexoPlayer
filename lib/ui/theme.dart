@@ -71,6 +71,15 @@ class GxPalette {
   /// Readable variant against the window background.
   Color get accentTextOnWindow => accentText;
 
+  /// Readable tone for destructive actions: delete, clear, remove.
+  ///
+  /// Never the saturated error red as text on a dark surface (that lands
+  /// under 4.5:1); this tone is pushed until it reads.
+  Color get dangerText => ensureContrast(
+    light ? const Color(0xFFB3261E) : const Color(0xFFF7B5BE),
+    panelBg,
+  );
+
   /// Text/icon colour that sits on a filled [accent] surface.
   Color get onAccent => _on(accent);
 
@@ -110,6 +119,10 @@ class GxPalette {
       onSecondary: onAccentText,
       surface: panelBg,
       onSurface: text,
+      // Error roles follow the readable tone, so a destructive button built
+      // from the scheme is legible by default.
+      error: dangerText,
+      onError: onAccent,
     ),
     // Filled buttons keep the saturated accent as their fill, so their label
     // takes the on-colour computed against that fill rather than the theme's
@@ -303,6 +316,10 @@ bool hasHardwareKeyboard(BuildContext context) {
       p == TargetPlatform.macOS ||
       p == TargetPlatform.windows;
 }
+
+/// Style for a destructive text button: the danger tone, never the accent.
+ButtonStyle dangerButtonStyle(GxPalette p) =>
+    TextButton.styleFrom(foregroundColor: p.dangerText);
 
 /// Monospace LCD-style text used for time readouts.
 TextStyle lcdStyle(GxPalette p, {double size = 15}) => TextStyle(

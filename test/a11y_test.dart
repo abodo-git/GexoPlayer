@@ -79,6 +79,7 @@ void main() {
         for (final bg in [p.windowBg, p.panelBg]) {
           expectReadable(p.text, bg, '$tag body text');
           expectReadable(p.accentText, bg, '$tag accent text');
+          expectReadable(p.dangerText, bg, '$tag destructive action');
           expectReadable(
             p.material().colorScheme.primary,
             bg,
