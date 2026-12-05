@@ -409,6 +409,13 @@ class GxLibrary {
     return true;
   }
 
+  /// Put a deleted playlist back (undo). No-op if the id already exists.
+  bool restorePlaylist(GxSavedPlaylist p) {
+    if (playlistById(p.id) != null) return false;
+    playlists.add(p);
+    return true;
+  }
+
   bool deletePlaylist(String id) {
     final i = playlists.indexWhere((p) => p.id == id);
     if (i < 0) return false;

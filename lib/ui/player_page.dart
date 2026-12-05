@@ -983,28 +983,46 @@ class _PlayerPageState extends State<PlayerPage> {
     return r == 'discard';
   }
 
-  Future<String?> _nameDialog(String title, {String initial = ''}) async {
+  Future<String?> _nameDialog(
+    String title, {
+    String initial = '',
+    bool Function(String name)? taken,
+  }) async {
     final ctl = TextEditingController(text: initial);
+    String? error;
     final v = await showDialog<String>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(title),
-        content: TextField(
-          controller: ctl,
-          autofocus: true,
-          decoration: InputDecoration(hintText: tr('Name')),
-          onSubmitted: (x) => Navigator.of(ctx).pop(x),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(),
-            child: Text(tr('Cancel')),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(ctx).pop(ctl.text),
-            child: Text(tr('Save')),
-          ),
-        ],
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setD) {
+          void submit() {
+            final x = ctl.text.trim();
+            if (taken != null && taken(x)) {
+              setD(() => error = tr('That name is already used'));
+              return;
+            }
+            Navigator.of(ctx).pop(x);
+          }
+
+          return AlertDialog(
+            title: Text(title),
+            content: TextField(
+              controller: ctl,
+              autofocus: true,
+              decoration: InputDecoration(
+                hintText: tr('Name'),
+                errorText: error,
+              ),
+              onSubmitted: (_) => submit(),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(ctx).pop(),
+                child: Text(tr('Cancel')),
+              ),
+              FilledButton(onPressed: submit, child: Text(tr('Save'))),
+            ],
+          );
+        },
       ),
     );
     final n = v?.trim();
@@ -1201,20 +1219,13 @@ class _PlayerPageState extends State<PlayerPage> {
                                       final n = await _nameDialog(
                                         tr('Rename playlist'),
                                         initial: p.name,
+                                        taken: (x) => library.playlistNameTaken(
+                                          x,
+                                          exceptId: p.id,
+                                        ),
                                       );
-                                      if (n != null &&
-                                          !library.renamePlaylist(p.id, n)) {
-                                        if (mounted) {
-                                          ScaffoldMessenger.of(
-                                            context,
-                                          ).showSnackBar(
-                                            SnackBar(
-                                              content: Text(
-                                                tr('That name is already used'),
-                                              ),
-                                            ),
-                                          );
-                                        }
+                                      if (n != null) {
+                                        library.renamePlaylist(p.id, n);
                                       }
                                       refresh();
                                     case 'duplicate':
@@ -1232,12 +1243,35 @@ class _PlayerPageState extends State<PlayerPage> {
                                       _libChanged();
                                       refresh();
                                     case 'delete':
+                                      final backup = p.copy();
                                       library.deletePlaylist(p.id);
                                       if (_playlistId == p.id) {
                                         setState(() => _playlistId = null);
                                       }
                                       _libChanged();
                                       refresh();
+                                      // Close the sheet first: a snackbar
+                                      // behind it cannot be tapped.
+                                      if (ctx.mounted) Navigator.of(ctx).pop();
+                                      if (mounted) {
+                                        ScaffoldMessenger.of(
+                                          context,
+                                        ).showSnackBar(
+                                          SnackBar(
+                                            content: Text(
+                                              '${tr('Deleted')} "${backup.name}"',
+                                            ),
+                                            action: SnackBarAction(
+                                              label: tr('Undo'),
+                                              onPressed: () {
+                                                library.restorePlaylist(backup);
+                                                _libChanged();
+                                                if (mounted) setState(() {});
+                                              },
+                                            ),
+                                          ),
+                                        );
+                                      }
                                   }
                                 },
                                 itemBuilder: (_) => [
@@ -1292,22 +1326,16 @@ class _PlayerPageState extends State<PlayerPage> {
                       style: TextStyle(color: palette.text),
                     ),
                     onTap: () async {
-                      final n = await _nameDialog(tr('New playlist'));
+                      final n = await _nameDialog(
+                        tr('New playlist'),
+                        taken: library.playlistNameTaken,
+                      );
                       if (n == null) return;
                       final p = library.createPlaylist(
                         n,
                         paths: engine.playlist.tracks.map((t) => t.path),
                       );
-                      if (p == null) {
-                        if (mounted) {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(
-                              content: Text(tr('That name is already used')),
-                            ),
-                          );
-                        }
-                        return;
-                      }
+                      if (p == null) return;
                       setState(() => _playlistId = p.id);
                       _libChanged();
                       refresh();
@@ -1322,19 +1350,13 @@ class _PlayerPageState extends State<PlayerPage> {
                       style: TextStyle(color: palette.text),
                     ),
                     onTap: () async {
-                      final n = await _nameDialog(tr('New playlist'));
+                      final n = await _nameDialog(
+                        tr('New playlist'),
+                        taken: library.playlistNameTaken,
+                      );
                       if (n == null) return;
                       final p = library.createPlaylist(n);
-                      if (p == null) {
-                        if (mounted) {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(
-                              content: Text(tr('That name is already used')),
-                            ),
-                          );
-                        }
-                        return;
-                      }
+                      if (p == null) return;
                       final go = await _keepOrDrop();
                       if (!go) return;
                       _libChanged();
@@ -1807,6 +1829,11 @@ class _PlayerPageState extends State<PlayerPage> {
           position: _posN,
           duration: _durN,
           palette: palette,
+          library: library,
+          onLibraryChanged: () {
+            _libChanged();
+            setState(() {});
+          },
         ),
       ),
     );

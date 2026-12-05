@@ -153,6 +153,46 @@ void main() {
     expect(lib.playlistById('pl-a')!.paths, isEmpty);
   });
 
+  testWidgets('a duplicate playlist name is refused in the dialog itself', (
+    tester,
+  ) async {
+    final lib = await pump(tester);
+    await openSheet(tester);
+    await tester.tap(find.byKey(const ValueKey('new-from-queue')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'morning');
+    await tester.tap(find.widgetWithText(FilledButton, 'Save'));
+    await tester.pumpAndSettle();
+    expect(find.text('That name is already used'), findsOneWidget);
+    expect(lib.playlists.length, 2);
+    // Fixing the name lets it through.
+    await tester.enterText(find.byType(TextField), 'Morning two');
+    await tester.tap(find.widgetWithText(FilledButton, 'Save'));
+    await tester.pumpAndSettle();
+    expect(lib.playlists.length, 3);
+  });
+
+  testWidgets('deleting a playlist can be undone', (tester) async {
+    final lib = await pump(tester);
+    await openSheet(tester);
+    await tester.tap(
+      find.descendant(
+        of: find.byKey(const ValueKey('pl-pl-b')),
+        matching: find.byType(PopupMenuButton<String>),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Delete'));
+    await tester.pumpAndSettle();
+    expect(lib.playlistById('pl-b'), isNull);
+    expect(find.text('Deleted "Night"'), findsOneWidget);
+
+    await tester.tap(find.text('Undo'));
+    await tester.pumpAndSettle();
+    expect(lib.playlistById('pl-b'), isNotNull);
+    expect(lib.playlistById('pl-b')!.paths, ['/demo/night_drive.mp3']);
+  });
+
   testWidgets('new playlist from the queue appears in the sheet', (
     tester,
   ) async {

@@ -521,18 +521,11 @@ class _LibraryPageState extends State<LibraryPage> {
                           case 'rename':
                             final n = await _askName(
                               tr('Rename playlist'),
-                              p.name,
+                              initial: p.name,
+                              taken: (x) =>
+                                  lib.playlistNameTaken(x, exceptId: p.id),
                             );
-                            if (n != null && !lib.renamePlaylist(p.id, n)) {
-                              if (!mounted) return;
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                SnackBar(
-                                  content: Text(
-                                    tr('That name is already used'),
-                                  ),
-                                ),
-                              );
-                            }
+                            if (n != null) lib.renamePlaylist(p.id, n);
                             setState(widget.onChanged);
                           case 'duplicate':
                             lib.duplicatePlaylist(p.id);
@@ -588,28 +581,46 @@ class _LibraryPageState extends State<LibraryPage> {
     );
   }
 
-  Future<String?> _askName(String title, [String initial = '']) async {
+  Future<String?> _askName(
+    String title, {
+    String initial = '',
+    bool Function(String name)? taken,
+  }) async {
     final ctl = TextEditingController(text: initial);
+    String? error;
     final v = await showDialog<String>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(title),
-        content: TextField(
-          controller: ctl,
-          autofocus: true,
-          decoration: InputDecoration(hintText: tr('Name')),
-          onSubmitted: (x) => Navigator.of(ctx).pop(x),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(),
-            child: Text(tr('Cancel')),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(ctx).pop(ctl.text),
-            child: Text(tr('Save')),
-          ),
-        ],
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setD) {
+          void submit() {
+            final x = ctl.text.trim();
+            if (taken != null && taken(x)) {
+              setD(() => error = tr('That name is already used'));
+              return;
+            }
+            Navigator.of(ctx).pop(x);
+          }
+
+          return AlertDialog(
+            title: Text(title),
+            content: TextField(
+              controller: ctl,
+              autofocus: true,
+              decoration: InputDecoration(
+                hintText: tr('Name'),
+                errorText: error,
+              ),
+              onSubmitted: (_) => submit(),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(ctx).pop(),
+                child: Text(tr('Cancel')),
+              ),
+              FilledButton(onPressed: submit, child: Text(tr('Save'))),
+            ],
+          );
+        },
       ),
     );
     final n = v?.trim();

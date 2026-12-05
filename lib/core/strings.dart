@@ -126,6 +126,7 @@ const _ar = <String, String>{
   'Favorites': 'المفضلة',
   'Recent': 'الأخيرة',
   'Playlists': 'قوائم التشغيل',
+  'Deleted': 'تم الحذف',
   'Search the whole library': 'ابحث في المكتبة كلها',
   'Type to search titles, artists, albums and genres':
       'اكتب للبحث في العناوين والفنانين والألبومات والأنواع',

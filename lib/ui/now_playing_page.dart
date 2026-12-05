@@ -6,6 +6,8 @@ import '../core/strings.dart';
 import '../core/audio_engine.dart';
 import '../core/cover_color.dart';
 import '../core/lyrics.dart';
+import '../core/library.dart';
+import 'playlist_picker.dart';
 import '../core/playlist.dart';
 import '../core/track.dart';
 import 'theme.dart';
@@ -19,6 +21,11 @@ class NowPlayingPage extends StatefulWidget {
   final ValueListenable<Duration> duration;
   final GxPalette palette;
 
+  /// The library, when the caller has one: enables favorite and
+  /// add-to-playlist straight from this screen.
+  final GxLibrary? library;
+  final void Function()? onLibraryChanged;
+
   /// Test hook for lyrics lookup.
   final Future<GxLyrics?> Function(String path)? lyricsLoader;
 
@@ -29,6 +36,8 @@ class NowPlayingPage extends StatefulWidget {
     required this.position,
     required this.duration,
     required this.palette,
+    this.library,
+    this.onLibraryChanged,
     this.lyricsLoader,
   });
 
@@ -160,6 +169,7 @@ class _NowPlayingPageState extends State<NowPlayingPage> {
                 ),
               ),
             ),
+          if (widget.library != null && t != null) _trackActions(t),
           const SizedBox(height: 8),
           Expanded(child: _lyricsView()),
           _seek(),
@@ -167,6 +177,42 @@ class _NowPlayingPageState extends State<NowPlayingPage> {
           const SizedBox(height: 10),
         ],
       ),
+    );
+  }
+
+  Widget _trackActions(GxTrack t) {
+    final fav = widget.library!.favorites.contains(t.path);
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        IconButton(
+          tooltip: tr(fav ? 'Remove favorite' : 'Add favorite'),
+          visualDensity: VisualDensity.compact,
+          icon: Icon(
+            fav ? Icons.favorite : Icons.favorite_border,
+            color: fav ? accent : pal.text,
+            size: 20,
+          ),
+          onPressed: () {
+            widget.library!.toggleFavorite(t.path);
+            widget.onLibraryChanged?.call();
+            setState(() {});
+          },
+        ),
+        IconButton(
+          key: const ValueKey('np-add-to-playlist'),
+          tooltip: tr('Add to playlist'),
+          visualDensity: VisualDensity.compact,
+          icon: Icon(Icons.playlist_add, color: pal.text, size: 20),
+          onPressed: () => GxPlaylistPicker.show(
+            context,
+            library: widget.library!,
+            paths: [t.path],
+            palette: pal,
+            onChanged: widget.onLibraryChanged,
+          ),
+        ),
+      ],
     );
   }
 
