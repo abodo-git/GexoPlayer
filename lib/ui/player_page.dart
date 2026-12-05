@@ -355,6 +355,25 @@ class _PlayerPageState extends State<PlayerPage> {
     }
     await engine.addTracks(tracks);
     _persistSoon();
+    // Opening an empty playlist and adding files means "fill this playlist":
+    // without this the tracks land in the queue and the playlist stays empty,
+    // and the only way to save them is a row inside another sheet.
+    final p = _currentPlaylist;
+    if (p != null && p.paths.isEmpty) {
+      library.setPlaylistTracks(
+        p.id,
+        engine.playlist.tracks.map((t) => t.path),
+      );
+      _libChanged();
+      setState(() {});
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(
+            '${trTracks(tracks.length)} ${tr('added to')} "${p.name}"',
+          ),
+        ),
+      );
+    }
   }
 
   static const _audioExts = {
@@ -1356,6 +1375,15 @@ class _PlayerPageState extends State<PlayerPage> {
   /// closes so the undo toast can sit on the player instead of behind a sheet.
   final List<MapEntry<int, String>> _undoRemovals = [];
   GxSavedPlaylist? _undoPlaylist;
+
+  /// The loaded playlist, when it is empty and the queue is showing its empty
+  /// state - the copy then names the playlist instead of talking about a queue.
+  String? get _emptyPlaylistName {
+    final p = _currentPlaylist;
+    if (p == null || p.paths.isNotEmpty) return null;
+    return p.name;
+  }
+
   Future<void> _playlistSheet() async {
     await showGxSheet<void>(
       context: context,
@@ -1476,9 +1504,15 @@ class _PlayerPageState extends State<PlayerPage> {
                             ),
                           ),
                           subtitle: Text(
-                            trTracks(p.length),
+                            // "0 tracks" reads as a count of nothing; an empty
+                            // playlist is a state that wants an action.
+                            p.length == 0
+                                ? tr('Empty playlist')
+                                : trTracks(p.length),
                             style: TextStyle(
-                              color: palette.text.withValues(alpha: 0.6),
+                              color: p.length == 0
+                                  ? palette.text.withValues(alpha: 0.75)
+                                  : palette.text.withValues(alpha: 0.6),
                               fontSize: 12,
                             ),
                           ),
@@ -2672,7 +2706,9 @@ class _PlayerPageState extends State<PlayerPage> {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Text(
-                      tr('Nothing queued yet.'),
+                      _emptyPlaylistName == null
+                          ? tr('Nothing queued yet.')
+                          : tr('This playlist is empty.'),
                       textAlign: TextAlign.center,
                       style: TextStyle(
                         color: palette.playlistText.withValues(alpha: 0.7),
@@ -2681,14 +2717,25 @@ class _PlayerPageState extends State<PlayerPage> {
                     const SizedBox(height: 12),
                     // Two first-run paths: files straight into the queue, or a
                     // folder into the library, which is what a new user wants
-                    // when the library is still empty.
-                    FilledButton.icon(
-                      key: const ValueKey('empty-add-files'),
-                      onPressed: _addFiles,
-                      icon: const Icon(Icons.library_music),
-                      label: Text(tr('Add files')),
-                    ),
-                    if (widget.persist) ...[
+                    // when the library is still empty. With an empty playlist
+                    // loaded, files added to the queue would fill the queue and
+                    // leave the playlist empty, so the action is the one that
+                    // fills the playlist.
+                    if (_emptyPlaylistName != null)
+                      FilledButton.icon(
+                        key: const ValueKey('empty-add-library'),
+                        onPressed: _openLibrary,
+                        icon: const Icon(Icons.library_music),
+                        label: Text(tr('Add from the library')),
+                      )
+                    else
+                      FilledButton.icon(
+                        key: const ValueKey('empty-add-files'),
+                        onPressed: _addFiles,
+                        icon: const Icon(Icons.library_music),
+                        label: Text(tr('Add files')),
+                      ),
+                    if (widget.persist && _emptyPlaylistName == null) ...[
                       const SizedBox(height: 6),
                       TextButton.icon(
                         key: const ValueKey('empty-scan-folder'),

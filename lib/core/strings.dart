@@ -98,6 +98,8 @@ const _ar = <String, String>{
   'Name': 'الاسم',
   'Search title, artist, album': 'ابحث بالعنوان أو الفنان أو الألبوم',
   'Undo': 'تراجع',
+  'Empty playlist': 'قائمة فارغة',
+  'This playlist is empty.': 'هذه القائمة فارغة.',
   'track removed': 'مقطع محذوف',
   'tracks removed': 'مقاطع محذوفة',
   'Appearance': 'المظهر',
