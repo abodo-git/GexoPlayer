@@ -464,10 +464,10 @@ class _LibraryPageState extends State<LibraryPage> {
     final action = await showGxDialog<String>(
       context: context,
       palette: pal,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: pal.panelBg,
+      builder: (ctx) => GxDialogFrame(
+        palette: pal,
         title: Text(p.name, style: TextStyle(color: pal.text)),
-        content: Text(
+        body: Text(
           '${tr('None of these tracks can be found')} ($n)',
           style: TextStyle(color: pal.text.withValues(alpha: 0.8)),
         ),
@@ -700,9 +700,10 @@ class _LibraryPageState extends State<LibraryPage> {
             Navigator.of(ctx).pop(x);
           }
 
-          return AlertDialog(
+          return GxDialogFrame(
+            palette: pal,
             title: Text(title),
-            content: TextField(
+            body: TextField(
               controller: ctl,
               autofocus: true,
               decoration: InputDecoration(

@@ -80,6 +80,20 @@ class GxPalette {
     panelBg,
   );
 
+  /// Hairline between a dialog's scrolling body and its pinned actions.
+  ///
+  /// The border tone is meant for edges around surfaces, not for a line whose
+  /// job is to say "this part scrolls": it measures about 1.3:1 on [panelBg].
+  /// This tone is pushed until it reads as a line, without competing with text.
+  Color get dialogDivider => ensureContrast(
+    // Blend first: a translucent colour's own luminance says nothing about how
+    // it lands on the surface, which is how a 1.3:1 line could look fine in
+    // code and be invisible on screen.
+    Color.alphaBlend(text.withValues(alpha: 0.45), panelBg),
+    panelBg,
+    min: 3,
+  );
+
   /// Text/icon colour that sits on a filled [accent] surface.
   Color get onAccent => _on(accent);
 
@@ -348,11 +362,15 @@ class GxDialogFrame extends StatelessWidget {
                 child: body,
               ),
             ),
-            Divider(height: 1, thickness: 1, color: palette.border),
+            Divider(height: 1, thickness: 1, color: palette.dialogDivider),
             Padding(
               padding: const EdgeInsetsDirectional.fromSTEB(12, 8, 12, 10),
               child: OverflowBar(
                 alignment: MainAxisAlignment.end,
+                // When the actions do not fit on one line Material stacks them;
+                // without this they stack from the leading edge, which drops the
+                // primary action to the left of the secondary ones.
+                overflowAlignment: OverflowBarAlignment.end,
                 spacing: 8,
                 overflowSpacing: 4,
                 children: actions,

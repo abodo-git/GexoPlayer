@@ -113,9 +113,10 @@ class GxPlaylistPicker {
                       final name = await showGxDialog<String>(
                         context: ctx,
                         palette: palette,
-                        builder: (d) => AlertDialog(
+                        builder: (d) => GxDialogFrame(
+                          palette: palette,
                           title: Text(tr('New playlist')),
-                          content: TextField(
+                          body: TextField(
                             controller: ctl,
                             autofocus: true,
                             decoration: InputDecoration(hintText: tr('Name')),

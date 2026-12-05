@@ -887,9 +887,10 @@ class _PlayerPageState extends State<PlayerPage> {
     final name = await showGxDialog<String>(
       context: context,
       palette: palette,
-      builder: (ctx) => AlertDialog(
+      builder: (ctx) => GxDialogFrame(
+        palette: palette,
         title: Text(tr('Save playlist')),
-        content: TextField(
+        body: TextField(
           controller: ctl,
           autofocus: true,
           decoration: InputDecoration(hintText: tr('Name')),
@@ -964,9 +965,10 @@ class _PlayerPageState extends State<PlayerPage> {
     final r = await showGxDialog<String>(
       context: context,
       palette: palette,
-      builder: (ctx) => AlertDialog(
+      builder: (ctx) => GxDialogFrame(
+        palette: palette,
         title: Text(tr('Unsaved changes')),
-        content: Text('${tr('Save changes to')} "${p?.name ?? ''}"?'),
+        body: Text('${tr('Save changes to')} "${p?.name ?? ''}"?'),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop('cancel'),
@@ -1011,9 +1013,10 @@ class _PlayerPageState extends State<PlayerPage> {
             Navigator.of(ctx).pop(x);
           }
 
-          return AlertDialog(
+          return GxDialogFrame(
+            palette: palette,
             title: Text(title),
-            content: TextField(
+            body: TextField(
               controller: ctl,
               autofocus: true,
               decoration: InputDecoration(

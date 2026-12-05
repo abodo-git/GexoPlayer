@@ -7,6 +7,7 @@ import 'package:gexoplayer/core/backend.dart';
 import 'package:gexoplayer/core/strings.dart';
 import 'package:gexoplayer/core/tag_overrides.dart';
 import 'package:gexoplayer/ui/player_page.dart';
+import 'package:gexoplayer/ui/theme.dart';
 
 import 'support.dart';
 
@@ -145,6 +146,36 @@ void main() {
       expect(find.byType(Dialog), findsNothing);
     });
   }
+
+  testWidgets('in Arabic the primary action sits left of the secondary one', (
+    tester,
+  ) async {
+    GxL10n.lang = GxLang.ar;
+    final key = GlobalKey();
+    await tester.pumpWidget(tree(key, const Size(320, 568), 1.6, 0));
+    await openEditor(tester, const Size(320, 568));
+    final save = tester.getRect(find.byKey(const ValueKey('tag-save')));
+    final cancel = tester.getRect(
+      find.widgetWithText(TextButton, tr('Cancel')),
+    );
+    // Reading right to left, the eye reaches Cancel first and Save last, which
+    // is where Material puts the primary action in RTL.
+    expect(save.left, lessThan(cancel.left));
+    expect(cancel.right, greaterThan(save.right));
+  });
+
+  testWidgets('the divider above the actions is visible as a line', (
+    tester,
+  ) async {
+    await tester.pumpWidget(tree(GlobalKey(), const Size(320, 568), 1.6, 0));
+    await openEditor(tester, const Size(320, 568));
+    final divider = tester.widget<Divider>(find.byType(Divider).last);
+    final colour = divider.color!;
+    expect(
+      contrastRatio(colour, modernPalette.panelBg),
+      greaterThanOrEqualTo(3.0),
+    );
+  });
 
   testWidgets('tag editor offers reset only when the track has an edit', (
     tester,
