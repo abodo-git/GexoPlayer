@@ -25,6 +25,7 @@ import 'package:path_provider/path_provider.dart';
 import '../core/m3u.dart';
 import '../core/playlist.dart';
 import 'playlist_picker.dart';
+import 'shortcuts_sheet.dart';
 import '../core/saved_playlist.dart';
 import '../core/state.dart';
 import '../core/state_store.dart';
@@ -1446,6 +1447,8 @@ class _PlayerPageState extends State<PlayerPage> {
         _persistSoon();
       }),
       SingleActivator(LogicalKeyboardKey.keyF, control: true): _toggleSearch,
+      const SingleActivator(LogicalKeyboardKey.slash, shift: true): () =>
+          GxShortcutsSheet.show(context, palette),
       const SingleActivator(LogicalKeyboardKey.arrowUp, control: true): () =>
           guard(() => _moveCurrent(-1)),
       const SingleActivator(LogicalKeyboardKey.arrowDown, control: true): () =>
@@ -1684,6 +1687,8 @@ class _PlayerPageState extends State<PlayerPage> {
                   _openLibrary();
                 case 'settings':
                   _settings();
+                case 'shortcuts':
+                  GxShortcutsSheet.show(context, palette);
                 case 'saveplaylist':
                   _savePlaylist();
                 case 'files':
@@ -1715,6 +1720,10 @@ class _PlayerPageState extends State<PlayerPage> {
               ],
               PopupMenuItem(value: 'library', child: Text(tr('Library'))),
               PopupMenuItem(value: 'settings', child: Text(tr('Settings'))),
+              PopupMenuItem(
+                value: 'shortcuts',
+                child: Text(tr('Keyboard shortcuts')),
+              ),
               PopupMenuItem(
                 value: 'saveplaylist',
                 child: Text(tr('Save playlist')),

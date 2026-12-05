@@ -130,6 +130,17 @@ void main() {
     }
   }, skip: dir.isEmpty);
 
+  testWidgets('shortcut sheet at 320 wide', (tester) async {
+    final key = await pump(tester, const Size(320, 640));
+    await tester.tap(find.byIcon(Icons.more_vert));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Keyboard shortcuts'));
+    await tester.pumpAndSettle();
+    if (dir.isNotEmpty) {
+      await savePng(tester, key, '$dir/shortcuts_320.png');
+    }
+  }, skip: dir.isEmpty);
+
   testWidgets('row menu open at 1000 wide', (tester) async {
     final key = await pump(tester, const Size(1000, 700));
     await tester.tap(find.byIcon(Icons.more_horiz).first);

@@ -220,6 +220,27 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
+    testWidgets('the shortcut sheet opens from the menu and from "?"', (
+      tester,
+    ) async {
+      await pump(tester);
+      await tester.tap(find.byIcon(Icons.more_vert));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Keyboard shortcuts'));
+      await tester.pumpAndSettle();
+      expect(find.text('Ctrl + Up / Down'), findsOneWidget);
+      expect(find.text('Delete'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      await tester.tapAt(const Offset(2, 2));
+      await tester.pumpAndSettle();
+
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+      await tester.sendKeyEvent(LogicalKeyboardKey.slash);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+      await tester.pumpAndSettle();
+      expect(find.text('Keyboard shortcuts'), findsOneWidget);
+    });
+
     testWidgets('selection bar is translated in Arabic', (tester) async {
       GxL10n.lang = GxLang.ar;
       addTearDown(() => GxL10n.lang = GxLang.en);
