@@ -295,6 +295,15 @@ Future<T?> showGxDialog<T>({
   builder: (ctx) => themedModal(palette, Builder(builder: builder)),
 );
 
+/// Whether a hardware keyboard is plausible on this device. Used to keep
+/// keyboard hints off phone screens, where they are dead weight.
+bool hasHardwareKeyboard(BuildContext context) {
+  final p = Theme.of(context).platform;
+  return p == TargetPlatform.linux ||
+      p == TargetPlatform.macOS ||
+      p == TargetPlatform.windows;
+}
+
 /// Monospace LCD-style text used for time readouts.
 TextStyle lcdStyle(GxPalette p, {double size = 15}) => TextStyle(
   fontFamily: 'monospace',

@@ -1,6 +1,8 @@
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gexoplayer/core/backend.dart';
@@ -53,6 +55,9 @@ Future<void> openSheet(WidgetTester tester) async {
 
 void main() {
   testWidgets('keyboard moves and removes the selected track', (tester) async {
+    // Widget tests default to the host platform; pin this one to a phone.
+    debugDefaultTargetPlatformOverride = TargetPlatform.android;
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
     final lib = await pump(tester);
     await openSheet(tester);
     await tester.tap(find.byTooltip('Playlist actions').first);
@@ -60,6 +65,9 @@ void main() {
     await tester.tap(find.text('Edit tracks'));
     await tester.pumpAndSettle();
     final morning = lib.playlistById('pl-a')!;
+
+    // No keyboard hint on a touch device.
+    expect(find.textContaining('Delete removes'), findsNothing);
 
     // The queue behind the sheet shows the same title, so pick the row
     // inside the editor by its key.
@@ -139,9 +147,96 @@ void main() {
     await savePng(tester, key, '${dir!}/playlist_editor.png');
   }, skip: dir == null);
 
+  testWidgets('empty editor offers adding from the library or deleting', (
+    tester,
+  ) async {
+    final lib = await pump(tester);
+    final morning = lib.playlistById('pl-a')!;
+    await openSheet(tester);
+    await tester.tap(find.byTooltip('Playlist actions').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Edit tracks'));
+    await tester.pumpAndSettle();
+    // Empty it out with the row buttons.
+    for (var i = 0; i < 2; i++) {
+      await tester.tap(find.byTooltip('Remove from playlist').first);
+      await tester.pumpAndSettle();
+    }
+    expect(morning.paths, isEmpty);
+    expect(find.text('Playlist is empty'), findsOneWidget);
+    expect(find.byKey(const ValueKey('empty-add')), findsOneWidget);
+
+    // Deleting from here closes the editor and drops the playlist.
+    await tester.tap(find.byKey(const ValueKey('empty-delete')));
+    await tester.pumpAndSettle();
+    expect(lib.playlistById('pl-a'), isNull);
+    expect(find.text('Playlist is empty'), findsNothing);
+  });
+
+  testWidgets('keyboard hint appears where a keyboard is plausible', (
+    tester,
+  ) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.linux;
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
+    await pump(tester);
+    await openSheet(tester);
+    await tester.tap(find.byTooltip('Playlist actions').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Edit tracks'));
+    await tester.pumpAndSettle();
+    final hint = find.textContaining('Delete removes');
+    expect(hint, findsOneWidget);
+    // One line only, so it cannot push the rows down on a narrow window.
+    final rp = tester.renderObject<RenderParagraph>(hint);
+    expect(rp.size.height, lessThan(20));
+  });
+
+  testWidgets('screenshot empty playlist editor', (tester) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.android;
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
+    tester.view.physicalSize = const Size(420, 820);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    final lib = twoPlaylists();
+    lib.createPlaylist('Empty one', paths: [], id: 'pl-empty');
+    final key = GlobalKey();
+    await tester.pumpWidget(
+      RepaintBoundary(
+        key: key,
+        child: MaterialApp(
+          debugShowCheckedModeBanner: false,
+          home: PlayerPage(
+            backend: FakeBackend(),
+            persist: false,
+            initialTracks: demoTracks(),
+            initialLibrary: lib,
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    await openSheet(tester);
+    final pop = find.descendant(
+      of: find.byKey(const ValueKey('pl-pl-empty')),
+      matching: find.byTooltip('Playlist actions'),
+    );
+    await tester.ensureVisible(pop);
+    await tester.pumpAndSettle();
+    await tester.tap(pop);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Edit tracks'));
+    await tester.pumpAndSettle();
+    if (dir != null) {
+      await savePng(tester, key, '$dir/playlist_editor_empty.png');
+    }
+  }, skip: dir == null);
+
   testWidgets('screenshot playlist editor at 280 with long names', (
     tester,
   ) async {
+    // A phone: no keyboard hint, which is what a 280 px screen really shows.
+    debugDefaultTargetPlatformOverride = TargetPlatform.android;
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
     tester.view.physicalSize = const Size(280, 600);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.resetPhysicalSize);

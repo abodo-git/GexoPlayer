@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import '../core/strings.dart';
 
 import '../core/library.dart';
+import '../core/saved_playlist.dart';
 import '../core/metadata.dart';
 import '../core/track.dart';
 import 'bidi_text.dart';
@@ -439,6 +440,48 @@ class _LibraryPageState extends State<LibraryPage> {
     );
   }
 
+  /// Every track in this playlist is gone: offer the two ways out instead of
+  /// opening an empty sheet.
+  Future<void> _allMissing(GxSavedPlaylist p) async {
+    final n = p.length;
+    final action = await showGxDialog<String>(
+      context: context,
+      palette: pal,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: pal.panelBg,
+        title: Text(p.name, style: TextStyle(color: pal.text)),
+        content: Text(
+          '${tr('None of these tracks can be found')} ($n)',
+          style: TextStyle(color: pal.text.withValues(alpha: 0.8)),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop('cancel'),
+            child: Text(tr('Cancel')),
+          ),
+          TextButton(
+            key: const ValueKey('all-missing-clear'),
+            onPressed: () => Navigator.of(ctx).pop('clear'),
+            child: Text(tr('Remove missing')),
+          ),
+          TextButton(
+            key: const ValueKey('all-missing-delete'),
+            onPressed: () => Navigator.of(ctx).pop('delete'),
+            child: Text(tr('Delete playlist')),
+          ),
+        ],
+      ),
+    );
+    if (!mounted) return;
+    if (action == 'clear') {
+      lib.removeMissingFrom(p.id);
+      setState(widget.onChanged);
+    } else if (action == 'delete') {
+      lib.deletePlaylist(p.id);
+      setState(widget.onChanged);
+    }
+  }
+
   Widget _playlists() {
     final list = lib.playlistsByName();
     return ListView(
@@ -493,13 +536,23 @@ class _LibraryPageState extends State<LibraryPage> {
                   style: TextStyle(color: pal.text),
                 ),
                 subtitle: Text(
-                  trTracks(p.length),
+                  miss > 0 && miss == p.length
+                      ? tr('All tracks are missing')
+                      : miss > 0
+                      ? '${trTracks(p.length)} \u00b7 $miss ${tr('missing')}'
+                      : trTracks(p.length),
                   style: TextStyle(
-                    color: pal.text.withValues(alpha: 0.6),
+                    color: miss > 0 && miss == p.length
+                        ? Colors.redAccent
+                        : pal.text.withValues(alpha: 0.6),
                     fontSize: 12,
                   ),
                 ),
                 onTap: () {
+                  if (miss > 0 && miss == p.length) {
+                    _allMissing(p);
+                    return;
+                  }
                   if (p.paths.isEmpty) {
                     ScaffoldMessenger.of(context).showSnackBar(
                       SnackBar(content: Text(tr('Playlist is empty'))),

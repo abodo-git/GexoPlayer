@@ -1095,7 +1095,7 @@ class _PlayerPageState extends State<PlayerPage> {
           void save() {
             library.setPlaylistTracks(p.id, p.paths);
             _libChanged();
-            setSheet(() {});
+            if (ctx.mounted) setSheet(() {});
             if (mounted) setState(() {});
           }
 
@@ -1205,24 +1205,60 @@ class _PlayerPageState extends State<PlayerPage> {
                             ),
                         ],
                       ),
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
-                        child: Text(
-                          tr('Tap a track to move it with Ctrl + Up / Down'),
-                          style: TextStyle(
-                            color: palette.text.withValues(alpha: 0.5),
-                            fontSize: 11,
+                      if (hasHardwareKeyboard(ctx))
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
+                          child: Text(
+                            tr(
+                              'Ctrl + \u2191\u2193 move \u00b7 Delete removes',
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              color: palette.text.withValues(alpha: 0.5),
+                              fontSize: 11,
+                            ),
                           ),
                         ),
-                      ),
                       Expanded(
                         child: p.paths.isEmpty
                             ? Center(
-                                child: Text(
-                                  tr('Playlist is empty'),
-                                  style: TextStyle(
-                                    color: palette.text.withValues(alpha: 0.6),
-                                  ),
+                                child: Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Text(
+                                      tr('Playlist is empty'),
+                                      style: TextStyle(
+                                        color: palette.text.withValues(
+                                          alpha: 0.7,
+                                        ),
+                                      ),
+                                    ),
+                                    const SizedBox(height: 12),
+                                    FilledButton.icon(
+                                      key: const ValueKey('empty-add'),
+                                      onPressed: () {
+                                        Navigator.of(ctx).pop();
+                                        _openLibrary();
+                                      },
+                                      icon: const Icon(Icons.library_music),
+                                      label: Text(tr('Add from the library')),
+                                    ),
+                                    const SizedBox(height: 6),
+                                    TextButton.icon(
+                                      key: const ValueKey('empty-delete'),
+                                      onPressed: () {
+                                        library.deletePlaylist(p.id);
+                                        _libChanged();
+                                        if (_playlistId == p.id) {
+                                          setState(() => _playlistId = null);
+                                        }
+                                        Navigator.of(ctx).pop();
+                                      },
+                                      icon: const Icon(Icons.delete_outline),
+                                      label: Text(tr('Delete playlist')),
+                                    ),
+                                  ],
                                 ),
                               )
                             : ReorderableListView.builder(
@@ -1309,7 +1345,9 @@ class _PlayerPageState extends State<PlayerPage> {
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setSheet) {
           void refresh() {
-            setSheet(() {});
+            // The sheet may already be gone: the editor opens on top of it
+            // and can close both.
+            if (ctx.mounted) setSheet(() {});
             if (mounted) setState(() {});
           }
 

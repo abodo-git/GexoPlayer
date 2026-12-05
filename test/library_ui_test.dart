@@ -234,7 +234,8 @@ void main() {
     await tester.tap(find.text('Playlists'));
     await tester.pumpAndSettle();
     expect(find.text('Night shift'), findsOneWidget);
-    expect(find.text('2 tracks'), findsOneWidget);
+    // The demo paths are not on disk, so the row says so instead of counting.
+    expect(find.text('All tracks are missing'), findsOneWidget);
   });
 
   testWidgets('favorite heart toggles the library', (tester) async {
@@ -245,6 +246,42 @@ void main() {
     await tester.tap(find.byTooltip('Remove favorite'));
     await tester.pumpAndSettle();
     expect(lib.favorites, isEmpty);
+  });
+
+  testWidgets('a playlist whose tracks are all gone offers a way out', (
+    tester,
+  ) async {
+    final lib = demoLib();
+    lib.savePlaylist('Gone too', ['/m/zzz/1.mp3']);
+    await pumpLib(tester, lib);
+    // The tab strip scrolls at 420 wide, so bring the last tab into view.
+    await tester.ensureVisible(find.text('Playlists'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Playlists'));
+    await tester.pumpAndSettle();
+    expect(find.text('All tracks are missing'), findsNWidgets(2));
+
+    // Backing out keeps the playlist.
+    await tester.tap(find.text('Night shift'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('None of these tracks'), findsOneWidget);
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(lib.playlistNamed('Night shift'), isNotNull);
+
+    // Removing the missing tracks leaves it empty but present.
+    await tester.tap(find.text('Night shift'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('all-missing-clear')));
+    await tester.pumpAndSettle();
+    expect(lib.playlistNamed('Night shift')!.paths, isEmpty);
+
+    // Deleting takes the playlist away.
+    await tester.tap(find.text('Gone too'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('all-missing-delete')));
+    await tester.pumpAndSettle();
+    expect(lib.playlistNamed('Gone too'), isNull);
   });
 
   testWidgets('empty library shows a hint', (tester) async {
@@ -306,6 +343,18 @@ void main() {
     await tester.tap(find.byTooltip('Song actions').first);
     await tester.pumpAndSettle();
     await savePng(tester, key, '${dir!}/library_row_menu.png');
+  }, skip: dir == null);
+
+  testWidgets('screenshot all-missing playlist', (tester) async {
+    final lib = demoLib();
+    final key = await pumpLib(tester, lib);
+    await tester.ensureVisible(find.text('Playlists'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Playlists'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Night shift'));
+    await tester.pumpAndSettle();
+    await savePng(tester, key, '${dir!}/all_missing_dialog.png');
   }, skip: dir == null);
 
   testWidgets('screenshot library multi-select', (tester) async {

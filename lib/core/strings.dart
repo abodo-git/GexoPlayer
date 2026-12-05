@@ -35,8 +35,12 @@ const _ar = <String, String>{
   'Move that track in the playlist editor': 'لتحريك المقطع في محرر القائمة',
   'Tap a row, Delete': 'اضغط على سطر ثم Delete',
   'Remove that track from the playlist': 'لإزالة المقطع من القائمة',
-  'Tap a track to move it with Ctrl + Up / Down':
-      'اضغط على مقطع لتحريكه بـ Ctrl + أعلى / أسفل',
+  'Ctrl + \u2191\u2193 move \u00b7 Delete removes':
+      'Ctrl + \u2191\u2193 للتحريك \u00b7 Delete للحذف',
+  'All tracks are missing': 'كل المقطوعات مفقودة',
+  'None of these tracks can be found': 'لا يمكن العثور على أي من هذه المقطوعات',
+  'Delete playlist': 'حذف القائمة',
+  'Add from the library': 'إضافة من المكتبة',
   'Add files': 'إضافة ملفات',
   'Add folder': 'إضافة مجلد',
   'Cancel sleep timer': 'إلغاء مؤقت النوم',
