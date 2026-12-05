@@ -12,6 +12,13 @@ Set<String> get arabicKeys => _ar.keys.toSet();
 
 String tr(String en) => GxL10n.lang == GxLang.ar ? (_ar[en] ?? en) : en;
 
+/// "Adding to "Morning"" - the chip that names where a selection will go.
+///
+/// The quote pair lives in the translated string, not in the widget: Arabic
+/// sets it as «», English as "", and each locale has to be able to change it
+/// without touching layout code.
+String trAddingTo(String name) => tr('Adding to "{}"').replaceFirst('{}', name);
+
 /// "1 track" / "2 tracks", translated.
 String trTracks(int n) => '$n ${tr(n == 1 ? 'track' : 'tracks')}';
 
@@ -35,7 +42,8 @@ const _ar = <String, String>{
   'That playlist file is empty': 'ملف القائمة فارغ',
   'Undo remove': 'تراجع عن الإزالة',
   'added to': 'أضيفت إلى',
-  'Adding to': 'الإضافة إلى',
+  'Adding to "{}"': 'الإضافة إلى «{}»',
+  'More tabs': 'مزيد من التبويبات',
   'Tap a row, Ctrl + Up / Down': 'اضغط على سطر ثم Ctrl + أعلى / أسفل',
   'Move that track in the playlist editor': 'لتحريك المقطع في محرر القائمة',
   'Tap a row, Delete': 'اضغط على سطر ثم Delete',

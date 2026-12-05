@@ -171,21 +171,24 @@ class _LibraryPageState extends State<LibraryPage> {
             ],
             bottom: _searching
                 ? null
-                : TabBar(
-                    isScrollable: true,
-                    tabAlignment: TabAlignment.start,
-                    indicatorColor: pal.accent,
-                    labelColor: pal.accentText,
-                    unselectedLabelColor: pal.text,
-                    tabs: [
-                      Tab(text: tr('Albums')),
-                      Tab(text: tr('Artists')),
-                      Tab(text: tr('Genres')),
-                      Tab(text: tr('Folders')),
-                      Tab(text: tr('Favorites')),
-                      Tab(text: tr('Recent')),
-                      Tab(text: tr('Playlists')),
-                    ],
+                : _TabStrip(
+                    palette: pal,
+                    bar: TabBar(
+                      isScrollable: true,
+                      tabAlignment: TabAlignment.start,
+                      indicatorColor: pal.accent,
+                      labelColor: pal.accentText,
+                      unselectedLabelColor: pal.text,
+                      tabs: [
+                        Tab(text: tr('Albums')),
+                        Tab(text: tr('Artists')),
+                        Tab(text: tr('Genres')),
+                        Tab(text: tr('Folders')),
+                        Tab(text: tr('Favorites')),
+                        Tab(text: tr('Recent')),
+                        Tab(text: tr('Playlists')),
+                      ],
+                    ),
                   ),
           ),
           body: Column(
@@ -270,7 +273,7 @@ class _LibraryPageState extends State<LibraryPage> {
                 const SizedBox(width: 6),
                 Flexible(
                   child: UserText(
-                    '${tr('Adding to')} "${t.name}"',
+                    trAddingTo(t.name),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(color: pal.text, fontSize: 12),
@@ -869,6 +872,101 @@ class _LibraryPageState extends State<LibraryPage> {
                 target: _target,
               ),
             ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// A scrollable tab strip that says it scrolls: when tabs sit past the edge,
+/// a fade on that edge marks them. Without it a narrow phone hides the last
+/// tabs behind nothing at all, and a tab nobody finds is a tab nobody uses.
+class _TabStrip extends StatefulWidget implements PreferredSizeWidget {
+  const _TabStrip({required this.bar, required this.palette});
+
+  final TabBar bar;
+  final GxPalette palette;
+
+  @override
+  Size get preferredSize => bar.preferredSize;
+
+  @override
+  State<_TabStrip> createState() => _TabStripState();
+}
+
+class _TabStripState extends State<_TabStrip> {
+  bool _more = false;
+  bool _queued = false;
+
+  /// Move the strip on by one tab. Scrolling by finger works too; this is for
+  /// the reader who does not know the strip moves at all.
+  void _next() {
+    final c = DefaultTabController.maybeOf(context);
+    if (c == null || c.index >= c.length - 1) return;
+    c.animateTo(c.index + 1);
+  }
+
+  void _read(ScrollMetrics m) {
+    final more = m.extentAfter > 1;
+    if (more == _more || _queued) return;
+    // Metrics arrive during layout; rebuilding there would be a setState
+    // during build, so the change waits one frame.
+    _queued = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _queued = false;
+      if (mounted) setState(() => _more = more);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final base = widget.palette.panelBg;
+    return NotificationListener<ScrollMetricsNotification>(
+      onNotification: (n) {
+        _read(n.metrics);
+        return false;
+      },
+      child: NotificationListener<ScrollNotification>(
+        onNotification: (n) {
+          _read(n.metrics);
+          return false;
+        },
+        child: Stack(
+          children: [
+            widget.bar,
+            if (_more)
+              PositionedDirectional(
+                end: 0,
+                top: 0,
+                bottom: 0,
+                width: 34,
+                child: DecoratedBox(
+                  key: const ValueKey('lib-tabs-more'),
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: AlignmentDirectional.centerStart,
+                      end: AlignmentDirectional.centerEnd,
+                      colors: [base.withValues(alpha: 0), base, base],
+                      stops: const [0, 0.45, 1],
+                    ),
+                  ),
+                  // The fade alone is invisible when the hidden tabs start
+                  // past the edge, so the affordance is something to press.
+                  child: IconButton(
+                    key: const ValueKey('lib-tabs-next'),
+                    tooltip: tr('More tabs'),
+                    padding: EdgeInsets.zero,
+                    visualDensity: VisualDensity.compact,
+                    iconSize: 18,
+                    icon: Icon(
+                      Icons.chevron_right,
+                      color: widget.palette.text.withValues(alpha: 0.8),
+                    ),
+                    onPressed: _next,
+                  ),
+                ),
+              ),
           ],
         ),
       ),
