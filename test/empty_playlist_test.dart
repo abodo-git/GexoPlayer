@@ -69,7 +69,7 @@ void main() {
     expect(
       find.descendant(
         of: find.byKey(const ValueKey('pl-p2')),
-        matching: find.text('1 track'),
+        matching: find.textContaining('1 track'),
       ),
       findsOneWidget,
     );

@@ -1389,6 +1389,7 @@ class _PlayerPageState extends State<PlayerPage> {
       context: context,
       palette: palette,
       isScrollControlled: true,
+      showDragHandle: true,
       backgroundColor: palette.windowBg,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setSheet) {
@@ -1403,11 +1404,13 @@ class _PlayerPageState extends State<PlayerPage> {
           final list = library.playlistsByName();
           final dirty = _queueDirty;
           return SafeArea(
-            child: DraggableScrollableSheet(
-              expand: false,
-              initialChildSize: 0.6,
-              builder: (_, scroll) => ListView(
-                controller: scroll,
+            // A plain sized list rather than a DraggableScrollableSheet: the
+            // sheet's own drag handle takes the top of the sheet, and a
+            // draggable scroll sheet under it lays its rows out at the bottom,
+            // leaving a gap between the handle and the first row.
+            child: SizedBox(
+              height: MediaQuery.sizeOf(ctx).height * 0.62,
+              child: ListView(
                 children: [
                   ListTile(
                     title: Text(
@@ -1505,9 +1508,14 @@ class _PlayerPageState extends State<PlayerPage> {
                           ),
                           subtitle: Text(
                             // "0 tracks" reads as a count of nothing; an empty
-                            // playlist is a state that wants an action.
+                            // playlist is a state that wants an action. A row
+                            // with missing files says so in words: the amber
+                            // mark alone is a mystery on a phone, where a
+                            // tooltip needs a long press.
                             p.length == 0
                                 ? tr('Empty playlist')
+                                : miss > 0
+                                ? '${trTracks(p.length)} · $miss ${tr('missing')}'
                                 : trTracks(p.length),
                             style: TextStyle(
                               color: p.length == 0
