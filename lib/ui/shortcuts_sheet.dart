@@ -14,6 +14,8 @@ class GxShortcutsSheet {
     ['Up / Down', 'Volume up / down'],
     ['Ctrl + Up / Down', 'Move the playing track in the queue'],
     ['Delete', 'Remove the playing track from the queue'],
+    ['Tap a row, Ctrl + Up / Down', 'Move that track in the playlist editor'],
+    ['Tap a row, Delete', 'Remove that track from the playlist'],
     ['M', 'Mute'],
     ['S', 'Shuffle'],
     ['R', 'Repeat off / all / one'],

@@ -1082,6 +1082,9 @@ class _PlayerPageState extends State<PlayerPage> {
   /// entries. Changes go straight to the stored playlist.
   Future<void> _editTracks(GxSavedPlaylist p) async {
     final removed = <MapEntry<int, String>>[];
+    // Row the keyboard acts on; the queue uses the playing track instead,
+    // but an editor has no playing track.
+    int? sel;
     await showGxSheet<void>(
       context: context,
       palette: palette,
@@ -1096,144 +1099,199 @@ class _PlayerPageState extends State<PlayerPage> {
             if (mounted) setState(() {});
           }
 
+          void moveSel(int delta) {
+            final i = sel;
+            if (i == null) return;
+            final j = i + delta;
+            if (j < 0 || j >= p.paths.length) return;
+            final path = p.paths.removeAt(i);
+            p.paths.insert(j, path);
+            sel = j;
+            save();
+          }
+
           final miss = library.missingIn(p).length;
           final dupes = library.duplicateCount(p);
           return SafeArea(
-            child: SizedBox(
-              height: MediaQuery.of(ctx).size.height * 0.8,
-              child: Column(
-                children: [
-                  ListTile(
-                    title: UserText(
-                      p.name,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        color: palette.text,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                    subtitle: Text(
-                      trTracks(p.length),
-                      style: TextStyle(
-                        color: palette.text.withValues(alpha: 0.6),
-                        fontSize: 12,
-                      ),
-                    ),
-                    trailing: IconButton(
-                      tooltip: tr('Close'),
-                      icon: Icon(Icons.close, color: palette.text),
-                      onPressed: () => Navigator.of(ctx).pop(),
-                    ),
-                  ),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 4,
+            child: CallbackShortcuts(
+              bindings: {
+                const SingleActivator(
+                  LogicalKeyboardKey.arrowUp,
+                  control: true,
+                ): () =>
+                    moveSel(-1),
+                const SingleActivator(
+                  LogicalKeyboardKey.arrowDown,
+                  control: true,
+                ): () =>
+                    moveSel(1),
+                const SingleActivator(LogicalKeyboardKey.delete): () {
+                  final i = sel;
+                  if (i == null) return;
+                  removed.add(MapEntry(i, p.paths[i]));
+                  p.paths.removeAt(i);
+                  sel = i.clamp(0, p.paths.length - 1);
+                  save();
+                },
+              },
+              child: Focus(
+                autofocus: true,
+                child: SizedBox(
+                  height: MediaQuery.of(ctx).size.height * 0.8,
+                  child: Column(
                     children: [
-                      if (removed.isNotEmpty)
-                        TextButton.icon(
-                          key: const ValueKey('edit-undo'),
-                          onPressed: () {
-                            final e = removed.removeLast();
-                            p.paths.insert(
-                              e.key.clamp(0, p.paths.length),
-                              e.value,
-                            );
-                            save();
-                          },
-                          icon: const Icon(Icons.undo, size: 18),
-                          label: Text(tr('Undo remove')),
+                      ListTile(
+                        title: UserText(
+                          p.name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            color: palette.text,
+                            fontWeight: FontWeight.bold,
+                          ),
                         ),
-                      if (miss > 0)
-                        TextButton(
-                          onPressed: () {
-                            library.removeMissingFrom(p.id);
-                            _libChanged();
-                            setSheet(() {});
-                            if (mounted) setState(() {});
-                          },
-                          child: Text('${tr('Remove missing')} ($miss)'),
+                        subtitle: Text(
+                          trTracks(p.length),
+                          style: TextStyle(
+                            color: palette.text.withValues(alpha: 0.6),
+                            fontSize: 12,
+                          ),
                         ),
-                      if (dupes > 0)
-                        TextButton(
-                          onPressed: () {
-                            library.dedupePlaylist(p.id);
-                            _libChanged();
-                            setSheet(() {});
-                            if (mounted) setState(() {});
-                          },
-                          child: Text('${tr('Remove duplicates')} ($dupes)'),
+                        trailing: IconButton(
+                          tooltip: tr('Close'),
+                          icon: Icon(Icons.close, color: palette.text),
+                          onPressed: () => Navigator.of(ctx).pop(),
                         ),
-                    ],
-                  ),
-                  Expanded(
-                    child: p.paths.isEmpty
-                        ? Center(
-                            child: Text(
-                              tr('Playlist is empty'),
-                              style: TextStyle(
-                                color: palette.text.withValues(alpha: 0.6),
+                      ),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 4,
+                        children: [
+                          if (removed.isNotEmpty)
+                            TextButton.icon(
+                              key: const ValueKey('edit-undo'),
+                              onPressed: () {
+                                final e = removed.removeLast();
+                                p.paths.insert(
+                                  e.key.clamp(0, p.paths.length),
+                                  e.value,
+                                );
+                                save();
+                              },
+                              icon: const Icon(Icons.undo, size: 18),
+                              label: Text(tr('Undo remove')),
+                            ),
+                          if (miss > 0)
+                            TextButton(
+                              onPressed: () {
+                                library.removeMissingFrom(p.id);
+                                _libChanged();
+                                setSheet(() {});
+                                if (mounted) setState(() {});
+                              },
+                              child: Text('${tr('Remove missing')} ($miss)'),
+                            ),
+                          if (dupes > 0)
+                            TextButton(
+                              onPressed: () {
+                                library.dedupePlaylist(p.id);
+                                _libChanged();
+                                setSheet(() {});
+                                if (mounted) setState(() {});
+                              },
+                              child: Text(
+                                '${tr('Remove duplicates')} ($dupes)',
                               ),
                             ),
-                          )
-                        : ReorderableListView.builder(
-                            buildDefaultDragHandles: false,
-                            itemCount: p.paths.length,
-                            onReorder: (oldIndex, newIndex) {
-                              if (newIndex > oldIndex) newIndex -= 1;
-                              final path = p.paths.removeAt(oldIndex);
-                              p.paths.insert(newIndex, path);
-                              save();
-                            },
-                            itemBuilder: (_, i) {
-                              final path = p.paths[i];
-                              final e = library.entries[path];
-                              final gone = !File(path).existsSync();
-                              return ListTile(
-                                key: ValueKey('edit-$i-$path'),
-                                dense: true,
-                                leading: ReorderableDragStartListener(
-                                  index: i,
-                                  child: Icon(
-                                    Icons.drag_handle,
-                                    color: palette.text.withValues(alpha: 0.7),
-                                  ),
-                                ),
-                                title: UserText(
-                                  e == null
-                                      ? path.split('/').last
-                                      : (e.artist == null
-                                            ? e.title
-                                            : '${e.artist} - ${e.title}'),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    color: gone
-                                        ? Colors.redAccent
-                                        : palette.text,
-                                    decoration: gone
-                                        ? TextDecoration.lineThrough
-                                        : null,
-                                  ),
-                                ),
-                                trailing: IconButton(
-                                  tooltip: tr('Remove from playlist'),
-                                  icon: Icon(
-                                    Icons.remove_circle_outline,
-                                    size: 18,
-                                    color: palette.text,
-                                  ),
-                                  onPressed: () {
-                                    removed.add(MapEntry(i, path));
-                                    p.paths.removeAt(i);
-                                    save();
-                                  },
-                                ),
-                              );
-                            },
+                        ],
+                      ),
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
+                        child: Text(
+                          tr('Tap a track to move it with Ctrl + Up / Down'),
+                          style: TextStyle(
+                            color: palette.text.withValues(alpha: 0.5),
+                            fontSize: 11,
                           ),
+                        ),
+                      ),
+                      Expanded(
+                        child: p.paths.isEmpty
+                            ? Center(
+                                child: Text(
+                                  tr('Playlist is empty'),
+                                  style: TextStyle(
+                                    color: palette.text.withValues(alpha: 0.6),
+                                  ),
+                                ),
+                              )
+                            : ReorderableListView.builder(
+                                buildDefaultDragHandles: false,
+                                itemCount: p.paths.length,
+                                onReorder: (oldIndex, newIndex) {
+                                  if (newIndex > oldIndex) newIndex -= 1;
+                                  final path = p.paths.removeAt(oldIndex);
+                                  p.paths.insert(newIndex, path);
+                                  save();
+                                },
+                                itemBuilder: (_, i) {
+                                  final path = p.paths[i];
+                                  final e = library.entries[path];
+                                  final gone = !File(path).existsSync();
+                                  return ListTile(
+                                    key: ValueKey('edit-$i-$path'),
+                                    dense: true,
+                                    selected: i == sel,
+                                    tileColor: i == sel
+                                        ? palette.playlistSelectedBg
+                                        : null,
+                                    onTap: () => setSheet(() => sel = i),
+                                    leading: ReorderableDragStartListener(
+                                      index: i,
+                                      child: Icon(
+                                        Icons.drag_handle,
+                                        color: palette.text.withValues(
+                                          alpha: 0.7,
+                                        ),
+                                      ),
+                                    ),
+                                    title: UserText(
+                                      e == null
+                                          ? path.split('/').last
+                                          : (e.artist == null
+                                                ? e.title
+                                                : '${e.artist} - ${e.title}'),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                        color: gone
+                                            ? Colors.redAccent
+                                            : palette.text,
+                                        decoration: gone
+                                            ? TextDecoration.lineThrough
+                                            : null,
+                                      ),
+                                    ),
+                                    trailing: IconButton(
+                                      tooltip: tr('Remove from playlist'),
+                                      icon: Icon(
+                                        Icons.remove_circle_outline,
+                                        size: 18,
+                                        color: palette.text,
+                                      ),
+                                      onPressed: () {
+                                        removed.add(MapEntry(i, path));
+                                        p.paths.removeAt(i);
+                                        save();
+                                      },
+                                    ),
+                                  );
+                                },
+                              ),
+                      ),
+                    ],
                   ),
-                ],
+                ),
               ),
             ),
           );

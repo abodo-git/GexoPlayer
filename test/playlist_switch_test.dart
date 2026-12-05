@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gexoplayer/core/backend.dart';
 import 'package:gexoplayer/core/library.dart';
@@ -51,6 +52,31 @@ Future<void> openSheet(WidgetTester tester) async {
 }
 
 void main() {
+  testWidgets('keyboard moves and removes the selected track', (tester) async {
+    final lib = await pump(tester);
+    await openSheet(tester);
+    await tester.tap(find.byTooltip('Playlist actions').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Edit tracks'));
+    await tester.pumpAndSettle();
+    final morning = lib.playlistById('pl-a')!;
+
+    // The queue behind the sheet shows the same title, so pick the row
+    // inside the editor by its key.
+    await tester.tap(find.byKey(const ValueKey('edit-0-/demo/blue_hour.mp3')));
+    await tester.pumpAndSettle();
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+    await tester.pumpAndSettle();
+    expect(morning.paths, ['/demo/amber.flac', '/demo/blue_hour.mp3']);
+
+    // The moved row stays selected, so Delete takes it out.
+    await tester.sendKeyEvent(LogicalKeyboardKey.delete);
+    await tester.pumpAndSettle();
+    expect(morning.paths, ['/demo/amber.flac']);
+  });
+
   testWidgets('editor mirrors in Arabic: handles lead on the right', (
     tester,
   ) async {
@@ -111,6 +137,58 @@ void main() {
     await tester.tap(find.text('Edit tracks'));
     await tester.pumpAndSettle();
     await savePng(tester, key, '${dir!}/playlist_editor.png');
+  }, skip: dir == null);
+
+  testWidgets('screenshot playlist editor at 280 with long names', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(280, 600);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    final lib = twoPlaylists();
+    lib.createPlaylist(
+      'A very long playlist name that has to truncate somewhere sensible',
+      paths: [
+        '/demo/blue_hour.mp3',
+        '/demo/amber.flac',
+        '/demo/night_drive.mp3',
+        '/demo/untagged.ogg',
+      ],
+      id: 'pl-long',
+    );
+    final key = GlobalKey();
+    await tester.pumpWidget(
+      RepaintBoundary(
+        key: key,
+        child: MaterialApp(
+          debugShowCheckedModeBanner: false,
+          home: PlayerPage(
+            backend: FakeBackend(),
+            persist: false,
+            initialTracks: demoTracks(),
+            initialLibrary: lib,
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    await openSheet(tester);
+    await tester.drag(find.byType(ListView).last, const Offset(0, -320));
+    await tester.pumpAndSettle();
+    final pop = find.descendant(
+      of: find.byKey(const ValueKey('pl-pl-long')),
+      matching: find.byTooltip('Playlist actions'),
+    );
+    await tester.ensureVisible(pop);
+    await tester.pumpAndSettle();
+    await tester.tap(pop);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Edit tracks'));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    if (dir != null) {
+      await savePng(tester, key, '$dir/playlist_editor_280.png');
+    }
   }, skip: dir == null);
 
   testWidgets('screenshot playlist track editor in Arabic at 320', (
