@@ -80,6 +80,13 @@ class GxPalette {
     panelBg,
   );
 
+  /// Tone for a state, not an action: a row that cannot play because every
+  /// track it names is gone. Distinct from [dangerText], which marks a
+  /// destructive button; this one has to read as broken at a glance and hold
+  /// up as body text, so it is a true red pushed to 6.6:1 on [windowBg].
+  Color get alertText =>
+      light ? const Color(0xFFB3261E) : const Color(0xFFFF6B6B);
+
   /// Hairline between a dialog's scrolling body and its pinned actions.
   ///
   /// The border tone is meant for edges around surfaces, not for a line whose

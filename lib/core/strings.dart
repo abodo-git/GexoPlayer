@@ -42,6 +42,7 @@ const _ar = <String, String>{
   'Ctrl + \u2191\u2193 move \u00b7 Delete removes':
       'Ctrl + \u2191\u2193 للتحريك \u00b7 Delete للحذف',
   'All tracks are missing': 'كل المقطوعات مفقودة',
+  'all missing': 'كلها مفقودة',
   'None of these tracks can be found': 'لا يمكن العثور على أي من هذه المقطوعات',
   'Delete playlist': 'حذف القائمة',
   'Add from the library': 'إضافة من المكتبة',

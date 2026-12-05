@@ -238,8 +238,23 @@ void main() {
     await tester.tap(find.text('Playlists'));
     await tester.pumpAndSettle();
     expect(find.text('Night shift'), findsOneWidget);
-    // The demo paths are not on disk, so the row says so instead of counting.
-    expect(find.text('All tracks are missing'), findsOneWidget);
+    // The demo paths are not on disk: the row keeps its count and says they
+    // are all missing.
+    final row = find.ancestor(
+      of: find.text('Night shift'),
+      matching: find.byType(ListTile),
+    );
+    expect(
+      find.descendant(of: row, matching: find.textContaining('all missing')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: row,
+        matching: find.textContaining(RegExp(r'^[0-9]+ tracks? \u00b7')),
+      ),
+      findsOneWidget,
+    );
   });
 
   testWidgets('favorite heart toggles the library', (tester) async {
@@ -279,7 +294,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Playlists'));
     await tester.pumpAndSettle();
-    expect(find.text('All tracks are missing'), findsNWidgets(2));
+    expect(find.textContaining('all missing'), findsNWidgets(2));
 
     // Backing out keeps the playlist.
     await tester.tap(find.text('Night shift'));

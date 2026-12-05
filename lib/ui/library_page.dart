@@ -546,6 +546,9 @@ class _LibraryPageState extends State<LibraryPage> {
             builder: (_) {
               final miss = lib.missingIn(p).length;
               final dupes = lib.duplicateCount(p);
+              // Every track gone is a different state from some gone, so the
+              // mark escalates with the words instead of staying amber.
+              final severe = miss > 0 && miss == p.length;
               return ListTile(
                 key: ValueKey('lib-pl-${p.id}'),
                 dense: true,
@@ -566,7 +569,7 @@ class _LibraryPageState extends State<LibraryPage> {
                           Icons.error_outline,
                           key: ValueKey('lib-pl-miss-${p.id}'),
                           size: 16,
-                          color: Colors.amber.shade600,
+                          color: severe ? pal.alertText : Colors.amber.shade600,
                         ),
                       ),
                       const SizedBox(width: 6),
@@ -574,15 +577,15 @@ class _LibraryPageState extends State<LibraryPage> {
                     Flexible(
                       child: Text(
                         miss > 0 && miss == p.length
-                            ? tr('All tracks are missing')
+                            ? '${trTracks(p.length)} \u00b7 ${tr('all missing')}'
                             : miss > 0
                             ? '${trTracks(p.length)} \u00b7 $miss ${tr('missing')}'
                             : trTracks(p.length),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
-                          color: miss > 0 && miss == p.length
-                              ? Colors.redAccent
+                          color: severe
+                              ? pal.alertText
                               : pal.text.withValues(alpha: 0.6),
                           fontSize: 12,
                         ),
