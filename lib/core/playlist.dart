@@ -72,6 +72,65 @@ class GxPlaylist {
     }
   }
 
+  /// Insert [t] at [i], keeping the current selection on the same track.
+  bool insert(int i, GxTrack t) {
+    if (i < 0 || i > tracks.length) return false;
+    tracks.insert(i, t);
+    if (index == null) {
+      index = 0;
+    } else if (i <= index!) {
+      index = index! + 1;
+    }
+    return true;
+  }
+
+  bool moveUp(int i) {
+    if (i <= 0 || i >= tracks.length) return false;
+    move(i, i - 1);
+    return true;
+  }
+
+  bool moveDown(int i) {
+    if (i < 0 || i >= tracks.length - 1) return false;
+    move(i, i + 1);
+    return true;
+  }
+
+  bool moveToTop(int i) {
+    if (i <= 0 || i >= tracks.length) return false;
+    move(i, 0);
+    return true;
+  }
+
+  bool moveToBottom(int i) {
+    if (i < 0 || i >= tracks.length - 1) return false;
+    move(i, tracks.length - 1);
+    return true;
+  }
+
+  /// Sum of the known durations (tracks whose length is still unknown
+  /// contribute nothing).
+  Duration get totalDuration {
+    var d = Duration.zero;
+    for (final t in tracks) {
+      final x = t.duration;
+      if (x != null) d += x;
+    }
+    return d;
+  }
+
+  /// Time left after [from] (defaults to the current track) up to the end.
+  Duration remainingAfter([int? from]) {
+    final start = from ?? index;
+    if (start == null || start < 0) return totalDuration;
+    var d = Duration.zero;
+    for (var i = start; i < tracks.length; i++) {
+      final x = tracks[i].duration;
+      if (x != null) d += x;
+    }
+    return d;
+  }
+
   void select(int i) {
     if (i >= 0 && i < tracks.length) index = i;
   }

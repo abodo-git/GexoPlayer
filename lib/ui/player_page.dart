@@ -78,6 +78,11 @@ class _PlayerPageState extends State<PlayerPage> {
   final FocusNode _rootFocus = FocusNode();
   bool _searching = false;
   String _query = '';
+
+  /// Multi-select for bulk queue edits. Keyed by track, not index, so a
+  /// reorder cannot move the selection onto another track.
+  final Set<GxTrack> _sel = {};
+  bool _selecting = false;
   final StateStore _store = StateStore();
   late GxLibrary library = widget.initialLibrary ?? GxLibrary();
   late final GxLibraryStore _libStore = GxLibraryStore(() async {
@@ -480,8 +485,111 @@ class _PlayerPageState extends State<PlayerPage> {
   }
 
   void _removeAt(int i) {
+    final pl = engine.playlist;
+    if (i < 0 || i >= pl.tracks.length) return;
+    final t = pl.tracks[i];
+    final at = i;
+    final messenger = ScaffoldMessenger.of(context);
     unawaited(engine.removeTrack(i).then((_) => _persistSoon()));
     setState(() {});
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text(tr('Removed')),
+        action: SnackBarAction(
+          label: tr('Undo'),
+          onPressed: () {
+            setState(() {
+              pl.insert(at.clamp(0, pl.tracks.length), t);
+            });
+            _persistSoon();
+          },
+        ),
+      ),
+    );
+  }
+
+  void _toggleSel(GxTrack t) {
+    setState(() {
+      if (!_sel.remove(t)) _sel.add(t);
+    });
+  }
+
+  void _startSelect(GxTrack? t) {
+    setState(() {
+      _selecting = true;
+      if (t != null) _sel.add(t);
+    });
+  }
+
+  void _exitSelect() {
+    setState(() {
+      _selecting = false;
+      _sel.clear();
+    });
+  }
+
+  /// Remove every selected track in one go, with one undo that puts them all
+  /// back where they were.
+  void _removeSelected() {
+    final pl = engine.playlist;
+    if (_sel.isEmpty) return;
+    final idx = <int>[];
+    final saved = <int, GxTrack>{};
+    for (var i = 0; i < pl.tracks.length; i++) {
+      if (_sel.contains(pl.tracks[i])) {
+        idx.add(i);
+        saved[i] = pl.tracks[i];
+      }
+    }
+    if (idx.isEmpty) return;
+    final messenger = ScaffoldMessenger.of(context);
+    final n = idx.length;
+    unawaited(engine.removeTracks(idx).then((_) => _persistSoon()));
+    _exitSelect();
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text('$n ${tr('removed')}'),
+        action: SnackBarAction(
+          label: tr('Undo'),
+          onPressed: () {
+            setState(() {
+              final keys = saved.keys.toList()..sort();
+              for (final k in keys) {
+                pl.insert(k.clamp(0, pl.tracks.length), saved[k]!);
+              }
+            });
+            _persistSoon();
+          },
+        ),
+      ),
+    );
+  }
+
+  void _moveSelectedTop() {
+    final pl = engine.playlist;
+    if (_sel.isEmpty) return;
+    final picked = [
+      for (final t in pl.tracks)
+        if (_sel.contains(t)) t,
+    ];
+    setState(() {
+      pl.tracks.removeWhere(_sel.contains);
+      pl.tracks.insertAll(0, picked);
+      final cur = pl.current;
+      pl.index = cur == null ? null : pl.tracks.indexOf(cur);
+    });
+    _persistSoon();
+  }
+
+  /// Keyboard reorder: move the playing track up or down the list.
+  void _moveCurrent(int delta) {
+    final pl = engine.playlist;
+    final i = pl.index;
+    if (i == null) return;
+    final ok = delta < 0 ? pl.moveUp(i) : pl.moveDown(i);
+    if (!ok) return;
+    setState(() {});
+    _persistSoon();
   }
 
   // --- Appearance ------------------------------------------------------------
@@ -890,6 +998,14 @@ class _PlayerPageState extends State<PlayerPage> {
         _persistSoon();
       }),
       SingleActivator(LogicalKeyboardKey.keyF, control: true): _toggleSearch,
+      const SingleActivator(LogicalKeyboardKey.arrowUp, control: true): () =>
+          guard(() => _moveCurrent(-1)),
+      const SingleActivator(LogicalKeyboardKey.arrowDown, control: true): () =>
+          guard(() => _moveCurrent(1)),
+      SingleActivator(LogicalKeyboardKey.delete): () => guard(() {
+        final i = engine.playlist.index;
+        if (i != null) _removeAt(i);
+      }),
       SingleActivator(LogicalKeyboardKey.slash): () => guard(_toggleSearch),
       SingleActivator(LogicalKeyboardKey.escape): () {
         if (_searching) _toggleSearch();
@@ -988,6 +1104,7 @@ class _PlayerPageState extends State<PlayerPage> {
                           Spacer()
                         else
                           Expanded(child: _playlistView(pl)),
+                        if (!mini && _selecting) _selectionBar(),
                         _seekCluster(),
                         if (!mini) _toolsRow(),
                         _transport(pl),
@@ -1329,17 +1446,23 @@ class _PlayerPageState extends State<PlayerPage> {
         tileColor: selected ? palette.playlistSelectedBg : null,
         dense: true,
         visualDensity: VisualDensity.compact,
-        leading: SizedBox(
-          width: 34,
-          child: Text(
-            '${i + 1}.',
-            style: TextStyle(
-              fontFamily: 'monospace',
-              fontSize: 12,
-              color: palette.playlistText.withValues(alpha: 0.6),
-            ),
-          ),
-        ),
+        leading: _selecting
+            ? Checkbox(
+                value: _sel.contains(t),
+                visualDensity: VisualDensity.compact,
+                onChanged: (_) => _toggleSel(t),
+              )
+            : SizedBox(
+                width: 34,
+                child: Text(
+                  '${i + 1}.',
+                  style: TextStyle(
+                    fontFamily: 'monospace',
+                    fontSize: 12,
+                    color: palette.playlistText.withValues(alpha: 0.6),
+                  ),
+                ),
+              ),
         title: Text(
           t.missing ? '${t.display}  (file missing)' : t.display,
           maxLines: 1,
@@ -1376,40 +1499,190 @@ class _PlayerPageState extends State<PlayerPage> {
                   color: palette.playlistText.withValues(alpha: 0.7),
                 ),
               ),
-            PopupMenuButton<String>(
-              tooltip: tr('Track actions'),
-              icon: Icon(
-                Icons.more_horiz,
-                size: 18,
-                color: palette.playlistText.withValues(alpha: 0.7),
+            if (!_selecting)
+              PopupMenuButton<String>(
+                tooltip: tr('Track actions'),
+                icon: Icon(
+                  Icons.more_horiz,
+                  size: 18,
+                  color: palette.playlistText.withValues(alpha: 0.7),
+                ),
+                onSelected: (v) {
+                  switch (v) {
+                    case 'next':
+                      setState(() => pl.playNext(i));
+                    case 'remove':
+                      _removeAt(i);
+                    case 'edit':
+                      _editTags(i);
+                    case 'up':
+                      if (pl.moveUp(i)) setState(() {});
+                      _persistSoon();
+                    case 'down':
+                      if (pl.moveDown(i)) setState(() {});
+                      _persistSoon();
+                    case 'top':
+                      if (pl.moveToTop(i)) setState(() {});
+                      _persistSoon();
+                    case 'bottom':
+                      if (pl.moveToBottom(i)) setState(() {});
+                      _persistSoon();
+                    case 'select':
+                      _startSelect(t);
+                  }
+                },
+                itemBuilder: (_) => [
+                  PopupMenuItem(value: 'next', child: Text(tr('Play next'))),
+                  PopupMenuItem(value: 'edit', child: Text(tr('Edit tags'))),
+                  PopupMenuItem(
+                    value: 'select',
+                    child: Text(tr('Select tracks')),
+                  ),
+                  const PopupMenuDivider(),
+                  PopupMenuItem(
+                    value: 'up',
+                    enabled: i > 0,
+                    child: Text(tr('Move up')),
+                  ),
+                  PopupMenuItem(
+                    value: 'down',
+                    enabled: i < pl.tracks.length - 1,
+                    child: Text(tr('Move down')),
+                  ),
+                  PopupMenuItem(
+                    value: 'top',
+                    enabled: i > 0,
+                    child: Text(tr('Move to top')),
+                  ),
+                  PopupMenuItem(
+                    value: 'bottom',
+                    enabled: i < pl.tracks.length - 1,
+                    child: Text(tr('Move to bottom')),
+                  ),
+                  const PopupMenuDivider(),
+                  PopupMenuItem(value: 'remove', child: Text(tr('Remove'))),
+                ],
               ),
-              onSelected: (v) {
-                switch (v) {
-                  case 'next':
-                    setState(() => pl.playNext(i));
-                  case 'remove':
-                    _removeAt(i);
-                  case 'edit':
-                    _editTags(i);
-                }
-              },
-              itemBuilder: (_) => [
-                PopupMenuItem(value: 'next', child: Text(tr('Play next'))),
-                PopupMenuItem(value: 'edit', child: Text(tr('Edit tags'))),
-                PopupMenuItem(value: 'remove', child: Text(tr('Remove'))),
-              ],
-            ),
           ],
         ),
-        onTap: () async {
-          await engine.playIndex(i);
-          _persistSoon();
+        onLongPress: () => _startSelect(t),
+        onTap: () {
+          if (_selecting) {
+            _toggleSel(t);
+            return;
+          }
+          unawaited(engine.playIndex(i).then((_) => _persistSoon()));
         },
       ),
     );
   }
 
   Widget _playlistView(GxPlaylist pl) {
+    return Column(
+      children: [
+        _queueHeader(pl),
+        Expanded(child: _queueBody(pl)),
+      ],
+    );
+  }
+
+  Widget _queueHeader(GxPlaylist pl) {
+    final total = pl.totalDuration;
+    final n = pl.tracks.length;
+    final filtering = _query.trim().isNotEmpty;
+    final found = filtering ? pl.search(_query).length : 0;
+    final label = filtering
+        ? '$found / $n'
+        : '$n ${tr('tracks')}  ·  ${_fmt(total)}';
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(14, 4, 6, 0),
+      child: Row(
+        children: [
+          Icon(Icons.queue_music, size: 14, color: palette.accent),
+          const SizedBox(width: 6),
+          Expanded(
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                color: palette.text.withValues(alpha: 0.55),
+                fontSize: 11,
+              ),
+            ),
+          ),
+          IconButton(
+            key: const ValueKey('queue-select'),
+            tooltip: tr(_selecting ? 'Done' : 'Select tracks'),
+            visualDensity: VisualDensity.compact,
+            padding: EdgeInsets.zero,
+            constraints: const BoxConstraints(minWidth: 28, minHeight: 24),
+            iconSize: 16,
+            icon: Icon(
+              _selecting ? Icons.close : Icons.checklist,
+              color: _selecting ? palette.accent : palette.text,
+            ),
+            onPressed: () {
+              if (_selecting) {
+                _exitSelect();
+              } else {
+                _startSelect(null);
+              }
+            },
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _selectionBar() {
+    return Container(
+      margin: const EdgeInsets.fromLTRB(12, 2, 12, 2),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      decoration: BoxDecoration(
+        color: palette.panelBg,
+        border: Border.all(color: palette.accent),
+        borderRadius: BorderRadius.circular(4),
+      ),
+      child: Wrap(
+        spacing: 10,
+        runSpacing: 2,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          Text(
+            '${_sel.length} ${tr('selected')}',
+            style: TextStyle(color: palette.text, fontSize: 12),
+          ),
+          TextButton(
+            style: TextButton.styleFrom(
+              visualDensity: VisualDensity.compact,
+              minimumSize: const Size(0, 30),
+            ),
+            onPressed: _sel.isEmpty ? null : _moveSelectedTop,
+            child: Text(tr('Move to top')),
+          ),
+          TextButton(
+            style: TextButton.styleFrom(
+              visualDensity: VisualDensity.compact,
+              minimumSize: const Size(0, 30),
+            ),
+            onPressed: _sel.isEmpty ? null : _removeSelected,
+            child: Text(tr('Remove')),
+          ),
+          TextButton(
+            style: TextButton.styleFrom(
+              visualDensity: VisualDensity.compact,
+              minimumSize: const Size(0, 30),
+            ),
+            onPressed: _exitSelect,
+            child: Text(tr('Done')),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _queueBody(GxPlaylist pl) {
     final matches = pl.search(_query);
     final filtering = _query.trim().isNotEmpty;
     return Container(
@@ -1588,13 +1861,6 @@ class _PlayerPageState extends State<PlayerPage> {
             ),
           ),
           const SizedBox(width: 8),
-          Text(
-            '${engine.playlist.tracks.length} tracks',
-            style: TextStyle(
-              color: palette.text.withValues(alpha: 0.5),
-              fontSize: 11,
-            ),
-          ),
         ],
       ),
     );

@@ -293,6 +293,37 @@ class AudioEngine {
     onChanged();
   }
 
+  /// Remove several tracks at once, given their indices before any removal.
+  /// If the playing track goes, playback moves to the track that takes its
+  /// place (keeping play/pause state), or stops when nothing is left.
+  Future<void> removeTracks(Iterable<int> idxs) async {
+    final pl = playlist;
+    final set = idxs.where((i) => i >= 0 && i < pl.tracks.length).toSet();
+    if (set.isEmpty) return;
+    final curIdx = pl.index;
+    final wasPlaying = playing;
+    final removedCurrent = curIdx != null && set.contains(curIdx);
+    final ordered = set.toList()..sort((a, b) => b.compareTo(a));
+    for (final i in ordered) {
+      pl.removeAt(i);
+    }
+    if (removedCurrent) {
+      final next = pl.current;
+      if (next == null) {
+        clearLoop();
+        _playingPath = null;
+        await backend.stop();
+      } else if (wasPlaying) {
+        await _play(next);
+      } else {
+        clearLoop();
+        _playingPath = next.path;
+        await backend.open(next.path, play: false);
+      }
+    }
+    onChanged();
+  }
+
   /// Empty the playlist and stop playback.
   Future<void> clearPlaylist() async {
     playlist.clear();
