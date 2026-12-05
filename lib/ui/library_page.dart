@@ -556,18 +556,39 @@ class _LibraryPageState extends State<LibraryPage> {
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(color: pal.text),
                 ),
-                subtitle: Text(
-                  miss > 0 && miss == p.length
-                      ? tr('All tracks are missing')
-                      : miss > 0
-                      ? '${trTracks(p.length)} \u00b7 $miss ${tr('missing')}'
-                      : trTracks(p.length),
-                  style: TextStyle(
-                    color: miss > 0 && miss == p.length
-                        ? Colors.redAccent
-                        : pal.text.withValues(alpha: 0.6),
-                    fontSize: 12,
-                  ),
+                subtitle: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (miss > 0) ...[
+                      Tooltip(
+                        message: '$miss ${tr('missing')}',
+                        child: Icon(
+                          Icons.error_outline,
+                          key: ValueKey('lib-pl-miss-${p.id}'),
+                          size: 16,
+                          color: Colors.amber.shade600,
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                    ],
+                    Flexible(
+                      child: Text(
+                        miss > 0 && miss == p.length
+                            ? tr('All tracks are missing')
+                            : miss > 0
+                            ? '${trTracks(p.length)} \u00b7 $miss ${tr('missing')}'
+                            : trTracks(p.length),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: miss > 0 && miss == p.length
+                              ? Colors.redAccent
+                              : pal.text.withValues(alpha: 0.6),
+                          fontSize: 12,
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
                 onTap: () {
                   if (miss > 0 && miss == p.length) {
@@ -590,15 +611,6 @@ class _LibraryPageState extends State<LibraryPage> {
                 trailing: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    if (miss > 0)
-                      Tooltip(
-                        message: '$miss ${tr('missing')}',
-                        child: Icon(
-                          Icons.error_outline,
-                          size: 16,
-                          color: Colors.amber.shade600,
-                        ),
-                      ),
                     PopupMenuButton<String>(
                       tooltip: tr('Playlist actions'),
                       onSelected: (v) async {
