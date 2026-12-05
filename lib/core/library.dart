@@ -136,6 +136,9 @@ class GxScanResult {
   const GxScanResult(this.added, this.updated, this.removed, this.failed);
 }
 
+/// Computed lists that need no saving of their own.
+enum GxSmart { favorites, recentlyPlayed, mostPlayed, recentlyAdded }
+
 /// The media library: indexed tracks plus favorites, history and playlists.
 /// Pure Dart (except [scan]); persisted as one JSON document.
 class GxLibrary {
@@ -146,6 +149,11 @@ class GxLibrary {
 
   final Map<String, GxEntry> entries = {};
   final Set<String> favorites = {};
+
+  /// Play counts and last-played times (ms), keyed by path. They drive the
+  /// smart lists, which are computed rather than stored.
+  final Map<String, int> plays = {};
+  final Map<String, int> lastPlayed = {};
   final List<String> recent = [];
   final List<GxSavedPlaylist> playlists = [];
   final List<String> roots = [];
@@ -283,6 +291,44 @@ class GxLibrary {
     recent.remove(path);
     recent.insert(0, path);
     if (recent.length > maxRecent) recent.removeRange(maxRecent, recent.length);
+    plays[path] = (plays[path] ?? 0) + 1;
+    lastPlayed[path] = DateTime.now().millisecondsSinceEpoch;
+  }
+
+  /// Entries for a smart list, in its natural order.
+  List<GxEntry> smart(GxSmart kind) {
+    switch (kind) {
+      case GxSmart.favorites:
+        final out = [
+          for (final p in favorites)
+            if (entries[p] != null) entries[p]!,
+        ];
+        out.sort(
+          (a, b) => a.title.toLowerCase().compareTo(b.title.toLowerCase()),
+        );
+        return out;
+      case GxSmart.recentlyPlayed:
+        return [
+          for (final p in recent)
+            if (entries[p] != null) entries[p]!,
+        ];
+      case GxSmart.mostPlayed:
+        final out = [
+          for (final e in entries.values)
+            if ((plays[e.path] ?? 0) > 0) e,
+        ];
+        out.sort((a, b) {
+          final c = (plays[b.path] ?? 0).compareTo(plays[a.path] ?? 0);
+          return c != 0
+              ? c
+              : a.title.toLowerCase().compareTo(b.title.toLowerCase());
+        });
+        return out;
+      case GxSmart.recentlyAdded:
+        final out = List<GxEntry>.of(entries.values);
+        out.sort((a, b) => b.addedMs.compareTo(a.addedMs));
+        return out;
+    }
   }
 
   /// Save [paths] as playlist [name] (replaces an existing one).
@@ -494,12 +540,14 @@ class GxLibrary {
   // --- JSON ------------------------------------------------------------------
 
   Map<String, dynamic> toJson() => {
-    'version': 2,
+    'version': 3,
     'roots': roots,
     'entries': [for (final e in entries.values) e.toJson()],
     'favorites': favorites.toList(),
     'recent': recent,
     'playlists': [for (final p in playlists) p.toJson()],
+    'plays': plays,
+    'lastPlayed': lastPlayed,
   };
 
   static GxLibrary fromJson(Map<String, dynamic> j) {
@@ -519,6 +567,18 @@ class GxLibrary {
       l.recent.addAll(
         (j['recent'] as List).whereType<String>().take(maxRecent),
       );
+    }
+    final pls = j['plays'];
+    if (pls is Map) {
+      pls.forEach((k, v) {
+        if (k is String && v is int && v > 0) l.plays[k] = v;
+      });
+    }
+    final lp = j['lastPlayed'];
+    if (lp is Map) {
+      lp.forEach((k, v) {
+        if (k is String && v is int && v > 0) l.lastPlayed[k] = v;
+      });
     }
     final pl = j['playlists'];
     if (pl is List) {

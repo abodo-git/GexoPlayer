@@ -24,6 +24,7 @@ import 'package:path_provider/path_provider.dart';
 
 import '../core/m3u.dart';
 import '../core/playlist.dart';
+import 'playlist_picker.dart';
 import '../core/saved_playlist.dart';
 import '../core/state.dart';
 import '../core/state_store.dart';
@@ -1030,6 +1031,22 @@ class _PlayerPageState extends State<PlayerPage> {
     }
   }
 
+  /// Play a smart list: it replaces the queue but belongs to no playlist, so
+  /// nothing is offered to save back.
+  Future<void> _playSmart(GxSmart s) async {
+    final entries = library.smart(s);
+    if (entries.isEmpty) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(tr('That list is empty'))));
+      return;
+    }
+    final go = await _keepOrDrop();
+    if (!go) return;
+    setState(() => _playlistId = null);
+    await engine.replaceAndPlay([for (final e in entries) e.toTrack()], 0);
+    _persistSoon();
+  }
+
   Future<void> _playlistSheet() async {
     await showModalBottomSheet<void>(
       context: context,
@@ -1068,6 +1085,29 @@ class _PlayerPageState extends State<PlayerPage> {
                       ),
                     ),
                   ),
+                  for (final s in GxSmart.values)
+                    ListTile(
+                      key: ValueKey('smart-${s.name}'),
+                      dense: true,
+                      leading: Icon(smartIcon(s), color: palette.text),
+                      title: Text(
+                        smartLabel(s),
+                        style: TextStyle(color: palette.text),
+                      ),
+                      subtitle: Text(
+                        trTracks(library.smart(s).length),
+                        style: TextStyle(
+                          color: palette.text.withValues(alpha: 0.6),
+                          fontSize: 12,
+                        ),
+                      ),
+                      onTap: () async {
+                        if (ctx.mounted) Navigator.of(ctx).pop();
+                        await _playSmart(s);
+                        refresh();
+                      },
+                    ),
+                  const Divider(height: 1),
                   if (current != null && dirty)
                     ListTile(
                       key: const ValueKey('save-current'),

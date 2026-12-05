@@ -118,6 +118,22 @@ void main() {
     expect(find.text('Gexo Quartet - Blue Hour'), findsNothing);
   });
 
+  testWidgets('a smart list plays from the sheet and belongs to no playlist', (
+    tester,
+  ) async {
+    final lib = await pump(tester);
+    lib.played('/demo/amber.flac');
+    lib.toggleFavorite('/demo/blue_hour.mp3');
+    await openSheet(tester);
+    expect(find.text('Most played'), findsOneWidget);
+    await tester.tap(find.text('Most played'));
+    await tester.pumpAndSettle();
+    expect(find.text('Alpha Trio - Amber'), findsOneWidget);
+    expect(find.text('Neon Harbor - Night Drive'), findsNothing);
+    expect(find.text('Queue'), findsOneWidget);
+    expect(find.byKey(const ValueKey('queue-save')), findsNothing);
+  });
+
   testWidgets('new playlist from the queue appears in the sheet', (
     tester,
   ) async {

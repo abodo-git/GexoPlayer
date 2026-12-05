@@ -327,16 +327,42 @@ class _LibraryPageState extends State<LibraryPage> {
 
   Widget _playlists() {
     final list = lib.playlistsByName();
-    if (list.isEmpty) {
-      return Center(
-        child: Text(
-          tr('No saved playlists. Use "Save playlist" in the player menu.'),
-          style: TextStyle(color: pal.text.withValues(alpha: 0.6)),
-        ),
-      );
-    }
     return ListView(
       children: [
+        for (final s in GxSmart.values)
+          ListTile(
+            key: ValueKey('lib-smart-${s.name}'),
+            dense: true,
+            leading: Icon(smartIcon(s), color: pal.accent),
+            title: Text(smartLabel(s), style: TextStyle(color: pal.text)),
+            subtitle: Text(
+              trTracks(lib.smart(s).length),
+              style: TextStyle(
+                color: pal.text.withValues(alpha: 0.6),
+                fontSize: 12,
+              ),
+            ),
+            onTap: () {
+              final es = [for (final e in lib.smart(s)) e.toTrack()];
+              if (es.isEmpty) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(content: Text(tr('That list is empty'))),
+                );
+                return;
+              }
+              widget.onPlay(es, 0);
+              Navigator.of(context).maybePop();
+            },
+          ),
+        const Divider(height: 1),
+        if (list.isEmpty)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+            child: Text(
+              tr('No saved playlists. Use "Save playlist" in the player menu.'),
+              style: TextStyle(color: pal.text.withValues(alpha: 0.6)),
+            ),
+          ),
         for (final p in list)
           ListTile(
             key: ValueKey('lib-pl-${p.id}'),

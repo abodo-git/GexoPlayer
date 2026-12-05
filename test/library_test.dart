@@ -110,6 +110,29 @@ void main() {
     expect(lib.playlists, isEmpty);
   });
 
+  test('play counts feed the smart lists', () async {
+    final lib = GxLibrary();
+    await lib.scan(tmp);
+    final paths = lib.entries.keys.toList()..sort();
+    lib.played(paths[0]);
+    lib.played(paths[1]);
+    lib.played(paths[1]);
+    expect(lib.plays[paths[1]], 2);
+    expect(lib.plays[paths[0]], 1);
+    expect(lib.smart(GxSmart.mostPlayed).first.path, paths[1]);
+    expect(lib.smart(GxSmart.recentlyPlayed).first.path, paths[1]);
+    expect(lib.smart(GxSmart.mostPlayed).length, 2);
+
+    lib.toggleFavorite(paths[2]);
+    expect(lib.smart(GxSmart.favorites).single.path, paths[2]);
+    expect(lib.smart(GxSmart.recentlyAdded).length, lib.length);
+
+    final back = GxLibrary.fromJson(jsonDecode(jsonEncode(lib.toJson())));
+    expect(back.plays[paths[1]], 2);
+    expect(back.lastPlayed[paths[0]], isNotNull);
+    expect(back.smart(GxSmart.mostPlayed).first.path, paths[1]);
+  });
+
   test('search matches title, artist and album', () async {
     final lib = GxLibrary();
     await lib.scan(tmp);

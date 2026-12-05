@@ -126,6 +126,10 @@ const _ar = <String, String>{
   'Favorites': 'المفضلة',
   'Recent': 'الأخيرة',
   'Playlists': 'قوائم التشغيل',
+  'Recently played': 'شُغلت مؤخرًا',
+  'Most played': 'الأكثر تشغيلًا',
+  'Recently added': 'أضيفت مؤخرًا',
+  'That list is empty': 'هذه القائمة فارغة',
   'Now playing': 'قيد التشغيل',
   'Reset': 'إعادة ضبط',
   'Library is empty.\nUse the folder button to scan your music.':

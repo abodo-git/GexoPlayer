@@ -5,6 +5,21 @@ import '../core/saved_playlist.dart';
 import '../core/strings.dart';
 import 'theme.dart';
 
+/// Icon and label for the computed lists, shared by the player and the library.
+IconData smartIcon(GxSmart s) => switch (s) {
+  GxSmart.favorites => Icons.favorite,
+  GxSmart.recentlyPlayed => Icons.history,
+  GxSmart.mostPlayed => Icons.trending_up,
+  GxSmart.recentlyAdded => Icons.fiber_new,
+};
+
+String smartLabel(GxSmart s) => switch (s) {
+  GxSmart.favorites => tr('Favorites'),
+  GxSmart.recentlyPlayed => tr('Recently played'),
+  GxSmart.mostPlayed => tr('Most played'),
+  GxSmart.recentlyAdded => tr('Recently added'),
+};
+
 /// Bottom sheet that adds one or more track paths to a playlist, with a
 /// "new playlist" escape hatch. Shared by the library and the player.
 class GxPlaylistPicker {
