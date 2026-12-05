@@ -35,6 +35,22 @@ Future<void> loadTestFonts({bool arabic = false}) async {
   await load('monospace', ['$d/DejaVuSansMono.ttf']);
 }
 
+/// Widget tests run without plugins, so desktop persistence (path_provider)
+/// throws. Point it at a throwaway temp dir so `persist: true` is testable.
+void stubPathProvider() {
+  final dir = Directory.systemTemp.createTempSync('gexo-test-');
+  TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+      .setMockMethodCallHandler(
+        const MethodChannel('plugins.flutter.io/path_provider'),
+        (call) async => dir.path,
+      );
+  addTearDown(() {
+    try {
+      dir.deleteSync(recursive: true);
+    } catch (_) {}
+  });
+}
+
 /// Demo library with tags (no files needed).
 List<GxTrack> demoTracks({Uint8List? cover}) => [
   GxTrack('/demo/blue_hour.mp3', 'Blue Hour')

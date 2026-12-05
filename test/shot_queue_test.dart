@@ -65,6 +65,33 @@ void main() {
   setUpAll(() => loadTestFonts(arabic: true));
   final dir = Platform.environment['SHOTS_DIR'] ?? '';
 
+  testWidgets('first run offers both queue and library entry points', (
+    tester,
+  ) async {
+    stubPathProvider();
+    tester.view.physicalSize = const Size(420, 820);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    final key = GlobalKey();
+    await tester.pumpWidget(
+      RepaintBoundary(
+        key: key,
+        child: MaterialApp(
+          debugShowCheckedModeBanner: false,
+          theme: ThemeData(brightness: Brightness.dark, useMaterial3: true),
+          home: PlayerPage(backend: FakeBackend(), persist: true),
+        ),
+      ),
+    );
+    await tester.pump();
+    expect(find.byKey(const ValueKey('empty-add-files')), findsOneWidget);
+    expect(find.byKey(const ValueKey('empty-scan-folder')), findsOneWidget);
+    expect(find.text('Scan a folder'), findsOneWidget);
+    if (dir.isNotEmpty) {
+      await savePng(tester, key, '$dir/queue_empty_first_run.png');
+    }
+  });
+
   testWidgets('empty queue offers adding files', (tester) async {
     tester.view.physicalSize = const Size(420, 820);
     tester.view.devicePixelRatio = 1.0;
