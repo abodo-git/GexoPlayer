@@ -136,6 +136,55 @@ void main() {
           expect(tester.takeException(), isNull);
         });
 
+        testWidgets('queue selection $tag', (tester) async {
+          if (ar) GxL10n.lang = GxLang.ar;
+          tester.view.physicalSize = e.value;
+          tester.view.devicePixelRatio = 1.0;
+          addTearDown(tester.view.resetPhysicalSize);
+          await tester.pumpWidget(
+            host(
+              e.value,
+              scale,
+              PlayerPage(
+                backend: FakeBackend(),
+                persist: false,
+                initialTracks: demoTracks(cover: cover),
+              ),
+            ),
+          );
+          await tester.pumpAndSettle();
+          await tester.longPress(find.text('Gexo Quartet - Blue Hour'));
+          await tester.pump();
+          // The bar has to render at this size; which rows are on screen
+          // varies, so only its presence is asserted here.
+          expect(find.textContaining(tr('Selected')), findsOneWidget);
+          expect(find.text(tr('Remove')), findsOneWidget);
+          expect(tester.takeException(), isNull);
+        });
+
+        testWidgets('queue row menu $tag', (tester) async {
+          if (ar) GxL10n.lang = GxLang.ar;
+          tester.view.physicalSize = e.value;
+          tester.view.devicePixelRatio = 1.0;
+          addTearDown(tester.view.resetPhysicalSize);
+          await tester.pumpWidget(
+            host(
+              e.value,
+              scale,
+              PlayerPage(
+                backend: FakeBackend(),
+                persist: false,
+                initialTracks: demoTracks(cover: cover),
+              ),
+            ),
+          );
+          await tester.pumpAndSettle();
+          await tester.tap(find.byIcon(Icons.more_horiz).first);
+          await tester.pumpAndSettle();
+          expect(find.text(tr('Move to bottom')), findsOneWidget);
+          expect(tester.takeException(), isNull);
+        });
+
         testWidgets('playlist sheet $tag', (tester) async {
           if (ar) GxL10n.lang = GxLang.ar;
           tester.view.physicalSize = e.value;
