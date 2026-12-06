@@ -1,6 +1,7 @@
 // ignore_for_file: deprecated_member_use
 import 'dart:io';
 import 'dart:math' as math;
+import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
@@ -54,7 +55,7 @@ void main() {
   tearDown(() => GxL10n.lang = GxLang.en);
   final cover = File('test/fixtures/cover.png').readAsBytesSync();
 
-  Future<void> open(
+  Future<GlobalKey> open(
     WidgetTester tester,
     Size size, {
     String? title,
@@ -79,8 +80,11 @@ void main() {
       tracks.first.artist = 'جيكسو كوارتيت';
     }
     engine.playlist.add(tracks);
+    final key = GlobalKey();
     await tester.pumpWidget(
-      MaterialApp(
+      RepaintBoundary(
+        key: key,
+        child: MaterialApp(
         debugShowCheckedModeBanner: false,
         home: NowPlayingPage(
           engine: engine,
@@ -91,11 +95,40 @@ void main() {
           lyricsLoader: (_) async => lyrics ? GxLyrics.parse(_lrc) : null,
         ),
       ),
+      ),
     );
     await tester.runAsync(
       () => Future.delayed(const Duration(milliseconds: 300)),
     );
     await tester.pumpAndSettle();
+    return key;
+  }
+
+  /// The page as pixels, at one image pixel per logical pixel.
+  Future<ui.Image> shot(WidgetTester tester, GlobalKey key) async {
+    late ui.Image img;
+    await tester.runAsync(() async {
+      final b =
+          key.currentContext!.findRenderObject()! as RenderRepaintBoundary;
+      img = await b.toImage();
+    });
+    return img;
+  }
+
+  /// How much luminance varies across one image row. A row of plain
+  /// background is near zero; a row crossing a glyph is large.
+  double rowSpread(ByteData d, int w, int y) {
+    var sum = 0.0, sum2 = 0.0;
+    for (var x = 0; x < w; x++) {
+      final o = (y * w + x) * 4;
+      final l = 0.2126 * d.getUint8(o) +
+          0.7152 * d.getUint8(o + 1) +
+          0.0722 * d.getUint8(o + 2);
+      sum += l;
+      sum2 += l * l;
+    }
+    final mean = sum / w;
+    return math.sqrt(math.max(0.0, sum2 / w - mean * mean));
   }
 
   Rect coverRect(WidgetTester tester) =>
@@ -254,6 +287,93 @@ void main() {
       x(latin),
       lessThan(x(latin + 'blue_hour_v2'.length - 1)),
       reason: 'the Latin run inside the name reads right to left',
+    );
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a lyric line never comes to rest sliced at the band edge', (
+    tester,
+  ) async {
+    // The scroll centres the current line, so with three lines in the band a
+    // partial line rests at each edge. Sliced glyphs read as clipping, so the
+    // edges are faded; this measures the pixels, because the fault was visual
+    // and a fade does not move any glyph box.
+    final key = await open(tester, const Size(320, 568));
+    final band = bandRect(tester);
+    final img = await shot(tester, key);
+    final data = await tester.runAsync(
+      () => img.toByteData(format: ui.ImageByteFormat.rawRgba),
+    );
+    final w = img.width;
+
+    // The threshold is derived from two populations measured here, not chosen:
+    // rows that cross a lyric glyph, and rows in the gaps between lines. The
+    // numbers are printed so the gate carries its own evidence.
+    final lineFinder = find
+        .descendant(of: find.byType(ListView), matching: find.byType(Text))
+        .first;
+    final para = tester.renderObject<RenderParagraph>(lineFinder);
+    final origin = para.localToGlobal(Offset.zero);
+    final text = (para.text as TextSpan).toPlainText();
+    final boxes = para.getBoxesForSelection(
+      TextSelection(baseOffset: 0, extentOffset: text.length),
+    );
+    bool inBox(int y, int pad) => boxes.any(
+      (b) => y >= origin.dy + b.top + pad && y <= origin.dy + b.bottom - pad,
+    );
+    final glyphRows = <double>[];
+    final blankRows = <double>[];
+    for (var y = band.top.round(); y < band.bottom.round(); y++) {
+      if (inBox(y, 4)) {
+        glyphRows.add(rowSpread(data!, w, y));
+      } else if (!inBox(y, 2)) {
+        blankRows.add(rowSpread(data, w, y));
+      }
+    }
+    expect(blankRows, isNotEmpty,
+        reason: 'no gap between lyric lines, so there is no blank population');
+    expect(glyphRows, isNotEmpty,
+        reason: 'no lyric line inside the band, so there is no glyph '
+            'population and nothing here is measurable');
+    final blankMax = blankRows.reduce(math.max);
+    final glyphMin = glyphRows.reduce(math.min);
+    // Between the two, a quarter of the way up from the blank side: the fade
+    // only has to hold the edge row under a value no glyph row reaches.
+    final threshold = blankMax + 0.25 * (glyphMin - blankMax);
+    debugPrint(
+      'GATE populations: blank max=${blankMax.toStringAsFixed(2)} '
+      'glyph min=${glyphMin.toStringAsFixed(2)} '
+      'threshold=${threshold.toStringAsFixed(2)} '
+      'blankRows=${blankRows.length} glyphRows=${glyphRows.length}',
+    );
+    expect(
+      glyphMin,
+      greaterThan(blankMax * 3),
+      reason: 'the blank and glyph rows are not separable '
+          '(${blankMax.toStringAsFixed(2)} vs ${glyphMin.toStringAsFixed(2)}), '
+          'so a threshold between them would mean nothing',
+    );
+
+    final edgeTop = rowSpread(data!, w, band.top.round() + 1);
+    final edgeBottom = rowSpread(data, w, band.bottom.round() - 2);
+    debugPrint(
+      'GATE edges: top=${edgeTop.toStringAsFixed(2)} '
+      'bottom=${edgeBottom.toStringAsFixed(2)} '
+      'threshold=${threshold.toStringAsFixed(2)}',
+    );
+    expect(
+      edgeTop,
+      lessThan(threshold),
+      reason: 'a sliced lyric line reaches the band\'s top edge '
+          '(${edgeTop.toStringAsFixed(2)} against a threshold of '
+          '${threshold.toStringAsFixed(2)})',
+    );
+    expect(
+      edgeBottom,
+      lessThan(threshold),
+      reason: 'a sliced lyric line reaches the band\'s bottom edge '
+          '(${edgeBottom.toStringAsFixed(2)} against a threshold of '
+          '${threshold.toStringAsFixed(2)})',
     );
     expect(tester.takeException(), isNull);
   });
