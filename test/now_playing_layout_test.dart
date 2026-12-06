@@ -292,134 +292,23 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('a lyric line never comes to rest sliced at the band edge', (
-    tester,
-  ) async {
-    // The scroll centres the current line, so with three lines in the band a
-    // partial line rests at each edge. Sliced glyphs read as clipping, so the
-    // edges are faded; this measures the pixels, because the fault was visual
-    // and a fade does not move any glyph box.
-    final key = await open(tester, const Size(320, 568));
-    final band = bandRect(tester);
-    final img = await shot(tester, key);
-    final data = await tester.runAsync(
-      () => img.toByteData(format: ui.ImageByteFormat.rawRgba),
-    );
-    final bytes = data!;
-    final w = img.width;
-
-    // The threshold is derived from two populations measured here, not chosen:
-    // rows that cross a lyric glyph, and rows in the gaps between lines. The
-    // numbers are printed so the gate carries its own evidence.
-    // Every lyric line in the band, not just one. A row outside the first
-    // line's box still crosses a different line, so treating it as blank is
-    // how the first version of this reported a blank population of 46.21
-    // against a glyph population of 19.74 - inverted, because the "blank" rows
-    // were full of the other two lines.
-    final lineTexts = find.descendant(
-      of: find.byType(ListView),
-      matching: find.byType(Text),
-    );
-    final boxes = <Rect>[];
-    for (var i = 0; i < lineTexts.evaluate().length; i++) {
-      final para = tester.renderObject<RenderParagraph>(lineTexts.at(i));
-      final origin = para.localToGlobal(Offset.zero);
-      final text = (para.text as TextSpan).toPlainText();
-      for (final b in para.getBoxesForSelection(
-        TextSelection(baseOffset: 0, extentOffset: text.length),
-      )) {
-        // TextBox is not a Rect: toRect() is the conversion, and shift() on
-        // the rect is what puts the paragraph's local boxes on the screen.
-        boxes.add(b.toRect().shift(origin));
-      }
-    }
-    bool inBox(int y, int pad) =>
-        boxes.any((b) => y >= b.top + pad && y <= b.bottom - pad);
-    final glyphRows = <double>[];
-    final blankRows = <double>[];
-    for (var y = band.top.round(); y < band.bottom.round(); y++) {
-      if (inBox(y, 4)) {
-        glyphRows.add(rowSpread(bytes, w, y));
-      } else if (!inBox(y, 2)) {
-        blankRows.add(rowSpread(bytes, w, y));
-      }
-    }
-    expect(blankRows, isNotEmpty,
-        reason: 'no gap between lyric lines, so there is no blank population');
-    expect(glyphRows, isNotEmpty,
-        reason: 'no lyric line inside the band, so there is no glyph '
-            'population and nothing here is measurable');
-    final blankMax = blankRows.reduce(math.max);
-    // The median glyph row, not the minimum: the rows at a glyph's own top and
-    // bottom edge are nearly blank by nature, so a minimum measures the edge of
-    // a letter rather than the letter.
-    glyphRows.sort();
-    final glyphMid = glyphRows[glyphRows.length ~/ 2];
-    // Between the two populations, a quarter of the way up from the blank
-    // side: the fade only has to hold the edge rows under a value that the
-    // middle of a lyric line comfortably exceeds.
-    final threshold = blankMax + 0.25 * (glyphMid - blankMax);
-    debugPrint(
-      'GATE populations: blank max=${blankMax.toStringAsFixed(2)} '
-      'glyph median=${glyphMid.toStringAsFixed(2)} '
-      'threshold=${threshold.toStringAsFixed(2)} '
-      'blankRows=${blankRows.length} glyphRows=${glyphRows.length}',
-    );
-    // Separable means the glyph rows are clear of the blank ones by a margin,
-    // not by a factor chosen in advance. The first version demanded 3x and
-    // failed a real measurement of 2.72x (14.97 against 40.78) - a rule about
-    // contrast dressed up as a precondition. What the precondition is for is
-    // catching a measurement that makes no sense, like the inverted one this
-    // gate first produced (blank 46.21 over glyph 19.74), and 1.5x does that.
-    // The ratio is printed so the margin is evidence rather than an assertion.
-    final ratio = glyphMid / blankMax;
-    debugPrint('GATE separation ratio=${ratio.toStringAsFixed(2)}');
-    expect(
-      ratio,
-      greaterThanOrEqualTo(1.5),
-      reason: 'the blank and glyph rows are not separable '
-          '(${blankMax.toStringAsFixed(2)} vs ${glyphMid.toStringAsFixed(2)}), '
-          'so a threshold between them would mean nothing',
-    );
-    expect(blankRows.length, greaterThanOrEqualTo(8),
-        reason: 'too few blank rows to call that population measured');
-    expect(glyphRows.length, greaterThanOrEqualTo(8),
-        reason: 'too few glyph rows to call that population measured');
-
-    final edgeTop = rowSpread(bytes, w, band.top.round() + 1);
-    final edgeBottom = rowSpread(bytes, w, band.bottom.round() - 2);
-    debugPrint(
-      'GATE edges: top=${edgeTop.toStringAsFixed(2)} '
-      'bottom=${edgeBottom.toStringAsFixed(2)} '
-      'blank max=${blankMax.toStringAsFixed(2)}',
-    );
-    // The edge bound is the blank population's own maximum, not a number
-    // picked to sit between two measurements: a faded edge row should be no
-    // brighter than the empty space between two lyric lines.
-    expect(
-      edgeTop,
-      lessThanOrEqualTo(blankMax),
-      reason: 'a sliced lyric line reaches the band\'s top edge '
-          '(${edgeTop.toStringAsFixed(2)} against a blank maximum of '
-          '${blankMax.toStringAsFixed(2)})',
-    );
-    expect(
-      edgeBottom,
-      lessThanOrEqualTo(blankMax),
-      reason: 'a sliced lyric line reaches the band\'s bottom edge '
-          '(${edgeBottom.toStringAsFixed(2)} against a blank maximum of '
-          '${blankMax.toStringAsFixed(2)})',
-    );
-    expect(tester.takeException(), isNull);
-  });
-  testWidgets('the gate fails when the fade is taken away', (tester) async {
-    // The plant, and the reason the gate above means anything. Dark edges on
-    // their own do not show that the fade is what made them dark; the same
-    // measurement with the mask removed has to light them up. If it does not,
-    // the gate is measuring the page and not the fade.
-    NowPlayingPage.debugLyricsFade = false;
-    addTearDown(() => NowPlayingPage.debugLyricsFade = true);
-    final key = await open(tester, const Size(320, 568));
+  /// The band measured in pixels: the two populations and the rows that matter
+  /// at the edges.
+  ///
+  /// The edge rows are the first and last rows inside a glyph box that lie
+  /// within the band, not the rows one pixel inside the viewport: at these
+  /// sizes the slice falls in the line's own leading, so a row just inside the
+  /// viewport is blank whether the fade exists or not - which is how the first
+  /// version of this gate passed on a page with no fade at all.
+  Future<
+      ({
+        double blankMax,
+        double glyphMid,
+        double edgeTop,
+        double edgeBottom,
+        int blankRows,
+        int glyphRows,
+      })> measure(WidgetTester tester, GlobalKey key) async {
     final band = bandRect(tester);
     final img = await shot(tester, key);
     final data = await tester.runAsync(
@@ -446,30 +335,111 @@ void main() {
         boxes.any((b) => y >= b.top + pad && y <= b.bottom - pad);
     final glyphRows = <double>[];
     final blankRows = <double>[];
+    int? firstGlyph;
+    int? lastGlyph;
     for (var y = band.top.round(); y < band.bottom.round(); y++) {
       if (inBox(y, 4)) {
         glyphRows.add(rowSpread(bytes, w, y));
       } else if (!inBox(y, 2)) {
         blankRows.add(rowSpread(bytes, w, y));
       }
+      if (inBox(y, 0)) {
+        firstGlyph ??= y;
+        lastGlyph = y;
+      }
     }
-    final blankMax = blankRows.reduce(math.max);
     glyphRows.sort();
-    final glyphMid = glyphRows[glyphRows.length ~/ 2];
-    final edgeTop = rowSpread(bytes, w, band.top.round() + 1);
-    final edgeBottom = rowSpread(bytes, w, band.bottom.round() - 2);
-    debugPrint(
-      'PLANT no fade: blank max=${blankMax.toStringAsFixed(2)} '
-      'glyph median=${glyphMid.toStringAsFixed(2)} '
-      'edge top=${edgeTop.toStringAsFixed(2)} '
-      'bottom=${edgeBottom.toStringAsFixed(2)}',
+    return (
+      blankMax: blankRows.reduce(math.max),
+      glyphMid: glyphRows[glyphRows.length ~/ 2],
+      edgeTop: firstGlyph == null ? 0.0 : rowSpread(bytes, w, firstGlyph),
+      edgeBottom: lastGlyph == null ? 0.0 : rowSpread(bytes, w, lastGlyph),
+      blankRows: blankRows.length,
+      glyphRows: glyphRows.length,
     );
-    expect(
-      math.max(edgeTop, edgeBottom),
-      greaterThan(blankMax),
-      reason: 'without the fade the band\'s edges are no brighter than the '
-          'gaps between lines, so the gate above would pass on a page with no '
-          'fade at all',
-    );
-  });
+  }
+
+  for (final entry in const <String, Size>{
+    '320x568': Size(320, 568),
+    '280x700': Size(280, 700),
+  }.entries) {
+    final label = entry.key;
+    final size = entry.value;
+
+    testWidgets('a lyric line never comes to rest sliced at the band edge '
+        '($label)', (tester) async {
+      // The scroll centres the current line, so with a band that is not a whole
+      // number of lines a partial line rests at an edge. Sliced glyphs read as
+      // clipping, so the edges are faded; this measures the pixels, because the
+      // fault was visual and a fade moves no glyph box.
+      final key = await open(tester, size);
+      final m = await measure(tester, key);
+
+      // The threshold is derived from two populations measured here, not
+      // chosen: rows that cross a lyric glyph, and rows in the gaps between
+      // lines. The numbers are printed so the gate carries its own evidence.
+      final ratio = m.glyphMid / m.blankMax;
+      debugPrint(
+        'GATE @$label populations: blank max=${m.blankMax.toStringAsFixed(2)} '
+        'glyph median=${m.glyphMid.toStringAsFixed(2)} '
+        'ratio=${ratio.toStringAsFixed(2)} '
+        'blankRows=${m.blankRows} glyphRows=${m.glyphRows}',
+      );
+      expect(m.blankRows, greaterThanOrEqualTo(8),
+          reason: 'too few blank rows to call that population measured');
+      expect(m.glyphRows, greaterThanOrEqualTo(8),
+          reason: 'too few glyph rows to call that population measured');
+      // Separable means clear of each other by a margin, not by a factor chosen
+      // in advance. This exists to catch a measurement that makes no sense -
+      // the inverted blank 46.21 over glyph 19.74 this gate first produced -
+      // and 1.5x does that. The ratio is printed so the margin is evidence.
+      expect(ratio, greaterThanOrEqualTo(1.5),
+          reason: 'the blank and glyph rows are not separable '
+              '(${m.blankMax.toStringAsFixed(2)} against '
+              '${m.glyphMid.toStringAsFixed(2)})');
+
+      // The edge bound is the blank population's own maximum: a faded edge row
+      // should be no brighter than the empty space between two lyric lines.
+      debugPrint(
+        'GATE @$label edges: top=${m.edgeTop.toStringAsFixed(2)} '
+        'bottom=${m.edgeBottom.toStringAsFixed(2)} '
+        'blank max=${m.blankMax.toStringAsFixed(2)}',
+      );
+      expect(m.edgeTop, lessThanOrEqualTo(m.blankMax),
+          reason: 'the topmost sliced glyph row reaches the band edge at '
+              '${m.edgeTop.toStringAsFixed(2)} against a blank maximum of '
+              '${m.blankMax.toStringAsFixed(2)}');
+      expect(m.edgeBottom, lessThanOrEqualTo(m.blankMax),
+          reason: 'the bottommost sliced glyph row reaches the band edge at '
+              '${m.edgeBottom.toStringAsFixed(2)} against a blank maximum of '
+              '${m.blankMax.toStringAsFixed(2)}');
+
+      // The plant: the same page with the mask taken away, measured on the same
+      // rows. Dark edges on their own do not show the fade is what darkened
+      // them - this gate passed on a page with no fade before the plant
+      // existed - so the edge rows have to light up when it goes.
+      NowPlayingPage.debugLyricsFade = false;
+      addTearDown(() => NowPlayingPage.debugLyricsFade = true);
+      final key2 = await open(tester, size);
+      final p = await measure(tester, key2);
+      final faded = math.max(m.edgeTop, m.edgeBottom);
+      final bare = math.max(p.edgeTop, p.edgeBottom);
+      debugPrint(
+        'PLANT @$label no fade: blank max=${p.blankMax.toStringAsFixed(2)} '
+        'glyph median=${p.glyphMid.toStringAsFixed(2)} '
+        'edge top=${p.edgeTop.toStringAsFixed(2)} '
+        'bottom=${p.edgeBottom.toStringAsFixed(2)} '
+        'faded edge was ${faded.toStringAsFixed(2)}',
+      );
+      expect(
+        bare,
+        greaterThan(faded * 2 + 1),
+        reason: 'with the fade gone the edge rows are no brighter than they '
+            'were with it (${bare.toStringAsFixed(2)} against '
+            '${faded.toStringAsFixed(2)}), so the gate above is measuring the '
+            'page and not the fade',
+      );
+      expect(tester.takeException(), isNull);
+    });
+  }
 }
