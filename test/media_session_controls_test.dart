@@ -90,7 +90,7 @@ void main() {
             final label =
                 'hasTrack=$hasTrack playing=$playing '
                 'prev=$canPrevious next=$canNext';
-            final compact = s.androidCompactActionIndices;
+            final compact = s.androidCompactActionIndices!;
             expect(compact.length, lessThanOrEqualTo(3), reason: label);
             expect(compact, isNotEmpty, reason: label);
             expect(compact.toSet().length, compact.length, reason: label);
