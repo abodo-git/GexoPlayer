@@ -56,6 +56,30 @@ void main() {
     }
   });
 
+  testWidgets('no two rows say the same thing', (tester) async {
+    GxL10n.lang = GxLang.ar;
+    // Two rows for one key are fine - Delete does two jobs - but only if the
+    // descriptions name the difference. Both once collapsed to "القائمة".
+    final seen = <String>{};
+    for (final r in GxShortcutsSheet.rows) {
+      final d = tr(r[1]);
+      expect(
+        seen.add(d),
+        isTrue,
+        reason: 'two rows share the description "$d"',
+      );
+    }
+  });
+
+  testWidgets('the two Delete rows name their container', (tester) async {
+    GxL10n.lang = GxLang.ar;
+    final deletes = GxShortcutsSheet.rows.where((r) => r[0] == 'Delete');
+    expect(deletes.length, 2);
+    final texts = deletes.map((r) => tr(r[1])).toList();
+    expect(texts[0], contains('قائمة الانتظار'));
+    expect(texts[1], contains('قائمة التشغيل'));
+  });
+
   testWidgets('a key is drawn as one left-to-right token, never translated', (
     tester,
   ) async {

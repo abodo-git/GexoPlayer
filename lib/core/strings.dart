@@ -79,9 +79,10 @@ const _ar = <String, String>{
       'يُزال المقطع من المكتبة. تحتفظ قائمة التشغيل التي تسمّيه بالصف وتُظهره '
       'كمفقود. التراجع يعيده.',
   'Tap a row, Ctrl + Up / Down': 'اضغط على سطر ثم Ctrl + أعلى / أسفل',
-  'Move that track in the playlist editor': 'لتحريك المقطع في محرر القائمة',
+  'Move that track in the playlist editor':
+      'لتحريك المقطع في محرر قائمة التشغيل',
   'Tap a row, Delete': 'اضغط على سطر ثم Delete',
-  'Remove that track from the playlist': 'لإزالة المقطع من القائمة',
+  'Remove that track from the playlist': 'لإزالة المقطع من قائمة التشغيل',
   'Ctrl + \u2191\u2193 move \u00b7 Delete removes':
       'Ctrl + \u2191\u2193 للتحريك \u00b7 Delete للحذف',
   'All tracks are missing': 'كل المقطوعات مفقودة',
@@ -276,8 +277,10 @@ const _ar = <String, String>{
   'Seek 5 seconds': 'تقديم أو تأخير 5 ثوان',
   'Seek 30 seconds': 'تقديم أو تأخير 30 ثانية',
   'Volume up / down': 'رفع أو خفض الصوت',
-  'Move the playing track in the queue': 'تحريك المقطع الحالي في القائمة',
-  'Remove the playing track from the queue': 'حذف المقطع الحالي من القائمة',
+  'Move the playing track in the queue':
+      'تحريك المقطع الحالي في قائمة الانتظار',
+  'Remove the playing track from the queue':
+      'حذف المقطع الحالي من قائمة الانتظار',
   'Repeat off / all / one': 'تكرار: إيقاف / الكل / واحد',
   'Search the queue': 'البحث في القائمة',
   'Close the search': 'إغلاق البحث',
