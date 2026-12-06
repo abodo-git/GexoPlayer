@@ -35,14 +35,20 @@ jobs:
         # silently reads zero is an amnesty wearing a ratchet's clothes.
         env:
           INFO_BUDGET: '73'
+          BUDGET_SDK: '3.50.2'
         run: |
           set +e
-          flutter --version | head -2
+          ver=$(flutter --version | head -1)
+          echo "$ver"
+          if ! printf '%s' "$ver" | grep -q "Flutter $BUDGET_SDK "; then
+            echo "::error::SDK is not $BUDGET_SDK ($ver): re-measure the budget for this SDK, then record both numbers here"
+            exit 1
+          fi
           out=$(flutter analyze --no-fatal-infos 2>&1)
           status=$?
           printf '%s\n' "$out"
           n=$(printf '%s\n' "$out" | grep -c 'info •')
-          echo "info-level notices: $n (budget $INFO_BUDGET)"
+          echo "info-level notices: $n (budget $INFO_BUDGET) on $ver"
           if [ "$status" -ne 0 ]; then
             echo "::error::flutter analyze reported errors or warnings"
             exit "$status"
