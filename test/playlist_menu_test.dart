@@ -5,7 +5,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:gexoplayer/core/backend.dart';
 import 'package:gexoplayer/core/library.dart';
 import 'package:gexoplayer/core/strings.dart';
-import 'package:gexoplayer/ui/bidi_text.dart';
 import 'package:gexoplayer/ui/player_page.dart';
 
 import 'support.dart';
