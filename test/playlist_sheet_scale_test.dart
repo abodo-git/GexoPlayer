@@ -172,4 +172,41 @@ void main() {
       );
     });
   }
+
+  testWidgets('a thumb resting on a chip still flicks the list', (tester) async {
+    // The chip row scrolls sideways inside a sheet that scrolls up and down.
+    // A vertical drag that starts on a chip has to move the list, or the
+    // filters eat the gesture the list needs.
+    await open(tester, libWith(30), const Size(320, 568));
+    final before = tester.getRect(find.byKey(const ValueKey('pl-p0'))).top;
+    await tester.drag(
+      find.byKey(const ValueKey('smart-favorites')),
+      const Offset(0, -120),
+    );
+    await tester.pumpAndSettle();
+    final after = tester.getRect(find.byKey(const ValueKey('pl-p0'))).top;
+    expect(after, lessThan(before - 100),
+        reason: 'the list did not move: the chip row took the vertical drag');
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('the chip row starts at the start, which in Arabic is the right',
+      (tester) async {
+    await open(tester, libWith(30), const Size(320, 568));
+    final first = tester.getRect(find.byKey(const ValueKey('smart-favorites')));
+    final last = tester.getRect(
+      find.byKey(ValueKey('smart-${GxSmart.values.last.name}')),
+    );
+    // Right to left: the first filter is the rightmost chip, and the strip is
+    // at its start rather than scrolled to the end.
+    expect(first.right, greaterThan(last.right));
+    final scroll = tester.state<ScrollableState>(
+      find.descendant(
+        of: find.byKey(const ValueKey('smart-chips')),
+        matching: find.byType(Scrollable),
+      ),
+    );
+    expect(scroll.position.pixels, 0);
+    expect(tester.takeException(), isNull);
+  });
 }

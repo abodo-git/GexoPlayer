@@ -2011,6 +2011,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
                 children: [
                   Expanded(
                     child: ListView(
+                      key: const ValueKey('sheet-list'),
                       children: [
                         ListTile(
                           title: Text(
@@ -2037,28 +2038,72 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
                               'Make one from the queue, or start an empty one.',
                             ),
                           ),
-                        for (final s in GxSmart.values)
-                          ListTile(
-                            key: ValueKey('smart-${s.name}'),
-                            dense: true,
-                            leading: Icon(smartIcon(s), color: palette.text),
-                            title: Text(
-                              smartLabel(s),
-                              style: TextStyle(color: palette.text),
-                            ),
-                            subtitle: Text(
-                              trTracks(library.smart(s).length),
-                              style: TextStyle(
-                                color: palette.text.withValues(alpha: 0.6),
-                                fontSize: 12,
-                              ),
-                            ),
-                            onTap: () async {
-                              if (ctx.mounted) Navigator.of(ctx).pop();
-                              await _playSmart(s);
-                              refresh();
+                        // The smart lists are filters over the playlists, not
+                        // playlists: four full-width rows gave them the weight
+                        // of the content and left no room for it. Measured at
+                        // 320x568, four rows cost 256 of the 303px the list had
+                        // and the playlists began below the sheet's bottom edge.
+                        // One chip row costs 44.
+                        SizedBox(
+                          height: 44,
+                          child: ListView.separated(
+                            key: const ValueKey('smart-chips'),
+                            scrollDirection: Axis.horizontal,
+                            padding: const EdgeInsets.symmetric(horizontal: 12),
+                            itemCount: GxSmart.values.length,
+                            separatorBuilder: (_, __) => const SizedBox(width: 8),
+                            itemBuilder: (_, i) {
+                              final s = GxSmart.values[i];
+                              final n = library.smart(s).length;
+                              return Center(
+                                child: InkWell(
+                                  key: ValueKey('smart-${s.name}'),
+                                  borderRadius: BorderRadius.circular(16),
+                                  onTap: () async {
+                                    if (ctx.mounted) Navigator.of(ctx).pop();
+                                    await _playSmart(s);
+                                    refresh();
+                                  },
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 12,
+                                      vertical: 6,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: palette.panelBg,
+                                      borderRadius: BorderRadius.circular(16),
+                                      border: Border.all(
+                                        color: palette.text.withValues(
+                                          alpha: 0.16,
+                                        ),
+                                      ),
+                                    ),
+                                    child: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Icon(
+                                          smartIcon(s),
+                                          size: 15,
+                                          color: palette.text.withValues(
+                                            alpha: 0.8,
+                                          ),
+                                        ),
+                                        const SizedBox(width: 6),
+                                        Text(
+                                          '${smartLabel(s)} · $n',
+                                          style: TextStyle(
+                                            color: palette.text,
+                                            fontSize: 12,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                              );
                             },
                           ),
+                        ),
                         const Divider(height: 1),
                         if (current != null && dirty)
                           ListTile(

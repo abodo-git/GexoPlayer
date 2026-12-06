@@ -156,6 +156,34 @@ void main() {
         find.byKey(const ValueKey('new-from-queue')),
         sheet,
       );
+      // The filters are one row of chips now: where each one sits tells us
+      // which chip is under a thumb that rests at the right edge.
+      for (final s in GxSmart.values) {
+        report(
+          'chip-${s.name} @$label',
+          tester,
+          find.byKey(ValueKey('smart-${s.name}')),
+          sheet,
+        );
+      }
+      // How much of the thing the sheet is for is actually on screen.
+      final list = tester.getRect(find.byKey(const ValueKey('sheet-list')));
+      var whole = 0;
+      var part = 0;
+      for (var i = 0; i < 30; i++) {
+        final f = find.byKey(ValueKey('pl-p$i'));
+        if (f.evaluate().isEmpty) continue;
+        final r = tester.getRect(f);
+        if (r.top >= list.top - 0.5 && r.bottom <= list.bottom + 0.5) {
+          whole++;
+        } else if (r.bottom > list.top && r.top < list.bottom) {
+          part++;
+        }
+      }
+      debugPrint(
+        'FRAME rows-visible @$label: whole=$whole partial=$part '
+        'listViewport=${list.top.toStringAsFixed(1)}..${list.bottom.toStringAsFixed(1)}',
+      );
       report(
         'new-empty @$label',
         tester,

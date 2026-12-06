@@ -476,8 +476,9 @@ void main() {
     lib.played('/demo/amber.flac');
     lib.toggleFavorite('/demo/blue_hour.mp3');
     await openSheet(tester);
-    expect(find.text('Most played'), findsOneWidget);
-    await tester.tap(find.text('Most played'));
+    // The smart lists are one row of chips now, each labelled with its count.
+    expect(find.textContaining('Most played'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('smart-mostPlayed')));
     await tester.pumpAndSettle();
     expect(find.text('Alpha Trio - Amber'), findsOneWidget);
     expect(find.text('Neon Harbor - Night Drive'), findsNothing);

@@ -281,7 +281,10 @@ void main() {
           await tester.pumpAndSettle();
           // The sheet really opened, not just a missed tap.
           expect(find.text(tr('Playlists')), findsWidgets);
-          expect(find.text(tr('Favorites')), findsOneWidget);
+          expect(
+            find.byKey(const ValueKey('smart-favorites')),
+            findsOneWidget,
+          );
           expect(tester.takeException(), isNull);
         });
 
