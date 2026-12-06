@@ -136,7 +136,9 @@ void main() {
     // A frame that can render the wrong locale and still pass is measuring a
     // page that is not the one shipping.
     expect(GxL10n.rtl, isTrue, reason: 'the frame must be Arabic');
-    expect(find.text('إعادة المحاولة'), findsOneWidget,
+    // The queue header is on every state of the page; the banner's own labels
+    // only when there is a banner.
+    expect(find.textContaining('قائمة'), findsWidgets,
         reason: 'Arabic copy on screen');
     final type = minTypeSize(tester);
     debugPrint('FRAME type $name w=${w.toInt()} min=$type');

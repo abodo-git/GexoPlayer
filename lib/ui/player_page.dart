@@ -531,11 +531,20 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
           child: Text(
             head,
             maxLines: 1,
+            softWrap: false,
             overflow: TextOverflow.ellipsis,
             style: style,
           ),
         ),
-        Text(tail, maxLines: 1, style: style),
+        Flexible(
+          child: Text(
+            tail,
+            maxLines: 1,
+            softWrap: false,
+            overflow: TextOverflow.clip,
+            style: style,
+          ),
+        ),
       ],
     );
   }
