@@ -81,7 +81,7 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('np-next-line')));
     await tester.pumpAndSettle();
 
-    expect(find.text('1 of 4'), findsOneWidget);
+    expect(find.text('Playing 1 of 4'), findsOneWidget);
     // Order, not just presence: Amber, then Night Drive, then untagged.
     final rows = ['Amber', 'Night Drive', 'untagged'];
     var last = double.negativeInfinity;
@@ -126,7 +126,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('np-up-next')));
     await tester.pumpAndSettle();
-    expect(find.text('2 of 4'), findsOneWidget);
+    expect(find.text('Playing 2 of 4'), findsOneWidget);
     // Only what is still ahead.
     expect(
       find.descendant(
@@ -151,7 +151,7 @@ void main() {
 
     await tester.tap(find.byKey(const ValueKey('np-up-next')));
     await tester.pumpAndSettle();
-    expect(find.text('4 of 4'), findsOneWidget);
+    expect(find.text('Playing 4 of 4'), findsOneWidget);
     expect(find.text('Nothing queued after this track'), findsOneWidget);
 
     await tester.tap(find.byKey(const ValueKey('np-repeat-all')));
@@ -168,7 +168,7 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('np-up-next')));
     await tester.pumpAndSettle();
 
-    expect(find.text('1 من 4'), findsOneWidget);
+    expect(find.text('المقطع 1 من 4'), findsOneWidget);
     final sheetDir = tester.widget<Directionality>(
       find
           .ancestor(
