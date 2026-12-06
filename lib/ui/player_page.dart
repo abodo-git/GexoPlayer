@@ -852,6 +852,43 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     }
   }
 
+  /// A test can take the confirm away, so the case that proves cancelling
+  /// leaves the queue intact has something to fail against.
+  @visibleForTesting
+  static bool debugClearConfirm = true;
+
+  Future<void> _clearPlaylistConfirmed() async {
+    if (!PlayerPage.debugClearConfirm) {
+      _clearPlaylist();
+      return;
+    }
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        key: const ValueKey('clear-confirm'),
+        title: Text(tr('Clear playlist')),
+        content: Text(
+          tr('Every track leaves the queue. You can undo this once.'),
+        ),
+        actions: [
+          TextButton(
+            key: const ValueKey('clear-cancel'),
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: Text(tr('Cancel')),
+          ),
+          TextButton(
+            key: const ValueKey('clear-yes'),
+            onPressed: () => Navigator.of(ctx).pop(true),
+            style: TextButton.styleFrom(foregroundColor: palette.dangerText),
+            child: Text(tr('Clear')),
+          ),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    _clearPlaylist();
+  }
+
   void _clearPlaylist() {
     final messenger = ScaffoldMessenger.of(context);
     final pl = engine.playlist;
@@ -2927,11 +2964,12 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
                 case 'export':
                   await _exportM3u();
                 case 'clear':
-                  // Undo, not a confirm: the rule the playlist delete already
-                  // follows - ask first where the action cannot be undone (a
-                  // sheet route), offer undo where it can (a route with a
-                  // snackbar). Clear raises "Playlist cleared" with Undo.
-                  _clearPlaylist();
+                  // Ask first, then undo as well. Clearing empties the queue
+                  // the user is listening to, and the undo that follows lives
+                  // in a snackbar a thumb can miss - so the confirm is the
+                  // guard and the undo is the second chance, not one standing
+                  // in for the other.
+                  await _clearPlaylistConfirmed();
               }
             },
             itemBuilder: (_) {

@@ -179,6 +179,8 @@ const _ar = <String, String>{
   'The queue and the library start empty. The saved file that could not be read stays on disk.':
       'تبدأ قائمة الانتظار والمكتبة فارغتين. الملف المحفوظ الذي تعذرت قراءته يبقى على القرص.',
   'Clear playlist': 'مسح قائمة التشغيل',
+  'Every track leaves the queue. You can undo this once.': 'كل مقطع هيخرج من القائمة. تقدر ترجّعه مرة واحدة.',
+  'Clear': 'تفريغ',
   'Export as M3U': 'تصدير كـ M3U',
   'Import M3U playlist': 'استيراد قائمة M3U',
   'Library': 'المكتبة',

@@ -181,4 +181,52 @@ void main() {
     expect(find.text('${_names[1]} 2'), findsWidgets);
     expect(tester.takeException(), isNull);
   });
+  testWidgets('clear asks first, and cancelling leaves the queue alone', (
+    tester,
+  ) async {
+    await open(tester, libWith(1), const Size(320, 568));
+    expect(find.text('Gexo Quartet - Blue Hour'), findsWidgets);
+    await tester.tap(find.byKey(const ValueKey('plmenu-clear')));
+    await tester.pumpAndSettle();
+    // The confirm is what stands between a thumb and an empty queue.
+    expect(find.byKey(const ValueKey('clear-confirm')), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('clear-cancel')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('clear-confirm')), findsNothing);
+    expect(find.text('Gexo Quartet - Blue Hour'), findsWidgets,
+        reason: 'cancelling leaves the queue as it was');
+    expect(find.text(tr('Playlist cleared')), findsNothing,
+        reason: 'nothing was cleared, so nothing says it was');
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('clear confirmed empties the queue and still offers undo', (
+    tester,
+  ) async {
+    await open(tester, libWith(1), const Size(320, 568));
+    await tester.tap(find.byKey(const ValueKey('plmenu-clear')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('clear-yes')));
+    await tester.pumpAndSettle();
+    expect(find.text('Gexo Quartet - Blue Hour'), findsNothing);
+    expect(find.text(tr('Playlist cleared')), findsOneWidget);
+    await tester.tap(find.text(tr('Undo')));
+    await tester.pumpAndSettle();
+    expect(find.text('Gexo Quartet - Blue Hour'), findsWidgets,
+        reason: 'the undo puts the queue back');
+  });
+
+  testWidgets('without the confirm the first tap empties the queue, which is '
+      'what the cancel case is protecting', (tester) async {
+    // The plant. The case above only means something if removing the confirm
+    // makes it fail, and this is that page.
+    PlayerPage.debugClearConfirm = false;
+    addTearDown(() => PlayerPage.debugClearConfirm = true);
+    await open(tester, libWith(1), const Size(320, 568));
+    await tester.tap(find.byKey(const ValueKey('plmenu-clear')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('clear-confirm')), findsNothing);
+    expect(find.text('Gexo Quartet - Blue Hour'), findsNothing,
+        reason: 'with the confirm removed the queue is gone on the first tap');
+  });
 }
