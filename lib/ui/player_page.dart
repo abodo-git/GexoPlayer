@@ -2036,15 +2036,6 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
                             ),
                           ),
                         ),
-                        if (list.isEmpty)
-                          GxEmptyState(
-                            palette: palette,
-                            icon: Icons.queue_music,
-                            title: tr('No playlists yet'),
-                            message: tr(
-                              'Make one from the queue, or start an empty one.',
-                            ),
-                          ),
                         // The smart lists are filters over the playlists, not
                         // playlists: four full-width rows gave them the weight
                         // of the content and left no room for it. Measured at
@@ -2112,6 +2103,15 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
                           ),
                         ),
                         const Divider(height: 1),
+                        if (list.isEmpty)
+                          GxEmptyState(
+                            palette: palette,
+                            icon: Icons.queue_music,
+                            title: tr('No playlists yet'),
+                            message: tr(
+                              'Make one from the queue, or start an empty one.',
+                            ),
+                          ),
                         if (current != null && dirty)
                           ListTile(
                             key: const ValueKey('save-current'),
