@@ -39,7 +39,7 @@ void main() {
   }
 
   Future<List<String>?> savedOrder(WidgetTester tester) async {
-    return tester.runAsync(() async {
+    return tester.runAsync<List<String>?>(() async {
       await Future<void>.delayed(const Duration(milliseconds: 150));
       if (!file.existsSync()) return null;
       final j = jsonDecode(file.readAsStringSync()) as Map<String, dynamic>;
