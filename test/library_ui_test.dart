@@ -314,14 +314,21 @@ void main() {
     // Deleting takes the playlist away.
     await tester.tap(find.text('Gone too'));
     await tester.pumpAndSettle();
-    // Destructive action: danger tone, not the accent, and last in the row.
+    // Both of these destroy something, so neither wears the accent fill that
+    // means "press this, it is safe and it is what you want". Each names what
+    // it acts on, and the bigger one goes last.
     final delete = find.byKey(const ValueKey('all-missing-delete'));
     final clear = find.byKey(const ValueKey('all-missing-clear'));
     expect(
-      painted(tester, find.text('Delete playlist')),
+      painted(tester, find.text('Delete the whole playlist')),
       modernPalette.dangerText,
     );
-    expect(tester.widget(clear), isA<FilledButton>());
+    expect(
+      painted(tester, find.text('Remove the missing tracks')),
+      modernPalette.dangerText,
+    );
+    expect(tester.widget(clear), isA<OutlinedButton>());
+    expect(tester.widget(delete), isA<TextButton>());
     expect(
       tester.getCenter(delete).dx,
       greaterThan(tester.getCenter(clear).dx),

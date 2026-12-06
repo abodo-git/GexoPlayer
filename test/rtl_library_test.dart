@@ -54,8 +54,25 @@ void main() {
       tester.getRect(find.byKey(const ValueKey('lib-tabs-next'))).left,
       lessThan(16),
     );
-    expect(find.byIcon(Icons.chevron_left), findsOneWidget);
-    expect(find.byIcon(Icons.chevron_right), findsNothing);
+    // chevron_right is the LTR arrow; under RTL the framework mirrors the
+    // glyph, so this one icon paints pointing left at the hidden tabs. Naming
+    // the left chevron for Arabic mirrored it twice and the arrow ended up
+    // pointing away from the tabs it offers.
+    expect(find.byIcon(Icons.chevron_right), findsOneWidget);
+    expect(find.byIcon(Icons.chevron_left), findsNothing);
+    // Mirroring is layout, not a constant, so assert the glyph really is laid
+    // out right to left.
+    expect(
+      tester
+          .widget<RichText>(
+            find.descendant(
+              of: find.byIcon(Icons.chevron_right),
+              matching: find.byType(RichText),
+            ),
+          )
+          .textDirection,
+      TextDirection.rtl,
+    );
 
     // A leading icon leads from the right in Arabic.
     final icon = tester.getRect(

@@ -578,19 +578,22 @@ class _LibraryPageState extends State<LibraryPage> {
             onPressed: () => Navigator.of(ctx).pop('cancel'),
             child: Text(tr('Cancel')),
           ),
-          // The recovery most people want, as the primary action.
-          FilledButton(
+          // Both of these destroy something, so neither wears the accent
+          // fill that means "press this, it is safe". The recovery most
+          // people want is outlined in the danger tone and says what it
+          // removes; the bigger one is plain and names the whole list.
+          OutlinedButton(
             key: const ValueKey('all-missing-clear'),
+            style: dangerOutlinedStyle(pal),
             onPressed: () => Navigator.of(ctx).pop('clear'),
-            child: Text(tr('Remove missing')),
+            child: Text(tr('Remove the missing tracks')),
           ),
-          // Destructive, so it goes last and carries the danger tone.
           TextButton.icon(
             key: const ValueKey('all-missing-delete'),
             style: dangerButtonStyle(pal),
             onPressed: () => Navigator.of(ctx).pop('delete'),
             icon: const Icon(Icons.delete_outline, size: 18),
-            label: Text(tr('Delete playlist')),
+            label: Text(tr('Delete the whole playlist')),
           ),
         ],
       ),
@@ -1070,9 +1073,13 @@ class _TabStripState extends State<_TabStrip> {
                         visualDensity: VisualDensity.compact,
                         iconSize: 18,
                         icon: Icon(
-                          // Points at the tabs that are hidden, which are to
-                          // the left of the strip when the page reads RTL.
-                          GxL10n.rtl ? Icons.chevron_left : Icons.chevron_right,
+                          // chevron_right mirrors itself under RTL, so this one
+                          // icon points at the hidden edge in both directions:
+                          // right when the hidden tabs are to the right, left
+                          // when they are to the left. Picking the left chevron
+                          // by hand for RTL mirrored it twice and left the
+                          // arrow pointing away from the tabs it offers.
+                          Icons.chevron_right,
                           color: widget.palette.text.withValues(alpha: 0.8),
                         ),
                         onPressed: _next,

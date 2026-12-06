@@ -200,7 +200,7 @@ void main() {
       await tester.sendKeyEvent(LogicalKeyboardKey.delete);
       await tester.pump();
       expect(find.text('Gexo Quartet - Blue Hour'), findsNothing);
-      expect(find.text('Removed'), findsOneWidget);
+      expect(find.text('Removed "Blue Hour"'), findsOneWidget);
     });
 
     testWidgets('queue header shows the track count and total length', (

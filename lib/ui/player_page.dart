@@ -589,7 +589,8 @@ class _PlayerPageState extends State<PlayerPage> {
     messenger.showSnackBar(
       gxActionSnackBar(
         context,
-        content: Text(tr('Removed')),
+        // The other removal toast names its object; this one did not.
+        content: Text(tr('Removed "{}"').replaceFirst('{}', t.title)),
         action: SnackBarAction(
           label: tr('Undo'),
           onPressed: () {

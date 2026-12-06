@@ -13,7 +13,9 @@ IconData smartIcon(GxSmart s) => switch (s) {
   GxSmart.favorites => Icons.favorite,
   GxSmart.recentlyPlayed => Icons.history,
   GxSmart.mostPlayed => Icons.trending_up,
-  GxSmart.recentlyAdded => Icons.fiber_new,
+  // Not Icons.fiber_new: that glyph spells the word NEW, and no catalogue
+  // can translate a word drawn inside an icon. An Arabic row showed "NEW".
+  GxSmart.recentlyAdded => Icons.library_add,
 };
 
 String smartLabel(GxSmart s) => switch (s) {

@@ -518,6 +518,16 @@ bool hasHardwareKeyboard(BuildContext context) {
 ButtonStyle dangerButtonStyle(GxPalette p) =>
     TextButton.styleFrom(foregroundColor: p.dangerText);
 
+/// Style for a destructive button that is also the recommended way out.
+///
+/// The filled accent means "press this, it is safe and it is what you want".
+/// A destructive action must not wear it, so this keeps the danger tone and
+/// only borrows the outline that makes it read as the main choice.
+ButtonStyle dangerOutlinedStyle(GxPalette p) => OutlinedButton.styleFrom(
+  foregroundColor: p.dangerText,
+  side: BorderSide(color: p.dangerText),
+);
+
 /// Monospace LCD-style text used for time readouts.
 TextStyle lcdStyle(GxPalette p, {double size = 15}) => TextStyle(
   fontFamily: 'monospace',

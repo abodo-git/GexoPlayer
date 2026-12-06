@@ -157,8 +157,14 @@ void main() {
     await tester.tap(find.text('Gone'));
     await tester.pumpAndSettle();
     expect(find.byIcon(Icons.delete_outline), findsOneWidget);
+    // Each action names what it acts on: the missing tracks, or the playlist
+    // itself. Both carry the danger tone, neither wears the filled accent.
     expect(
-      painted(tester, find.text('Delete playlist')),
+      painted(tester, find.text('Delete the whole playlist')),
+      modernPalette.dangerText,
+    );
+    expect(
+      painted(tester, find.text('Remove the missing tracks')),
       modernPalette.dangerText,
     );
   });
