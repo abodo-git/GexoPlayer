@@ -1,0 +1,235 @@
+// ignore_for_file: deprecated_member_use
+// Kept outside test/ so the main suite and its analyze budget are unaffected;
+// run by .github/workflows/frames.yml.
+import 'dart:typed_data';
+import 'dart:ui' as ui;
+
+import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:gexoplayer/core/strings.dart';
+import 'package:gexoplayer/ui/bidi_text.dart';
+import 'package:gexoplayer/ui/theme.dart';
+
+import '../test/support.dart';
+
+/// Ink by difference. Nothing here compares a pixel to a colour. Each piece of
+/// the row is found by rendering the row twice, once with the piece and once
+/// with it removed, and keeping the pixels that differ. The row is pixel
+/// deterministic (row_determinism_test.dart), so any difference is the piece.
+///
+/// Every number is printed (INK lines in the CI log) before any expect runs,
+/// so a failing run still says what it measured. A mask that counts nothing
+/// fails instead of passing: counted columns must be above zero.
+const _title = 'أغنية طويلة جدا Song Title Number Seven';
+
+enum _T { text, clip, transparent, box }
+
+enum _D { text, transparent }
+
+class _Frame {
+  final Uint8List rgba;
+  final int w, h;
+  _Frame(this.rgba, this.w, this.h);
+}
+
+void main() {
+  setUpAll(() => loadTestFonts(arabic: true));
+  tearDown(() => GxL10n.lang = GxLang.en);
+
+  Size? titleSize;
+  Rect? rowRect;
+
+  Future<_Frame> render(WidgetTester tester, _T t, _D d) async {
+    GxL10n.lang = GxLang.ar;
+    tester.view.physicalSize = const Size(420, 400);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    final key = GlobalKey();
+    final style = TextStyle(color: modernPalette.text);
+    const clear = TextStyle(color: Colors.transparent);
+    Widget title;
+    switch (t) {
+      case _T.text:
+        title = UserText(
+          _title,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: style,
+        );
+      case _T.clip:
+        title = UserText(
+          _title,
+          maxLines: 1,
+          overflow: TextOverflow.clip,
+          style: style,
+        );
+      case _T.transparent:
+        title = UserText(
+          _title,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: clear,
+        );
+      case _T.box:
+        title = SizedBox(width: titleSize!.width, height: titleSize!.height);
+    }
+    await tester.pumpWidget(
+      RepaintBoundary(
+        key: key,
+        child: MaterialApp(
+          debugShowCheckedModeBanner: false,
+          home: Center(
+            child: Directionality(
+              textDirection: TextDirection.rtl,
+              child: Material(
+                color: modernPalette.panelBg,
+                child: SizedBox(
+                  width: 320,
+                  child: ListTile(
+                    dense: true,
+                    title: title,
+                    subtitle: const SizedBox(height: 16),
+                    trailing: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          '4:12',
+                          style: d == _D.text
+                              ? TextStyle(
+                                  color: modernPalette.text.withValues(
+                                    alpha: 0.6,
+                                  ),
+                                  fontSize: 12,
+                                )
+                              : const TextStyle(
+                                  color: Colors.transparent,
+                                  fontSize: 12,
+                                ),
+                        ),
+                        const SizedBox(width: 40, height: 40),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    if (t == _T.text && d == _D.text) {
+      titleSize = tester.getSize(find.byType(UserText));
+      rowRect = tester.getRect(find.byType(ListTile));
+    }
+    final img = (await tester.runAsync(() async {
+      final b =
+          key.currentContext!.findRenderObject()! as RenderRepaintBoundary;
+      return b.toImage();
+    }))!;
+    final data = (await tester.runAsync(
+      () => img.toByteData(format: ui.ImageByteFormat.rawRgba),
+    ))!.buffer.asUint8List();
+    return _Frame(data, img.width, img.height);
+  }
+
+  /// Pixels that differ between two frames, split by whether they fall inside
+  /// the row's own rect. Returns the per-column counts inside, and how many
+  /// differing pixels were left outside (excluded).
+  ({List<int> cols, int inside, int excluded}) diff(
+    _Frame a,
+    _Frame b,
+    Rect row,
+  ) {
+    final cols = List<int>.filled(a.w, 0);
+    var inside = 0, excluded = 0;
+    for (var y = 0; y < a.h; y++) {
+      for (var x = 0; x < a.w; x++) {
+        final i = (y * a.w + x) * 4;
+        if (a.rgba[i] != b.rgba[i] ||
+            a.rgba[i + 1] != b.rgba[i + 1] ||
+            a.rgba[i + 2] != b.rgba[i + 2]) {
+          if (row.contains(Offset(x + 0.5, y + 0.5))) {
+            cols[x]++;
+            inside++;
+          } else {
+            excluded++;
+          }
+        }
+      }
+    }
+    return (cols: cols, inside: inside, excluded: excluded);
+  }
+
+  List<int> inkCols(List<int> c) => [
+    for (var x = 0; x < c.length; x++)
+      if (c[x] > 0) x,
+  ];
+
+  String span(List<int> c) =>
+      c.isEmpty ? 'none' : '${c.first}..${c.last} (${c.length} cols)';
+
+  testWidgets('title ink and duration ink never share a column; the '
+      'transparent frame is the same as an empty box', (tester) async {
+    final full = await render(tester, _T.text, _D.text);
+    final row = rowRect!;
+    debugPrint(
+      'INK frame=${full.w}x${full.h} row=$row titleBox=$titleSize',
+    );
+    final noTitle = await render(tester, _T.transparent, _D.text);
+    final boxTitle = await render(tester, _T.box, _D.text);
+    final noDur = await render(tester, _T.text, _D.transparent);
+
+    // Which one is painting: transparent text vs an empty box of the same
+    // size. Any difference means the transparent text still paints something.
+    final tvb = diff(noTitle, boxTitle, Rect.fromLTWH(0, 0, 420, 400));
+    debugPrint(
+      'INK transparentVsBox differing=${tvb.inside} (whole frame, must be 0)',
+    );
+
+    final titleInk = diff(full, noTitle, row);
+    final durInk = diff(full, noDur, row);
+    final tc = inkCols(titleInk.cols);
+    final dc = inkCols(durInk.cols);
+    final shared = tc.toSet().intersection(dc.toSet());
+    debugPrint(
+      'INK title: ${titleInk.inside} px inside row, ${titleInk.excluded} '
+      'excluded outside row, cols ${span(tc)}',
+    );
+    debugPrint(
+      'INK duration: ${durInk.inside} px inside row, ${durInk.excluded} '
+      'excluded outside row, cols ${span(dc)}',
+    );
+    debugPrint('INK shared columns: ${shared.length} ${shared.take(8)}');
+
+    expect(tvb.inside + tvb.excluded, 0, reason: 'transparent text paints');
+    expect(tc.length, greaterThan(20), reason: 'title mask measured nothing');
+    expect(dc.length, greaterThan(5), reason: 'duration mask measured nothing');
+    expect(shared, isEmpty, reason: 'title and duration ink share columns');
+  });
+
+  testWidgets('the ellipsis lands at the visual end of an Arabic-first title',
+      (tester) async {
+    final full = await render(tester, _T.text, _D.text);
+    final row = rowRect!;
+    final clipped = await render(tester, _T.clip, _D.text);
+    final ell = diff(full, clipped, row);
+    final tc = inkCols(ell.cols);
+    // Title ink from the earlier method, for the visual end: an RTL title
+    // starts at the right edge and ends at its left.
+    final noTitle = await render(tester, _T.transparent, _D.text);
+    final titleCols = inkCols(diff(full, noTitle, row).cols);
+    final centre = (titleCols.first + titleCols.last) / 2;
+    debugPrint(
+      'INK ellipsis: ${ell.inside} px inside row, ${ell.excluded} excluded, '
+      'cols ${span(tc)}, title ink ${span(titleCols)}, title centre $centre',
+    );
+    expect(tc.length, greaterThan(2), reason: 'ellipsis mask measured nothing');
+    expect(
+      tc.last,
+      lessThan(centre),
+      reason: 'ellipsis ink is not on the visual end (left) of an RTL title',
+    );
+  });
+}
