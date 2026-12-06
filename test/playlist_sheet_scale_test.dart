@@ -195,12 +195,12 @@ void main() {
       (tester) async {
     await open(tester, libWith(30), const Size(320, 568));
     final first = tester.getRect(find.byKey(const ValueKey('smart-favorites')));
-    final last = tester.getRect(
-      find.byKey(ValueKey('smart-${GxSmart.values.last.name}')),
-    );
+    final second = tester.getRect(find.byKey(const ValueKey('smart-mostPlayed')));
     // Right to left: the first filter is the rightmost chip, and the strip is
-    // at its start rather than scrolled to the end.
-    expect(first.right, greaterThan(last.right));
+    // at its start rather than scrolled to the end. The fourth chip is off the
+    // left edge at this width, which is what a horizontal strip should do.
+    expect(first.right, greaterThan(second.right));
+    expect(find.byKey(ValueKey('smart-${GxSmart.values.last.name}')), findsNothing);
     final scroll = tester.state<ScrollableState>(
       find.descendant(
         of: find.byKey(const ValueKey('smart-chips')),

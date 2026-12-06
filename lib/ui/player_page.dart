@@ -2006,7 +2006,15 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
             // draggable scroll sheet under it lays its rows out at the bottom,
             // leaving a gap between the handle and the first row.
             child: SizedBox(
-              height: MediaQuery.sizeOf(ctx).height * 0.62,
+              // Measured: at 0.62 of a 568px screen the list had 255px, which
+              // is two whole playlist rows and a third peeking. A sheet opened
+              // to pick a playlist should show about three, so it takes 0.78
+              // when there are playlists to show. With none, 0.62 already holds
+              // the empty state, the chips and both make-one rows, and a taller
+              // sheet would be a panel of nothing.
+              height:
+                  MediaQuery.sizeOf(ctx).height *
+                  (list.isEmpty ? 0.62 : 0.78),
               child: Column(
                 children: [
                   Expanded(
