@@ -1,7 +1,9 @@
 // ignore_for_file: deprecated_member_use
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gexoplayer/core/audio_engine.dart';
 import 'package:gexoplayer/core/backend.dart';
@@ -19,9 +21,33 @@ const _lrc =
 
 const _tagTitle = 'أغنية الصباح الباكر على الطريق السريع قبل أن يزول اللون';
 
-/// A lyric line is 38px tall in this view, so three lines is the least that
-/// still reads as lyrics rather than as one floating line.
-const _threeLines = 114.0;
+/// The cover rule, restated here as the numbers it is built from, so the test
+/// fails if the page's copy of them drifts.
+const _fixedRows = 281.0;
+const _lyricsRoom = 114.0;
+const _floor = 80.0;
+
+/// The cover this screen should show at [size]: the smaller of the width term
+/// and the space left after the fixed rows and three lyric lines, then the
+/// floor. One expression, because the rule has two ends and a max() that
+/// overshot once made a 305px cover on a 280px screen.
+double expectedCover(Size size) {
+  final widthTerm = size.shortestSide.clamp(160.0, 300.0) * 0.8;
+  final room = size.height - _fixedRows - _lyricsRoom;
+  return math.max(_floor, math.min(widthTerm, room));
+}
+
+/// Lines the paragraph actually laid out, from its own layout rather than from
+/// a TextPainter built in the test: a painter here does not use the loaded
+/// test font, so its widths and line heights belong to a different font.
+int renderedLines(WidgetTester tester, Finder f) {
+  final para = tester.renderObject<RenderParagraph>(f.first);
+  final text = (para.text as TextSpan).toPlainText();
+  final boxes = para.getBoxesForSelection(
+    TextSelection(baseOffset: 0, extentOffset: text.length),
+  );
+  return {for (final b in boxes) b.top.roundToDouble()}.length;
+}
 
 void main() {
   setUpAll(() => loadTestFonts(arabic: true));
@@ -72,89 +98,121 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  Rect coverRect(WidgetTester tester) =>
+      tester.getRect(find.byType(Image).first);
+
+  Rect bandRect(WidgetTester tester) =>
+      tester.getRect(find.byType(ListView).first);
+
   testWidgets('the cover leaves the lyrics three lines at 320x568', (
     tester,
   ) async {
     await open(tester, const Size(320, 568));
-    final band = tester.getRect(find.byType(ListView).first);
+    final band = bandRect(tester);
     expect(
       band.height,
-      greaterThanOrEqualTo(_threeLines),
+      greaterThanOrEqualTo(_lyricsRoom),
       reason:
           'the lyrics band is ${band.height.toStringAsFixed(1)}px, under the '
           'three 38px lines this screen needs to be a lyrics screen',
     );
-    final art = tester.getRect(find.byType(Image).first);
-    expect(art.height, lessThan(224.0),
-        reason: 'the cover was not capped against the screen height');
     expect(tester.takeException(), isNull);
-  });
-
-  testWidgets('the cover is bounded at both ends on every size', (tester) async {
-    // A size rule needs both ends asserted: a max() that overshot made a 305px
-    // cover on a 280px screen and nothing objected.
-    for (final size in const [Size(320, 568), Size(280, 700), Size(360, 640)]) {
-      await open(tester, size);
-      final art = tester.getRect(find.byType(Image).first);
-      final width = size.shortestSide.clamp(160.0, 300.0) * 0.8;
-      expect(art.height, lessThanOrEqualTo(width + 0.5), reason: '$size above the width term');
-      expect(art.width, lessThanOrEqualTo(size.width), reason: '$size wider than the screen');
-      expect(art.height, lessThanOrEqualTo(size.height - 281 - 114 + 0.5).or80(), reason: '$size above the space left');
-      expect(art.height, greaterThanOrEqualTo(80.0 - 0.5), reason: '$size under the floor');
-    }
   });
 
   testWidgets('a tall screen keeps the cover it had: the width term wins', (
     tester,
   ) async {
-    // 0.8 x 280 = 224 is smaller than 0.34 x 700 = 238, so the cap must not
-    // touch this layout. A cap that shrinks a correct screen is a regression
-    // wearing a fix's clothes.
     await open(tester, const Size(280, 700));
-    final art = tester.getRect(find.byType(Image).first);
-    expect(art.height, closeTo(224.0, 0.5));
+    // 0.8 x 280 = 224 is smaller than the 305 the height leaves, so the cap
+    // must not touch this layout. A cap that shrinks a correct screen is a
+    // regression wearing a fix's clothes.
+    expect(coverRect(tester).height, closeTo(224.0, 0.5));
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('the cover is the size the rule says, at both ends', (
+    tester,
+  ) async {
+    // Both ends, because a max() that overshot made a cover 305 tall and 305
+    // wide on a 280-wide screen and nothing objected.
+    for (final size in const [Size(320, 568), Size(280, 700), Size(360, 640)]) {
+      await open(tester, size);
+      final art = coverRect(tester);
+      expect(
+        art.height,
+        closeTo(expectedCover(size), 0.5),
+        reason: 'cover at $size is not the rule\'s value',
+      );
+      expect(
+        art.width,
+        lessThanOrEqualTo(size.width),
+        reason: 'the cover at $size is wider than the screen',
+      );
+      expect(
+        art.height,
+        lessThanOrEqualTo(
+          size.shortestSide.clamp(160.0, 300.0) * 0.8 + 0.5,
+        ),
+        reason: 'the cover at $size is above the width term',
+      );
+      expect(
+        art.height,
+        greaterThanOrEqualTo(_floor - 0.5),
+        reason: 'the cover at $size is under the floor',
+      );
+    }
   });
 
   testWidgets('a long title takes two lines at 320 and stays off the edges', (
     tester,
   ) async {
+    // One line of this style, measured on the same widget: the app's own
+    // layout, not a painter built in the test with the wrong font.
+    await open(tester, const Size(320, 568));
+    final oneLine = tester.getRect(find.text('Blue Hour')).height;
+    expect(renderedLines(tester, find.text('Blue Hour')), 1);
+
     await open(tester, const Size(320, 568), title: _tagTitle);
     final title = find.text(_tagTitle);
     expect(title, findsOneWidget);
     final r = tester.getRect(title);
-    final w = tester.widget<Text>(title);
-    final painter = TextPainter(
-      text: TextSpan(text: _tagTitle, style: w.style),
-      textDirection: w.textDirection ?? TextDirection.rtl,
-      maxLines: 2,
-    )..layout(maxWidth: r.width);
-    // Line metrics, not one glyph's height: a single Arabic letter measures
-    // 20px tall while a line of this style is 29, which made an earlier
-    // version of this report three lines for a two-line box.
-    final metrics = painter.computeLineMetrics();
     expect(
-      metrics.length,
+      renderedLines(tester, title),
       2,
-      reason: 'the title fits on ${metrics.length} line(s) at '
-          '${r.width.toStringAsFixed(1)}px',
+      reason: 'the long title did not lay out on two lines',
     );
     expect(
       r.height,
-      closeTo(metrics.length * metrics.first.height, 2.0),
+      closeTo(2 * oneLine, 2.0),
       reason: 'the title box is ${r.height.toStringAsFixed(1)}px, not two '
-          'lines of ${metrics.first.height.toStringAsFixed(1)}px',
+          'lines of ${oneLine.toStringAsFixed(1)}px',
     );
     expect(r.left, greaterThanOrEqualTo(15.0),
         reason: 'the title runs into the left edge at ${r.left}');
     expect(r.right, lessThanOrEqualTo(320.0 - 15.0),
         reason: 'the title runs into the right edge at ${r.right}');
+    // Two lines must not cost the seek or the transport their place.
     expect(find.byKey(const ValueKey('np-seek-slider')), findsOneWidget);
     expect(find.byTooltip(tr('Repeat')), findsOneWidget);
-    // The floor that binds: with a two-line title the lyrics keep two lines.
-    final band = tester.getRect(find.byType(ListView).first);
-    expect(band.height, greaterThanOrEqualTo(76.0),
-        reason: 'two-line title leaves the lyrics ${band.height}px, under two lines');
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('the lyrics keep two lines under a two-line title', (
+    tester,
+  ) async {
+    // The floor that binds: three lines is the target with a one-line title,
+    // two is the floor with a two-line one, and this is the case that tests it.
+    await open(tester, const Size(320, 568), title: _tagTitle);
+    final band = bandRect(tester);
+    expect(
+      band.height,
+      greaterThanOrEqualTo(76.0),
+      reason: 'a two-line title leaves the lyrics '
+          '${band.height.toStringAsFixed(1)}px, under two 38px lines',
+    );
+    // And the room came from the lyrics, not from the cover or the controls.
+    expect(coverRect(tester).height, closeTo(expectedCover(const Size(320, 568)), 0.5));
+    expect(find.byTooltip(tr('Repeat')), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -173,7 +231,8 @@ void main() {
     final w = tester.widget<Text>(f.first);
     final dir = w.textDirection!;
     // Unconstrained: with a maxWidth every caret past the cut collapses to the
-    // same edge, which hides the thing being measured.
+    // same edge, which hides the thing being measured. Only relative positions
+    // are compared here, so the font's metrics do not matter.
     final painter = TextPainter(
       text: TextSpan(text: shown, style: w.style),
       textDirection: dir,
@@ -198,9 +257,4 @@ void main() {
     );
     expect(tester.takeException(), isNull);
   });
-}
-
-extension _Or80 on double {
-  /// The floor wins over the space left on a very short screen.
-  double or80() => this < 80.0 ? 80.0 : this;
 }
