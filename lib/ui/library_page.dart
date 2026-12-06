@@ -580,8 +580,23 @@ class _LibraryPageState extends State<LibraryPage> {
       lib.removeMissingFrom(p.id);
       setState(widget.onChanged);
     } else if (action == 'delete') {
+      final backup = p.copy();
       lib.deletePlaylist(p.id);
       setState(widget.onChanged);
+      gxToast(
+        context,
+        gxActionSnackBar(
+          context,
+          content: Text('${tr('Deleted')} "${backup.name}"'),
+          action: SnackBarAction(
+            label: tr('Undo'),
+            onPressed: () {
+              lib.restorePlaylist(backup);
+              if (mounted) setState(widget.onChanged);
+            },
+          ),
+        ),
+      );
     }
   }
 

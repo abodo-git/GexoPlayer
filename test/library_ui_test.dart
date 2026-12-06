@@ -450,4 +450,24 @@ void main() {
     await tester.pumpAndSettle();
     await savePng(tester, key, '${dir!}/library_search.png');
   }, skip: dir == null);
+
+  testWidgets('deleting an all-missing playlist can be undone', (tester) async {
+    final lib = demoLib();
+    lib.savePlaylist('Gone too', ['/m/zzz/1.mp3']);
+    await pumpLib(tester, lib);
+    await tester.ensureVisible(find.text('Playlists'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Playlists'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Gone too'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('all-missing-delete')));
+    await tester.pumpAndSettle();
+    expect(lib.playlistNamed('Gone too'), isNull);
+    // The dialog has closed, so the toast is not behind a barrier.
+    expect(find.text('Undo'), findsOneWidget);
+    await tester.tap(find.text('Undo'));
+    await tester.pumpAndSettle();
+    expect(lib.playlistNamed('Gone too'), isNotNull);
+  });
 }

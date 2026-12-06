@@ -197,8 +197,36 @@ class _PlayerPageState extends State<PlayerPage> {
       library.applyEdit(t.path, GxTagOverrides.instance.of(t.path));
       _libChanged();
     } else if (action == 'reset') {
+      // Everything the reset replaces, so the undo restores the track whole
+      // rather than the handful of fields the dialog showed.
+      final prev = GxTagOverrides.instance.of(t.path);
       GxTagOverrides.instance.clear(t.path);
       t.metaLoaded = false;
+      // Offered before the file is read back: the undo does not depend on how
+      // long the read takes, and waiting for it would leave the reset silent
+      // whenever a file is slow or missing.
+      if (prev != null && mounted) {
+        gxToast(
+          context,
+          gxActionSnackBar(
+            context,
+            content: Text(tr('Tags reset to the file')),
+            action: SnackBarAction(
+              label: tr('Undo'),
+              onPressed: () {
+                GxTagOverrides.instance.set(t.path, prev);
+                GxTagOverrides.instance.applyTo(t);
+                library.applyEdit(t.path, prev);
+                _libChanged();
+                if (mounted) setState(() {});
+                if (widget.persist) {
+                  unawaited(_tagsFile().then(GxTagOverrides.instance.save));
+                }
+              },
+            ),
+          ),
+        );
+      }
       await GxMetadata.load(t);
     } else {
       return;

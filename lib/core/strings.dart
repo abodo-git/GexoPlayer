@@ -44,6 +44,7 @@ const _ar = <String, String>{
   'added to': 'أضيفت إلى',
   'Adding to "{}"': 'الإضافة إلى «{}»',
   'More tabs': 'مزيد من التبويبات',
+  'Tags reset to the file': 'أُعيدت الوسوم إلى الملف',
   'Tap a row, Ctrl + Up / Down': 'اضغط على سطر ثم Ctrl + أعلى / أسفل',
   'Move that track in the playlist editor': 'لتحريك المقطع في محرر القائمة',
   'Tap a row, Delete': 'اضغط على سطر ثم Delete',

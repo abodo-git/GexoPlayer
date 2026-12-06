@@ -470,7 +470,7 @@ SnackBar gxActionSnackBar(
 void gxToast(BuildContext context, SnackBar bar) {
   assert(
     ModalRoute.of(context)?.isCurrent ?? true,
-    'gxToast while a modal route is on top: the toast would be hidden behind '
+    'gxToast while a modal route is on top: this toast would be hidden behind '
     'it. Close the sheet or dialog first.',
   );
   ScaffoldMessenger.maybeOf(context)?.showSnackBar(bar);

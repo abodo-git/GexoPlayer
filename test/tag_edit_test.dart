@@ -79,4 +79,57 @@ void main() {
     expect(find.textContaining('Renamed Song'), findsWidgets);
     expect(GxTagOverrides.instance.edits.length, 1);
   });
+
+  testWidgets('reset to file tags can be undone whole', (tester) async {
+    tester.view.physicalSize = const Size(420, 820);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: PlayerPage(
+          backend: FakeBackend(),
+          persist: false,
+          initialTracks: demoTracks(
+            cover: File('test/fixtures/cover.png').readAsBytesSync(),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    // Edit three fields, not one: the undo has to bring back every field the
+    // reset replaced, not only the one the toast or the dialog shows.
+    await tester.tap(find.byTooltip('Track actions').at(1));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Edit tags'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const ValueKey('tag-title')), 'Edited');
+    await tester.enterText(find.byKey(const ValueKey('tag-artist')), 'Editor');
+    await tester.enterText(find.byKey(const ValueKey('tag-album')), 'Record');
+    await tester.tap(find.byKey(const ValueKey('tag-save')));
+    await tester.pumpAndSettle();
+    final path = demoTracks()[1].path;
+    final before = GxTagOverrides.instance.of(path)!;
+    expect(before.title, 'Edited');
+    expect(before.artist, 'Editor');
+    expect(before.album, 'Record');
+
+    // Reset clears the override: the file's own tags come back.
+    await tester.tap(find.byTooltip('Track actions').at(1));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Edit tags'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('tag-reset')));
+    await tester.pumpAndSettle();
+    expect(GxTagOverrides.instance.of(path), isNull);
+    expect(find.text('Undo'), findsOneWidget);
+
+    // Undo puts every field back.
+    await tester.tap(find.text('Undo'));
+    await tester.pumpAndSettle();
+    final after = GxTagOverrides.instance.of(path);
+    expect(after, isNotNull);
+    expect(after!.title, 'Edited');
+    expect(after.artist, 'Editor');
+    expect(after.album, 'Record');
+  });
 }
