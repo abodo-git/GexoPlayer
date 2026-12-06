@@ -1,6 +1,7 @@
 import 'dart:math';
 
 import 'track.dart';
+import 'text_fold.dart';
 
 enum GxRepeat { off, all, one }
 
@@ -225,14 +226,14 @@ class GxPlaylist {
   /// Indices of tracks matching [query] (title, artist, album, file name).
   /// An empty query matches everything.
   List<int> search(String query) {
-    final q = query.trim().toLowerCase();
+    final q = foldForSearch(query.trim());
     return [
       for (var i = 0; i < tracks.length; i++)
         if (q.isEmpty || _hay(tracks[i]).contains(q)) i,
     ];
   }
 
-  static String _hay(GxTrack t) =>
-      '${t.title} ${t.artist ?? ''} ${t.album ?? ''} ${t.fileName}'
-          .toLowerCase();
+  static String _hay(GxTrack t) => foldForSearch(
+    '${t.title} ${t.artist ?? ''} ${t.album ?? ''} ${t.fileName}',
+  );
 }

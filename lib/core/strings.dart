@@ -19,6 +19,10 @@ String tr(String en) => GxL10n.lang == GxLang.ar ? (_ar[en] ?? en) : en;
 /// without touching layout code.
 String trAddingTo(String name) => tr('Adding to "{}"').replaceFirst('{}', name);
 
+/// "3 found" / "النتائج: 3" - the count in a search field. Each locale puts
+/// the number where it belongs rather than following English's order.
+String trFound(int n) => tr('{} found').replaceFirst('{}', '$n');
+
 /// "1 track" / "2 tracks", translated.
 String trTracks(int n) => '$n ${tr(n == 1 ? 'track' : 'tracks')}';
 
@@ -195,6 +199,8 @@ const _ar = <String, String>{
   'Type to search titles, artists, albums and genres':
       'اكتب للبحث في العناوين والفنانين والألبومات والأنواع',
   'Nothing matches that': 'لا شيء يطابق ذلك',
+  'The playing track is hidden by the search': 'المقطع الحالي مخفي بسبب البحث',
+  '{} found': '{} نتيجة',
   'Try a shorter word, or clear the search.': 'جرّب كلمة أقصر، أو امسح البحث.',
   'Clear search': 'مسح البحث',
   'Add a folder of audio files to fill it.':

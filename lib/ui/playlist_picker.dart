@@ -6,6 +6,7 @@ import '../core/strings.dart';
 import 'bidi_text.dart';
 import 'empty_state.dart';
 import 'theme.dart';
+import '../core/text_fold.dart';
 
 /// Icon and label for the computed lists, shared by the player and the library.
 IconData smartIcon(GxSmart s) => switch (s) {
@@ -50,9 +51,9 @@ class GxPlaylistPicker {
         builder: (ctx, setSheet) {
           final all = library.playlistsByName();
           final filtering = query.trim().isNotEmpty;
-          final q = query.trim().toLowerCase();
+          final q = foldForSearch(query.trim());
           final shown = filtering
-              ? all.where((p) => p.name.toLowerCase().contains(q)).toList()
+              ? all.where((p) => foldForSearch(p.name).contains(q)).toList()
               : all;
           // Hugs its content: three rows do not need most of the screen, and
           // a long list stops growing here and scrolls instead.

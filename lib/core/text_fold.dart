@@ -7,14 +7,43 @@
 /// arrive in real tags. Case folding is the Latin half of the same job.
 ///
 /// Both sides go through it: the query and the text being searched.
+/// Matching only. Nothing folded here is ever shown: rows, headers and counts
+/// keep the original string, because a search that rewrites what the user
+/// reads is a worse bug than one that misses.
 String foldForSearch(String s) {
   final out = StringBuffer();
   for (final r in s.toLowerCase().runes) {
-    if (_drop.contains(r)) continue;
+    if (_drop.contains(r) || _space.contains(r)) continue;
+    if (r >= 0x0660 && r <= 0x0669) {
+      out.writeCharCode(0x30 + (r - 0x0660)); // ٠-٩
+      continue;
+    }
+    if (r >= 0x06F0 && r <= 0x06F9) {
+      out.writeCharCode(0x30 + (r - 0x06F0)); // ۰-۹
+      continue;
+    }
     out.writeCharCode(_fold[r] ?? r);
   }
   return out.toString();
 }
+
+/// Whitespace is not a letter either, and Arabic names are written both ways:
+/// a query for "عبد الله" has to find a track tagged "عبدالله".
+const _space = <int>{
+  0x20,
+  0x09,
+  0x0A,
+  0x0D,
+  0x00A0,
+  0x2000,
+  0x2002,
+  0x2003,
+  0x2009,
+  0x200A,
+  0x202F,
+  0x205F,
+  0x3000,
+};
 
 /// Letters that are the same letter to a reader looking for a track.
 const _fold = <int, int>{

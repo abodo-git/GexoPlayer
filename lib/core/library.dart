@@ -9,6 +9,7 @@ import 'metadata.dart';
 import 'saved_playlist.dart';
 import 'tag_overrides.dart';
 import 'track.dart';
+import 'text_fold.dart';
 
 const gxAudioExts = {
   '.mp3',
@@ -266,14 +267,13 @@ class GxLibrary {
   ];
 
   List<GxEntry> search(String query) {
-    final q = query.trim().toLowerCase();
+    final q = foldForSearch(query.trim());
     if (q.isEmpty) return entries.values.toList();
     return entries.values
         .where(
-          (e) =>
-              '${e.title} ${e.artist ?? ''} ${e.album ?? ''} ${e.genre ?? ''}'
-                  .toLowerCase()
-                  .contains(q),
+          (e) => foldForSearch(
+            '${e.title} ${e.artist ?? ''} ${e.album ?? ''} ${e.genre ?? ''}',
+          ).contains(q),
         )
         .toList();
   }

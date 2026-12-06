@@ -37,6 +37,7 @@ import '../core/track.dart';
 import 'eq_sheet.dart';
 import 'seek_slider.dart';
 import 'theme.dart';
+import '../core/text_fold.dart';
 
 class PlayerPage extends StatefulWidget {
   /// Inject a backend (tests, screenshots) and turn persistence off.
@@ -1198,19 +1199,15 @@ class _PlayerPageState extends State<PlayerPage> {
           final miss = library.missingIn(p).length;
           final dupes = library.duplicateCount(p);
           final filtering = query.trim().isNotEmpty;
-          final q = query.trim().toLowerCase();
+          final q = foldForSearch(query.trim());
           final shown = <int>[
             for (var i = 0; i < p.paths.length; i++)
               if (!filtering ||
-                  p.paths[i].toLowerCase().contains(q) ||
-                  (library.entries[p.paths[i]]?.title.toLowerCase().contains(
-                        q,
-                      ) ??
-                      false) ||
-                  (library.entries[p.paths[i]]?.artist?.toLowerCase().contains(
-                        q,
-                      ) ??
-                      false))
+                  foldForSearch(p.paths[i]).contains(q) ||
+                  foldForSearch(library.entries[p.paths[i]]?.title ?? '')
+                      .contains(q) ||
+                  foldForSearch(library.entries[p.paths[i]]?.artist ?? '')
+                      .contains(q))
                 i,
           ];
           return SafeArea(
@@ -2146,7 +2143,7 @@ class _PlayerPageState extends State<PlayerPage> {
         decoration: InputDecoration(
           isDense: true,
           prefixIcon: Icon(Icons.search, size: 18, color: palette.text),
-          suffixText: _query.isEmpty ? null : '$n found',
+          suffixText: _query.isEmpty ? null : trFound(n),
           hintText: tr('Search title, artist, album'),
           border: OutlineInputBorder(
             borderSide: BorderSide(color: palette.border),
@@ -3039,6 +3036,8 @@ class _PlayerPageState extends State<PlayerPage> {
     _revealCurrent(pl);
     final matches = pl.search(_query);
     final filtering = _query.trim().isNotEmpty;
+    final playingHidden =
+        filtering && pl.index != null && !matches.contains(pl.index);
     return Container(
       margin: const EdgeInsets.fromLTRB(12, 6, 12, 6),
       clipBehavior: Clip.antiAlias,
@@ -3098,27 +3097,76 @@ class _PlayerPageState extends State<PlayerPage> {
                 ),
               )
             : filtering
-            ? (matches.isEmpty
-                  ? GxEmptyState(
-                      palette: palette,
-                      icon: Icons.search_off,
-                      title: tr('Nothing matches that'),
-                      message: tr('Try a shorter word, or clear the search.'),
-                      action: TextButton.icon(
-                        key: const ValueKey('queue-clear-search'),
-                        onPressed: () => setState(() {
-                          _query = '';
-                          _searchCtl.clear();
-                        }),
-                        icon: const Icon(Icons.backspace_outlined, size: 18),
-                        label: Text(tr('Clear search')),
+            ? Column(
+                children: [
+                  // A filtered list with no playing row and no word about it
+                  // reads as a bug: the track is playing, it is simply not
+                  // matching. Say so, and give one tap out.
+                  if (playingHidden)
+                    Container(
+                      key: const ValueKey('queue-playing-hidden'),
+                      width: double.infinity,
+                      color: palette.panelBg,
+                      padding: const EdgeInsets.fromLTRB(10, 4, 4, 4),
+                      child: Row(
+                        children: [
+                          Icon(
+                            Icons.play_arrow,
+                            size: 14,
+                            color: palette.accentText,
+                          ),
+                          const SizedBox(width: 4),
+                          Expanded(
+                            child: UserText(
+                              tr('The playing track is hidden by the search'),
+                              maxLines: 2,
+                              style: TextStyle(
+                                color: palette.text,
+                                fontSize: 11,
+                              ),
+                            ),
+                          ),
+                          TextButton(
+                            key: const ValueKey('queue-show-playing'),
+                            onPressed: () => setState(() {
+                              _query = '';
+                              _searchCtl.clear();
+                            }),
+                            child: Text(tr('Clear search')),
+                          ),
+                        ],
                       ),
-                    )
-                  : ListView.builder(
-                      itemCount: matches.length,
-                      itemBuilder: (_, k) =>
-                          _row(pl, matches[k], key: ValueKey(matches[k])),
-                    ))
+                    ),
+                  Expanded(
+                    child: matches.isEmpty
+                        ? GxEmptyState(
+                            palette: palette,
+                            icon: Icons.search_off,
+                            title: tr('Nothing matches that'),
+                            message: tr(
+                              'Try a shorter word, or clear the search.',
+                            ),
+                            action: TextButton.icon(
+                              key: const ValueKey('queue-clear-search'),
+                              onPressed: () => setState(() {
+                                _query = '';
+                                _searchCtl.clear();
+                              }),
+                              icon: const Icon(
+                                Icons.backspace_outlined,
+                                size: 18,
+                              ),
+                              label: Text(tr('Clear search')),
+                            ),
+                          )
+                        : ListView.builder(
+                            itemCount: matches.length,
+                            itemBuilder: (_, k) =>
+                                _row(pl, matches[k], key: ValueKey(matches[k])),
+                          ),
+                  ),
+                ],
+              )
             : NotificationListener<ScrollNotification>(
                 onNotification: (n) {
                   // A drag is the user's own doing. Our own animation and the
