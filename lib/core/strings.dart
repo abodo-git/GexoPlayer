@@ -140,10 +140,12 @@ const _ar = <String, String>{
   'of': 'من',
   'Remove from library': 'إزالة من المكتبة',
   'Removed from the library': 'أُزيلت من المكتبة',
-  'The track leaves the library. A playlist that names it keeps the row and '
-          'shows it as missing. Undo puts it back.':
-      'يُزال المقطع من المكتبة. تحتفظ قائمة التشغيل التي تسمّيه بالصف وتُظهره '
-      'كمفقود. التراجع يعيده.',
+  'The track leaves the library, but a playlist that contains it keeps the '
+          'row and shows it as missing. You can undo this.':
+      'يُزال المقطع من المكتبة، لكن قوائم التشغيل التي تحتويه تبقى محفوظة '
+      'وتُظهره كمفقود. يمكن التراجع عن ذلك.',
+  'No favorites yet.': 'المفضلة فارغة',
+  'Nothing played yet.': 'لم يُشغَّل شيء بعد',
   'Tap a row, Ctrl + Up / Down': 'اضغط على سطر ثم Ctrl + أعلى / أسفل',
   'Move that track in the playlist editor':
       'لتحريك المقطع في محرر قائمة التشغيل',

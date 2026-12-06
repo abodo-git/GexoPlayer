@@ -16,8 +16,8 @@ void main() {
 
   testWidgets('playlist picker in Arabic', (tester) async {
     GxL10n.lang = GxLang.ar;
-    tester.view.physicalSize = const Size(420, 820);
-    tester.view.devicePixelRatio = 1.0;
+    tester.view.physicalSize = Size(420 * shotDpr, 820 * shotDpr);
+    tester.view.devicePixelRatio = shotDpr;
     addTearDown(tester.view.resetPhysicalSize);
     final lib = GxLibrary();
     lib.createPlaylist(

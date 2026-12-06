@@ -7,6 +7,12 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gexoplayer/core/track.dart';
 
+/// Raster density for the screenshot tests. The logical size stays whatever
+/// the test asks for; only the PNG gets denser, so Arabic set at 12px can be
+/// read at 1:1 instead of guessed at from a 420px-wide frame.
+double get shotDpr =>
+    double.tryParse(Platform.environment['SHOTS_DPR'] ?? '') ?? 1.0;
+
 /// flutter test renders with a block font by default; load real fonts so
 /// screenshots are readable. Fonts are bundled in test/fonts so results match CI.
 Future<void> loadTestFonts({bool arabic = false}) async {
@@ -77,7 +83,7 @@ Future<void> savePng(WidgetTester tester, GlobalKey key, String path) async {
   await tester.runAsync(() async {
     final boundary =
         key.currentContext!.findRenderObject()! as RenderRepaintBoundary;
-    final image = await boundary.toImage(pixelRatio: 1.0);
+    final image = await boundary.toImage(pixelRatio: shotDpr);
     final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
     File(path)
       ..createSync(recursive: true)

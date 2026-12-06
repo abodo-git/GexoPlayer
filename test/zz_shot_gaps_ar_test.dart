@@ -42,8 +42,8 @@ void main() {
     WidgetTester tester, {
     bool empty = false,
   }) async {
-    tester.view.physicalSize = const Size(420, 820);
-    tester.view.devicePixelRatio = 1.0;
+    tester.view.physicalSize = Size(420 * shotDpr, 820 * shotDpr);
+    tester.view.devicePixelRatio = shotDpr;
     addTearDown(tester.view.resetPhysicalSize);
     final key = GlobalKey();
     await tester.pumpWidget(
@@ -131,8 +131,8 @@ void main() {
 
   testWidgets('gaps: equalizer', (tester) async {
     GxL10n.lang = GxLang.ar;
-    tester.view.physicalSize = const Size(420, 820);
-    tester.view.devicePixelRatio = 1.0;
+    tester.view.physicalSize = Size(420 * shotDpr, 820 * shotDpr);
+    tester.view.devicePixelRatio = shotDpr;
     addTearDown(tester.view.resetPhysicalSize);
     final engine = AudioEngine(
       backend: FakeBackend(),
@@ -171,8 +171,8 @@ void main() {
 
   testWidgets('gaps: add to playlist picker', (tester) async {
     GxL10n.lang = GxLang.ar;
-    tester.view.physicalSize = const Size(420, 820);
-    tester.view.devicePixelRatio = 1.0;
+    tester.view.physicalSize = Size(420 * shotDpr, 820 * shotDpr);
+    tester.view.devicePixelRatio = shotDpr;
     addTearDown(tester.view.resetPhysicalSize);
     final lib = libWith(14);
     final key = GlobalKey();

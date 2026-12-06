@@ -35,8 +35,8 @@ void main() {
 
   Future<GlobalKey> pump(WidgetTester tester) async {
     GxL10n.lang = GxLang.ar;
-    tester.view.physicalSize = const Size(420, 820);
-    tester.view.devicePixelRatio = 1.0;
+    tester.view.physicalSize = Size(420 * shotDpr, 820 * shotDpr);
+    tester.view.devicePixelRatio = shotDpr;
     addTearDown(tester.view.resetPhysicalSize);
     final key = GlobalKey();
     await tester.pumpWidget(
@@ -91,8 +91,8 @@ void main() {
 
   testWidgets('library in Arabic: scan result', (tester) async {
     GxL10n.lang = GxLang.ar;
-    tester.view.physicalSize = const Size(420, 820);
-    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = Size(420 * shotDpr, 820 * shotDpr);
+    tester.view.devicePixelRatio = shotDpr;
     addTearDown(tester.view.resetPhysicalSize);
     final key = GlobalKey();
     await tester.pumpWidget(

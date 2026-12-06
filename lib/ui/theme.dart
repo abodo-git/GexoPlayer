@@ -127,12 +127,26 @@ class GxPalette {
   /// Text/icon colour that sits on a filled [accent] surface.
   Color get onAccent => _on(accent);
 
+  /// Fill for the one destructive action a dialog exists to confirm.
+  ///
+  /// Not [dangerText]: that tone is pushed until it reads as *text* on the
+  /// panel, and as a fill it would come out pale. A fill carries its own label
+  /// colour, so it can stay the saturated error red.
+  Color get dangerFill => const Color(0xFFB3261E);
+
+  /// Label colour for a [dangerFill] surface.
+  Color get onDanger => _on(dangerFill);
+
   /// Text/icon colour that sits on the readable [accentText] tone.
   Color get onAccentText => _on(accentText);
 
   /// Whichever of white or black reads better on [bg].
   static Color _on(Color bg) =>
       contrastRatio(Colors.white, bg) >= 4.5 ? Colors.white : Colors.black;
+
+  /// Public form of [_on]: a swatch paints its own check, and that check has
+  /// to read on the swatch's colour rather than on the panel behind it.
+  static Color onColor(Color bg) => _on(bg);
 
   GxPalette withAccent(Color c) => GxPalette(
     name: name,
@@ -518,6 +532,17 @@ bool hasHardwareKeyboard(BuildContext context) {
 ButtonStyle dangerButtonStyle(GxPalette p) =>
     TextButton.styleFrom(foregroundColor: p.dangerText);
 
+/// Style for the single destructive action a dialog exists to confirm.
+///
+/// The accent fill means "press this, it is safe and it is what you want".
+/// A confirm that destroys something keeps that weight and takes the error
+/// fill instead, so the dangerous choice is the easiest to find and the least
+/// inviting to press by accident.
+ButtonStyle dangerFilledStyle(GxPalette p) => FilledButton.styleFrom(
+  backgroundColor: p.dangerFill,
+  foregroundColor: p.onDanger,
+);
+
 /// Style for a destructive button that is also the recommended way out.
 ///
 /// The filled accent means "press this, it is safe and it is what you want".
@@ -527,6 +552,17 @@ ButtonStyle dangerOutlinedStyle(GxPalette p) => OutlinedButton.styleFrom(
   foregroundColor: p.dangerText,
   side: BorderSide(color: p.dangerText),
 );
+
+/// A text controller whose caret starts at the end of [initial].
+///
+/// `TextEditingController(text: ...)` leaves the selection invalid (-1). A
+/// field that gains focus with an invalid selection makes Flutter place the
+/// caret and then show its selection handle, which paints a teardrop on the
+/// field's underline: a stray dot under prefilled text. A valid collapsed
+/// selection skips that path, and it is also where the caret belongs.
+TextEditingController gxTextController([String initial = '']) =>
+    TextEditingController(text: initial)
+      ..selection = TextSelection.collapsed(offset: initial.length);
 
 /// Monospace LCD-style text used for time readouts.
 TextStyle lcdStyle(GxPalette p, {double size = 15}) => TextStyle(

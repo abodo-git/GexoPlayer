@@ -82,7 +82,7 @@ class _PlayerPageState extends State<PlayerPage> {
   final ValueNotifier<int> _tick = ValueNotifier(0);
   final ValueNotifier<Duration> _posN = ValueNotifier(Duration.zero);
   final ValueNotifier<Duration> _durN = ValueNotifier(Duration.zero);
-  final TextEditingController _searchCtl = TextEditingController();
+  final TextEditingController _searchCtl = gxTextController();
   final FocusNode _searchFocus = FocusNode();
   final FocusNode _rootFocus = FocusNode();
   bool _searching = false;
@@ -139,12 +139,12 @@ class _PlayerPageState extends State<PlayerPage> {
   Future<void> _editTagsFor(GxTrack t) async {
     final cur = GxTagOverrides.instance.of(t.path);
     final ctl = {
-      'title': TextEditingController(text: t.title),
-      'artist': TextEditingController(text: t.artist ?? ''),
-      'album': TextEditingController(text: t.album ?? ''),
-      'genre': TextEditingController(text: t.genre ?? ''),
-      'year': TextEditingController(text: t.year?.toString() ?? ''),
-      'track': TextEditingController(text: t.trackNumber?.toString() ?? ''),
+      'title': gxTextController(t.title),
+      'artist': gxTextController(t.artist ?? ''),
+      'album': gxTextController(t.album ?? ''),
+      'genre': gxTextController(t.genre ?? ''),
+      'year': gxTextController(t.year?.toString() ?? ''),
+      'track': gxTextController(t.trackNumber?.toString() ?? ''),
     };
     final labels = {
       'title': 'Title',
@@ -852,7 +852,7 @@ class _PlayerPageState extends State<PlayerPage> {
                           ChoiceChip(
                             key: ValueKey('theme-${m.name}'),
                             label: Text(
-                              paletteFor(m).name,
+                              tr(paletteFor(m).name),
                               style: TextStyle(color: palette.text),
                             ),
                             backgroundColor: palette.panelBg,
@@ -905,9 +905,15 @@ class _PlayerPageState extends State<PlayerPage> {
                           GestureDetector(
                             key: ValueKey('accent-$c'),
                             onTap: () => apply(() => accentColor = c),
+                            // A ring alone on a 32px circle reads as an edge,
+                            // not as "this one is chosen". The theme chips
+                            // answer the same question with a check, so the
+                            // swatches do too, in the tone that reads on the
+                            // swatch's own colour.
                             child: Container(
                               width: 32,
                               height: 32,
+                              alignment: Alignment.center,
                               decoration: BoxDecoration(
                                 color: Color(c),
                                 shape: BoxShape.circle,
@@ -918,6 +924,13 @@ class _PlayerPageState extends State<PlayerPage> {
                                   width: 2,
                                 ),
                               ),
+                              child: accentColor == c
+                                  ? Icon(
+                                      Icons.check,
+                                      size: 18,
+                                      color: GxPalette.onColor(Color(c)),
+                                    )
+                                  : null,
                             ),
                           ),
                       ],
@@ -1076,6 +1089,7 @@ class _PlayerPageState extends State<PlayerPage> {
             child: Text(tr('Cancel')),
           ),
           TextButton(
+            style: dangerButtonStyle(palette),
             onPressed: () => Navigator.of(ctx).pop('discard'),
             child: Text(tr('Discard')),
           ),
@@ -1098,7 +1112,7 @@ class _PlayerPageState extends State<PlayerPage> {
     String initial = '',
     bool Function(String name)? taken,
   }) async {
-    final ctl = TextEditingController(text: initial);
+    final ctl = gxTextController(initial);
     String? error;
     final v = await showGxDialog<String>(
       context: context,

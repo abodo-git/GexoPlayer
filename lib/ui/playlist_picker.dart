@@ -246,7 +246,7 @@ class GxPlaylistPicker {
     var typed = '';
     var taken = false;
     while (true) {
-      final ctl = TextEditingController(text: typed);
+      final ctl = gxTextController(typed);
       final answer = await showGxDialog<String>(
         context: ctx,
         palette: palette,

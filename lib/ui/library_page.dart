@@ -61,7 +61,7 @@ class _LibraryPageState extends State<LibraryPage> {
   bool _scanning = false;
   bool _searching = false;
   String _q = '';
-  final TextEditingController _searchCtl = TextEditingController();
+  final TextEditingController _searchCtl = gxTextController();
   final FocusNode _searchFocus = FocusNode();
 
   /// Where the selection goes; null means ask which playlist.
@@ -546,7 +546,7 @@ class _LibraryPageState extends State<LibraryPage> {
           leading: Icon(Icons.piano, color: pal.accentText),
           title: Text(tr(g.name), style: TextStyle(color: pal.text)),
           subtitle: Text(
-            '${g.tracks.length} tracks',
+            trTracks(g.tracks.length),
             style: TextStyle(
               color: pal.text.withValues(alpha: 0.6),
               fontSize: 12,
@@ -574,7 +574,7 @@ class _LibraryPageState extends State<LibraryPage> {
             style: TextStyle(color: pal.text),
           ),
           subtitle: Text(
-            '${f.tracks.length} tracks',
+            trTracks(f.tracks.length),
             style: TextStyle(
               color: pal.text.withValues(alpha: 0.6),
               fontSize: 12,
@@ -896,7 +896,7 @@ class _LibraryPageState extends State<LibraryPage> {
     String initial = '',
     bool Function(String name)? taken,
   }) async {
-    final ctl = TextEditingController(text: initial);
+    final ctl = gxTextController(initial);
     String? error;
     final v = await showGxDialog<String>(
       context: context,
@@ -1030,6 +1030,7 @@ class _TabStrip extends StatefulWidget implements PreferredSizeWidget {
 
 class _TabStripState extends State<_TabStrip> {
   bool _more = false;
+  bool _before = false;
   bool _queued = false;
 
   /// Move the strip on by one tab. Scrolling by finger works too; this is for
@@ -1042,13 +1043,23 @@ class _TabStripState extends State<_TabStrip> {
 
   void _read(ScrollMetrics m) {
     final more = m.extentAfter > 1;
-    if (more == _more || _queued) return;
+    // Tabs behind the start edge too: once the strip is scrolled, the tab it
+    // cuts at that edge is cut mid-word, and a tab that loses its last letter
+    // reads as a different word. Both edges need the fade, not just the one
+    // the chevron points at.
+    final before = m.extentBefore > 1;
+    if ((more == _more && before == _before) || _queued) return;
     // Metrics arrive during layout; rebuilding there would be a setState
     // during build, so the change waits one frame.
     _queued = true;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _queued = false;
-      if (mounted) setState(() => _more = more);
+      if (mounted) {
+        setState(() {
+          _more = more;
+          _before = before;
+        });
+      }
     });
   }
 
@@ -1079,23 +1090,46 @@ class _TabStripState extends State<_TabStrip> {
                     // cut reads as "more to the right" and not as a clipping
                     // bug.
                     PositionedDirectional(
+                      key: const ValueKey('lib-tabs-fade-end'),
                       end: 0,
                       top: 0,
                       bottom: 0,
-                      width: 24,
+                      width: 32,
                       child: IgnorePointer(
                         child: DecoratedBox(
                           decoration: BoxDecoration(
                             gradient: LinearGradient(
                               begin: AlignmentDirectional.centerStart,
                               end: AlignmentDirectional.centerEnd,
-                              // Fully opaque over the last third: a tab cut
+                              // Fully opaque over the outer 45%: a tab cut
                               // mid-word has to dissolve into the edge, not
                               // end crisply, or its last letter reads as a
                               // different word: a tab ending in ة loses it and
                               // reads as a different label.
                               colors: [base.withValues(alpha: 0), base, base],
-                              stops: const [0, 0.7, 1],
+                              stops: const [0, 0.55, 1],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  if (_before)
+                    // The same treatment at the start edge, for the tab the
+                    // strip cuts when it is scrolled away from its first tab.
+                    PositionedDirectional(
+                      key: const ValueKey('lib-tabs-fade-start'),
+                      start: 0,
+                      top: 0,
+                      bottom: 0,
+                      width: 32,
+                      child: IgnorePointer(
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            gradient: LinearGradient(
+                              begin: AlignmentDirectional.centerEnd,
+                              end: AlignmentDirectional.centerStart,
+                              colors: [base.withValues(alpha: 0), base, base],
+                              stops: const [0, 0.55, 1],
                             ),
                           ),
                         ),
@@ -1269,8 +1303,8 @@ class _EntryListState extends State<_EntryList> {
         title: Text(tr('Remove from library')),
         body: Text(
           tr(
-            'The track leaves the library. A playlist that names it keeps the '
-            'row and shows it as missing. Undo puts it back.',
+            'The track leaves the library, but a playlist that contains it '
+            'keeps the row and shows it as missing. You can undo this.',
           ),
           style: TextStyle(color: pal.text.withValues(alpha: 0.8)),
         ),
@@ -1279,9 +1313,9 @@ class _EntryListState extends State<_EntryList> {
             onPressed: () => Navigator.of(ctx).pop(false),
             child: Text(tr('Cancel')),
           ),
-          TextButton(
+          FilledButton(
             key: const ValueKey('lib-forget-confirm'),
-            style: dangerButtonStyle(pal),
+            style: dangerFilledStyle(pal),
             onPressed: () => Navigator.of(ctx).pop(true),
             child: Text(tr('Remove')),
           ),
