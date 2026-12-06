@@ -328,7 +328,9 @@ void main() {
       for (final b in para.getBoxesForSelection(
         TextSelection(baseOffset: 0, extentOffset: text.length),
       )) {
-        boxes.add(b.shift(origin));
+        // TextBox is not a Rect: toRect() is the conversion, and shift() on
+        // the rect is what puts the paragraph's local boxes on the screen.
+        boxes.add(b.toRect().shift(origin));
       }
     }
     bool inBox(int y, int pad) =>
