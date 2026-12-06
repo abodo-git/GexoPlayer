@@ -2839,6 +2839,11 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
           PopupMenuButton<String>(
             key: const ValueKey('playlist-menu-button'),
             tooltip: tr('Playlists'),
+            // Compact like the buttons beside it. At 280 wide a full-size
+            // button took enough of the header that the FittedBox around the
+            // app's own name scaled it to 7.18px, under the 9px floor the
+            // frames assert - measured, not guessed.
+            visualDensity: VisualDensity.compact,
             icon: Icon(Icons.queue_music, color: palette.text),
             onSelected: (v) async {
               if (v.startsWith('pl:')) {
