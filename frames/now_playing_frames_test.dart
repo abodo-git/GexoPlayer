@@ -41,6 +41,9 @@ int _visibleChars(
   TextDirection dir,
   double maxW,
 ) {
+  // Measured unconstrained: a painter that is given maxW reports maxW as its
+  // width once the text overflows, so the first version of this said all 60
+  // characters fitted when 22 of them were being cut.
   var lo = 0;
   var hi = s.length;
   while (lo < hi) {
@@ -49,7 +52,7 @@ int _visibleChars(
       text: TextSpan(text: s.substring(0, mid), style: style),
       textDirection: dir,
       maxLines: 1,
-    )..layout(maxWidth: maxW);
+    )..layout();
     if (p.width <= maxW) {
       lo = mid;
     } else {
@@ -193,12 +196,13 @@ void main() {
     final style = w.style ?? const TextStyle();
     final dir = w.textDirection ?? TextDirection.rtl;
     final maxW = size.width;
+    // Unconstrained, so the carets are real: with a maxWidth the painter
+    // collapses every caret past the cut to the same edge.
     final painter = TextPainter(
       text: TextSpan(text: _mixedTitle, style: style),
       textDirection: dir,
-      maxLines: w.maxLines ?? 1,
-      ellipsis: '…',
-    )..layout(maxWidth: maxW);
+      maxLines: 1,
+    )..layout();
     final start = _mixedTitle.indexOf(_fileName);
     final firstChar = painter.getOffsetForCaret(
       TextPosition(offset: start),
@@ -213,7 +217,7 @@ void main() {
       'INK title @$label: maxLines=${w.maxLines} dir=$dir '
       'natural=${painter.width.toStringAsFixed(1)} '
       'maxW=${maxW.toStringAsFixed(1)} '
-      'exceeds=${painter.didExceedMaxLines} '
+      'overflows=${painter.width > maxW} '
       'chars=${_mixedTitle.length} visibleChars=$fits '
       'fileStartsAt=$start fileStartVisible=${start < fits} '
       'fileStartX=${firstChar.dx.toStringAsFixed(1)} '
