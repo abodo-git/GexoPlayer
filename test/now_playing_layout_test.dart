@@ -302,6 +302,8 @@ void main() {
   /// version of this gate passed on a page with no fade at all.
   Future<
       ({
+        double zoneTop,
+        double zoneBottom,
         double blankMax,
         double glyphMid,
         double edgeTop,
@@ -349,7 +351,23 @@ void main() {
       }
     }
     glyphRows.sort();
+    // The fade zone is the outer 8% of the band, where the gradient runs from
+    // transparent to opaque. The brightest row in it is what the mask acts on:
+    // with no ink there the fade has nothing to do, and a plant cannot tell a
+    // faded page from an unfaded one.
+    final fade = band.height * 0.08;
+    double zoneMax(double from, double to) {
+      var v = 0.0;
+      for (var y = from.round(); y <= to.round(); y++) {
+        final row = rowSpread(bytes, w, y);
+        if (row > v) v = row;
+      }
+      return v;
+    }
+
     return (
+      zoneTop: zoneMax(band.top, band.top + fade),
+      zoneBottom: zoneMax(band.bottom - fade, band.bottom),
       blankMax: blankRows.reduce(math.max),
       glyphMid: glyphRows[glyphRows.length ~/ 2],
       edgeTop: firstGlyph == null ? 0.0 : rowSpread(bytes, w, firstGlyph),
@@ -401,6 +419,9 @@ void main() {
       // The edge bound is the blank population's own maximum: a faded edge row
       // should be no brighter than the empty space between two lyric lines.
       debugPrint(
+        'GATE @$label zones: top=${m.zoneTop.toStringAsFixed(2)} '
+        'bottom=${m.zoneBottom.toStringAsFixed(2)}');
+      debugPrint(
         'GATE @$label edges: top=${m.edgeTop.toStringAsFixed(2)} '
         'bottom=${m.edgeBottom.toStringAsFixed(2)} '
         'blank max=${m.blankMax.toStringAsFixed(2)}',
@@ -422,22 +443,26 @@ void main() {
       addTearDown(() => NowPlayingPage.debugLyricsFade = true);
       final key2 = await open(tester, size);
       final p = await measure(tester, key2);
-      final faded = math.max(m.edgeTop, m.edgeBottom);
-      final bare = math.max(p.edgeTop, p.edgeBottom);
+      final bare = math.max(p.zoneTop, p.zoneBottom);
       debugPrint(
-        'PLANT @$label no fade: blank max=${p.blankMax.toStringAsFixed(2)} '
-        'glyph median=${p.glyphMid.toStringAsFixed(2)} '
-        'edge top=${p.edgeTop.toStringAsFixed(2)} '
-        'bottom=${p.edgeBottom.toStringAsFixed(2)} '
-        'faded edge was ${faded.toStringAsFixed(2)}',
+        'PLANT @$label no fade: zone top=${p.zoneTop.toStringAsFixed(2)} '
+        'bottom=${p.zoneBottom.toStringAsFixed(2)} '
+        'faded zone was '
+        '${math.max(m.zoneTop, m.zoneBottom).toStringAsFixed(2)} '
+        'blank max=${p.blankMax.toStringAsFixed(2)}',
       );
+      // The plant uses the same bound as the gate: with the mask removed the
+      // brightest row in the fade zone has to beat the empty space between two
+      // lyric lines. Twice a faded zero would be zero, so the plant and the
+      // gate have to agree about what a lit row is.
       expect(
         bare,
-        greaterThan(faded * 2 + 1),
-        reason: 'with the fade gone the edge rows are no brighter than they '
-            'were with it (${bare.toStringAsFixed(2)} against '
-            '${faded.toStringAsFixed(2)}), so the gate above is measuring the '
-            'page and not the fade',
+        greaterThan(p.blankMax),
+        reason: 'with the fade gone the fade zone is still no brighter than '
+            'the gaps between lines (${bare.toStringAsFixed(2)} against a '
+            'blank maximum of ${p.blankMax.toStringAsFixed(2)}), so there is '
+            'no ink at the band edge for the fade to act on and the gate above '
+            'is measuring the page',
       );
       expect(tester.takeException(), isNull);
     });
