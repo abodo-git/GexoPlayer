@@ -1222,6 +1222,9 @@ class _EntryList extends StatefulWidget {
 }
 
 class _EntryListState extends State<_EntryList> {
+  /// Narrowest title box the row accepts before a trailing control moves into
+  /// the overflow. Measured on CI (frames/row_ink_test.dart), not computed.
+  static const _titleFloor = 90.0;
   bool _selecting = false;
   final Set<String> _sel = {};
 
@@ -1508,6 +1511,20 @@ class _EntryListState extends State<_EntryList> {
     final e = widget.entries[i];
     final fav = widget.library.favorites.contains(e.path);
     final picked = _sel.contains(e.path);
+    return LayoutBuilder(builder: (context, box) {
+    // The title is what the row exists for, so the trailing controls give way
+    // to it: the overflow always stays, the favourite heart stays only on a
+    // favourited track (so it can be undone; an unfavourited track is
+    // favourited from the overflow), and the duration drops into the overflow
+    // when the title box would fall under _titleFloor.
+    const padding = 56.0, menuW = 48.0, heartW = 40.0, durW = 36.0;
+    var room = box.maxWidth - padding - menuW - _titleFloor;
+    final showHeart = fav && room >= heartW;
+    if (showHeart) room -= heartW;
+    final showDuration = e.durationMs != null && room >= durW;
+    final durationText = e.durationMs == null
+        ? null
+        : widget.fmt(Duration(milliseconds: e.durationMs!));
     return ListTile(
       dense: true,
       selected: _selecting && picked,
@@ -1538,14 +1555,15 @@ class _EntryListState extends State<_EntryList> {
           : Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                if (e.durationMs != null)
+                if (showDuration)
                   Text(
-                    widget.fmt(Duration(milliseconds: e.durationMs!)),
+                    durationText!,
                     style: TextStyle(
                       color: pal.text.withValues(alpha: 0.6),
                       fontSize: 12,
                     ),
                   ),
+                if (showHeart)
                 IconButton(
                   tooltip: tr(fav ? 'Remove favorite' : 'Add favorite'),
                   visualDensity: VisualDensity.compact,
@@ -1566,6 +1584,10 @@ class _EntryListState extends State<_EntryList> {
                   padding: EdgeInsets.zero,
                   onSelected: (v) {
                     switch (v) {
+                      case 'fav':
+                        widget.library.toggleFavorite(e.path);
+                        setState(() {});
+                        widget.onFavoriteChanged();
                       case 'next':
                         widget.onPlayNext?.call([e]);
                       case 'queue':
@@ -1581,6 +1603,13 @@ class _EntryListState extends State<_EntryList> {
                     }
                   },
                   itemBuilder: (_) => [
+                    // Always reachable here, whether or not the heart shows.
+                    PopupMenuItem(
+                      value: 'fav',
+                      child: Text(tr(fav ? 'Remove favorite' : 'Add favorite')),
+                    ),
+                    if (durationText != null && !showDuration)
+                      PopupMenuItem(enabled: false, child: Text(durationText)),
                     if (widget.onPlayNext != null)
                       PopupMenuItem(
                         value: 'next',
@@ -1607,5 +1636,6 @@ class _EntryListState extends State<_EntryList> {
       },
       onLongPress: () => _start(e.path),
     );
+    });
   }
 }
