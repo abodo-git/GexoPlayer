@@ -1783,8 +1783,14 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
                                           context,
                                         );
                                         Navigator.of(ctx).pop();
-                                        messenger.showSnackBar(
-                                          gxActionSnackBar(
+                                        // After the frame that closes the
+                                        // sheet: a snackbar raised in the same
+                                        // frame as the pop is swallowed.
+                                        WidgetsBinding.instance
+                                            .addPostFrameCallback((_) {
+                                          if (!mounted) return;
+                                          messenger.showSnackBar(
+                                            gxActionSnackBar(
                                             context,
                                             content: Text(
                                               '${tr('Deleted')} '
@@ -1792,16 +1798,17 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
                                             ),
                                             action: SnackBarAction(
                                               label: tr('Undo'),
-                                              onPressed: () {
-                                                library.restorePlaylist(
-                                                  backup,
-                                                );
-                                                _libChanged();
-                                                setState(() {});
-                                              },
+                                                onPressed: () {
+                                                  library.restorePlaylist(
+                                                    backup,
+                                                  );
+                                                  _libChanged();
+                                                  setState(() {});
+                                                },
+                                              ),
                                             ),
-                                          ),
-                                        );
+                                          );
+                                        });
                                       },
                                       icon: const Icon(Icons.delete_outline),
                                       label: Text(tr('Delete playlist')),

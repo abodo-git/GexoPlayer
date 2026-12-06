@@ -110,7 +110,7 @@ void main() {
 
     card.renameSync(away.path);
     final gone = await lib.scan(card);
-    expect(gone.removed, 2);
+    expect(gone.removed, 3, reason: 'the three files under the card');
 
     // Saved and loaded while the card is out: the rows are still named.
     var back = await reopen(lib);
