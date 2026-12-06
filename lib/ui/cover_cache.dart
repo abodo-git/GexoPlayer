@@ -13,6 +13,13 @@ import '../core/metadata.dart';
 /// like this starts to stutter; so a read is started at most once per path, a
 /// missing cover is remembered as missing, and the cache drops its oldest
 /// entries rather than growing without limit.
+///
+/// UNPROVEN ON A DEVICE. Every check so far ran in the widget harness, where
+/// the loader is either injected or fed a small fixture: real decode times,
+/// real file reads on a phone's storage, and what a folder of 300 tagged files
+/// does to the first scroll are all unknown. This is the first thing to
+/// measure when the app runs on real hardware - see `test/cover_cache_test.dart`
+/// for the numbers that do exist.
 class GxCoverCache {
   GxCoverCache({this.loader, this.maxEntries = 160});
 

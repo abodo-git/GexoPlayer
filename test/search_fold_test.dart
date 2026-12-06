@@ -203,6 +203,28 @@ void main() {
       expect(find.byKey(const ValueKey('queue-playing-hidden')), findsNothing);
     });
 
+    testWidgets('the count shows its number, in both locales', (tester) async {
+      await pumpQueue(tester);
+      await openSearch(tester);
+      await tester.enterText(find.byType(TextField), 'amber');
+      await tester.pump();
+      // One of the three matches. The number has to be on screen: a count that
+      // renders as the bare word "found" passes any test that only looks for
+      // the word.
+      expect(find.text('1 found'), findsOneWidget);
+      expect(find.text('found'), findsNothing);
+
+      // Arabic puts the number after the word, so the formatter is asserted
+      // on its own rather than through a rebuild the harness does not do.
+      GxL10n.lang = GxLang.ar;
+      addTearDown(() => GxL10n.lang = GxLang.en);
+      expect(trFound(1), '1 نتيجة');
+      expect(trFound(12), '12 نتيجة');
+      GxL10n.lang = GxLang.en;
+      expect(trFound(1), '1 found');
+      expect(trFound(12), '12 found');
+    });
+
     testWidgets('the Arabic fold finds a track in the queue', (tester) async {
       await pumpQueue(tester);
       await openSearch(tester);
