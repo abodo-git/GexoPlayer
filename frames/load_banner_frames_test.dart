@@ -79,6 +79,9 @@ void main() {
         child: MaterialApp(
           debugShowCheckedModeBanner: false,
           home: PlayerPage(
+            // A fresh state per shot: the same page pumped twice with a
+            // different store would keep the first store it was built with.
+            key: ValueKey(name),
             backend: FakeBackend(),
             persist: true,
             libraryStore: GxLibraryStore(() async => libFile),
