@@ -11,6 +11,7 @@ import 'playlist_picker.dart';
 import '../core/playlist.dart';
 import '../core/track.dart';
 import 'bidi_text.dart';
+import 'seek_slider.dart';
 import 'theme.dart';
 
 /// Full-screen now playing: big cover, accent colour from the art,
@@ -101,11 +102,6 @@ class _NowPlayingPageState extends State<NowPlayingPage> {
   }
 
   Object? _coverFor;
-
-  String _fmt(Duration d) {
-    final m = d.inMinutes, s = d.inSeconds % 60;
-    return '$m:${s.toString().padLeft(2, '0')}';
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -318,38 +314,19 @@ class _NowPlayingPageState extends State<NowPlayingPage> {
       builder: (_, pos, _) => ValueListenableBuilder<Duration>(
         valueListenable: widget.duration,
         builder: (_, dur, _) {
-          final max = dur.inMilliseconds == 0 ? 1 : dur.inMilliseconds;
-          return Padding(
+          return GxSeekSlider(
+            sliderKey: const ValueKey('np-seek-slider'),
+            position: pos,
+            duration: dur,
             padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: Column(
-              children: [
-                Slider(
-                  value: pos.inMilliseconds.clamp(0, max).toDouble(),
-                  max: max.toDouble(),
-                  onChanged: (v) =>
-                      widget.engine.seek(Duration(milliseconds: v.toInt())),
-                ),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text(
-                      _fmt(pos),
-                      style: TextStyle(
-                        color: pal.text.withValues(alpha: 0.7),
-                        fontSize: 12,
-                      ),
-                    ),
-                    Text(
-                      _fmt(dur),
-                      style: TextStyle(
-                        color: pal.text.withValues(alpha: 0.7),
-                        fontSize: 12,
-                      ),
-                    ),
-                  ],
-                ),
-              ],
+            label: (text, preview) => Text(
+              text,
+              style: TextStyle(
+                color: preview ? accentText : pal.text.withValues(alpha: 0.7),
+                fontSize: 12,
+              ),
             ),
+            onSeek: widget.engine.seek,
           );
         },
       ),

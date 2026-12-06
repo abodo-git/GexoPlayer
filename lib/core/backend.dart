@@ -168,6 +168,11 @@ class FakeBackend implements AudioBackend {
   double speed = 1.0;
   String filter = '';
   Duration lastSeek = Duration.zero;
+
+  /// Every seek the engine was asked for, in order. Tests assert on the count:
+  /// a drag is one seek, not one per frame.
+  final List<Duration> seeks = [];
+  int get seekCount => seeks.length;
   final List<String> openLog = [];
   final Map<String, String> options = {};
   Duration? loopA, loopB;
@@ -209,7 +214,11 @@ class FakeBackend implements AudioBackend {
   }
 
   @override
-  Future<void> seek(Duration d) async => lastSeek = d;
+  Future<void> seek(Duration d) async {
+    lastSeek = d;
+    seeks.add(d);
+  }
+
   @override
   Future<void> setVolume(double v) async => volume = v;
   @override

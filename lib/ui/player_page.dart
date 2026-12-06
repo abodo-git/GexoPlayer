@@ -35,6 +35,7 @@ import '../core/state.dart';
 import '../core/state_store.dart';
 import '../core/track.dart';
 import 'eq_sheet.dart';
+import 'seek_slider.dart';
 import 'theme.dart';
 
 class PlayerPage extends StatefulWidget {
@@ -3280,50 +3281,45 @@ class _PlayerPageState extends State<PlayerPage> {
   }
 
   Widget _seekCluster() {
-    final maxMs = dur.inMilliseconds == 0 ? 1 : dur.inMilliseconds;
-    final right = showRemaining ? -(dur - pos) : dur;
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 12),
-      child: Column(
-        children: [
-          if (engine.meter) GxLevelMeter(engine: engine, palette: palette),
-          Slider(
-            semanticFormatterCallback: (v) =>
-                '${tr('Position')} ${_fmt(Duration(milliseconds: v.toInt()))}',
-            value: pos.inMilliseconds.clamp(0, maxMs).toDouble(),
-            max: maxMs.toDouble(),
-            onChanged: (v) {
-              engine.seek(Duration(milliseconds: v.toInt()));
-              _persistSoon();
-            },
-          ),
-          Row(
-            children: [
-              _lcd(_fmt(pos)),
-              const Spacer(),
-              GestureDetector(
-                onTap: () {
-                  setState(() => showRemaining = !showRemaining);
-                  _persistSoon();
-                },
-                child: _lcd(_fmt(right)),
-              ),
-            ],
-          ),
-        ],
-      ),
+    return Column(
+      children: [
+        if (engine.meter) GxLevelMeter(engine: engine, palette: palette),
+        GxSeekSlider(
+          sliderKey: const ValueKey('seek-slider'),
+          position: pos,
+          duration: dur,
+          showRemaining: showRemaining,
+          onToggleRemaining: () {
+            setState(() => showRemaining = !showRemaining);
+            _persistSoon();
+          },
+          label: _lcd,
+          onSeek: (d) {
+            engine.seek(d);
+            _persistSoon();
+          },
+        ),
+      ],
     );
   }
 
-  Widget _lcd(String text) {
+  /// [preview] is the drag destination rather than the engine's position, so
+  /// it is tinted: the audio has not moved yet.
+  Widget _lcd(String text, bool preview) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
       decoration: BoxDecoration(
         color: palette.lcdBg,
-        border: Border.all(color: palette.border),
+        border: Border.all(
+          color: preview ? palette.accentText : palette.border,
+        ),
         borderRadius: BorderRadius.circular(3),
       ),
-      child: Text(text, style: lcdStyle(palette)),
+      child: Text(
+        text,
+        style: lcdStyle(palette)
+            .copyWith(color: preview ? palette.accentText : null),
+      ),
     );
   }
 
