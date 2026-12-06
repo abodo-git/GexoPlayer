@@ -377,6 +377,24 @@ void main() {
     );
   }
 
+  /// Puts a lyric line across the band's top edge.
+  ///
+  /// At rest the edge rows fall in the line's leading, so there is no ink there
+  /// with or without a fade - which is why two versions of the plant measured
+  /// the same numbers either way. A line straddles the boundary only at
+  /// particular offsets, so the offset is driven rather than hunted: half a
+  /// line, which is the case the fade exists for.
+  Future<void> halfLine(WidgetTester tester) async {
+    final scrollable = find
+        .descendant(
+          of: find.byType(ListView),
+          matching: find.byType(Scrollable),
+        )
+        .first;
+    tester.state<ScrollableState>(scrollable).position.jumpTo(19);
+    await tester.pump();
+  }
+
   for (final entry in const <String, Size>{
     '320x568': Size(320, 568),
     '280x700': Size(280, 700),
@@ -391,6 +409,7 @@ void main() {
       // clipping, so the edges are faded; this measures the pixels, because the
       // fault was visual and a fade moves no glyph box.
       final key = await open(tester, size);
+      await halfLine(tester);
       final m = await measure(tester, key);
 
       // The threshold is derived from two populations measured here, not
@@ -442,6 +461,7 @@ void main() {
       NowPlayingPage.debugLyricsFade = false;
       addTearDown(() => NowPlayingPage.debugLyricsFade = true);
       final key2 = await open(tester, size);
+      await halfLine(tester);
       final p = await measure(tester, key2);
       final bare = math.max(p.zoneTop, p.zoneBottom);
       debugPrint(
