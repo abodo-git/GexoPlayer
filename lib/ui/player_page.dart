@@ -2878,11 +2878,10 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
           PopupMenuButton<String>(
             key: const ValueKey('playlist-menu-button'),
             tooltip: tr('Playlists'),
-            // Compact like the buttons beside it. At 280 wide a full-size
-            // button took enough of the header that the FittedBox around the
-            // app's own name scaled it to 7.18px, under the 9px floor the
-            // frames assert - measured, not guessed.
-            visualDensity: VisualDensity.compact,
+            // A PopupMenuButton has no density knob: it is an IconButton at
+            // 24px with 8px of padding, so 40 wide, the same as the compact
+            // IconButtons beside it - which is what the header's fit
+            // arithmetic assumes and what header_layout_test measures.
             icon: Icon(Icons.queue_music, color: palette.text),
             onSelected: (v) async {
               if (v.startsWith('pl:')) {
@@ -2993,7 +2992,6 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
           PopupMenuButton<String>(
             key: const ValueKey('more-menu-button'),
             tooltip: tr('Menu'),
-            visualDensity: VisualDensity.compact,
             icon: Icon(Icons.more_vert, color: palette.text),
             onSelected: (v) {
               switch (v) {
