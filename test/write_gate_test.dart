@@ -1,0 +1,69 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:gexoplayer/core/library.dart';
+import 'package:gexoplayer/core/state.dart';
+import 'package:gexoplayer/core/state_store.dart';
+
+// The rule "never write while the state is not the saved state yet" lives in
+// the store's write entry point, so every caller inherits it. These tests call
+// save() directly: no UI, no debounce, no lifecycle, which is the point.
+// Plain test(), not testWidgets: real file IO never runs under the fake clock.
+void main() {
+  late Directory tmp;
+  setUp(() => tmp = Directory.systemTemp.createTempSync('gxgate'));
+  tearDown(() => tmp.deleteSync(recursive: true));
+
+  Map<String, dynamic> read(File f) =>
+      jsonDecode(f.readAsStringSync()) as Map<String, dynamic>;
+
+  test('library: a save while the load is in flight is refused', () async {
+    final file = File('${tmp.path}/lib.json');
+    final good = GxLibrary()..favorites.add('/a.mp3');
+    final store = GxLibraryStore(() async => file);
+    await store.save(good);
+    expect(store.open, isTrue);
+
+    final loading = store.load(); // not awaited: the load is in flight
+    expect(store.holds, {'loading'});
+    await store.save(GxLibrary()); // an empty library must not land
+    final loaded = await loading;
+    expect(read(file)['favorites'], ['/a.mp3'], reason: 'file untouched');
+    expect(loaded.favorites, {'/a.mp3'});
+    expect(store.open, isTrue, reason: 'released when the load ends');
+
+    await store.save(GxLibrary()..favorites.add('/b.mp3'));
+    expect(read(file)['favorites'], ['/b.mp3'], reason: 'open gate writes');
+  });
+
+  test('library: a failed load still releases the gate', () async {
+    final file = File('${tmp.path}/lib.json')..writeAsStringSync('{not json');
+    final store = GxLibraryStore(() async => file);
+    await store.load();
+    expect(store.open, isTrue);
+  });
+
+  test('state: restoring holds the gate until released', () async {
+    final file = File('${tmp.path}/state.json');
+    final store = StateStore(file: file);
+    await store.save(GxPlayerState()..positionMs = 4242);
+    store.hold('restoring');
+    await store.save(GxPlayerState()); // a default snapshot must not land
+    expect(read(file)['positionMs'], 4242, reason: 'file untouched');
+    store.release('restoring');
+    await store.save(GxPlayerState()..positionMs = 7);
+    expect(read(file)['positionMs'], 7);
+  });
+
+  test('state: two holds need two releases', () async {
+    final store = StateStore(file: File('${tmp.path}/s.json'));
+    store.hold('loading');
+    store.hold('restoring');
+    store.release('loading');
+    expect(store.open, isFalse);
+    expect(store.holds, {'restoring'});
+    store.release('restoring');
+    expect(store.open, isTrue);
+  });
+}

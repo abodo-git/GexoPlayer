@@ -279,21 +279,17 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
   bool _libDirty = false;
   bool _snapDirty = false;
 
-  /// False while a saved library is still loading: writing then would
-  /// replace the saved file with an empty library.
-  bool _libReady = true;
-
   /// Write what is pending now. Android can kill a backgrounded app without
   /// running dispose, so leaving the foreground must not wait for the debounce.
   /// Idempotent: a clean state writes nothing, and a state that is not ready
   /// (still restoring) writes nothing rather than a partial one.
   void _flushNow() {
-    if (_savesLibrary && _libDirty && _libReady) {
+    if (_savesLibrary && _libDirty && _libStore.open) {
       _libSaveTimer?.cancel();
       _libDirty = false;
       unawaited(_libStore.save(library));
     }
-    if (widget.persist && _snapDirty && _restored) {
+    if (widget.persist && _snapDirty && _store.open) {
       _saveTimer?.cancel();
       _snapDirty = false;
       unawaited(_store.save(_snapshot()));
@@ -357,9 +353,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     };
     WidgetsBinding.instance.addObserver(this);
     if (widget.persist) {
-      _libReady = false;
       _libStore.load().then((l) {
-        _libReady = true;
         if (mounted) setState(() => library = l);
       });
     }
@@ -376,6 +370,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
   }
 
   Future<void> _restore() async {
+    _store.hold('restoring');
     final s = await _store.load();
     if (!mounted) return;
     themeMode = s.theme;
@@ -386,6 +381,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     _playlistId = s.playlistId;
     await engine.restore(s, resumeAt: Duration(milliseconds: s.positionMs));
     if (!mounted) return;
+    _store.release('restoring');
     setState(() => _restored = true);
     if (widget.launchFiles.isNotEmpty) {
       await engine.replaceAndPlay(

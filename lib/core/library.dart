@@ -9,6 +9,7 @@ import 'metadata.dart';
 import 'saved_playlist.dart';
 import 'tag_overrides.dart';
 import 'track.dart';
+import 'write_gate.dart';
 import 'text_fold.dart';
 
 const gxAudioExts = {
@@ -735,21 +736,26 @@ class GxLibrary {
 }
 
 /// Loads and saves the library JSON. Best effort, never throws.
-class GxLibraryStore {
+class GxLibraryStore with GxWriteGate {
   final Future<File> Function() _target;
   GxLibraryStore(this._target);
 
   Future<GxLibrary> load() async {
+    hold('loading');
     try {
       final f = await _target();
       if (!await f.exists()) return GxLibrary();
       final raw = jsonDecode(await f.readAsString());
       if (raw is Map<String, dynamic>) return GxLibrary.fromJson(raw);
-    } catch (_) {}
+    } catch (_) {
+    } finally {
+      release('loading');
+    }
     return GxLibrary();
   }
 
   Future<void> save(GxLibrary l) async {
+    if (!admitWrite('library')) return;
     try {
       final f = await _target();
       await writeAtomic(f, jsonEncode(l.toJson()));
