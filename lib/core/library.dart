@@ -280,6 +280,41 @@ class GxLibrary {
 
   // --- Favorites, history, playlists ----------------------------------------
 
+  /// Forget entries: the library stops knowing these paths.
+  ///
+  /// Playlists that name them keep their rows and show them as missing, which
+  /// is a state the rows already handle. Returns everything needed to put them
+  /// back, so the undo is a restore and not a rebuild.
+  GxForgotten forgetEntries(Iterable<String> paths) {
+    final f = GxForgotten();
+    for (final path in paths) {
+      final e = entries.remove(path);
+      if (e == null) continue;
+      f.entries.add(e);
+      if (favorites.remove(path)) f.favorites.add(path);
+      if (recent.remove(path)) f.recent.insert(0, path);
+      final p = plays.remove(path);
+      if (p != null) f.plays[path] = p;
+      final l = lastPlayed.remove(path);
+      if (l != null) f.lastPlayed[path] = l;
+    }
+    return f;
+  }
+
+  /// Put back exactly what [forgetEntries] took.
+  void restoreEntries(GxForgotten f) {
+    for (final e in f.entries) {
+      entries[e.path] = e;
+    }
+    favorites.addAll(f.favorites);
+    for (final path in f.recent.reversed) {
+      if (recent.contains(path)) continue;
+      recent.insert(0, path);
+    }
+    plays.addAll(f.plays);
+    lastPlayed.addAll(f.lastPlayed);
+  }
+
   bool toggleFavorite(String path) {
     if (!favorites.remove(path)) {
       favorites.add(path);
@@ -682,4 +717,14 @@ class GxLibraryStore {
       await writeAtomic(f, jsonEncode(l.toJson()));
     } catch (_) {}
   }
+}
+
+/// What [GxLibrary.forgetEntries] took, so it can be put back exactly.
+class GxForgotten {
+  final List<GxEntry> entries = [];
+  final Set<String> favorites = {};
+  final List<String> recent = [];
+  final Map<String, int> plays = {};
+  final Map<String, int> lastPlayed = {};
+  bool get isEmpty => entries.isEmpty;
 }

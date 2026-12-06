@@ -470,4 +470,35 @@ void main() {
     await tester.pumpAndSettle();
     expect(lib.playlistNamed('Gone too'), isNotNull);
   });
+
+  testWidgets('removing tracks from the library says what happens and undoes', (
+    tester,
+  ) async {
+    final lib = demoLib();
+    lib.favorites.add('/m/a/1.mp3');
+    lib.played('/m/a/1.mp3');
+    lib.savePlaylist('Night shift', ['/m/a/1.mp3']);
+    await pumpLib(tester, lib);
+    await tester.tap(find.text('Tone Poems'));
+    await tester.pumpAndSettle();
+    await tester.longPress(find.text('Blue Hour'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('lib-forget')));
+    await tester.pumpAndSettle();
+    // The dialog says what will happen, in words, not "delete?".
+    expect(find.textContaining('keeps the row'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('lib-forget-confirm')));
+    await tester.pumpAndSettle();
+    expect(lib.entries['/m/a/1.mp3'], isNull);
+    expect(lib.favorites, isNot(contains('/m/a/1.mp3')));
+    expect(lib.recent, isNot(contains('/m/a/1.mp3')));
+    // The playlist keeps the row, which now reads as missing.
+    expect(lib.playlistNamed('Night shift')!.paths, ['/m/a/1.mp3']);
+    expect(find.text('Undo'), findsOneWidget);
+    await tester.tap(find.text('Undo'));
+    await tester.pumpAndSettle();
+    expect(lib.entries['/m/a/1.mp3'], isNotNull);
+    expect(lib.favorites, contains('/m/a/1.mp3'));
+    expect(lib.recent, contains('/m/a/1.mp3'));
+  });
 }

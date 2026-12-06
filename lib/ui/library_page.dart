@@ -1157,6 +1157,66 @@ class _EntryListState extends State<_EntryList> {
     if (mounted) _cancel();
   }
 
+  /// Take the selected tracks out of the library.
+  ///
+  /// The dialog says what actually happens rather than asking "delete?", and
+  /// the undo restores the entries exactly. A rescan of the folder brings a
+  /// forgotten file back, which is the way back that outlives the toast.
+  Future<void> _forgetPicked() async {
+    final picked = _picked;
+    if (picked.isEmpty) return;
+    final ok = await showGxDialog<bool>(
+      context: context,
+      palette: pal,
+      builder: (ctx) => GxDialogFrame(
+        palette: pal,
+        title: Text(tr('Remove from library')),
+        body: Text(
+          tr(
+            'The track leaves the library. A playlist that names it keeps the '
+            'row and shows it as missing. Undo puts it back.',
+          ),
+          style: TextStyle(color: pal.text.withValues(alpha: 0.8)),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: Text(tr('Cancel')),
+          ),
+          TextButton(
+            key: const ValueKey('lib-forget-confirm'),
+            style: dangerButtonStyle(pal),
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: Text(tr('Remove')),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    final f = widget.library.forgetEntries([for (final e in picked) e.path]);
+    widget.onFavoriteChanged();
+    if (mounted) {
+      _cancel();
+      if (widget.inSheet) Navigator.of(context).maybePop();
+      gxToast(
+        context,
+        gxActionSnackBar(
+          context,
+          content: Text(
+            '${tr('Removed from the library')}: ${f.entries.length}',
+          ),
+          action: SnackBarAction(
+            label: tr('Undo'),
+            onPressed: () {
+              widget.library.restoreEntries(f);
+              widget.onFavoriteChanged();
+            },
+          ),
+        ),
+      );
+    }
+  }
+
   Future<void> _playPickedNext() async {
     final picked = _picked;
     if (picked.isEmpty) return;
@@ -1212,6 +1272,16 @@ class _EntryListState extends State<_EntryList> {
             ),
             onPressed: _sel.isEmpty ? null : _addPickedToQueue,
             child: Text(tr('Add to queue')),
+          ),
+          TextButton.icon(
+            key: const ValueKey('lib-forget'),
+            style: dangerButtonStyle(pal).copyWith(
+              visualDensity: VisualDensity.compact,
+              minimumSize: const WidgetStatePropertyAll(Size(0, 30)),
+            ),
+            onPressed: _sel.isEmpty ? null : _forgetPicked,
+            icon: const Icon(Icons.delete_outline, size: 18),
+            label: Text(tr('Remove from library')),
           ),
           TextButton(
             style: TextButton.styleFrom(

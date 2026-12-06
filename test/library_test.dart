@@ -209,4 +209,18 @@ void main() {
     expect(t.duration, const Duration(seconds: 90));
     expect(t.metaLoaded, isTrue);
   });
+
+  test('a forgotten track comes back on the next scan', () async {
+    final lib = GxLibrary();
+    await lib.scan(tmp);
+    final path = lib.entries.keys.first;
+    final f = lib.forgetEntries([path]);
+    expect(lib.entries[path], isNull);
+    expect(f.entries.single.path, path);
+    // The way back does not depend on the undo toast: the file is still there,
+    // so a rescan of the same folder indexes it again.
+    final again = await lib.scan(tmp);
+    expect(lib.entries[path], isNotNull);
+    expect(again.added, 1);
+  });
 }
