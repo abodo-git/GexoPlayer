@@ -959,7 +959,7 @@ class _TabStripState extends State<_TabStrip> {
                       end: 0,
                       top: 0,
                       bottom: 0,
-                      width: 34,
+                      width: 24,
                       child: IgnorePointer(
                         child: DecoratedBox(
                           decoration: BoxDecoration(
@@ -969,10 +969,10 @@ class _TabStripState extends State<_TabStrip> {
                               // Fully opaque over the last third: a tab cut
                               // mid-word has to dissolve into the edge, not
                               // end crisply, or its last letter reads as a
-                              // different word (Arabic المفضلة loses its ة and
-                              // reads as المفضل).
+                              // different word: a tab ending in ة loses it and
+                              // reads as a different label.
                               colors: [base.withValues(alpha: 0), base, base],
-                              stops: const [0, 0.62, 1],
+                              stops: const [0, 0.7, 1],
                             ),
                           ),
                         ),

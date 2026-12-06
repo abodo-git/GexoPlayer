@@ -122,7 +122,7 @@ void main() {
           );
           await tester.pumpAndSettle();
           for (final tab in [
-            GxL10n.lang == GxLang.ar ? 'الألبومات' : 'Albums',
+            GxL10n.lang == GxLang.ar ? 'ألبومات' : 'Albums',
             tr('Artists'),
             tr('Genres'),
             tr('Folders'),
