@@ -175,33 +175,50 @@ void main() {
     });
   }
 
-  testWidgets('200 wide: the banner adds no overflow the page did not have', (
-    tester,
-  ) async {
+  // 200 is a stress width below any phone. There the question is whether the
+  // banner adds an overflow the page did not already have, so the two states
+  // are measured in their own tests and compared - one page per test, because
+  // a second pump inside one test does not build a second page reliably.
+  final overflows = <String, String?>{};
+
+  testWidgets('200 wide, page with a healthy queue', (tester) async {
     final tmp = Directory.systemTemp.createTempSync('gxstate');
     addTearDown(() {
       try {
         tmp.deleteSync(recursive: true);
       } catch (_) {}
     });
-    final live = File('${tmp.path}/state.json');
-    final healthy = await shot(
+    overflows['baseline'] = await shot(
       tester,
       200,
-      _Healthy(live),
+      _Healthy(File('${tmp.path}/state.json')),
       name: 'load_healthy_w200',
       asideLine: false,
       strict: false,
     );
-    final banner = await shot(
+    debugPrint('OVERFLOW 200 baseline=${overflows['baseline']}');
+  });
+
+  testWidgets('200 wide, page with the load banner', (tester) async {
+    final tmp = Directory.systemTemp.createTempSync('gxstate');
+    addTearDown(() {
+      try {
+        tmp.deleteSync(recursive: true);
+      } catch (_) {}
+    });
+    overflows['banner'] = await shot(
       tester,
       200,
-      _Unreadable(live),
+      _Unreadable(File('${tmp.path}/state.json')),
       name: 'load_banner_aside_w200',
       asideLine: true,
       strict: false,
     );
-    debugPrint('OVERFLOW 200 baseline=$healthy banner=$banner');
-    expect(banner, healthy, reason: 'the banner adds no overflow of its own');
+    debugPrint('OVERFLOW 200 banner=${overflows['banner']}');
+  });
+
+  test('200 wide: the banner adds no overflow of its own', () {
+    expect(overflows['banner'], overflows['baseline'],
+        reason: 'the banner must not add an overflow the page did not have');
   });
 }
