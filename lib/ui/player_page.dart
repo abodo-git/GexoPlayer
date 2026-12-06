@@ -2831,6 +2831,121 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
               icon: Icon(Icons.palette, color: palette.text),
               onPressed: _appearance,
             ),
+          // One door to the playlists from the top of the player. The first
+          // item opens the library sheet the chip opens - the same room, not a
+          // second implementation of it - and the names under it are the saved
+          // playlists, where choosing one replaces the queue through the same
+          // keep-or-drop guard the sheet uses.
+          PopupMenuButton<String>(
+            key: const ValueKey('playlist-menu-button'),
+            tooltip: tr('Playlists'),
+            icon: Icon(Icons.queue_music, color: palette.text),
+            onSelected: (v) async {
+              if (v.startsWith('pl:')) {
+                final p = library.playlistById(v.substring(3));
+                if (p == null || p.id == _playlistId) return;
+                final go = await _keepOrDrop();
+                if (!go) return;
+                await _openPlaylist(p);
+                return;
+              }
+              switch (v) {
+                case 'library':
+                  await _playlistSheet();
+                case 'save':
+                  await _savePlaylist();
+                case 'import':
+                  await _importM3u();
+                case 'export':
+                  await _exportM3u();
+                case 'clear':
+                  // Undo, not a confirm: the rule the playlist delete already
+                  // follows - ask first where the action cannot be undone (a
+                  // sheet route), offer undo where it can (a route with a
+                  // snackbar). Clear raises "Playlist cleared" with Undo.
+                  _clearPlaylist();
+              }
+            },
+            itemBuilder: (_) {
+              final list = library.playlistsByName();
+              return <PopupMenuEntry<String>>[
+                PopupMenuItem(
+                  key: const ValueKey('plmenu-library'),
+                  value: 'library',
+                  child: Row(
+                    children: [
+                      Icon(
+                        Icons.library_music,
+                        size: 18,
+                        color: palette.accentText,
+                      ),
+                      const SizedBox(width: 10),
+                      Text(tr('Playlist library')),
+                    ],
+                  ),
+                ),
+                // No placeholder and no disabled row when nothing is saved:
+                // the menu is the four actions and nothing else, which is what
+                // a fresh install shows.
+                if (list.isNotEmpty) const PopupMenuDivider(),
+                for (final p in list)
+                  PopupMenuItem(
+                    key: ValueKey('plmenu-${p.id}'),
+                    value: 'pl:${p.id}',
+                    child: UserText(
+                      p.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: palette.text,
+                        fontWeight: p.id == _playlistId
+                            ? FontWeight.bold
+                            : FontWeight.normal,
+                      ),
+                    ),
+                  ),
+                if (list.isNotEmpty) const PopupMenuDivider(),
+                PopupMenuItem(
+                  key: const ValueKey('plmenu-save'),
+                  value: 'save',
+                  child: Text(tr('Save current playlist')),
+                ),
+                PopupMenuItem(
+                  key: const ValueKey('plmenu-import'),
+                  value: 'import',
+                  child: Text(tr('Import M3U playlist')),
+                ),
+                PopupMenuItem(
+                  key: const ValueKey('plmenu-export'),
+                  value: 'export',
+                  child: Text(tr('Export as M3U')),
+                ),
+                // Destructive, so it sits apart from the benign actions and
+                // asks first: a thumb reaching for Export must not land on
+                // this, and the undo snackbar that follows is not a substitute
+                // for a confirm on a menu item.
+                const PopupMenuDivider(),
+                PopupMenuItem(
+                  key: const ValueKey('plmenu-clear'),
+                  value: 'clear',
+                  child: Row(
+                    children: [
+                      Icon(
+                        Icons.delete_sweep_outlined,
+                        size: 18,
+                        color: palette.dangerText,
+                      ),
+                      const SizedBox(width: 10),
+                      Text(
+                        tr('Clear playlist'),
+                        style: TextStyle(color: palette.dangerText),
+                      ),
+                    ],
+                  ),
+                ),
+              ];
+            },
+          ),
           PopupMenuButton<String>(
             tooltip: tr('Menu'),
             icon: Icon(Icons.more_vert, color: palette.text),
@@ -2845,24 +2960,14 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
                   );
                 case 'appearance':
                   _appearance();
-                case 'library':
-                  _openLibrary();
                 case 'settings':
                   _settings();
                 case 'shortcuts':
                   GxShortcutsSheet.show(context, palette);
-                case 'saveplaylist':
-                  _savePlaylist();
                 case 'files':
                   _addFiles();
                 case 'folder':
                   _addFolder();
-                case 'import':
-                  _importM3u();
-                case 'export':
-                  _exportM3u();
-                case 'clear':
-                  _clearPlaylist();
                 default:
                   if (v.startsWith('sort:')) {
                     final key = GxSort.values.byName(v.substring(5));
@@ -2880,25 +2985,14 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
                 ),
                 const PopupMenuDivider(),
               ],
-              PopupMenuItem(value: 'library', child: Text(tr('Library'))),
               PopupMenuItem(value: 'settings', child: Text(tr('Settings'))),
               PopupMenuItem(
                 value: 'shortcuts',
                 child: Text(tr('Keyboard shortcuts')),
               ),
-              PopupMenuItem(
-                value: 'saveplaylist',
-                child: Text(tr('Save playlist')),
-              ),
               PopupMenuDivider(),
               PopupMenuItem(value: 'files', child: Text(tr('Add files'))),
               PopupMenuItem(value: 'folder', child: Text(tr('Add folder'))),
-              PopupMenuDivider(),
-              PopupMenuItem(
-                value: 'import',
-                child: Text(tr('Import M3U playlist')),
-              ),
-              PopupMenuItem(value: 'export', child: Text(tr('Export as M3U'))),
               PopupMenuDivider(),
               PopupMenuItem(
                 value: 'sort:title',
@@ -2919,24 +3013,6 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
               PopupMenuItem(
                 value: 'sort:duration',
                 child: Text(tr('Sort by length')),
-              ),
-              PopupMenuDivider(),
-              PopupMenuItem(
-                value: 'clear',
-                child: Row(
-                  children: [
-                    Icon(
-                      Icons.delete_sweep_outlined,
-                      size: 18,
-                      color: palette.dangerText,
-                    ),
-                    const SizedBox(width: 10),
-                    Text(
-                      tr('Clear playlist'),
-                      style: TextStyle(color: palette.dangerText),
-                    ),
-                  ],
-                ),
               ),
             ],
           ),

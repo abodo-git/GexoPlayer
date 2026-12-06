@@ -1,0 +1,136 @@
+// ignore_for_file: deprecated_member_use
+import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:gexoplayer/core/backend.dart';
+import 'package:gexoplayer/core/library.dart';
+import 'package:gexoplayer/core/strings.dart';
+import 'package:gexoplayer/ui/bidi_text.dart';
+import 'package:gexoplayer/ui/player_page.dart';
+
+import 'support.dart';
+
+/// The playlist menu at the top of the player: one button that drops a menu
+/// holding the library, the saved playlists by name, save, import and export.
+///
+/// The library item opens the sheet the chip already opens - the same room -
+/// and a name replaces the queue through the same keep-or-drop guard, so this
+/// file also holds that the second door does not become a second
+/// implementation.
+const _names = <String>[
+  'أغاني الصباح الباكر على الطريق السريع',
+  'موسيقى هادئة للعمل والتركيز العميق',
+  'حفلات قديمة من الثمانينيات لا تنسى',
+];
+
+GxLibrary libWith(int playlists) {
+  final l = GxLibrary();
+  for (final t in demoTracks()) {
+    l.entries[t.path] = GxEntry(t.path, t.title)..durationMs = 200000;
+  }
+  for (var i = 0; i < playlists; i++) {
+    l.createPlaylist(
+      '${_names[i % _names.length]} ${i + 1}',
+      paths: const ['/demo/blue_hour.mp3', '/demo/amber.flac'],
+      id: 'p$i',
+    );
+  }
+  return l;
+}
+
+void main() {
+  setUpAll(() => loadTestFonts(arabic: true));
+  tearDown(() => GxL10n.lang = GxLang.en);
+
+  Future<void> open(WidgetTester tester, GxLibrary lib, Size size) async {
+    GxL10n.lang = GxLang.ar;
+    tester.view.physicalSize = size;
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    await tester.pumpWidget(
+      MaterialApp(
+        debugShowCheckedModeBanner: false,
+        home: PlayerPage(
+          backend: FakeBackend(),
+          persist: false,
+          initialTracks: demoTracks(),
+          initialLibrary: lib,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('playlist-menu-button')));
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('with nothing saved the menu is the four actions and nothing '
+      'else', (tester) async {
+    // A fresh install. Not an empty row, not a disabled row: four items.
+    await open(tester, libWith(0), const Size(320, 568));
+    expect(find.byKey(const ValueKey('plmenu-library')), findsOneWidget);
+    expect(find.byKey(const ValueKey('plmenu-save')), findsOneWidget);
+    expect(find.byKey(const ValueKey('plmenu-import')), findsOneWidget);
+    expect(find.byKey(const ValueKey('plmenu-export')), findsOneWidget);
+    expect(find.byType(PopupMenuDivider), findsNothing,
+        reason: 'a divider with nothing above or below it is a placeholder');
+    for (var i = 0; i < 3; i++) {
+      expect(find.byKey(ValueKey('plmenu-p$i')), findsNothing);
+    }
+    expect(find.byType(PopupMenuItem<String>), findsNWidgets(4));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('saved playlists appear by name, in the reading direction', (
+    tester,
+  ) async {
+    await open(tester, libWith(3), const Size(320, 568));
+    for (var i = 0; i < 3; i++) {
+      expect(find.byKey(ValueKey('plmenu-p$i')), findsOneWidget);
+    }
+    // The name is user text: it carries its own direction, so an Arabic name
+    // in an Arabic app reads right to left rather than inheriting a default.
+    final para = tester.renderObject<RenderParagraph>(
+      find.descendant(
+        of: find.byKey(const ValueKey('plmenu-p0')),
+        matching: find.byType(RichText),
+      ),
+    );
+    expect(para.textDirection, TextDirection.rtl);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('every item clears the 44px tap floor', (tester) async {
+    await open(tester, libWith(2), const Size(280, 700));
+    for (final k in const [
+      'plmenu-library',
+      'plmenu-p0',
+      'plmenu-p1',
+      'plmenu-save',
+      'plmenu-import',
+      'plmenu-export',
+    ]) {
+      final r = tester.getRect(find.byKey(ValueKey(k)));
+      expect(
+        r.height,
+        greaterThanOrEqualTo(44.0),
+        reason: '$k is ${r.height.toStringAsFixed(1)}px tall',
+      );
+    }
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('choosing a name replaces the queue', (tester) async {
+    final lib = libWith(3);
+    await open(tester, lib, const Size(320, 568));
+    await tester.tap(find.byKey(const ValueKey('plmenu-p1')));
+    await tester.pumpAndSettle();
+    if (find.text(tr('Unsaved changes')).evaluate().isNotEmpty) {
+      await tester.tap(find.text(tr('Discard')));
+      await tester.pumpAndSettle();
+    }
+    // The chip at the top names the playlist the player is on, so it is the
+    // one place that says the queue was replaced rather than added to.
+    expect(find.text('${_names[1]} 2'), findsWidgets);
+    expect(tester.takeException(), isNull);
+  });
+}
