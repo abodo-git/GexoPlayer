@@ -98,6 +98,15 @@ void main() {
             '${type!.toStringAsFixed(2)}px, under the 9px floor',
       );
       expect(tester.takeException(), isNull, reason: 'nothing overflowed at $w');
+      // The drop order reaches the search button only below 280. A control
+      // that disappears at a width a phone actually has is a defect; one that
+      // disappears at a width nobody has is a decision, and this holds the
+      // difference rather than leaving it to the comment.
+      expect(
+        find.byTooltip(tr('Search (Ctrl+F)')),
+        findsOneWidget,
+        reason: 'search must survive every width a phone has ($w)',
+      );
     }
     // The sweep has to contain both strategies or it proves nothing about the
     // switch: the name is gone at the narrow end and present at the wide end.

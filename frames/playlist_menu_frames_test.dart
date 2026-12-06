@@ -24,6 +24,13 @@ const _names = <String>[
   'حفلات قديمة من الثمانينيات لا تنسى',
 ];
 
+/// A name long enough to be real: the frames' names with another clause on the
+/// end, which is what a person types when the playlist is for something
+/// specific.
+const _longName =
+    'أغاني الصباح الباكر على الطريق السريع قبل أن يزول اللون من السماء تماما '
+    'والضوء يصير رماديا';
+
 GxLibrary _lib(int playlists) {
   final l = GxLibrary();
   for (final t in demoTracks()) {
@@ -68,6 +75,37 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('playlist-menu-button')));
     await tester.pumpAndSettle();
     return key;
+  }
+
+  /// The menu's own surface: the nearest Material above its first item.
+  Rect menuRect(WidgetTester tester) => tester.getRect(
+    find
+        .ancestor(
+          of: find.byKey(const ValueKey('plmenu-library')),
+          matching: find.byType(Material),
+        )
+        .first,
+  );
+
+  /// Where the menu sits relative to the button that opened it. A menu centred
+  /// on the screen reads as a dialog, and one that moves with the number of
+  /// rows lands somewhere new every time a playlist is added.
+  void anchor(WidgetTester tester, String label, Size size) {
+    final button = tester.getRect(
+      find.byKey(const ValueKey('playlist-menu-button')),
+    );
+    final m = menuRect(tester);
+    // Arabic: the trailing edge is the left one.
+    debugPrint(
+      'INK anchor @$label: button=(${button.left.toStringAsFixed(1)},'
+      '${button.top.toStringAsFixed(1)} ${button.width.toStringAsFixed(1)}x'
+      '${button.height.toStringAsFixed(1)}) '
+      'menu=(${m.left.toStringAsFixed(1)},${m.top.toStringAsFixed(1)} '
+      '${m.width.toStringAsFixed(1)}x${m.height.toStringAsFixed(1)}) '
+      'trailingDelta=${(m.left - button.left).toStringAsFixed(1)} '
+      'belowButton=${(m.top - button.bottom).toStringAsFixed(1)} '
+      'inside=${m.left >= -0.5 && m.right <= size.width + 0.5 && m.top >= -0.5}',
+    );
   }
 
   void item(String label, WidgetTester tester, String key, Size size) {

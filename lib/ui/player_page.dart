@@ -2895,10 +2895,10 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
           PopupMenuButton<String>(
             key: const ValueKey('playlist-menu-button'),
             tooltip: tr('Playlists'),
-            // A PopupMenuButton has no density knob: it is an IconButton at
-            // 24px with 8px of padding, so 40 wide, the same as the compact
-            // IconButtons beside it - which is what the header's fit
-            // arithmetic assumes and what header_layout_test measures.
+            // A PopupMenuButton has no density knob: its tap target is padded
+            // out to Material's 48, not the 40 a compact IconButton takes
+            // beside it. header_layout_test measures both, because guessing
+            // this width in either direction moved the wordmark wrongly.
             icon: Icon(Icons.queue_music, color: palette.text),
             onSelected: (v) async {
               if (v.startsWith('pl:')) {
