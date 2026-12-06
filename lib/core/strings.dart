@@ -171,7 +171,8 @@ const _ar = <String, String>{
   'Retry': 'إعادة المحاولة',
   'Start fresh': 'البدء من جديد',
   'Your saved data could not be read': 'تعذرت قراءة بياناتك المحفوظة',
-  'The saved file was kept as {}': 'حُفظ الملف القديم باسم {}',
+  'The saved file was kept as': 'حُفظ الملف القديم باسم',
+  'Copied the file name': 'نُسخ اسم الملف',
   'The queue and the library start empty. The saved file that could not be read stays on disk.':
       'تبدأ قائمة الانتظار والمكتبة فارغتين. الملف المحفوظ الذي تعذرت قراءته يبقى على القرص.',
   'Clear playlist': 'مسح قائمة التشغيل',

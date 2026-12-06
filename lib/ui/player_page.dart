@@ -513,6 +513,33 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     _flushNow();
   }
 
+  /// The aside file's name on one line: the part before the last dash flexes
+  /// and ellipsizes, the milliseconds stay whole.
+  Widget _asideName(String path) {
+    final name = p.basename(path);
+    final cut = name.lastIndexOf('-');
+    final head = cut > 0 ? name.substring(0, cut) : name;
+    final tail = cut > 0 ? name.substring(cut) : '';
+    final style = TextStyle(
+      color: palette.text.withValues(alpha: 0.8),
+      fontSize: 12,
+    );
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Flexible(
+          child: Text(
+            head,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: style,
+          ),
+        ),
+        Text(tail, maxLines: 1, style: style),
+      ],
+    );
+  }
+
   Widget _loadBanner() {
     final aside = _asidePath;
     return Container(
@@ -538,17 +565,46 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
           if (aside != null)
             Padding(
               padding: const EdgeInsetsDirectional.only(top: 2),
-              child: Text(
-                tr('The saved file was kept as {}').replaceFirst(
-                  '{}',
-                  p.basename(aside),
-                ),
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  color: palette.text.withValues(alpha: 0.8),
-                  fontSize: 12,
-                ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    tr('The saved file was kept as'),
+                    style: TextStyle(
+                      color: palette.text.withValues(alpha: 0.8),
+                      fontSize: 12,
+                    ),
+                  ),
+                  // The name on one line at every width, always ending in the
+                  // milliseconds that tell one aside from another. Tapping it
+                  // copies the whole path: thirty-odd characters will not be
+                  // retyped from a phone screen.
+                  InkWell(
+                    key: const ValueKey('load-copy-aside'),
+                    onTap: () async {
+                      await Clipboard.setData(ClipboardData(text: aside));
+                      if (!mounted) return;
+                      ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+                        SnackBar(content: Text(tr('Copied the file name'))),
+                      );
+                    },
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 2),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            Icons.copy_rounded,
+                            size: 14,
+                            color: palette.text.withValues(alpha: 0.8),
+                          ),
+                          const SizedBox(width: 6),
+                          Flexible(child: _asideName(aside)),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ),
           // Two Arabic labels do not fit side by side on a very narrow

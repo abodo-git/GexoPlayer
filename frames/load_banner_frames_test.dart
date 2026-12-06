@@ -1,5 +1,6 @@
 // ignore_for_file: deprecated_member_use
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
@@ -48,6 +49,28 @@ class _Unreadable extends StateStore {
     asidePath = '${live.path}.corrupt-1796558510591862';
     return GxPlayerState()..lang = GxLang.ar;
   }
+}
+
+/// The smallest type actually painted on the frame: font size times any scale
+/// the render tree applies to it (a FittedBox can shrink a title to nothing
+/// while its style still says 20px).
+double? minTypeSize(WidgetTester tester) {
+  double? min;
+  void visit(RenderObject ro) {
+    if (ro is RenderParagraph) {
+      final fs = ro.text.style?.fontSize;
+      if (fs != null) {
+        final m = ro.getTransformTo(null).storage;
+        final scale = math.sqrt(m[0] * m[0] + m[1] * m[1]);
+        final painted = fs * scale;
+        if (min == null || painted < min!) min = painted;
+      }
+    }
+    ro.visitChildren(visit);
+  }
+
+  visit(tester.binding.renderView);
+  return min;
 }
 
 void main() {
@@ -110,6 +133,19 @@ void main() {
     } else {
       debugPrint('OVERFLOW $name w=${w.toInt()} -> ${overflow ?? 'none'}');
     }
+    // A frame that can render the wrong locale and still pass is measuring a
+    // page that is not the one shipping.
+    expect(GxL10n.rtl, isTrue, reason: 'the frame must be Arabic');
+    expect(find.text('إعادة المحاولة'), findsOneWidget,
+        reason: 'Arabic copy on screen');
+    final type = minTypeSize(tester);
+    debugPrint('FRAME type $name w=${w.toInt()} min=$type');
+    if (strict) {
+      // 200 px is below any phone; there the app bar title collapses to about
+      // six pixels (measured), which is recorded rather than asserted.
+      expect(type, greaterThanOrEqualTo(9.0),
+          reason: 'no text is painted smaller than 9px');
+    }
     final hasBanner =
         find.byKey(const ValueKey('load-banner')).evaluate().isNotEmpty;
     if (!hasBanner) {
@@ -128,8 +164,8 @@ void main() {
     final retry = tester.getRect(find.byKey(const ValueKey('load-retry')));
     final fresh = tester.getRect(find.byKey(const ValueKey('load-start-fresh')));
     final screen = tester.getRect(find.byType(PlayerPage));
-    final names = find.textContaining('.corrupt-');
-    final named = names.evaluate().length;
+    final named =
+        find.byKey(const ValueKey('load-copy-aside')).evaluate().length;
     debugPrint(
       'FRAME banner $name w=${w.toInt()} banner=$banner retry=$retry '
       'fresh=$fresh screen=$screen '
