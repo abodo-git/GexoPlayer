@@ -532,7 +532,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
       // are never clipped and the row can never overflow.
       child: Row(
         children: [
-          Expanded(
+          Flexible(
             child: Text(
               head,
               maxLines: 1,
