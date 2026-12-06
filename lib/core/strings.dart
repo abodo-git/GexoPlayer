@@ -47,6 +47,7 @@ const _ar = <String, String>{
   'Tags reset to the file': 'أُعيدت الوسوم إلى الملف',
   'Playlist reordered': 'أُعيد ترتيب قائمة التشغيل',
   'Find in this playlist': 'ابحث في قائمة التشغيل',
+  'of': 'من',
   'Remove from library': 'إزالة من المكتبة',
   'Removed from the library': 'أُزيلت من المكتبة',
   'The track leaves the library. A playlist that names it keeps the row and '
@@ -94,6 +95,8 @@ const _ar = <String, String>{
   'New playlist from the queue': 'قائمة جديدة من قائمة الانتظار',
   'New empty playlist': 'قائمة فارغة جديدة',
   'That name is already used': 'هذا الاسم مستخدم بالفعل',
+  'Not available while a filter is active. Both act on the whole playlist.':
+      'غير متاح أثناء تفعيل التصفية. تعمل الأداتان على القائمة كاملة.',
   'Remove': 'إزالة',
   'Removed': 'تم الحذف',
   'removed': 'عنصر محذوف',

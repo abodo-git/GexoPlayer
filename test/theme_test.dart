@@ -25,6 +25,32 @@ void main() {
     );
   });
 
+  test('a disabled text button is dim but still legible', () {
+    // The playlist editor greys out its bulk actions behind a filter and says
+    // why. A grey that cannot be read is the same as a control that vanished,
+    // so check the tone the theme hands a disabled button against every
+    // surface it can sit on.
+    for (final m in GxThemeMode.values) {
+      final p = paletteFor(m);
+      final t = p.material();
+      final disabled = t.textButtonTheme.style!.foregroundColor!.resolve({
+        WidgetState.disabled,
+      });
+      expect(disabled, isNotNull, reason: '${p.name} has no disabled tone');
+      for (final bg in [p.windowBg, p.panelBg]) {
+        final painted = Color.alphaBlend(disabled!, bg);
+        expect(
+          contrastRatio(painted, bg),
+          greaterThanOrEqualTo(4.5),
+          reason:
+              '${p.name}: disabled label on ${bg == p.windowBg ? 'window' : 'panel'}',
+        );
+        // And it still reads as off: clearly quieter than a live label.
+        expect(contrastRatio(painted, bg), lessThan(contrastRatio(p.text, bg)));
+      }
+    }
+  });
+
   test('accent override changes accent and selection tint only', () {
     final base = paletteFor(GxThemeMode.ocean);
     final p = paletteFor(GxThemeMode.ocean, accent: 0xFFEC407A);

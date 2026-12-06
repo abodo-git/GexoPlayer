@@ -1226,7 +1226,27 @@ class _PlayerPageState extends State<PlayerPage> {
                           ),
                         ),
                         subtitle: Text(
-                          trTracks(p.length),
+                          () {
+                            int ms(Iterable<int> idx) => idx.fold<int>(
+                              0,
+                              (a, i) =>
+                                  a +
+                                  (library.entries[p.paths[i]]?.durationMs ??
+                                      0),
+                            );
+                            final total = ms(
+                              Iterable<int>.generate(p.paths.length),
+                            );
+                            if (!filtering) {
+                              return '${trTracks(p.length)} · '
+                                  '${_fmt(Duration(milliseconds: total))}';
+                            }
+                            // Follows the filter, so it never disagrees with
+                            // the count in the search field beside it.
+                            return '${trTracks(shown.length)} ${tr('of')} '
+                                '${p.length} · '
+                                '${_fmt(Duration(milliseconds: ms(shown)))}';
+                          }(),
                           style: TextStyle(
                             color: palette.text.withValues(alpha: 0.6),
                             fontSize: 12,
@@ -1280,30 +1300,53 @@ class _PlayerPageState extends State<PlayerPage> {
                               icon: const Icon(Icons.undo, size: 18),
                               label: Text(tr('Undo remove')),
                             ),
+                          // Both act on the whole playlist, so while a filter
+                          // hides rows they stay on screen but off: a control
+                          // that vanishes reads as a bug, and a count over rows
+                          // the user cannot see would misdescribe what one tap
+                          // touches. A line under them says why.
                           if (miss > 0)
                             TextButton(
-                              onPressed: () {
-                                library.removeMissingFrom(p.id);
-                                _libChanged();
-                                setSheet(() {});
-                                if (mounted) setState(() {});
-                              },
+                              onPressed: filtering
+                                  ? null
+                                  : () {
+                                      library.removeMissingFrom(p.id);
+                                      _libChanged();
+                                      setSheet(() {});
+                                      if (mounted) setState(() {});
+                                    },
                               child: Text('${tr('Remove missing')} ($miss)'),
                             ),
                           if (dupes > 0)
                             TextButton(
-                              onPressed: () {
-                                library.dedupePlaylist(p.id);
-                                _libChanged();
-                                setSheet(() {});
-                                if (mounted) setState(() {});
-                              },
+                              onPressed: filtering
+                                  ? null
+                                  : () {
+                                      library.dedupePlaylist(p.id);
+                                      _libChanged();
+                                      setSheet(() {});
+                                      if (mounted) setState(() {});
+                                    },
                               child: Text(
                                 '${tr('Remove duplicates')} ($dupes)',
                               ),
                             ),
                         ],
                       ),
+                      if (filtering && (miss > 0 || dupes > 0))
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
+                          child: Text(
+                            tr(
+                              'Not available while a filter is active. '
+                              'Both act on the whole playlist.',
+                            ),
+                            style: TextStyle(
+                              color: palette.text.withValues(alpha: 0.6),
+                              fontSize: 11,
+                            ),
+                          ),
+                        ),
                       if (hasHardwareKeyboard(ctx))
                         Padding(
                           padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),

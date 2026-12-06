@@ -27,6 +27,25 @@ Color ensureContrast(Color fg, Color bg, {double min = 4.5}) {
   return towards;
 }
 
+/// A label tone for a control that is present but switched off.
+///
+/// Alpha rather than a flat colour, so it composites over whichever surface
+/// sits behind it; the alpha is the lowest one that still clears [min] on the
+/// worst of [surfaces]. Material's own disabled tone lands at about 2:1 on
+/// these palettes, which reads as a smudge: a control that vanishes and a
+/// control you cannot read are the same problem.
+Color disabledLabel(Color text, List<Color> surfaces, {double min = 4.5}) {
+  for (var a = 0.55; a < 1.0; a += 0.05) {
+    final tone = text.withValues(alpha: a);
+    if (surfaces.every(
+      (s) => contrastRatio(Color.alphaBlend(tone, s), s) >= min,
+    )) {
+      return tone;
+    }
+  }
+  return text;
+}
+
 /// Hand-tuned palettes: the modern Material look and the classic
 /// Winamp look (green-on-black playlist, LCD-style readouts).
 class GxPalette {
@@ -165,6 +184,14 @@ class GxPalette {
     // Filled buttons keep the saturated accent as their fill, so their label
     // takes the on-colour computed against that fill rather than the theme's
     // onPrimary (which belongs to the readable tone).
+    // A disabled text button is how the app says "this is here, but not
+    // now" (the playlist editor's bulk actions behind a filter), so its label
+    // has to be readable: see [disabledLabel].
+    textButtonTheme: TextButtonThemeData(
+      style: TextButton.styleFrom(
+        disabledForegroundColor: disabledLabel(text, [windowBg, panelBg]),
+      ),
+    ),
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(
         backgroundColor: accent,

@@ -595,20 +595,63 @@ void main() {
     );
     await tester.tap(find.byKey(const ValueKey('tag-save')));
     await tester.pumpAndSettle();
-    expect(GxTagOverrides.instance.of('/demo/blue_hour.mp3')!.title,
-        'Edited from the playlist');
-    expect(lib.entries['/demo/blue_hour.mp3']!.title,
-        'Edited from the playlist');
+    expect(
+      GxTagOverrides.instance.of('/demo/blue_hour.mp3')!.title,
+      'Edited from the playlist',
+    );
+    expect(
+      lib.entries['/demo/blue_hour.mp3']!.title,
+      'Edited from the playlist',
+    );
   });
 
-  testWidgets('the playlist editor can be filtered, and a drag does nothing then', (
+  testWidgets(
+    'the playlist editor can be filtered, and a drag does nothing then',
+    (tester) async {
+      final lib = await pump(tester);
+      lib.setPlaylistTracks('pl-a', const [
+        '/demo/blue_hour.mp3',
+        '/demo/amber.flac',
+        '/demo/night_drive.mp3',
+      ]);
+      final morning = lib.playlistById('pl-a')!;
+      await openSheet(tester);
+      await tester.tap(find.byTooltip('Playlist actions').first);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Edit tracks'));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byKey(const ValueKey('edit-search')),
+        'amber',
+      );
+      await tester.pumpAndSettle();
+      expect(find.textContaining('amber'), findsWidgets);
+      expect(find.textContaining('blue_hour'), findsNothing);
+      // Dragging while filtered would move rows nobody can see.
+      final handle = find.byIcon(Icons.drag_handle);
+      final g = await tester.startGesture(tester.getCenter(handle.first));
+      await tester.pump(const Duration(milliseconds: 100));
+      await g.moveBy(const Offset(0, -120));
+      await tester.pump(const Duration(milliseconds: 100));
+      await g.up();
+      await tester.pumpAndSettle();
+      expect(morning.paths, [
+        '/demo/blue_hour.mp3',
+        '/demo/amber.flac',
+        '/demo/night_drive.mp3',
+      ]);
+    },
+  );
+
+  testWidgets('bulk actions stay on screen but off while a filter hides rows', (
     tester,
   ) async {
     final lib = await pump(tester);
     lib.setPlaylistTracks('pl-a', const [
       '/demo/blue_hour.mp3',
       '/demo/amber.flac',
-      '/demo/night_drive.mp3',
+      '/demo/amber.flac',
+      '/demo/gone.mp3',
     ]);
     final morning = lib.playlistById('pl-a')!;
     await openSheet(tester);
@@ -616,22 +659,47 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Edit tracks'));
     await tester.pumpAndSettle();
+
+    TextButton bulk(String label) => tester.widget<TextButton>(
+      find
+          .ancestor(
+            of: find.textContaining(label),
+            matching: find.byType(TextButton),
+          )
+          .first,
+    );
+
+    // Unfiltered, both bulk actions are live and their counts are the whole
+    // playlist.
+    expect(bulk('Remove duplicates').onPressed, isNotNull);
+    expect(bulk('Remove missing').onPressed, isNotNull);
+    expect(
+      find.textContaining('Not available while a filter is active'),
+      findsNothing,
+    );
+
     await tester.enterText(find.byKey(const ValueKey('edit-search')), 'amber');
     await tester.pumpAndSettle();
-    expect(find.textContaining('amber'), findsWidgets);
-    expect(find.textContaining('blue_hour'), findsNothing);
-    // Dragging while filtered would move rows nobody can see.
-    final handle = find.byIcon(Icons.drag_handle);
-    final g = await tester.startGesture(tester.getCenter(handle.first));
-    await tester.pump(const Duration(milliseconds: 100));
-    await g.moveBy(const Offset(0, -120));
-    await tester.pump(const Duration(milliseconds: 100));
-    await g.up();
+
+    // Filtered, both stay on screen - a control that vanishes reads as a bug -
+    // but they are off, because each one reaches rows the filter is hiding,
+    // and a line under them says why.
+    expect(bulk('Remove duplicates').onPressed, isNull);
+    expect(bulk('Remove missing').onPressed, isNull);
+    expect(
+      find.textContaining('Not available while a filter is active'),
+      findsOneWidget,
+    );
+
+    // Tapping a disabled action changes nothing: the duplicate and the
+    // missing file are both still in the playlist.
+    await tester.tap(
+      find.textContaining('Remove duplicates'),
+      warnIfMissed: false,
+    );
     await tester.pumpAndSettle();
-    expect(morning.paths, [
-      '/demo/blue_hour.mp3',
-      '/demo/amber.flac',
-      '/demo/night_drive.mp3',
-    ]);
+    expect(morning.paths.length, 4);
+    expect(morning.paths.where((x) => x.endsWith('amber.flac')).length, 2);
+    expect(morning.paths.contains('/demo/gone.mp3'), isTrue);
   });
 }
