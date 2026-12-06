@@ -123,117 +123,137 @@ class _LibraryPageState extends State<LibraryPage> {
 
   @override
   Widget build(BuildContext context) {
-    return Theme(
-      data: pal.material(),
-      child: DefaultTabController(
-        length: 7,
-        child: Scaffold(
-          appBar: AppBar(
-            backgroundColor: pal.panelBg,
-            title: _searching
-                ? TextField(
-                    controller: _searchCtl,
-                    focusNode: _searchFocus,
-                    style: TextStyle(color: pal.text, fontSize: 15),
-                    decoration: InputDecoration(
-                      isDense: true,
-                      border: InputBorder.none,
-                      hintText: tr('Search the whole library'),
-                      hintStyle: TextStyle(
-                        color: pal.text.withValues(alpha: 0.5),
-                        fontSize: 14,
+    // A pushed route is built by the navigator, above the page that opened it,
+    // so it inherits neither the palette theme nor the reading direction. Both
+    // have to be supplied here. Without the direction the whole page lays out
+    // left to right: an Arabic reader meets the tab strip backwards and the
+    // overflow chevron points into the wall the hidden tabs are behind.
+    return Directionality(
+      textDirection: GxL10n.rtl ? TextDirection.rtl : TextDirection.ltr,
+      child: Theme(
+        data: pal.material(),
+        child: DefaultTabController(
+          length: 7,
+          child: Scaffold(
+            appBar: AppBar(
+              backgroundColor: pal.panelBg,
+              title: _searching
+                  ? TextField(
+                      controller: _searchCtl,
+                      focusNode: _searchFocus,
+                      style: TextStyle(color: pal.text, fontSize: 15),
+                      decoration: InputDecoration(
+                        isDense: true,
+                        border: InputBorder.none,
+                        hintText: tr('Search the whole library'),
+                        hintStyle: TextStyle(
+                          color: pal.text.withValues(alpha: 0.5),
+                          fontSize: 14,
+                        ),
                       ),
+                      onChanged: (v) => setState(() => _q = v),
+                    )
+                  : Text(
+                      '${tr('Library')}  (${lib.length})',
+                      style: TextStyle(color: pal.text, fontSize: 16),
                     ),
-                    onChanged: (v) => setState(() => _q = v),
-                  )
-                : Text(
-                    '${tr('Library')}  (${lib.length})',
-                    style: TextStyle(color: pal.text, fontSize: 16),
-                  ),
-            actions: [
-              IconButton(
-                key: const ValueKey('lib-search'),
-                tooltip: tr(_searching ? 'Close the search' : 'Search'),
-                icon: Icon(_searching ? Icons.close : Icons.search),
-                onPressed: _toggleSearch,
-              ),
-              if (widget.onScan != null)
+              actions: [
                 IconButton(
-                  tooltip: tr('Add folder to library'),
-                  icon: _scanning
-                      ? SizedBox(
-                          width: 18,
-                          height: 18,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        )
-                      : Icon(Icons.create_new_folder),
-                  onPressed: _scanning ? null : _scan,
+                  key: const ValueKey('lib-search'),
+                  tooltip: tr(_searching ? 'Close the search' : 'Search'),
+                  icon: Icon(_searching ? Icons.close : Icons.search),
+                  onPressed: _toggleSearch,
                 ),
-            ],
-            bottom: _searching
-                ? null
-                : _TabStrip(
-                    palette: pal,
-                    bar: TabBar(
-                      isScrollable: true,
-                      tabAlignment: TabAlignment.start,
-                      // 2px tighter per side than the default: at 420 the
-                      // Favorites tab was cut by 3.5px at the strip's edge,
-                      // and 4px a tab brings it inside without pulling the
-                      // next tab in far enough to be cut itself.
-                      labelPadding: const EdgeInsets.symmetric(horizontal: 14),
-                      indicatorColor: pal.accent,
-                      labelColor: pal.accentText,
-                      unselectedLabelColor: pal.text,
-                      tabs: [
-                        Tab(text: tr('Albums')),
-                        Tab(text: tr('Artists')),
-                        Tab(text: tr('Genres')),
-                        Tab(text: tr('Folders')),
-                        Tab(text: tr('Favorites')),
-                        Tab(text: tr('Recent')),
-                        Tab(text: tr('Playlists')),
-                      ],
-                    ),
+                if (widget.onScan != null)
+                  IconButton(
+                    tooltip: tr('Add folder to library'),
+                    icon: _scanning
+                        ? SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : Icon(Icons.create_new_folder),
+                    onPressed: _scanning ? null : _scan,
                   ),
-          ),
-          body: Column(
-            children: [
-              if (_target != null) _targetChip(),
-              Expanded(
-                child: _searching
-                    ? _searchResults()
-                    : lib.length == 0 && lib.playlists.isEmpty
-                    ? GxEmptyState(
-                        palette: pal,
-                        icon: Icons.library_music_outlined,
-                        title: tr('Library is empty.'),
-                        message: tr('Add a folder of audio files to fill it.'),
-                        action: widget.onScan == null
-                            ? null
-                            : FilledButton.icon(
-                                key: const ValueKey('empty-scan'),
-                                onPressed: _scanning ? null : _scan,
-                                icon: const Icon(Icons.create_new_folder),
-                                label: Text(tr('Add folder')),
-                              ),
-                      )
-                    : TabBarView(
-                        children: [
-                          _albums(),
-                          _artists(),
-                          _genres(),
-                          _folders(),
-                          _flat(
-                            lib.favoriteEntries(),
-                            'No favorites yet. Tap the heart on the player.',
-                          ),
-                          _flat(lib.recentEntries(), 'Nothing played yet.'),
-                          _playlists(),
+              ],
+              bottom: _searching
+                  ? null
+                  : _TabStrip(
+                      palette: pal,
+                      bar: TabBar(
+                        isScrollable: true,
+                        tabAlignment: TabAlignment.start,
+                        // 2px tighter per side than the default: at 420 the
+                        // Favorites tab was cut by 3.5px at the strip's edge,
+                        // and 4px a tab brings it inside without pulling the
+                        // next tab in far enough to be cut itself.
+                        labelPadding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                        ),
+                        indicatorColor: pal.accent,
+                        labelColor: pal.accentText,
+                        unselectedLabelColor: pal.text,
+                        tabs: [
+                          Tab(text: tr('Albums')),
+                          Tab(text: tr('Artists')),
+                          Tab(text: tr('Genres')),
+                          Tab(text: tr('Folders')),
+                          Tab(text: tr('Favorites')),
+                          Tab(text: tr('Recent')),
+                          Tab(text: tr('Playlists')),
                         ],
                       ),
-              ),
-            ],
+                    ),
+            ),
+            body: Column(
+              children: [
+                if (_target != null) _targetChip(),
+                Expanded(
+                  child: _searching
+                      ? _searchResults()
+                      : lib.length == 0 && lib.playlists.isEmpty
+                      ? GxEmptyState(
+                          palette: pal,
+                          icon: Icons.library_music_outlined,
+                          title: tr('Library is empty.'),
+                          message: tr(
+                            'Add a folder of audio files to fill it.',
+                          ),
+                          action: widget.onScan == null
+                              ? null
+                              : FilledButton.icon(
+                                  key: const ValueKey('empty-scan'),
+                                  onPressed: _scanning ? null : _scan,
+                                  icon: const Icon(Icons.create_new_folder),
+                                  label: Text(tr('Add folder')),
+                                ),
+                        )
+                      : TabBarView(
+                          children: [
+                            _albums(),
+                            _artists(),
+                            _genres(),
+                            _folders(),
+                            _flat(
+                              lib.favoriteEntries(),
+                              title: 'No favorites yet.',
+                              message:
+                                  'Tap the heart on a track and it lands here.',
+                              icon: Icons.favorite_border,
+                            ),
+                            _flat(
+                              lib.recentEntries(),
+                              title: 'Nothing played yet.',
+                              message: 'Play something and it shows up here.',
+                              icon: Icons.history,
+                            ),
+                            _playlists(),
+                          ],
+                        ),
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -512,13 +532,18 @@ class _LibraryPageState extends State<LibraryPage> {
     );
   }
 
-  Widget _flat(List<GxEntry> entries, String empty) {
+  Widget _flat(
+    List<GxEntry> entries, {
+    required String title,
+    String? message,
+    IconData icon = Icons.music_note,
+  }) {
     if (entries.isEmpty) {
-      return Center(
-        child: Text(
-          empty,
-          style: TextStyle(color: pal.text.withValues(alpha: 0.6)),
-        ),
+      return GxEmptyState(
+        palette: pal,
+        icon: icon,
+        title: tr(title),
+        message: message == null ? null : tr(message),
       );
     }
     return _EntryList(
@@ -1041,7 +1066,9 @@ class _TabStripState extends State<_TabStrip> {
                         visualDensity: VisualDensity.compact,
                         iconSize: 18,
                         icon: Icon(
-                          Icons.chevron_right,
+                          // Points at the tabs that are hidden, which are to
+                          // the left of the strip when the page reads RTL.
+                          GxL10n.rtl ? Icons.chevron_left : Icons.chevron_right,
                           color: widget.palette.text.withValues(alpha: 0.8),
                         ),
                         onPressed: _next,

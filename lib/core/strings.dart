@@ -201,6 +201,9 @@ const _ar = <String, String>{
       'أضف مجلدًا من الملفات الصوتية لتملأه.',
   'Make one from the queue, or start an empty one.':
       'أنشئ واحدة من قائمة الانتظار، أو ابدأ بواحدة فارغة.',
+  'Tap the heart on a track and it lands here.':
+      'اضغط على القلب على أي مقطع ليصل إلى هنا.',
+  'Play something and it shows up here.': 'شغّل أي شيء ليظهر هنا.',
   'results': 'نتيجة',
   'result': 'نتيجة',
   'Keyboard shortcuts': 'اختصارات لوحة المفاتيح',

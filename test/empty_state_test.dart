@@ -163,4 +163,20 @@ void main() {
       findsOneWidget,
     );
   });
+
+  testWidgets('favorites with nothing in them says how to fill it', (
+    tester,
+  ) async {
+    await pumpLib(tester, filled());
+    await tester.ensureVisible(find.text('Favorites'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Favorites'));
+    await tester.pumpAndSettle();
+    expect(find.text('No favorites yet.'), findsOneWidget);
+    expect(
+      find.text('Tap the heart on a track and it lands here.'),
+      findsOneWidget,
+    );
+    expect(find.byIcon(Icons.favorite_border), findsOneWidget);
+  });
 }
