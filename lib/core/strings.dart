@@ -45,30 +45,68 @@ String trScanResult(int added, int updated, int removed, int failed) {
 
 /// Arabic counts inflect four ways and the number is part of the phrasing:
 /// zero is named, two is a dual, three to ten take the broken plural, and
-/// eleven and up take the singular accusative. English keeps its two forms.
+/// eleven and up take the singular accusative. Hundreds follow their last two
+/// digits, so 100 is singular and 103 is plural. English keeps its two forms.
 /// The count follows the language, not the other way round.
-String trTracks(int n) {
-  if (!GxL10n.rtl) return '$n ${tr(n == 1 ? 'track' : 'tracks')}';
+String _count(
+  int n, {
+  required String enOne,
+  required String enMany,
+  required String zero,
+  required String one,
+  required String two,
+  required String few,
+  required String many,
+  required String other,
+}) {
+  if (!GxL10n.rtl) return '$n ${tr(n == 1 ? enOne : enMany)}';
   final r = n % 100;
-  if (n == 0) return tr('No tracks');
-  if (n == 1) return tr('One track');
-  if (n == 2) return tr('Two tracks');
-  if (r >= 3 && r <= 10) return '$n ${tr('tracks')}';
-  if (r >= 11 && r <= 99) return '$n ${tr('track (eleven or more)')}';
-  return '$n ${tr('track')}';
+  if (n == 0) return tr(zero);
+  if (n == 1) return tr(one);
+  if (n == 2) return tr(two);
+  if (r >= 3 && r <= 10) return '$n ${tr(few)}';
+  if (r >= 11 && r <= 99) return '$n ${tr(many)}';
+  return '$n ${tr(other)}';
 }
 
-/// "2 albums" / "ألبومان", by the same rules as [trTracks].
-String trAlbums(int n) {
-  if (!GxL10n.rtl) return '$n ${tr(n == 1 ? 'album' : 'albums')}';
-  final r = n % 100;
-  if (n == 0) return tr('No albums');
-  if (n == 1) return tr('One album');
-  if (n == 2) return tr('Two albums');
-  if (r >= 3 && r <= 10) return '$n ${tr('albums')}';
-  if (r >= 11 && r <= 99) return '$n ${tr('album (eleven or more)')}';
-  return '$n ${tr('album')}';
-}
+/// "1 track" / "مقطعان"
+String trTracks(int n) => _count(
+  n,
+  enOne: 'track',
+  enMany: 'tracks',
+  zero: 'No tracks',
+  one: 'One track',
+  two: 'Two tracks',
+  few: 'tracks',
+  many: 'track (eleven or more)',
+  other: 'track',
+);
+
+/// "2 albums" / "ألبومان", by the same rules.
+String trAlbums(int n) => _count(
+  n,
+  enOne: 'album',
+  enMany: 'albums',
+  zero: 'No albums',
+  one: 'One album',
+  two: 'Two albums',
+  few: 'albums',
+  many: 'album (eleven or more)',
+  other: 'album',
+);
+
+/// "3 results" / "3 نتائج", by the same rules.
+String trResults(int n) => _count(
+  n,
+  enOne: 'result',
+  enMany: 'results',
+  zero: 'No results',
+  one: 'One result',
+  two: 'Two results',
+  few: 'results',
+  many: 'result (eleven or more)',
+  other: 'result',
+);
 
 /// The list separator is part of the language too: Arabic sets a ،
 String get trListSeparator => GxL10n.rtl ? '، ' : ', ';
@@ -164,6 +202,10 @@ const _ar = <String, String>{
   // The forms the count needs and English never asks for: zero is named, two
   // is a dual, and eleven and up take the singular accusative.
   'No tracks': 'لا مقاطع',
+  'No results': 'لا نتائج',
+  'One result': 'نتيجة واحدة',
+  'Two results': 'نتيجتان',
+  'result (eleven or more)': 'نتيجة',
   'One track': 'مقطع واحد',
   'Two tracks': 'مقطعان',
   'track (eleven or more)': 'مقطعًا',
@@ -316,7 +358,7 @@ const _ar = <String, String>{
   'Tap the heart on a track and it lands here.':
       'اضغط على القلب على أي مقطع ليصل إلى هنا.',
   'Play something and it shows up here.': 'شغّل أي شيء ليظهر هنا.',
-  'results': 'نتيجة',
+  'results': 'نتائج',
   'result': 'نتيجة',
   'Keyboard shortcuts': 'اختصارات لوحة المفاتيح',
   'Play or pause': 'تشغيل أو إيقاف مؤقت',

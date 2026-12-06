@@ -3178,10 +3178,7 @@ class _PlayerPageState extends State<PlayerPage> {
                                 _query = '';
                                 _searchCtl.clear();
                               }),
-                              icon: const Icon(
-                                Icons.backspace_outlined,
-                                size: 18,
-                              ),
+                              icon: const Icon(Icons.close, size: 18),
                               label: Text(tr('Clear search')),
                             ),
                           )

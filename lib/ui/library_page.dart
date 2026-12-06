@@ -333,7 +333,9 @@ class _LibraryPageState extends State<LibraryPage> {
             _q = '';
             _searchCtl.clear();
           }),
-          icon: const Icon(Icons.backspace_outlined, size: 18),
+          // The field clears with an ✕, so the button clears with one too:
+          // one action, one glyph.
+          icon: const Icon(Icons.close, size: 18),
           label: Text(tr('Clear search')),
         ),
       );
@@ -345,7 +347,7 @@ class _LibraryPageState extends State<LibraryPage> {
           child: Align(
             alignment: AlignmentDirectional.centerStart,
             child: Text(
-              '${hits.length} ${tr(hits.length == 1 ? 'result' : 'results')}',
+              trResults(hits.length),
               style: TextStyle(
                 color: pal.text.withValues(alpha: 0.6),
                 fontSize: 12,
@@ -474,10 +476,19 @@ class _LibraryPageState extends State<LibraryPage> {
           dense: true,
           leading: CircleAvatar(
             backgroundColor: pal.panelBg,
-            child: Text(
-              a.name.isEmpty ? '?' : _shown(a.name)[0].toUpperCase(),
-              style: TextStyle(color: pal.accentText),
-            ),
+            // A fallback is not a name, so it has no initial: initialling it
+            // gives the row a letter that stands for a placeholder phrase
+            // ("ف" for فنان غير معروف) beside real initials like A and G.
+            child: a.name.isEmpty || a.name == GxLibrary.unknownArtist
+                ? Icon(
+                    Icons.person_outline,
+                    size: 20,
+                    color: pal.accentText,
+                  )
+                : Text(
+                    a.name[0].toUpperCase(),
+                    style: TextStyle(color: pal.accentText),
+                  ),
           ),
           title: UserText(_shown(a.name), style: TextStyle(color: pal.text)),
           subtitle: Text(

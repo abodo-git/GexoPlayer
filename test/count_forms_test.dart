@@ -20,6 +20,14 @@ void main() {
       expect(trAlbums(2), 'ألبومان');
     });
 
+    test('results follow the same rules', () {
+      expect(trResults(0), 'لا نتائج');
+      expect(trResults(1), 'نتيجة واحدة');
+      expect(trResults(2), 'نتيجتان');
+      expect(trResults(7), '7 نتائج');
+      expect(trResults(12), '12 نتيجة');
+    });
+
     test('three to ten take the broken plural', () {
       expect(trTracks(3), '3 مقاطع');
       expect(trTracks(10), '10 مقاطع');
@@ -44,5 +52,7 @@ void main() {
     expect(trTracks(2), '2 tracks');
     expect(trAlbums(1), '1 album');
     expect(trAlbums(4), '4 albums');
+    expect(trResults(1), '1 result');
+    expect(trResults(5), '5 results');
   });
 }

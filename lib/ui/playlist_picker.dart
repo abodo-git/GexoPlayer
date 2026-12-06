@@ -80,7 +80,7 @@ class GxPlaylistPicker {
                     subtitle: selectOnly
                         ? null
                         : Text(
-                            '${paths.length} ${tr(paths.length == 1 ? 'track' : 'tracks')}',
+                            trTracks(paths.length),
                             style: TextStyle(
                               color: palette.text.withValues(alpha: 0.6),
                               fontSize: 12,

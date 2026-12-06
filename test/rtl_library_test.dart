@@ -41,6 +41,10 @@ void main() {
     addTearDown(() => GxL10n.lang = GxLang.en);
     await pumpLib(tester);
 
+    // The hamza is part of the word, not decoration: at 13 px the tab's أ
+    // nearly loses it and the label reads "البومات".
+    expect(find.text('ألبومات'), findsOneWidget);
+
     // The first tab sits at the right edge and the second is to its left.
     final first = tester.getRect(find.text('ألبومات'));
     final second = tester.getRect(find.text('فنانين'));
