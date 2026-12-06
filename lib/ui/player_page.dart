@@ -1140,6 +1140,7 @@ class _PlayerPageState extends State<PlayerPage> {
     // The order the session opened with, kept only if a drag changes it.
     final opened = List<String>.from(p.paths);
     var reordered = false;
+    var query = '';
     // Row the keyboard acts on; the queue uses the playing track instead,
     // but an editor has no playing track.
     int? sel;
@@ -1170,6 +1171,22 @@ class _PlayerPageState extends State<PlayerPage> {
 
           final miss = library.missingIn(p).length;
           final dupes = library.duplicateCount(p);
+          final filtering = query.trim().isNotEmpty;
+          final q = query.trim().toLowerCase();
+          final shown = <int>[
+            for (var i = 0; i < p.paths.length; i++)
+              if (!filtering ||
+                  p.paths[i].toLowerCase().contains(q) ||
+                  (library.entries[p.paths[i]]?.title.toLowerCase().contains(
+                        q,
+                      ) ??
+                      false) ||
+                  (library.entries[p.paths[i]]?.artist?.toLowerCase().contains(
+                        q,
+                      ) ??
+                      false))
+                i,
+          ];
           return SafeArea(
             child: CallbackShortcuts(
               bindings: {
@@ -1219,6 +1236,30 @@ class _PlayerPageState extends State<PlayerPage> {
                           tooltip: tr('Close'),
                           icon: Icon(Icons.close, color: palette.text),
                           onPressed: () => Navigator.of(ctx).pop(),
+                        ),
+                      ),
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(12, 0, 12, 6),
+                        child: TextField(
+                          key: const ValueKey('edit-search'),
+                          style: TextStyle(color: palette.text, fontSize: 14),
+                          decoration: InputDecoration(
+                            isDense: true,
+                            prefixIcon: Icon(
+                              Icons.search,
+                              size: 18,
+                              color: palette.text.withValues(alpha: 0.6),
+                            ),
+                            hintText: tr('Find in this playlist'),
+                            hintStyle: TextStyle(
+                              color: palette.text.withValues(alpha: 0.5),
+                              fontSize: 13,
+                            ),
+                            suffixText: filtering
+                                ? '${shown.length}/${p.length}'
+                                : null,
+                          ),
+                          onChanged: (v) => setSheet(() => query = v),
                         ),
                       ),
                       Wrap(
@@ -1322,15 +1363,20 @@ class _PlayerPageState extends State<PlayerPage> {
                               )
                             : ReorderableListView.builder(
                                 buildDefaultDragHandles: false,
-                                itemCount: p.paths.length,
+                                itemCount: shown.length,
+                                // Reordering a filtered list would move rows
+                                // the user cannot see, so a drag does nothing
+                                // until the filter is cleared.
                                 onReorder: (oldIndex, newIndex) {
+                                  if (filtering) return;
                                   if (newIndex > oldIndex) newIndex -= 1;
                                   final path = p.paths.removeAt(oldIndex);
                                   p.paths.insert(newIndex, path);
                                   reordered = true;
                                   save();
                                 },
-                                itemBuilder: (_, i) {
+                                itemBuilder: (_, k) {
+                                  final i = shown[k];
                                   final path = p.paths[i];
                                   final e = library.entries[path];
                                   final gone = !File(path).existsSync();
@@ -1342,15 +1388,22 @@ class _PlayerPageState extends State<PlayerPage> {
                                         ? palette.playlistSelectedBg
                                         : null,
                                     onTap: () => setSheet(() => sel = i),
-                                    leading: ReorderableDragStartListener(
-                                      index: i,
-                                      child: Icon(
-                                        Icons.drag_handle,
-                                        color: palette.text.withValues(
-                                          alpha: 0.7,
-                                        ),
-                                      ),
-                                    ),
+                                    leading: filtering
+                                        ? Icon(
+                                            Icons.drag_handle,
+                                            color: palette.text.withValues(
+                                              alpha: 0.25,
+                                            ),
+                                          )
+                                        : ReorderableDragStartListener(
+                                            index: k,
+                                            child: Icon(
+                                              Icons.drag_handle,
+                                              color: palette.text.withValues(
+                                                alpha: 0.7,
+                                              ),
+                                            ),
+                                          ),
                                     title: UserText(
                                       e == null
                                           ? path.split('/').last

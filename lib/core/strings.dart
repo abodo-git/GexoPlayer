@@ -46,6 +46,7 @@ const _ar = <String, String>{
   'More tabs': 'مزيد من التبويبات',
   'Tags reset to the file': 'أُعيدت الوسوم إلى الملف',
   'Playlist reordered': 'أُعيد ترتيب قائمة التشغيل',
+  'Find in this playlist': 'ابحث في قائمة التشغيل',
   'Remove from library': 'إزالة من المكتبة',
   'Removed from the library': 'أُزيلت من المكتبة',
   'The track leaves the library. A playlist that names it keeps the row and '

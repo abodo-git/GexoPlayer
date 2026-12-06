@@ -600,4 +600,38 @@ void main() {
     expect(lib.entries['/demo/blue_hour.mp3']!.title,
         'Edited from the playlist');
   });
+
+  testWidgets('the playlist editor can be filtered, and a drag does nothing then', (
+    tester,
+  ) async {
+    final lib = await pump(tester);
+    lib.setPlaylistTracks('pl-a', const [
+      '/demo/blue_hour.mp3',
+      '/demo/amber.flac',
+      '/demo/night_drive.mp3',
+    ]);
+    final morning = lib.playlistById('pl-a')!;
+    await openSheet(tester);
+    await tester.tap(find.byTooltip('Playlist actions').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Edit tracks'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const ValueKey('edit-search')), 'amber');
+    await tester.pumpAndSettle();
+    expect(find.textContaining('amber'), findsWidgets);
+    expect(find.textContaining('blue_hour'), findsNothing);
+    // Dragging while filtered would move rows nobody can see.
+    final handle = find.byIcon(Icons.drag_handle);
+    final g = await tester.startGesture(tester.getCenter(handle.first));
+    await tester.pump(const Duration(milliseconds: 100));
+    await g.moveBy(const Offset(0, -120));
+    await tester.pump(const Duration(milliseconds: 100));
+    await g.up();
+    await tester.pumpAndSettle();
+    expect(morning.paths, [
+      '/demo/blue_hour.mp3',
+      '/demo/amber.flac',
+      '/demo/night_drive.mp3',
+    ]);
+  });
 }
