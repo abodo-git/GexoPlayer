@@ -1,5 +1,7 @@
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
+
 /// Write [content] to [f] without ever leaving a half-written file: write a
 /// sibling temp file, then rename over the target.
 Future<void> writeAtomic(File f, String content) async {
@@ -9,14 +11,39 @@ Future<void> writeAtomic(File f, String content) async {
   await tmp.rename(f.path);
 }
 
-/// Move an unreadable file next to itself as `<name>.corrupt-<ms>` so a later
-/// save cannot overwrite it. Returns the new path, or null if the move failed.
+/// How many `.corrupt-*` files are kept next to a store's file.
+const int gxKeepAsides = 3;
+
+/// Move an unreadable file next to itself as `<name>.corrupt-<us>` so a later
+/// save cannot overwrite it. Keeps the newest [gxKeepAsides] and prunes the
+/// rest, saying so in the log. Returns the new path, or null if it failed.
 Future<String?> moveAside(File f) async {
   try {
-    final dest = '${f.path}.corrupt-${DateTime.now().millisecondsSinceEpoch}';
+    final dest = '${f.path}.corrupt-${DateTime.now().microsecondsSinceEpoch}';
     await f.rename(dest);
+    await _pruneAsides(f);
     return dest;
   } catch (_) {
     return null;
   }
+}
+
+Future<void> _pruneAsides(File f) async {
+  try {
+    final name = f.uri.pathSegments.last;
+    final prefix = '$name.corrupt-';
+    final asides = <MapEntry<int, File>>[];
+    await for (final e in f.parent.list()) {
+      if (e is! File) continue;
+      final n = e.uri.pathSegments.last;
+      if (!n.startsWith(prefix)) continue;
+      final stamp = int.tryParse(n.substring(prefix.length));
+      if (stamp != null) asides.add(MapEntry(stamp, e));
+    }
+    asides.sort((a, b) => b.key.compareTo(a.key));
+    for (final old in asides.skip(gxKeepAsides)) {
+      debugPrint('ASIDE pruned: ${old.value.path} (keeping $gxKeepAsides)');
+      await old.value.delete();
+    }
+  } catch (_) {}
 }

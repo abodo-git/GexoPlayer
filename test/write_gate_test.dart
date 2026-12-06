@@ -102,4 +102,25 @@ void main() {
     expect(File(store.asidePath!).readAsStringSync(), 'nope');
     expect(file.existsSync(), isFalse);
   });
+
+  test('asides are capped: only the newest three are kept', () async {
+    final file = File('${tmp.path}/lib.json');
+    final store = GxLibraryStore(() async => file);
+    final kept = <String>[];
+    for (var n = 0; n < 5; n++) {
+      file.writeAsStringSync('broken $n');
+      await store.load();
+      kept.add(store.asidePath!);
+      await Future<void>.delayed(const Duration(milliseconds: 3));
+    }
+    final left = tmp
+        .listSync()
+        .whereType<File>()
+        .where((f) => f.path.contains('.corrupt-'))
+        .map((f) => f.readAsStringSync())
+        .toList()
+      ..sort();
+    expect(left, ['broken 2', 'broken 3', 'broken 4'],
+        reason: 'newest three survive, oldest two pruned');
+  });
 }
