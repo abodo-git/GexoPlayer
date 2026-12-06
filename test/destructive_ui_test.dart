@@ -93,8 +93,10 @@ void main() {
     await tester.tapAt(const Offset(200, 120));
     await tester.pumpAndSettle();
 
-    // The queue's own menu carries Clear playlist.
-    await tester.tap(find.byIcon(Icons.more_vert).first);
+    // Clear playlist lives in the top playlist menu now, not the three-dot
+    // one: it is destructive, so it sits behind a divider there rather than
+    // next to Add files and the sorts.
+    await tester.tap(find.byKey(const ValueKey('playlist-menu-button')));
     await tester.pumpAndSettle();
     expect(find.byIcon(Icons.delete_sweep_outlined), findsOneWidget);
     expect(

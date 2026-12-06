@@ -70,8 +70,10 @@ void main() {
     expect(find.byKey(const ValueKey('plmenu-save')), findsOneWidget);
     expect(find.byKey(const ValueKey('plmenu-import')), findsOneWidget);
     expect(find.byKey(const ValueKey('plmenu-export')), findsOneWidget);
-    expect(find.byType(PopupMenuDivider), findsNothing,
-        reason: 'a divider with nothing above or below it is a placeholder');
+    // One divider, and it is the one that separates Clear from the benign
+    // actions. Nothing separates names from actions because there are no
+    // names: a divider there would be a placeholder for rows that do not exist.
+    expect(find.byType(PopupMenuDivider), findsOneWidget);
     for (var i = 0; i < 3; i++) {
       expect(find.byKey(ValueKey('plmenu-p$i')), findsNothing);
     }

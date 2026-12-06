@@ -376,9 +376,9 @@ void main() {
       await tester.pump();
       expect(lib.favorites, {'/demo/blue_hour.mp3'});
       expect(find.byTooltip('Remove favorite'), findsOneWidget);
-      await tester.tap(find.byIcon(Icons.more_vert));
+      await tester.tap(find.byKey(const ValueKey('playlist-menu-button')));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Library'));
+      await tester.tap(find.text('Playlist library'));
       await tester.pumpAndSettle();
       expect(find.textContaining('Library is empty'), findsOneWidget);
     },
