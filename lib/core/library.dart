@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:isolate';
 
+import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
 
 import 'atomic_file.dart';
@@ -769,6 +770,18 @@ class GxLibraryStore with GxWriteGate {
       release('loading');
     }
     return GxLibrary();
+  }
+
+  /// Write this session's library beside the live file. Used only when the
+  /// live file could not be loaded: the saved bytes stay exactly as they are,
+  /// and the session's edits are still somewhere he can be pointed at.
+  Future<void> saveRecovery(GxLibrary l) async {
+    try {
+      final f = await _target();
+      final dest = File('${f.path}.recovery');
+      await writeAtomic(dest, jsonEncode(l.toJson()));
+      debugPrint('RECOVERY library written: ${dest.path}');
+    } catch (_) {}
   }
 
   Future<void> save(GxLibrary l) async {

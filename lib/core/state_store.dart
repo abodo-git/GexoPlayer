@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
@@ -47,6 +48,17 @@ class StateStore with GxWriteGate {
       release('loading');
     }
     return GxPlayerState();
+  }
+
+  /// The session's queue beside the live file, for a restore that never
+  /// finished. The saved position stays where it is.
+  Future<void> saveRecovery(GxPlayerState s) async {
+    try {
+      final f = await _target();
+      final dest = File('${f.path}.recovery');
+      await writeAtomic(dest, jsonEncode(s.toJson()));
+      debugPrint('RECOVERY state written: ${dest.path}');
+    } catch (_) {}
   }
 
   Future<void> save(GxPlayerState s) async {

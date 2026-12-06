@@ -52,6 +52,9 @@ class PlayerPage extends StatefulWidget {
   /// injects one to watch what reaches disk without turning all persistence on.
   final GxLibraryStore? libraryStore;
 
+  /// Where the queue snapshot is saved. Same reason.
+  final StateStore? stateStore;
+
   /// OS media session (notification, lock screen, headset buttons).
   final MediaSessionPort? sessionPort;
 
@@ -65,6 +68,7 @@ class PlayerPage extends StatefulWidget {
     this.initialTracks,
     this.initialLibrary,
     this.libraryStore,
+    this.stateStore,
     this.sessionPort,
     this.launchFiles = const [],
   });
@@ -116,7 +120,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
   /// reorder cannot move the selection onto another track.
   final Set<GxTrack> _sel = {};
   bool _selecting = false;
-  final StateStore _store = StateStore();
+  late final StateStore _store = widget.stateStore ?? StateStore();
   late GxLibrary library = widget.initialLibrary ?? GxLibrary();
   late final GxLibraryStore _libStore =
       widget.libraryStore ??
@@ -274,6 +278,11 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     if (mounted) setState(() {});
   }
 
+  /// Set when the saved queue or library could not be read. The banner says
+  /// so, names the file that was kept, and offers the two ways out.
+  bool _loadFailed = false;
+  String? _asidePath;
+
   /// True from an edit until the library has been written. A flush with
   /// nothing dirty writes nothing.
   bool _libDirty = false;
@@ -284,15 +293,35 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
   /// Idempotent: a clean state writes nothing, and a state that is not ready
   /// (still restoring) writes nothing rather than a partial one.
   void _flushNow() {
-    if (_savesLibrary && _libDirty && _libStore.open) {
+    if (_savesLibrary && _libDirty) {
       _libSaveTimer?.cancel();
       _libDirty = false;
-      unawaited(_libStore.save(library));
+      _writeLibrary();
     }
-    if (widget.persist && _snapDirty && _store.open) {
+    if (widget.persist && _snapDirty) {
       _saveTimer?.cancel();
       _snapDirty = false;
+      _writeSnapshot();
+    }
+  }
+
+  /// The saved library, or the session's own copy when the live file cannot be
+  /// touched: a load that never finished must not cost him the session too.
+  void _writeLibrary() {
+    if (!_savesLibrary) return;
+    if (_libStore.open) {
+      unawaited(_libStore.save(library));
+    } else if (_loadFailed) {
+      unawaited(_libStore.saveRecovery(library));
+    }
+  }
+
+  void _writeSnapshot() {
+    if (!widget.persist) return;
+    if (_store.open) {
       unawaited(_store.save(_snapshot()));
+    } else if (_loadFailed) {
+      unawaited(_store.saveRecovery(_snapshot()));
     }
   }
 
@@ -354,7 +383,14 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     WidgetsBinding.instance.addObserver(this);
     if (widget.persist) {
       _libStore.load().then((l) {
-        if (mounted) setState(() => library = l);
+        if (!mounted) return;
+        setState(() {
+          library = l;
+          if (_libStore.loadError != null) {
+            _loadFailed = true;
+            _asidePath = _libStore.asidePath ?? _asidePath;
+          }
+        });
       });
     }
     if (widget.initialTheme != null) themeMode = widget.initialTheme!;
@@ -371,18 +407,39 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
 
   Future<void> _restore() async {
     _store.hold('restoring');
-    final s = await _store.load();
-    if (!mounted) return;
-    themeMode = s.theme;
-    accentColor = s.accent;
-    mini = s.mini;
-    GxL10n.lang = s.lang;
-    showRemaining = s.showRemaining;
-    _playlistId = s.playlistId;
-    await engine.restore(s, resumeAt: Duration(milliseconds: s.positionMs));
-    if (!mounted) return;
-    _store.release('restoring');
-    setState(() => _restored = true);
+    try {
+      final s = await _store.load();
+      if (!mounted) return;
+      themeMode = s.theme;
+      accentColor = s.accent;
+      mini = s.mini;
+      GxL10n.lang = s.lang;
+      showRemaining = s.showRemaining;
+      _playlistId = s.playlistId;
+      await engine.restore(s, resumeAt: Duration(milliseconds: s.positionMs));
+      if (!mounted) return;
+      _store.release('restoring');
+      // A file that existed but could not be read is a load failure even
+      // though the restore itself went through: without the banner an empty
+      // queue looks exactly like the data being gone.
+      final unreadable = _store.loadError;
+      setState(() {
+        _restored = true;
+        _loadFailed = unreadable != null;
+        _asidePath = _store.asidePath;
+      });
+      if (unreadable != null) debugPrint('LOAD problem: $unreadable');
+    } catch (e) {
+      // The hold stays: while the saved state is unknown, the live files are
+      // not this session's to overwrite.
+      debugPrint('RESTORE failed: $e');
+      if (!mounted) return;
+      setState(() {
+        _loadFailed = true;
+        _asidePath = _store.asidePath ?? _asidePath;
+      });
+      return;
+    }
     if (widget.launchFiles.isNotEmpty) {
       await engine.replaceAndPlay(
         widget.launchFiles.map(GxTrack.fromPath).toList(),
@@ -390,6 +447,118 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
       );
       _persistSoon();
     }
+  }
+
+  /// Try the load again. The gate opens only if it really succeeds.
+  Future<void> _retryRestore() async {
+    setState(() => _loadFailed = false);
+    if (_savesLibrary) {
+      final l = await _libStore.load();
+      if (!mounted) return;
+      setState(() {
+        library = l;
+        if (_libStore.loadError != null) {
+          _loadFailed = true;
+          _asidePath = _libStore.asidePath ?? _asidePath;
+        }
+      });
+    }
+    if (widget.persist) await _restore();
+    if (mounted) setState(() {});
+  }
+
+  /// Start from nothing, on purpose. The files that could not be read stay on
+  /// disk, so this is a choice he makes, not one a throw makes for him.
+  Future<void> _startFresh() async {
+    final ok = await showGxDialog<bool>(
+      context: context,
+      palette: palette,
+      builder: (ctx) => GxDialogFrame(
+        palette: palette,
+        title: Text(tr('Start fresh')),
+        body: Text(
+          tr('The queue and the library start empty. The saved file that could not be read stays on disk.'),
+          style: TextStyle(color: palette.text.withValues(alpha: 0.8)),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: Text(tr('Cancel')),
+          ),
+          FilledButton(
+            key: const ValueKey('load-start-fresh-confirm'),
+            style: dangerFilledStyle(palette),
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: Text(tr('Start fresh')),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    _store.release('restoring');
+    setState(() {
+      _loadFailed = false;
+      _asidePath = null;
+      _restored = true;
+    });
+    _libDirty = true;
+    _snapDirty = true;
+    _flushNow();
+  }
+
+  Widget _loadBanner() {
+    final aside = _asidePath;
+    return Container(
+      key: const ValueKey('load-banner'),
+      width: double.infinity,
+      margin: const EdgeInsetsDirectional.fromSTEB(12, 4, 12, 4),
+      padding: const EdgeInsetsDirectional.fromSTEB(12, 10, 12, 6),
+      decoration: BoxDecoration(
+        color: palette.panelBg,
+        border: Border.all(color: palette.dangerText.withValues(alpha: 0.6)),
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            tr('Your saved data could not be read'),
+            style: TextStyle(
+              color: palette.dangerText,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+          if (aside != null)
+            Padding(
+              padding: const EdgeInsetsDirectional.only(top: 2),
+              child: Text(
+                tr('The saved file was kept as {}').replaceFirst(
+                  '{}',
+                  p.basename(aside),
+                ),
+                style: TextStyle(
+                  color: palette.text.withValues(alpha: 0.8),
+                  fontSize: 12,
+                ),
+              ),
+            ),
+          Row(
+            children: [
+              TextButton(
+                key: const ValueKey('load-retry'),
+                onPressed: _retryRestore,
+                child: Text(tr('Retry')),
+              ),
+              TextButton(
+                key: const ValueKey('load-start-fresh'),
+                onPressed: _startFresh,
+                child: Text(tr('Start fresh')),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
   }
 
   @override
@@ -401,14 +570,14 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     _tick.dispose();
     _posN.dispose();
     _durN.dispose();
-    if (_savesLibrary) unawaited(_libStore.save(library));
+    if (_savesLibrary) _writeLibrary();
     _posTimer?.cancel();
     _quietTimer?.cancel();
     _queueScroll.dispose();
     _searchCtl.dispose();
     _searchFocus.dispose();
     _rootFocus.dispose();
-    if (widget.persist) unawaited(_store.save(_snapshot()));
+    if (widget.persist) _writeSnapshot();
     engine.dispose();
     super.dispose();
   }
@@ -438,12 +607,15 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
   }
 
   void _persistSoon() {
-    if (!_restored) return;
+    // Not gated on the restore any more: when the restore failed the edits
+    // still belong to this session, and _writeSnapshot sends them to the
+    // recovery file instead of dropping them.
+    if (!_restored && !_loadFailed) return;
     _snapDirty = true;
     _saveTimer?.cancel();
     _saveTimer = Timer(const Duration(milliseconds: 600), () {
       _snapDirty = false;
-      unawaited(_store.save(_snapshot()));
+      _writeSnapshot();
     });
   }
 
@@ -2333,6 +2505,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
                     );
                     return Column(
                       children: [
+                        if (_loadFailed) _loadBanner(),
                         _header(),
                         Expanded(
                           child: wide

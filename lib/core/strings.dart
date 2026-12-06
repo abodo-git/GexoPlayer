@@ -168,6 +168,12 @@ const _ar = <String, String>{
   'Add folder': 'إضافة مجلد',
   'Cancel sleep timer': 'إلغاء مؤقت النوم',
   'Cancel': 'إلغاء',
+  'Retry': 'إعادة المحاولة',
+  'Start fresh': 'البدء من جديد',
+  'Your saved data could not be read': 'تعذرت قراءة بياناتك المحفوظة',
+  'The saved file was kept as {}': 'حُفظ الملف القديم باسم {}',
+  'The queue and the library start empty. The saved file that could not be read stays on disk.':
+      'تبدأ قائمة الانتظار والمكتبة فارغتين. الملف المحفوظ الذي تعذرت قراءته يبقى على القرص.',
   'Clear playlist': 'مسح قائمة التشغيل',
   'Export as M3U': 'تصدير كـ M3U',
   'Import M3U playlist': 'استيراد قائمة M3U',
