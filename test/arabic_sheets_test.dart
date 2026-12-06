@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gexoplayer/core/audio_engine.dart';
 import 'package:gexoplayer/core/backend.dart';
+import 'package:gexoplayer/core/equalizer.dart';
 import 'package:gexoplayer/core/strings.dart';
 import 'package:gexoplayer/ui/eq_sheet.dart';
 import 'package:gexoplayer/ui/shortcuts_sheet.dart';
@@ -11,30 +12,40 @@ import 'support.dart';
 
 bool _hasArabic(String s) => RegExp(r'[\u0600-\u06FF]').hasMatch(s);
 
+/// How the sheet draws a key: one unbreakable, left-to-right run.
+String _keyLabel(String key) => '\u2066${key.replaceAll(' ', '\u00A0')}\u2069';
+
 void main() {
   setUpAll(loadTestFonts);
   tearDown(() => GxL10n.lang = GxLang.en);
 
-  /// Key names are physical: they are the same on every keyboard, so they stay
-  /// in Latin. Anything else in the keys column is copy and has to translate.
-  const physicalKeys = {
-    'Space',
-    'N / P',
-    'Left / Right',
-    'Shift + Left / Right',
-    'Up / Down',
-    'Ctrl + Up / Down',
-    'Delete',
-    'Tap a row, Ctrl + Up / Down',
-    'Tap a row, Delete',
-    'M',
-    'S',
-    'R',
-    'Ctrl + F  or  /',
-    'Esc',
-  };
+  Future<void> open(
+    WidgetTester tester,
+    void Function(BuildContext) sheet,
+  ) async {
+    tester.view.physicalSize = const Size(420, 820);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Builder(
+          builder: (c) => Scaffold(
+            backgroundColor: modernPalette.windowBg,
+            body: Center(
+              child: TextButton(
+                onPressed: () => sheet(c),
+                child: const Text('open'),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+  }
 
-  testWidgets('every shortcuts row is translated in Arabic', (tester) async {
+  testWidgets('every shortcuts description is translated', (tester) async {
     GxL10n.lang = GxLang.ar;
     for (final r in GxShortcutsSheet.rows) {
       expect(
@@ -42,123 +53,122 @@ void main() {
         isTrue,
         reason: 'the row "${r[1]}" has no Arabic description',
       );
-      if (!physicalKeys.contains(r[0])) {
+    }
+  });
+
+  testWidgets('a key is drawn as one left-to-right token, never translated', (
+    tester,
+  ) async {
+    GxL10n.lang = GxLang.ar;
+    await open(tester, (c) {
+      GxShortcutsSheet.show(c, modernPalette);
+    });
+    await tester.scrollUntilVisible(
+      find.text(_keyLabel('Media keys')),
+      120,
+      scrollable: find.byType(Scrollable).last,
+    );
+    await tester.pumpAndSettle();
+
+    for (final r in GxShortcutsSheet.rows) {
+      final f = find.text(_keyLabel(r[0]));
+      // A chord can appear twice (Delete does two jobs); each drawing is
+      // checked the same way.
+      expect(f, findsWidgets, reason: 'the key "${r[0]}" is not drawn as-is');
+      for (final t in tester.widgetList<Text>(f)) {
+        // One token: no wrapping, and its own direction inside an Arabic page.
+        expect(t.maxLines, 1, reason: 'the chord "${r[0]}" may wrap');
+        expect(t.softWrap, isFalse);
+        expect(t.textDirection, TextDirection.ltr);
+      }
+      for (var i = 0; i < f.evaluate().length; i++) {
         expect(
-          _hasArabic(tr(r[0])),
-          isTrue,
-          reason:
-              '"${r[0]}" is in the keys column but is English copy, not the '
-              'name of a key',
+          tester.getRect(f.at(i)).height,
+          lessThan(24),
+          reason: 'the chord "${r[0]}" took more than one line',
         );
       }
     }
   });
 
-  testWidgets('the shortcuts sheet draws that in Arabic', (tester) async {
+  testWidgets('the shortcuts sheet says what a key does, in Arabic', (
+    tester,
+  ) async {
     GxL10n.lang = GxLang.ar;
-    await tester.pumpWidget(
-      MaterialApp(
-        home: Builder(
-          builder: (c) => Scaffold(
-            backgroundColor: modernPalette.windowBg,
-            body: Center(
-              child: TextButton(
-                onPressed: () => GxShortcutsSheet.show(c, modernPalette),
-                child: const Text('open'),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-    await tester.tap(find.text('open'));
-    await tester.pumpAndSettle();
-    // The last rows are below the fold of a sheet that opens at 70%.
+    await open(tester, (c) {
+      GxShortcutsSheet.show(c, modernPalette);
+    });
     await tester.scrollUntilVisible(
-      find.text('مفاتيح الوسائط'),
+      find.text(_keyLabel('Media keys')),
       120,
       scrollable: find.byType(Scrollable).last,
     );
     await tester.pumpAndSettle();
-    expect(find.text('Media keys'), findsNothing);
-    expect(find.text('مفاتيح الوسائط'), findsOneWidget);
-    expect(find.text('Play, pause, next, previous, stop'), findsNothing);
-    expect(
-      find.text('تشغيل، إيقاف مؤقت، التالي، السابق، إيقاف'),
-      findsOneWidget,
-    );
+    expect(find.text('تشغيل، إيقاف، التالي، السابق'), findsOneWidget);
+    // Nothing in the keys column was translated.
+    expect(find.text('حذف'), findsNothing);
   });
 
   testWidgets('the equalizer says on and off in Arabic', (tester) async {
     GxL10n.lang = GxLang.ar;
-    tester.view.physicalSize = const Size(420, 820);
-    tester.view.devicePixelRatio = 1.0;
-    addTearDown(tester.view.resetPhysicalSize);
     final engine = AudioEngine(
       backend: FakeBackend(),
       onChanged: () {},
       checkFiles: false,
     );
-    await tester.pumpWidget(
-      MaterialApp(
-        home: Builder(
-          builder: (c) => Scaffold(
-            backgroundColor: modernPalette.windowBg,
-            body: Center(
-              child: TextButton(
-                onPressed: () => GxEqSheet.show(
-                  c,
-                  engine: engine,
-                  palette: modernPalette,
-                  onChanged: () {},
-                ),
-                child: const Text('open'),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-    await tester.tap(find.text('open'));
-    await tester.pumpAndSettle();
+    await open(tester, (c) {
+      GxEqSheet.show(
+        c,
+        engine: engine,
+        palette: modernPalette,
+        onChanged: () {},
+      );
+    });
     expect(find.text('ON'), findsNothing);
     expect(find.text('OFF'), findsNothing);
     expect(find.text('إيقاف'), findsWidgets);
   });
 
-  testWidgets('the equalizer keeps bass on the left in Arabic', (tester) async {
+  testWidgets('every equalizer preset name is translated', (tester) async {
     GxL10n.lang = GxLang.ar;
-    tester.view.physicalSize = const Size(420, 820);
-    tester.view.devicePixelRatio = 1.0;
-    addTearDown(tester.view.resetPhysicalSize);
     final engine = AudioEngine(
       backend: FakeBackend(),
       onChanged: () {},
       checkFiles: false,
     );
-    await tester.pumpWidget(
-      MaterialApp(
-        home: Builder(
-          builder: (c) => Scaffold(
-            backgroundColor: modernPalette.windowBg,
-            body: Center(
-              child: TextButton(
-                onPressed: () => GxEqSheet.show(
-                  c,
-                  engine: engine,
-                  palette: modernPalette,
-                  onChanged: () {},
-                ),
-                child: const Text('open'),
-              ),
-            ),
-          ),
-        ),
-      ),
+    await open(tester, (c) {
+      GxEqSheet.show(
+        c,
+        engine: engine,
+        palette: modernPalette,
+        onChanged: () {},
+      );
+    });
+    for (final name in GxEq.presets.keys) {
+      expect(
+        _hasArabic(tr(name)),
+        isTrue,
+        reason: 'the preset "$name" has no Arabic name',
+      );
+      expect(find.text(tr(name)), findsOneWidget);
+    }
+  });
+
+  testWidgets('the equalizer keeps bass on the left in Arabic', (tester) async {
+    GxL10n.lang = GxLang.ar;
+    final engine = AudioEngine(
+      backend: FakeBackend(),
+      onChanged: () {},
+      checkFiles: false,
     );
-    await tester.tap(find.text('open'));
-    await tester.pumpAndSettle();
-    // A frequency axis is physical: low on the left in every language.
+    await open(tester, (c) {
+      GxEqSheet.show(
+        c,
+        engine: engine,
+        palette: modernPalette,
+        onChanged: () {},
+      );
+    });
     final low = tester.getRect(find.text('60'));
     final high = tester.getRect(find.text('16K'));
     expect(low.center.dx, lessThan(high.center.dx));

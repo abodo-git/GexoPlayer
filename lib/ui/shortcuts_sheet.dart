@@ -5,10 +5,10 @@ import 'theme.dart';
 
 /// The keyboard cheat sheet: one place that lists what the player listens for.
 class GxShortcutsSheet {
-  /// Rows are (keys, what it does). Both cells go through the catalogue when
-  /// they are drawn: a key name that has no entry ("Space") stays as it is,
-  /// and one that does ("Media keys") is translated.
-  // l10n-exempt: key names, translated cell by cell where the sheet draws them
+  /// Rows are (keys, what it does). A key is not copy: it has one name, the
+  /// one printed on the keyboard, and it is never translated. Only the second
+  /// column goes through the catalogue.
+  // l10n-exempt: the names of physical keys, the same in every language
   static const rows = <List<String>>[
     ['Space', 'Play or pause'],
     ['N / P', 'Next / previous track'],
@@ -17,8 +17,8 @@ class GxShortcutsSheet {
     ['Up / Down', 'Volume up / down'],
     ['Ctrl + Up / Down', 'Move the playing track in the queue'],
     ['Delete', 'Remove the playing track from the queue'],
-    ['Tap a row, Ctrl + Up / Down', 'Move that track in the playlist editor'],
-    ['Tap a row, Delete', 'Remove that track from the playlist'],
+    ['Ctrl + Up / Down', 'Move that track in the playlist editor'],
+    ['Delete', 'Remove that track from the playlist'],
     ['M', 'Mute'],
     ['S', 'Shuffle'],
     ['R', 'Repeat off / all / one'],
@@ -26,6 +26,11 @@ class GxShortcutsSheet {
     ['Esc', 'Close the search'],
     ['Media keys', 'Play, pause, next, previous, stop'],
   ];
+
+  /// How a key is drawn: one unbreakable, left-to-right run. Shared with the
+  /// tests so they look for what the sheet actually paints.
+  static String keyLabel(String key) =>
+      '\u2066${key.replaceAll(' ', '\u00A0')}\u2069';
 
   static Future<void> show(BuildContext context, GxPalette palette) {
     return showGxSheet<void>(
@@ -56,13 +61,25 @@ class GxShortcutsSheet {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       SizedBox(
-                        width: 140,
-                        child: Text(
-                          tr(r[0]),
-                          style: TextStyle(
-                            color: palette.accent,
-                            fontSize: 12,
-                            fontFamily: 'monospace',
+                        width: 148,
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: AlignmentDirectional.centerStart,
+                          // A chord is one token. Left to wrap it breaks after
+                          // the slash and strands "Right" on its own line, and
+                          // left to the page's direction the neutral "/" and
+                          // "or" reorder into "/ Ctrl + F or". Isolated, it
+                          // stays in one piece and in its own order.
+                          child: Text(
+                            keyLabel(r[0]),
+                            maxLines: 1,
+                            softWrap: false,
+                            textDirection: TextDirection.ltr,
+                            style: TextStyle(
+                              color: palette.accent,
+                              fontSize: 12,
+                              fontFamily: 'monospace',
+                            ),
                           ),
                         ),
                       ),

@@ -119,7 +119,11 @@ class _GxEqSheetState extends State<GxEqSheet> {
               children: [
                 for (final name in GxEq.presets.keys)
                   ActionChip(
-                    label: Text(name, style: const TextStyle(fontSize: 11)),
+                    label: Text(
+                      // A preset name describes a sound, so it is copy.
+                      tr(name),
+                      style: const TextStyle(fontSize: 11),
+                    ),
                     backgroundColor: p.windowBg,
                     side: BorderSide(color: p.border),
                     onPressed: () {

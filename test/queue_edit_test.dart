@@ -6,6 +6,7 @@ import 'package:gexoplayer/core/backend.dart';
 import 'package:gexoplayer/core/playlist.dart';
 import 'package:gexoplayer/core/strings.dart';
 import 'package:gexoplayer/core/track.dart';
+import 'package:gexoplayer/ui/shortcuts_sheet.dart';
 import 'package:gexoplayer/ui/player_page.dart';
 
 import 'support.dart';
@@ -228,8 +229,11 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Keyboard shortcuts'));
       await tester.pumpAndSettle();
-      expect(find.text('Ctrl + Up / Down'), findsOneWidget);
-      expect(find.text('Delete'), findsOneWidget);
+      expect(
+        find.text(GxShortcutsSheet.keyLabel('Ctrl + Up / Down')),
+        findsWidgets,
+      );
+      expect(find.text(GxShortcutsSheet.keyLabel('Delete')), findsWidgets);
       expect(tester.takeException(), isNull);
       await tester.tapAt(const Offset(2, 2));
       await tester.pumpAndSettle();
