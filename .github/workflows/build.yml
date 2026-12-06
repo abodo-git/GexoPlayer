@@ -20,7 +20,41 @@ jobs:
           channel: stable
           cache: true
       - run: flutter pub get
-      - run: flutter analyze --no-fatal-infos
+      - name: Analyze (errors and warnings fatal; info notices ratcheted)
+        # 73 info-level notices on Flutter 3.50.2 stable, 62 of them
+        # deprecated_member_use. Infos are not fatal, because that is a state we
+        # have accepted, but the count is a budget that only ever goes down: a
+        # ratchet, not an amnesty, so deprecations cannot drift to a hundred and
+        # then break.
+        #
+        # Measured, not assumed: the local count was 71 and CI's is 73, so this
+        # number is taken from the CI log of run 47633784909 rather than from a
+        # local run. If a Flutter release raises it, this step fails naming both
+        # numbers, and the fix is to record the new one with the version that
+        # caused it. A count that cannot be read fails too: a budget that
+        # silently reads zero is an amnesty wearing a ratchet's clothes.
+        env:
+          INFO_BUDGET: '73'
+        run: |
+          set +e
+          flutter --version | head -2
+          out=$(flutter analyze --no-fatal-infos 2>&1)
+          status=$?
+          printf '%s\n' "$out"
+          n=$(printf '%s\n' "$out" | grep -c 'info •')
+          echo "info-level notices: $n (budget $INFO_BUDGET)"
+          if [ "$status" -ne 0 ]; then
+            echo "::error::flutter analyze reported errors or warnings"
+            exit "$status"
+          fi
+          if [ "$n" -eq 0 ]; then
+            echo "::error::no info notices could be read from the analyze output; the budget is unmeasured, not met"
+            exit 1
+          fi
+          if [ "$n" -gt "$INFO_BUDGET" ]; then
+            echo "::error::info-level notices rose from $INFO_BUDGET to $n"
+            exit 1
+          fi
       - run: flutter test
 
   android:
