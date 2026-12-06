@@ -90,6 +90,20 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('the cover is bounded at both ends on every size', (tester) async {
+    // A size rule needs both ends asserted: a max() that overshot made a 305px
+    // cover on a 280px screen and nothing objected.
+    for (final size in const [Size(320, 568), Size(280, 700), Size(360, 640)]) {
+      await open(tester, size);
+      final art = tester.getRect(find.byType(Image).first);
+      final width = size.shortestSide.clamp(160.0, 300.0) * 0.8;
+      expect(art.height, lessThanOrEqualTo(width + 0.5), reason: '$size above the width term');
+      expect(art.width, lessThanOrEqualTo(size.width), reason: '$size wider than the screen');
+      expect(art.height, lessThanOrEqualTo(size.height - 281 - 114 + 0.5).or80(), reason: '$size above the space left');
+      expect(art.height, greaterThanOrEqualTo(80.0 - 0.5), reason: '$size under the floor');
+    }
+  });
+
   testWidgets('a tall screen keeps the cover it had: the width term wins', (
     tester,
   ) async {
@@ -184,4 +198,9 @@ void main() {
     );
     expect(tester.takeException(), isNull);
   });
+}
+
+extension _Or80 on double {
+  /// The floor wins over the space left on a very short screen.
+  double or80() => this < 80.0 ? 80.0 : this;
 }
