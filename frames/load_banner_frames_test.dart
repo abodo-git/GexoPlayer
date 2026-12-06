@@ -19,12 +19,23 @@ import '../test/support.dart';
 ///
 /// Two states, because they say different things: a restore that threw (no
 /// file to name) and a file that existed but could not be read (the banner has
-/// to name the file it kept, on one line at 280).
+/// to name the file it kept, and that line is the long one at 200).
 class _Broken extends StateStore {
   _Broken(File f) : super(file: f);
   @override
   Future<GxPlayerState> load() async =>
       throw const FileSystemException('the saved queue cannot be read');
+}
+
+class _Unreadable extends StateStore {
+  _Unreadable(File f) : live = f, super(file: f);
+  final File live;
+  @override
+  Future<GxPlayerState> load() async {
+    loadError = 'FormatException: unexpected end of input';
+    asidePath = '${live.path}.corrupt-1796558510591862';
+    return GxPlayerState();
+  }
 }
 
 void main() {
@@ -36,7 +47,7 @@ void main() {
     double w,
     StateStore store, {
     required String name,
-    bool realIo = false,
+    required bool asideLine,
   }) async {
     GxL10n.lang = GxLang.ar;
     stubPathProvider();
@@ -68,15 +79,6 @@ void main() {
         ),
       ),
     );
-    if (realIo) {
-      // A file read is real IO and a chain of awaits: each needs a turn.
-      for (var i = 0; i < 8; i++) {
-        await tester.runAsync(
-          () => Future<void>.delayed(const Duration(milliseconds: 20)),
-        );
-        await tester.pump();
-      }
-    }
     await tester.pumpAndSettle();
 
     expect(tester.takeException(), isNull, reason: 'nothing overflowed');
@@ -85,16 +87,22 @@ void main() {
     final fresh = tester.getRect(find.byKey(const ValueKey('load-start-fresh')));
     final screen = tester.getRect(find.byType(PlayerPage));
     final names = find.textContaining('.corrupt-');
+    final named = names.evaluate().length;
     debugPrint(
       'FRAME banner $name w=${w.toInt()} banner=$banner retry=$retry '
       'fresh=$fresh screen=$screen '
       'inBounds=${retry.left >= 0 && fresh.right <= screen.right} '
-      'asideLine=${names.evaluate().length}',
+      'asideLine=$named',
     );
     expect(banner.height, lessThan(screen.height * 0.35),
         reason: 'the banner leaves the queue usable');
     expect(retry.left, greaterThanOrEqualTo(screen.left));
     expect(fresh.right, lessThanOrEqualTo(screen.right));
+    if (asideLine) {
+      expect(named, 1, reason: 'the kept file is named on screen');
+    } else {
+      expect(named, 0, reason: 'nothing to name when the restore threw');
+    }
 
     if (Platform.environment['SHOTS_DIR'] != null) {
       await savePng(
@@ -105,7 +113,7 @@ void main() {
     }
   }
 
-  for (final w in [320.0, 280.0]) {
+  for (final w in [320.0, 280.0, 200.0]) {
     testWidgets('load banner, restore threw, at ${w.toInt()} wide', (
       tester,
     ) async {
@@ -120,10 +128,11 @@ void main() {
         w,
         _Broken(File('${tmp.path}/state.json')),
         name: 'load_banner_w${w.toInt()}',
+        asideLine: false,
       );
     });
 
-    testWidgets('load banner, corrupt file named, at ${w.toInt()} wide', (
+    testWidgets('load banner, kept file named, at ${w.toInt()} wide', (
       tester,
     ) async {
       final tmp = Directory.systemTemp.createTempSync('gxstate');
@@ -132,14 +141,12 @@ void main() {
           tmp.deleteSync(recursive: true);
         } catch (_) {}
       });
-      final file = File('${tmp.path}/state.json')
-        ..writeAsStringSync('{"positionMs": 4242, "tracks": [ broken');
       await shot(
         tester,
         w,
-        StateStore(file: file),
+        _Unreadable(File('${tmp.path}/state.json')),
         name: 'load_banner_aside_w${w.toInt()}',
-        realIo: true,
+        asideLine: true,
       );
     });
   }

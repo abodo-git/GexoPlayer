@@ -14,7 +14,13 @@ import 'support.dart';
 // A saved file that cannot be read used to look exactly like no saved file:
 // an empty queue, no explanation, and the next save overwriting the bytes.
 // The page now says what happened, names the file it kept, and offers two ways
-// out. These tests drive the page, because that is where he finds out.
+// out.
+//
+// The seam these tests sit on is the store's report (loadError/asidePath),
+// not real file IO: a widget test's clock never runs a file read to
+// completion, so a test that depends on one proves nothing about the page.
+// The store's own behaviour with a real corrupt file is covered in
+// write_gate_test.dart.
 class _ThrowingStore extends StateStore {
   _ThrowingStore(File f) : super(file: f);
   int loads = 0;
@@ -32,8 +38,36 @@ class _FlakyStore extends StateStore {
   Future<GxPlayerState> load() async {
     loads++;
     if (loads == 1) throw const FileSystemException('first read fails');
-    return super.load();
+    return GxPlayerState()..positionMs = 4242;
   }
+}
+
+/// A file that existed but could not be read: what StateStore reports after
+/// moving the bytes aside.
+class _UnreadableStore extends StateStore {
+  _UnreadableStore(File f) : live = f, super(file: f);
+  final File live;
+  @override
+  Future<GxPlayerState> load() async {
+    loadError = 'FormatException: unexpected end of input';
+    asidePath = '${live.path}.corrupt-1796558510591862';
+    return GxPlayerState();
+  }
+}
+
+/// Records which door a write went through, so the gate's effect is visible
+/// without touching disk.
+class _RecordingStore extends StateStore {
+  _RecordingStore(File f) : super(file: f);
+  bool saved = false;
+  bool recovered = false;
+  @override
+  Future<GxPlayerState> load() async =>
+      throw const FileSystemException('restore blew up');
+  @override
+  Future<void> save(GxPlayerState s) async => saved = true;
+  @override
+  Future<void> saveRecovery(GxPlayerState s) async => recovered = true;
 }
 
 void main() {
@@ -57,19 +91,6 @@ void main() {
     } catch (_) {}
   });
 
-  // Real file IO does not run under the test's fake clock, and a store's load
-  // is a chain of awaits (exists, read, move aside): each one needs a turn, so
-  // settle in rounds rather than one long wait.
-  Future<void> settleIo(WidgetTester tester, {int rounds = 8}) async {
-    for (var i = 0; i < rounds; i++) {
-      await tester.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 20)),
-      );
-      await tester.pump();
-    }
-    await tester.pumpAndSettle();
-  }
-
   Future<void> pump(WidgetTester tester, StateStore store) async {
     tester.view.physicalSize = const Size(420, 820);
     tester.view.devicePixelRatio = 1.0;
@@ -84,25 +105,20 @@ void main() {
         ),
       ),
     );
-    await settleIo(tester);
+    await tester.pumpAndSettle();
   }
 
-  testWidgets('a corrupt saved queue is kept aside and the banner names it', (
-    tester,
-  ) async {
-    stateFile.writeAsStringSync('{"tracks": [ broken');
-    final store = StateStore(file: stateFile);
+  testWidgets('an unreadable saved queue is explained and the kept file named',
+      (tester) async {
+    final store = _UnreadableStore(stateFile);
     await pump(tester, store);
 
     expect(find.byKey(const ValueKey('load-banner')), findsOneWidget);
     expect(find.text('Your saved data could not be read'), findsOneWidget);
     // The banner names the file he can be pointed at, not just "an error".
     expect(find.textContaining('.corrupt-'), findsOneWidget);
-    final aside = store.asidePath;
-    expect(aside, isNotNull);
-    expect(File(aside!).readAsStringSync(), '{"tracks": [ broken',
-        reason: 'the original bytes survive');
-    expect(stateFile.existsSync(), isFalse, reason: 'nothing left to overwrite');
+    // The file was moved aside, so the live path is free for this session.
+    expect(store.open, isTrue, reason: 'nothing left to protect');
   });
 
   testWidgets('a restore that throws keeps the saved file and says so', (
@@ -120,21 +136,16 @@ void main() {
   testWidgets('edits made while the load failed go to a recovery file', (
     tester,
   ) async {
-    final store = _ThrowingStore(stateFile);
+    final store = _RecordingStore(stateFile);
     await pump(tester, store);
     expect(find.byKey(const ValueKey('load-banner')), findsOneWidget);
 
     // The page's own periodic save, then the debounce.
     await tester.pump(const Duration(seconds: 5));
     await tester.pump(const Duration(seconds: 1));
-    await settleIo(tester);
 
-    final recovery = File('${stateFile.path}.recovery');
-    debugPrint('RECOVERY exists=${recovery.existsSync()} '
-        'live=${jsonDecode(stateFile.readAsStringSync())['positionMs']}');
-    expect(recovery.existsSync(), isTrue, reason: 'the session is not lost');
-    expect(jsonDecode(stateFile.readAsStringSync())['positionMs'], 4242,
-        reason: 'and the saved queue still is not overwritten');
+    expect(store.recovered, isTrue, reason: 'the session went to recovery');
+    expect(store.saved, isFalse, reason: 'and never over the saved queue');
   });
 
   testWidgets('Retry opens the gate once the load succeeds', (tester) async {
@@ -144,17 +155,16 @@ void main() {
     expect(store.open, isFalse);
 
     await tester.tap(find.byKey(const ValueKey('load-retry')));
-    await settleIo(tester);
+    await tester.pumpAndSettle();
 
     expect(store.loads, greaterThanOrEqualTo(2));
     expect(store.open, isTrue, reason: 'released only because it worked');
     expect(find.byKey(const ValueKey('load-banner')), findsNothing);
   });
 
-  testWidgets('Start fresh asks first, and only then starts writing', (
-    tester,
-  ) async {
-    final store = _ThrowingStore(stateFile);
+  testWidgets('Start fresh asks first, and only then writes over the old file',
+      (tester) async {
+    final store = _RecordingStore(stateFile);
     await pump(tester, store);
 
     await tester.tap(find.byKey(const ValueKey('load-start-fresh')));
@@ -167,15 +177,15 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('load-banner')), findsOneWidget);
     expect(store.open, isFalse);
+    expect(store.saved, isFalse);
 
     await tester.tap(find.byKey(const ValueKey('load-start-fresh')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('load-start-fresh-confirm')));
-    await settleIo(tester);
+    await tester.pumpAndSettle();
 
     expect(find.byKey(const ValueKey('load-banner')), findsNothing);
     expect(store.open, isTrue, reason: 'the deliberate choice opens the gate');
-    expect(jsonDecode(stateFile.readAsStringSync())['positionMs'], isNot(4242),
-        reason: 'a fresh queue is written over the one he gave up on');
+    expect(store.saved, isTrue, reason: 'a fresh queue is written, on purpose');
   });
 }
