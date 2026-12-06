@@ -85,6 +85,7 @@ A fast, Winamp-inspired music player. One Flutter/Dart codebase for **Windows** 
 
 ## Known limitations
 - Very narrow windows are not laid out for: at 200 px wide the app bar title is painted at 2.76 px and the page is cramped (measured 2026-12-06 in `frames/load_banner_frames_test.dart`, which prints the smallest painted type size for every frame). The narrowest phone is about 320 px, where the smallest type is 11 px.
+- The "copy the file name" button on the load-failure banner is verified at the platform channel (the test reads back what the app hands `Clipboard.setData`) and has not been exercised on a real device. The Android clipboard is the same API a desktop build uses, so a device check is still owed.
 
 ## Build
 ```
@@ -108,4 +109,7 @@ lib/core   playlist, track, audio engine (media_kit wrapper), EQ, M3U, persisted
 lib/ui     screens and widgets (player page, equalizer sheet, themes)
 docs       architecture and roadmap
 ```
+### Identifiers inside Arabic text
+A filename, a path or a hash is LTR content in an RTL flow, and the bidi algorithm will reorder it without complaint: a name split into two halves renders as the suffix then the name, and no width or count assertion notices. Give the identifier half its own `Directionality(textDirection: TextDirection.ltr)`. This is also why the frames are looked at and not only measured.
+
 See [docs/ROADMAP.md](docs/ROADMAP.md) and [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
