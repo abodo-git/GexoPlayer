@@ -8,7 +8,6 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gexoplayer/core/library.dart';
 import 'package:gexoplayer/core/strings.dart';
-import 'package:gexoplayer/ui/bidi_text.dart';
 import 'package:gexoplayer/ui/library_page.dart';
 import 'package:gexoplayer/ui/theme.dart';
 
