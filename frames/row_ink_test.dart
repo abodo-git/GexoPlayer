@@ -40,7 +40,12 @@ void main() {
   Size? titleSize;
   Rect? rowRect;
 
-  Future<_Frame> render(WidgetTester tester, _T t, _D d) async {
+  Future<_Frame> render(
+    WidgetTester tester,
+    _T t,
+    _D d, {
+    bool collide = false,
+  }) async {
     GxL10n.lang = GxLang.ar;
     tester.view.physicalSize = const Size(420, 400);
     tester.view.devicePixelRatio = 1.0;
@@ -48,6 +53,12 @@ void main() {
     final key = GlobalKey();
     final style = TextStyle(color: modernPalette.text);
     const clear = TextStyle(color: Colors.transparent);
+    TextStyle durStyle(_D d) => d == _D.text
+        ? TextStyle(
+            color: modernPalette.text.withValues(alpha: 0.6),
+            fontSize: 12,
+          )
+        : const TextStyle(color: Colors.transparent, fontSize: 12);
     Widget title;
     switch (t) {
       case _T.text:
@@ -86,30 +97,29 @@ void main() {
                 color: modernPalette.panelBg,
                 child: SizedBox(
                   width: 320,
-                  child: ListTile(
-                    dense: true,
-                    title: title,
-                    subtitle: const SizedBox(height: 16),
-                    trailing: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          '4:12',
-                          style: d == _D.text
-                              ? TextStyle(
-                                  color: modernPalette.text.withValues(
-                                    alpha: 0.6,
-                                  ),
-                                  fontSize: 12,
-                                )
-                              : const TextStyle(
-                                  color: Colors.transparent,
-                                  fontSize: 12,
-                                ),
+                  child: Stack(
+                    children: [
+                      ListTile(
+                        dense: true,
+                        title: title,
+                        subtitle: const SizedBox(height: 16),
+                        trailing: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            if (!collide) Text('4:12', style: durStyle(d)),
+                            const SizedBox(width: 40, height: 40),
+                          ],
                         ),
-                        const SizedBox(width: 40, height: 40),
-                      ],
-                    ),
+                      ),
+                      // The planted defect: the duration drawn over the title
+                      // instead of in the trailing slot.
+                      if (collide)
+                        Positioned(
+                          right: 60,
+                          top: 22,
+                          child: Text('4:12', style: durStyle(d)),
+                        ),
+                    ],
                   ),
                 ),
               ),
@@ -245,6 +255,32 @@ void main() {
       untouchedRight,
       greaterThan(width * 0.25),
       reason: 'the start of the title (right edge) was altered by truncation',
+    );
+  });
+
+  // Control for the shared-columns check above: the same measurement on a row
+  // where the duration is drawn over the title must report shared columns, or
+  // "0 shared" in the real test has never been seen to fail.
+  testWidgets('plant: a duration drawn over the title is caught', (
+    tester,
+  ) async {
+    await render(tester, _T.text, _D.text); // sets rowRect
+    final row = rowRect!;
+    final full = await render(tester, _T.text, _D.text, collide: true);
+    final noTitle = await render(tester, _T.transparent, _D.text, collide: true);
+    final noDur = await render(tester, _T.text, _D.transparent, collide: true);
+    final tc = inkCols(diff(full, noTitle, row).cols);
+    final dc = inkCols(diff(full, noDur, row).cols);
+    final shared = tc.toSet().intersection(dc.toSet());
+    debugPrint(
+      'INK PLANT title ${span(tc)}, duration ${span(dc)}, '
+      'shared columns: ${shared.length} ${shared.take(8)}',
+    );
+    expect(dc.length, greaterThan(5), reason: 'plant drew no duration');
+    expect(
+      shared,
+      isNotEmpty,
+      reason: 'the shared-columns check cannot fail: a planted overlap passed',
     );
   });
 }
