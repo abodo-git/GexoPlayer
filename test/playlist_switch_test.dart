@@ -173,9 +173,14 @@ void main() {
     await tester.pumpAndSettle();
     expect(lib.playlistById('pl-a'), isNull);
     expect(find.text('Playlist is empty'), findsNothing);
-    expect(find.text('Undo'), findsOneWidget);
+    expect(find.text('Deleted "Morning"'), findsOneWidget);
 
-    await tester.tap(find.text('Undo'));
+    // The Undo inside that snackbar, not any other one on screen.
+    final bar = find.ancestor(
+      of: find.text('Deleted "Morning"'),
+      matching: find.byType(SnackBar),
+    );
+    await tester.tap(find.descendant(of: bar, matching: find.text('Undo')));
     await tester.pumpAndSettle();
     expect(lib.playlistById('pl-a'), isNotNull,
         reason: 'the undo puts the empty playlist back');
