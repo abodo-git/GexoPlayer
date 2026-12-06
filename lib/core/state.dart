@@ -29,6 +29,10 @@ class GxPlayerState {
 
   /// Experimental loudness meter (needs a live audio probe).
   bool meter = false;
+
+  /// The notification explanation has been shown and dismissed. Once it has,
+  /// the app does not bring the subject up again on its own.
+  bool notifNoticeShown = false;
   double speed = 1.0;
   GxReplayGain replayGain = GxReplayGain.off;
   final GxEq eq = GxEq();
@@ -56,6 +60,7 @@ class GxPlayerState {
     'mini': mini,
     'lang': lang.name,
     'meter': meter,
+    'notifNoticeShown': notifNoticeShown,
     'speed': speed,
     'replayGain': replayGain.name,
     'eq': eq.toJson(),
@@ -82,6 +87,7 @@ class GxPlayerState {
     s.showRemaining = j['showRemaining'] == true;
     s.mini = j['mini'] == true;
     s.meter = j['meter'] == true;
+    s.notifNoticeShown = j['notifNoticeShown'] == true;
     s.lang = GxLang.values.asNameMap()[j['lang']] ?? GxLang.en;
     final sp = j['speed'];
     if (sp is num) s.speed = sp.toDouble().clamp(0.5, 2.0).toDouble();

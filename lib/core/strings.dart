@@ -181,6 +181,10 @@ const _ar = <String, String>{
       'تبدأ قائمة الانتظار والمكتبة فارغتين. الملف المحفوظ الذي تعذرت قراءته يبقى على القرص.',
   'Clear playlist': 'مسح قائمة التشغيل',
   'Every track leaves the queue. You can undo this once.': 'كل مقطع هيخرج من القائمة. تقدر ترجّعه مرة واحدة.',
+  'Lock-screen controls need the notification permission. Turn it on in '
+          'Settings.':
+      'أزرار التحكم على شاشة القفل تحتاج إذن الإشعارات. شغّله من الإعدادات.',
+  'Got it': 'تمام',
   'Clear': 'تفريغ',
   'Export as M3U': 'تصدير كـ M3U',
   'Import M3U playlist': 'استيراد قائمة M3U',

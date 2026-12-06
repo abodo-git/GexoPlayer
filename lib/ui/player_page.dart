@@ -18,6 +18,7 @@ import '../core/audio_focus.dart';
 import '../core/backend.dart';
 import '../core/library.dart';
 import '../core/media_session.dart';
+import '../core/notification_permission.dart';
 import 'bidi_text.dart';
 import 'cover_cache.dart';
 import 'empty_state.dart';
@@ -63,6 +64,10 @@ class PlayerPage extends StatefulWidget {
   /// tests and on desktop, where there is no such thing to listen to.
   final AudioFocusSource? audioFocus;
 
+  /// The notification permission, asked for at the first start of playback.
+  /// Null where there is nothing to ask (desktop, tests).
+  final NotificationPermissionPort? notificationPermission;
+
   /// Files passed on the command line / "Open with": play them now.
   final List<String> launchFiles;
   const PlayerPage({
@@ -76,6 +81,7 @@ class PlayerPage extends StatefulWidget {
     this.stateStore,
     this.sessionPort,
     this.audioFocus,
+    this.notificationPermission,
     this.launchFiles = const [],
   });
   /// A test can take the confirm away, so the case that proves cancelling
@@ -101,6 +107,12 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
   );
   GxSessionBinder? _binder;
   GxAudioFocus? _focus;
+  late final GxNotificationAsk? _notifAsk = widget.notificationPermission ==
+          null
+      ? null
+      : GxNotificationAsk(widget.notificationPermission!);
+  bool _notifNoticeShown = false;
+  StreamSubscription<bool>? _playSub;
   final ValueNotifier<int> _tick = ValueNotifier(0);
   final ValueNotifier<Duration> _posN = ValueNotifier(Duration.zero);
   final ValueNotifier<Duration> _durN = ValueNotifier(Duration.zero);
@@ -394,6 +406,9 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     if (widget.sessionPort != null) {
       _binder = GxSessionBinder(engine, widget.sessionPort!);
     }
+    _playSub = engine.backend.playingStream.listen((playing) {
+      if (playing) _askForNotifications();
+    });
     if (widget.audioFocus != null) {
       _focus = GxAudioFocus(
         source: widget.audioFocus!,
@@ -443,6 +458,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
       mini = s.mini;
       GxL10n.lang = s.lang;
       showRemaining = s.showRemaining;
+      _notifNoticeShown = s.notifNoticeShown;
       _playlistId = s.playlistId;
       await engine.restore(s, resumeAt: Duration(milliseconds: s.positionMs));
       if (!mounted) return;
@@ -667,6 +683,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     _libSaveTimer?.cancel();
     _binder?.dispose();
     _focus?.dispose();
+    _playSub?.cancel();
     _tick.dispose();
     _posN.dispose();
     _durN.dispose();
@@ -699,6 +716,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
       ..lang = GxL10n.lang
       ..meter = engine.meter
       ..showRemaining = showRemaining
+      ..notifNoticeShown = _notifNoticeShown
       ..playlistId = _playlistId;
     engine.noteProgress();
     s.resume = Map.of(engine.resume);
@@ -875,6 +893,45 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
         SnackBar(content: Text(tr('Could not save the playlist'))),
       );
     }
+  }
+
+  /// The media notification is the app's face on the lock screen, and on
+  /// Android 13 it does not appear until the permission is allowed. The ask
+  /// goes out when playback starts, because that is when the reason for it is
+  /// on screen; a refusal gets one line saying what is missing, once, and the
+  /// choice is his.
+  void _askForNotifications() {
+    final ask = _notifAsk;
+    if (ask == null || ask.asked) return;
+    unawaited(
+      ask.maybeAsk().then((refused) {
+        if (!mounted || !refused || _notifNoticeShown) return;
+        final messenger = ScaffoldMessenger.of(context);
+        messenger
+            .showSnackBar(
+              SnackBar(
+                key: const ValueKey('notif-notice'),
+                content: Text(
+                  tr(
+                    'Lock-screen controls need the notification permission. '
+                    'Turn it on in Settings.',
+                  ),
+                ),
+                duration: const Duration(seconds: 8),
+                action: SnackBarAction(
+                  label: tr('Got it'),
+                  onPressed: () => messenger.hideCurrentSnackBar(),
+                ),
+              ),
+            )
+            .closed
+            .then((_) {
+          if (!mounted) return;
+          _notifNoticeShown = true;
+          if (widget.persist) _persistSoon();
+        });
+      }),
+    );
   }
 
   Future<void> _clearPlaylistConfirmed() async {
