@@ -43,8 +43,35 @@ String trScanResult(int added, int updated, int removed, int failed) {
   return line;
 }
 
-/// "1 track" / "2 tracks", translated.
-String trTracks(int n) => '$n ${tr(n == 1 ? 'track' : 'tracks')}';
+/// Arabic counts inflect four ways and the number is part of the phrasing:
+/// zero is named, two is a dual, three to ten take the broken plural, and
+/// eleven and up take the singular accusative. English keeps its two forms.
+/// The count follows the language, not the other way round.
+String trTracks(int n) {
+  if (!GxL10n.rtl) return '$n ${tr(n == 1 ? 'track' : 'tracks')}';
+  final r = n % 100;
+  if (n == 0) return tr('No tracks');
+  if (n == 1) return tr('One track');
+  if (n == 2) return tr('Two tracks');
+  if (r >= 3 && r <= 10) return '$n ${tr('tracks')}';
+  if (r >= 11 && r <= 99) return '$n ${tr('track (eleven or more)')}';
+  return '$n ${tr('track')}';
+}
+
+/// "2 albums" / "ألبومان", by the same rules as [trTracks].
+String trAlbums(int n) {
+  if (!GxL10n.rtl) return '$n ${tr(n == 1 ? 'album' : 'albums')}';
+  final r = n % 100;
+  if (n == 0) return tr('No albums');
+  if (n == 1) return tr('One album');
+  if (n == 2) return tr('Two albums');
+  if (r >= 3 && r <= 10) return '$n ${tr('albums')}';
+  if (r >= 11 && r <= 99) return '$n ${tr('album (eleven or more)')}';
+  return '$n ${tr('album')}';
+}
+
+/// The list separator is part of the language too: Arabic sets a ،
+String get trListSeparator => GxL10n.rtl ? '، ' : ', ';
 
 /// "2 tracks removed" - the batch undo toast after a playlist edit session.
 String trRemoved(int n) =>
@@ -134,6 +161,23 @@ const _ar = <String, String>{
   'Selected': 'المحدد',
   'tracks': 'مقاطع',
   'track': 'مقطع',
+  // The forms the count needs and English never asks for: zero is named, two
+  // is a dual, and eleven and up take the singular accusative.
+  'No tracks': 'لا مقاطع',
+  'One track': 'مقطع واحد',
+  'Two tracks': 'مقطعان',
+  'track (eleven or more)': 'مقطعًا',
+  'albums': 'ألبومات',
+  'album': 'ألبوم',
+  'No albums': 'لا ألبومات',
+  'One album': 'ألبوم واحد',
+  'Two albums': 'ألبومان',
+  'album (eleven or more)': 'ألبومًا',
+  // The library groups albums and artists by these three names, so they are
+  // stored in English and translated where they are shown.
+  'Unknown album': 'ألبوم غير معروف',
+  'Unknown artist': 'فنان غير معروف',
+  'Various artists': 'فنانون متعددون',
   'Select tracks': 'تحديد مقاطع',
   'Move up': 'تحريك لأعلى',
   'Move down': 'تحريك لأسفل',
@@ -262,7 +306,7 @@ const _ar = <String, String>{
   'Repeat the list and it starts again.': 'كرّر القائمة لتعود من البداية.',
   'Repeat the list': 'كرّر القائمة',
   '{} found': '{} نتيجة',
-  'Try a shorter word, or clear the search.': 'جرّب كلمة أقصر، أو امسح البحث.',
+  'Try a shorter word.': 'جرّب كلمة أقصر.',
   'Clear search': 'مسح البحث',
   'Add a folder of audio files to fill it.':
       'أضف مجلدًا من الملفات الصوتية لتملأه.',

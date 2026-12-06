@@ -72,6 +72,14 @@ void main() {
     await savePng(tester, key, '$dir/library_playlists_ar.png');
   }, skip: dir == null);
 
+  testWidgets('library in Arabic: artists', (tester) async {
+    final key = await pump(tester);
+    await tester.ensureVisible(find.text(tr('Artists')));
+    await tester.tap(find.text(tr('Artists')));
+    await tester.pumpAndSettle();
+    await savePng(tester, key, '$dir/library_artists_ar.png');
+  }, skip: dir == null);
+
   testWidgets('library in Arabic: search', (tester) async {
     final key = await pump(tester);
     await tester.tap(find.byKey(const ValueKey('lib-search')));

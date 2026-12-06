@@ -326,7 +326,7 @@ class _LibraryPageState extends State<LibraryPage> {
         palette: pal,
         icon: Icons.search_off,
         title: tr('Nothing matches that'),
-        message: tr('Try a shorter word, or clear the search.'),
+        message: tr('Try a shorter word.'),
         action: FilledButton.tonalIcon(
           key: const ValueKey('empty-clear-search'),
           onPressed: () => setState(() {
@@ -400,6 +400,16 @@ class _LibraryPageState extends State<LibraryPage> {
     color: quietTone(pal.text, [pal.panelBg], min: 3.0),
   );
 
+  /// The library groups and sorts albums and artists by its own fallback
+  /// names, so those are stored in English; this is the one place they turn
+  /// into words a reader sees.
+  String _shown(String name) => switch (name) {
+    GxLibrary.unknownAlbum => tr('Unknown album'),
+    GxLibrary.unknownArtist => tr('Unknown artist'),
+    GxLibrary.variousArtists => tr('Various artists'),
+    _ => name,
+  };
+
   Widget _albums() {
     final albums = lib.albums();
     return GridView.builder(
@@ -414,7 +424,8 @@ class _LibraryPageState extends State<LibraryPage> {
       itemBuilder: (_, i) {
         final a = albums[i];
         return InkWell(
-          onTap: () => _open(a.name, a.tracks.toList(), subtitle: a.artist),
+          onTap: () =>
+              _open(a.name, a.tracks.toList(), subtitle: _shown(a.artist)),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -425,7 +436,7 @@ class _LibraryPageState extends State<LibraryPage> {
               ),
               const SizedBox(height: 6),
               UserText(
-                a.name,
+                _shown(a.name),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
@@ -435,7 +446,10 @@ class _LibraryPageState extends State<LibraryPage> {
                 ),
               ),
               Text(
-                '${a.artist}  \u2022  ${a.tracks.length}',
+                // A bare numeral, not a word: at three columns the inflected
+                // form ("مقطع واحد") ellipsised to "مقط...". Every place the
+                // count reads as a sentence uses trTracks.
+                '${_shown(a.artist)}  \u2022  ${a.tracks.length}',
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
@@ -461,13 +475,15 @@ class _LibraryPageState extends State<LibraryPage> {
           leading: CircleAvatar(
             backgroundColor: pal.panelBg,
             child: Text(
-              a.name.isEmpty ? '?' : a.name[0].toUpperCase(),
+              a.name.isEmpty ? '?' : _shown(a.name)[0].toUpperCase(),
               style: TextStyle(color: pal.accentText),
             ),
           ),
-          title: UserText(a.name, style: TextStyle(color: pal.text)),
+          title: UserText(_shown(a.name), style: TextStyle(color: pal.text)),
           subtitle: Text(
-            '${a.albumCount} albums, ${a.tracks.length} tracks',
+            '${trAlbums(a.albumCount)}'
+            '$trListSeparator'
+            '${trTracks(a.tracks.length)}',
             style: TextStyle(
               color: pal.text.withValues(alpha: 0.6),
               fontSize: 12,

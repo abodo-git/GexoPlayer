@@ -1,0 +1,48 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:gexoplayer/core/strings.dart';
+
+/// Arabic counts inflect four ways, and a count helper that prints "2 مقاطع"
+/// or "0 مقاطع" is writing English grammar in Arabic words.
+void main() {
+  tearDown(() => GxL10n.lang = GxLang.en);
+
+  group('Arabic', () {
+    setUp(() => GxL10n.lang = GxLang.ar);
+
+    test('zero is named, not pluralised', () {
+      expect(trTracks(0), 'لا مقاطع');
+      expect(trAlbums(0), 'لا ألبومات');
+    });
+
+    test('one and two are words, not digits', () {
+      expect(trTracks(1), 'مقطع واحد');
+      expect(trTracks(2), 'مقطعان');
+      expect(trAlbums(2), 'ألبومان');
+    });
+
+    test('three to ten take the broken plural', () {
+      expect(trTracks(3), '3 مقاطع');
+      expect(trTracks(10), '10 مقاطع');
+      expect(trAlbums(4), '4 ألبومات');
+    });
+
+    test('eleven and up take the singular accusative', () {
+      expect(trTracks(11), '11 مقطعًا');
+      expect(trTracks(99), '99 مقطعًا');
+    });
+
+    test('hundreds follow their last two digits', () {
+      expect(trTracks(100), '100 مقطع');
+      expect(trTracks(103), '103 مقاطع');
+      expect(trTracks(111), '111 مقطعًا');
+    });
+  });
+
+  test('English keeps its two forms', () {
+    expect(trTracks(0), '0 tracks');
+    expect(trTracks(1), '1 track');
+    expect(trTracks(2), '2 tracks');
+    expect(trAlbums(1), '1 album');
+    expect(trAlbums(4), '4 albums');
+  });
+}

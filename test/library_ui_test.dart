@@ -89,6 +89,8 @@ void main() {
     await pumpLib(tester, demoLib());
     expect(find.text('Tone Poems'), findsOneWidget);
     expect(find.text('After Dark'), findsOneWidget);
+    // The card keeps a bare numeral: at three columns the inflected form
+    // ellipsised. The artist row below carries the count as words.
     expect(find.text('Gexo Quartet  \u2022  2'), findsOneWidget);
   });
 
@@ -227,7 +229,7 @@ void main() {
     await tester.tap(find.text('Artists'));
     await tester.pumpAndSettle();
     expect(find.text('Alpha Trio'), findsOneWidget);
-    expect(find.text('1 albums, 1 tracks'), findsOneWidget);
+    expect(find.text('1 album, 1 track'), findsOneWidget);
     await tester.tap(find.text('Favorites'));
     await tester.pumpAndSettle();
     expect(find.text('Amber'), findsOneWidget);

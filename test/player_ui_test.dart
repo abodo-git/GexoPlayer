@@ -80,7 +80,7 @@ void main() {
     await tester.enterText(find.byType(TextField), 'zzz');
     await tester.pump();
     expect(find.text('Nothing matches that'), findsOneWidget);
-    expect(find.text('Try a shorter word, or clear the search.'), findsOneWidget);
+    expect(find.text('Try a shorter word.'), findsOneWidget);
   });
 
   testWidgets('typing in search does not trigger shortcuts', (tester) async {

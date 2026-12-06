@@ -70,7 +70,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Nothing matches that'), findsOneWidget);
     expect(
-      find.text('Try a shorter word, or clear the search.'),
+      find.text('Try a shorter word.'),
       findsOneWidget,
     );
 
@@ -134,7 +134,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Nothing matches that'), findsOneWidget);
     expect(
-      find.text('Try a shorter word, or clear the search.'),
+      find.text('Try a shorter word.'),
       findsOneWidget,
     );
     await tester.tap(find.byKey(const ValueKey('queue-clear-search')));

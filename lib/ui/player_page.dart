@@ -3170,7 +3170,7 @@ class _PlayerPageState extends State<PlayerPage> {
                             icon: Icons.search_off,
                             title: tr('Nothing matches that'),
                             message: tr(
-                              'Try a shorter word, or clear the search.',
+                              'Try a shorter word.',
                             ),
                             action: TextButton.icon(
                               key: const ValueKey('queue-clear-search'),
