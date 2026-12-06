@@ -1,0 +1,68 @@
+# Measurement notes
+
+How this repo reads its own runs, and the numbers behind two decisions that
+were made by measuring rather than by looking. Kept short on purpose: each entry
+exists because something was read wrong once.
+
+## Read a run's status before its numbers
+
+A failed build produces no measurements. The log of a run that did not compile
+still contains the previous run's numbers, or nothing at all, and either reads
+like a result. So: check the run's conclusion first, and only then read what it
+printed. A harness that surfaces a measurement from a run that did not build is
+broken and should refuse to report, not report something.
+
+The cost of getting this wrong is not a wrong number, it is a number about the
+wrong code that then gets argued with.
+
+## The playlist menu hangs under its button
+
+The menu at the top of the player is a `PopupMenuButton` with
+`PopupMenuPosition.under`. The default centres the menu on the button and clamps
+it to the screen margin, which for a top-bar button put the menu's surface at
+y=8 while the button ran 6..54: the menu covered the header row and started 46px
+above the button's bottom edge.
+
+With `under`, at 320x568 and at 280x700, the first item starts at y=54, which is
+exactly the button's bottom, and the trailing edges agree to 0.0 (in Arabic the
+trailing edge is the left one). The 8px between the menu's surface top and its
+first item is the menu's own padding, not an overlap.
+
+The menu's width follows its widest row, not the number of rows, so adding
+playlists never moves it. A name long enough to hit the opposite margin does:
+the menu clamps, ellipsises the name (`didExceedMaxLines`, 556px of text into
+280px of row) and its trailing edge shifts inward by 28px at 320 wide and 52px
+at 280 wide. That is the clamp, not the menu landing somewhere new per playlist.
+
+## The lyrics fade is proven by removal
+
+The lyrics band fades its outer 8% so a line that rests across the viewport edge
+is not sliced. The gate that measures it lives in
+`test/now_playing_layout_test.dart` and needs two things to be meaningful:
+
+**A scroll offset that puts a line across the edge.** At rest the band's edge
+rows fall in the line's own leading, so there is no ink there with or without a
+fade, and two versions of the gate passed on a page with no fade at all. The
+offset is driven to half a line (19px) before measuring.
+
+**A plant.** `NowPlayingPage.debugLyricsFade = false` takes the mask away, and
+the same rows are measured on the same page. Removing the mask has to light the
+edge up; otherwise the gate is measuring the page and not the fade.
+
+Baseline at 320x568 with a line across the top edge: the band's edge rows are
+2.15 and 2.09 against a blank maximum of 15.24, and the brightest row in the
+fade zone is 21.12 with the mask against 46.29 without it.
+
+The 280x700 band holds five lines and the demo has four, so no line crosses that
+band's bottom edge and the test records that edge as having no ink rather than
+asserting about it. It requires at least one edge to carry ink, so the plant
+cannot pass by measuring nothing. If a fifth lyric line is ever added to the
+demo, that bottom edge starts asserting.
+
+A per-row profile across the fade zone was tried and does not work as an
+assertion: the mask multiplies ink that varies row to row, so past the middle of
+the zone the numbers are the glyph's shape rather than the gradient
+(2.2, 6.0, 10.1, 14.7, 21.1, 5.8, 9.3, 13.3 at 320). The ratio of masked to
+unmasked at the same row divides the ink out and is the right formulation; it
+needs the two captures to be the same geometry, so compare the ink's bounding
+box in both before dividing.
