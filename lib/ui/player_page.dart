@@ -606,7 +606,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
                             color: palette.text.withValues(alpha: 0.8),
                           ),
                           const SizedBox(width: 6),
-                          Flexible(child: _asideName(aside)),
+                          Expanded(child: _asideName(aside)),
                         ],
                       ),
                     ),
