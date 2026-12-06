@@ -31,7 +31,12 @@ class _Broken extends StateStore {
 class _Healthy extends StateStore {
   _Healthy(File f) : super(file: f);
   @override
-  Future<GxPlayerState> load() async => GxPlayerState()..positionMs = 4242;
+  Future<GxPlayerState> load() async =>
+      GxPlayerState()
+        ..positionMs = 4242
+        // The page takes its language from the saved state, so the fixture has
+        // to say Arabic or these frames are not the RTL ones they claim to be.
+        ..lang = GxLang.ar;
 }
 
 class _Unreadable extends StateStore {
@@ -41,7 +46,7 @@ class _Unreadable extends StateStore {
   Future<GxPlayerState> load() async {
     loadError = 'FormatException: unexpected end of input';
     asidePath = '${live.path}.corrupt-1796558510591862';
-    return GxPlayerState();
+    return GxPlayerState()..lang = GxLang.ar;
   }
 }
 
