@@ -827,52 +827,62 @@ class _LibraryPageState extends State<LibraryPage> {
       context: context,
       palette: pal,
       isScrollControlled: true,
+      showDragHandle: true,
       backgroundColor: pal.windowBg,
-      builder: (ctx) => DraggableScrollableSheet(
-        expand: false,
-        initialChildSize: 0.75,
-        builder: (_, scroll) => Column(
-          children: [
-            ListTile(
-              title: UserText(
-                title,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(color: pal.text, fontWeight: FontWeight.bold),
-              ),
-              subtitle: subtitle == null
-                  ? null
-                  : UserText(
-                      subtitle,
-                      style: TextStyle(color: pal.text.withValues(alpha: 0.6)),
-                    ),
-            ),
-            Expanded(
-              child: _EntryList(
-                entries: entries,
-                library: lib,
-                palette: pal,
-                fmt: _fmt,
-                controller: scroll,
-                onPlay: (i) {
-                  widget.onPlay(entries.map((e) => e.toTrack()).toList(), i);
-                  Navigator.of(ctx).pop();
-                  Navigator.of(context).maybePop();
-                },
-                onPlayNext: widget.onPlayNext == null
+      // A plain sized list rather than a DraggableScrollableSheet: the handle
+      // takes the top of the sheet, and a draggable scroll sheet under it lays
+      // its rows out at the bottom, leaving a gap between the handle and the
+      // first row.
+      builder: (ctx) => SafeArea(
+        child: SizedBox(
+          height: MediaQuery.sizeOf(ctx).height * 0.62,
+          child: Column(
+            children: [
+              ListTile(
+                title: UserText(
+                  title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: pal.text,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                subtitle: subtitle == null
                     ? null
-                    : (es) => widget.onPlayNext!(
-                        es.map((e) => e.toTrack()).toList(),
+                    : UserText(
+                        subtitle,
+                        style: TextStyle(
+                          color: pal.text.withValues(alpha: 0.6),
+                        ),
                       ),
-                onAdd: (es) {
-                  widget.onAdd(es.map((e) => e.toTrack()).toList());
-                  Navigator.of(ctx).pop();
-                },
-                onFavoriteChanged: () => setState(widget.onChanged),
-                target: _target,
               ),
-            ),
-          ],
+              Expanded(
+                child: _EntryList(
+                  entries: entries,
+                  library: lib,
+                  palette: pal,
+                  fmt: _fmt,
+                  onPlay: (i) {
+                    widget.onPlay(entries.map((e) => e.toTrack()).toList(), i);
+                    Navigator.of(ctx).pop();
+                    Navigator.of(context).maybePop();
+                  },
+                  onPlayNext: widget.onPlayNext == null
+                      ? null
+                      : (es) => widget.onPlayNext!(
+                          es.map((e) => e.toTrack()).toList(),
+                        ),
+                  onAdd: (es) {
+                    widget.onAdd(es.map((e) => e.toTrack()).toList());
+                    Navigator.of(ctx).pop();
+                  },
+                  onFavoriteChanged: () => setState(widget.onChanged),
+                  target: _target,
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -932,41 +942,71 @@ class _TabStripState extends State<_TabStrip> {
           _read(n.metrics);
           return false;
         },
-        child: Stack(
+        // The chevron gets its own slot outside the strip rather than sitting
+        // over it: a button floating above a tab shares its hit area with the
+        // tab, and a thumb aiming at the tab edge would scroll instead.
+        child: Row(
           children: [
-            widget.bar,
-            if (_more)
-              PositionedDirectional(
-                end: 0,
-                top: 0,
-                bottom: 0,
-                width: 34,
-                child: DecoratedBox(
-                  key: const ValueKey('lib-tabs-more'),
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: AlignmentDirectional.centerStart,
-                      end: AlignmentDirectional.centerEnd,
-                      colors: [base.withValues(alpha: 0), base, base],
-                      stops: const [0, 0.45, 1],
+            Expanded(
+              child: Stack(
+                children: [
+                  widget.bar,
+                  if (_more)
+                    // Softens the tab that the strip cuts at this edge, so the
+                    // cut reads as "more to the right" and not as a clipping
+                    // bug.
+                    PositionedDirectional(
+                      end: 0,
+                      top: 0,
+                      bottom: 0,
+                      width: 20,
+                      child: IgnorePointer(
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            gradient: LinearGradient(
+                              begin: AlignmentDirectional.centerStart,
+                              end: AlignmentDirectional.centerEnd,
+                              colors: [base.withValues(alpha: 0), base],
+                            ),
+                          ),
+                        ),
+                      ),
                     ),
-                  ),
-                  // The fade alone is invisible when the hidden tabs start
-                  // past the edge, so the affordance is something to press.
-                  child: IconButton(
-                    key: const ValueKey('lib-tabs-next'),
-                    tooltip: tr('More tabs'),
-                    padding: EdgeInsets.zero,
-                    visualDensity: VisualDensity.compact,
-                    iconSize: 18,
-                    icon: Icon(
-                      Icons.chevron_right,
-                      color: widget.palette.text.withValues(alpha: 0.8),
-                    ),
-                    onPressed: _next,
-                  ),
-                ),
+                ],
               ),
+            ),
+            // The slot is always reserved, so showing the button cannot
+            // change the strip's width and re-trigger the metrics check.
+            SizedBox(
+              width: 40,
+              child: _more
+                  ? DecoratedBox(
+                      key: const ValueKey('lib-tabs-more'),
+                      decoration: BoxDecoration(
+                        color: base,
+                        border: BorderDirectional(
+                          start: BorderSide(
+                            color: widget.palette.border.withValues(alpha: 0.6),
+                          ),
+                        ),
+                      ),
+                      // The fade alone is invisible when the hidden tabs start
+                      // past the edge, so the affordance is something to press.
+                      child: IconButton(
+                        key: const ValueKey('lib-tabs-next'),
+                        tooltip: tr('More tabs'),
+                        padding: EdgeInsets.zero,
+                        visualDensity: VisualDensity.compact,
+                        iconSize: 18,
+                        icon: Icon(
+                          Icons.chevron_right,
+                          color: widget.palette.text.withValues(alpha: 0.8),
+                        ),
+                        onPressed: _next,
+                      ),
+                    )
+                  : const SizedBox.shrink(),
+            ),
           ],
         ),
       ),
@@ -983,7 +1023,6 @@ class _EntryList extends StatefulWidget {
   final void Function(List<GxEntry> entries) onAdd;
   final Future<void> Function(List<GxEntry> entries)? onPlayNext;
   final VoidCallback onFavoriteChanged;
-  final ScrollController? controller;
 
   /// The playlist the selection goes to, when the library was opened to fill
   /// one. Null means ask which playlist.
@@ -997,7 +1036,6 @@ class _EntryList extends StatefulWidget {
     required this.onAdd,
     this.onPlayNext,
     required this.onFavoriteChanged,
-    this.controller,
     this.target,
   });
   @override
@@ -1171,7 +1209,6 @@ class _EntryListState extends State<_EntryList> {
           ),
         Expanded(
           child: ListView.builder(
-            controller: widget.controller,
             itemCount: widget.entries.length,
             itemBuilder: (_, i) {
               final e = widget.entries[i];
