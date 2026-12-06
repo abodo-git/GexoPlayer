@@ -57,6 +57,15 @@ void main() {
     } catch (_) {}
   });
 
+  // Real file IO does not run under the test's fake clock: the store's load
+  // only finishes inside runAsync, so the banner is asserted after that.
+  Future<void> settleIo(WidgetTester tester) async {
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 200)),
+    );
+    await tester.pumpAndSettle();
+  }
+
   Future<void> pump(WidgetTester tester, StateStore store) async {
     tester.view.physicalSize = const Size(420, 820);
     tester.view.devicePixelRatio = 1.0;
@@ -71,7 +80,7 @@ void main() {
         ),
       ),
     );
-    await tester.pumpAndSettle();
+    await settleIo(tester);
   }
 
   testWidgets('a corrupt saved queue is kept aside and the banner names it', (
@@ -133,7 +142,7 @@ void main() {
     expect(store.open, isFalse);
 
     await tester.tap(find.byKey(const ValueKey('load-retry')));
-    await tester.pumpAndSettle();
+    await settleIo(tester);
 
     expect(store.loads, greaterThanOrEqualTo(2));
     expect(store.open, isTrue, reason: 'released only because it worked');

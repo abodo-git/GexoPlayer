@@ -281,6 +281,10 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
   /// Set when the saved queue or library could not be read. The banner says
   /// so, names the file that was kept, and offers the two ways out.
   bool _loadFailed = false;
+
+  /// True only when the saved queue is the thing that could not be read: the
+  /// decorative blocks give way for that, not for a library file alone.
+  bool _queueUnreadable = false;
   String? _asidePath;
 
   /// True from an edit until the library has been written. A flush with
@@ -426,6 +430,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
       setState(() {
         _restored = true;
         _loadFailed = unreadable != null;
+        _queueUnreadable = unreadable != null;
         _asidePath = _store.asidePath;
       });
       if (unreadable != null) debugPrint('LOAD problem: $unreadable');
@@ -436,6 +441,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
       if (!mounted) return;
       setState(() {
         _loadFailed = true;
+        _queueUnreadable = true;
         _asidePath = _store.asidePath ?? _asidePath;
       });
       return;
@@ -498,6 +504,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     _store.release('restoring');
     setState(() {
       _loadFailed = false;
+      _queueUnreadable = false;
       _asidePath = null;
       _restored = true;
     });
@@ -2485,10 +2492,11 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
                     final wide =
                         !mini && MediaQuery.sizeOf(context).width >= 1000;
                     // With the software keyboard up the viewport can lose half
-                    // its height. The decorative blocks (cover art, tool row)
-                    // give way so the queue, the seek row and the transport
-                    // still fit instead of overflowing.
-                    final typing = keyboardOpen;
+                    // its height, and the load banner takes its own share.
+                    // The decorative blocks (cover art, tool row) give way so
+                    // the queue, the seek row and the transport still fit
+                    // instead of overflowing.
+                    final typing = keyboardOpen || _queueUnreadable;
                     final main = Column(
                       children: [
                         if (!wide && !typing) _nowPlaying(),
