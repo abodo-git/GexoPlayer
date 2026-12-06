@@ -73,10 +73,14 @@ class GxSeekSliderState extends State<GxSeekSlider> {
   /// How close the engine's report has to be to the destination before the
   /// hold lets go. A frame or two of the old position would otherwise snap the
   /// thumb back to where the drag started.
+  ///
+  /// PROVISIONAL: chosen against a fake backend that ticks at test speed.
+  /// First thing to check on a real device - a scrubber that flickers or holds
+  /// too long is what a person notices first and what a test cannot catch.
   static const Duration tolerance = Duration(milliseconds: 750);
 
   /// Longest a hold survives without the engine agreeing, so a seek that never
-  /// lands cannot leave the readout lying.
+  /// lands cannot leave the readout lying. PROVISIONAL, same as [tolerance].
   static const Duration holdFor = Duration(milliseconds: 1500);
 
   /// The drag destination while the finger is down.
@@ -157,19 +161,39 @@ class GxSeekSliderState extends State<GxSeekSlider> {
         ? -(widget.duration - shown)
         : widget.duration;
     final maxMs = _known ? widget.duration.inMilliseconds.toDouble() : 1.0;
+    final accent = Theme.of(context).colorScheme.primary;
     return Padding(
       padding: widget.padding,
       child: Column(
         children: [
-          Slider(
-            key: widget.sliderKey,
-            value: _known ? shown.inMilliseconds.toDouble() : 0,
-            max: maxMs,
-            semanticFormatterCallback: (v) =>
-                '${tr('Position')} ${fmtTime(Duration(milliseconds: v.round()))}',
-            onChangeStart: _known ? _start : null,
-            onChanged: _known ? _move : null,
-            onChangeEnd: _known ? _end : null,
+          // Pinned to the theme's primary rather than left to the slider's
+          // own resolution, so the seek track cannot end up a different
+          // colour from the volume slider on the same screen.
+          SliderTheme(
+            data: SliderTheme.of(context).copyWith(
+              activeTrackColor: accent,
+              thumbColor: accent,
+              overlayColor: accent.withValues(alpha: 0.12),
+            ),
+            // Keyed on whether the length is known. A Slider that is first
+            // built disabled (length unknown) and later enabled keeps
+            // painting its disabled colours on this Flutter version - grey
+            // track, grey thumb - while happily accepting drags. A fresh
+            // element on the state change is the workaround; measured: the
+            // track went from 108,100,116 to the accent 150,113,255.
+            child: KeyedSubtree(
+              key: ValueKey<bool>(_known),
+              child: Slider(
+                key: widget.sliderKey,
+                value: _known ? shown.inMilliseconds.toDouble() : 0,
+                max: maxMs,
+                semanticFormatterCallback: (v) =>
+                    '${tr('Position')} ${fmtTime(Duration(milliseconds: v.round()))}',
+                onChangeStart: _known ? _start : null,
+                onChanged: _known ? _move : null,
+                onChangeEnd: _known ? _end : null,
+              ),
+            ),
           ),
           Row(
             children: [

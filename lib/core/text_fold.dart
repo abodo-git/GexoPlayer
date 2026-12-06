@@ -1,0 +1,57 @@
+/// Folding for search boxes, so a match is about the letters a person types
+/// rather than the code points a tag happens to carry.
+///
+/// Arabic is the reason this exists: a track tagged "أحمد" has to be found by
+/// typing "احمد", "أحمد" or "احمد" with a hamza, "فاطمة" by typing "فاطمه",
+/// and any of them with or without the short vowels and the tatweel that
+/// arrive in real tags. Case folding is the Latin half of the same job.
+///
+/// Both sides go through it: the query and the text being searched.
+String foldForSearch(String s) {
+  final out = StringBuffer();
+  for (final r in s.toLowerCase().runes) {
+    if (_drop.contains(r)) continue;
+    out.writeCharCode(_fold[r] ?? r);
+  }
+  return out.toString();
+}
+
+/// Letters that are the same letter to a reader looking for a track.
+const _fold = <int, int>{
+  0x0622: 0x0627, // آ -> ا
+  0x0623: 0x0627, // أ -> ا
+  0x0625: 0x0627, // إ -> ا
+  0x0671: 0x0627, // ٱ -> ا
+  0x0629: 0x0647, // ة -> ه
+  0x0649: 0x064A, // ى -> ي
+  0x06CC: 0x064A, // Persian yeh -> ي
+  0x06A9: 0x0643, // Persian kaf -> ك
+  0x0624: 0x0648, // ؤ -> و
+  0x0626: 0x064A, // ئ -> ي
+};
+
+/// Marks that carry no letter: the short vowels and tanwin, shadda, sukun,
+/// the superscript alef, and tatweel, which is only a stretched stroke.
+const _drop = <int>{
+  0x0640, // ـ tatweel
+  0x064B, // ً
+  0x064C, // ٌ
+  0x064D, // ٍ
+  0x064E, // َ
+  0x064F, // ُ
+  0x0650, // ِ
+  0x0651, // ّ shadda
+  0x0652, // ْ sukun
+  0x0653, // ٓ
+  0x0654, // ٔ
+  0x0655, // ٕ
+  0x0656, // ٖ
+  0x0657, // ٗ
+  0x0658, // ٘
+  0x0670, // ٰ superscript alef
+  0x200C, // zero-width non-joiner
+  0x200D, // zero-width joiner
+  0x200E, // left-to-right mark
+  0x200F, // right-to-left mark
+  0xFEFF, // byte-order mark
+};

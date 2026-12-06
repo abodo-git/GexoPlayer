@@ -48,6 +48,7 @@ void main() {
     // Finger down at the engine's position, dragged to about two thirds, and
     // held there for the shot: the readout shows 2:48 while the audio is
     // still at 0:37.
+    await savePng(tester, key, '/tmp/shots/seek_idle.png');
     final g = await tester.startGesture(at(0.15));
     await tester.pump();
     await g.moveTo(at(0.55));
