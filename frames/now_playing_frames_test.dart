@@ -2,6 +2,7 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gexoplayer/core/audio_engine.dart';
 import 'package:gexoplayer/core/backend.dart';
@@ -144,7 +145,21 @@ void main() {
     }
   }
 
-  /// How many lines the title takes, against one line of the same style.
+  /// Lines the paragraph actually laid out, from its own layout rather than
+  /// from a TextPainter built in the test: a painter here does not use the
+  /// loaded test font, so its widths and line heights belong to another font
+  /// (it reported 20px lines for a 29px line box, and 360px natural width for
+  /// a 185px string).
+  int renderedLines(WidgetTester tester, Finder f) {
+    final para = tester.renderObject<RenderParagraph>(f.first);
+    final text = (para.text as TextSpan).toPlainText();
+    final boxes = para.getBoxesForSelection(
+      TextSelection(baseOffset: 0, extentOffset: text.length),
+    );
+    return {for (final b in boxes) b.top.roundToDouble()}.length;
+  }
+
+  /// The title box and how many lines it took.
   void titleLines(String label, WidgetTester tester, Size size, String text) {
     final f = find.text(text);
     if (f.evaluate().isEmpty) {
@@ -153,33 +168,15 @@ void main() {
     }
     final r = tester.getRect(f.first);
     final w = tester.widget<Text>(f.first);
-    final style = w.style ?? const TextStyle();
-    final dir = w.textDirection ?? TextDirection.rtl;
-    // Line metrics, not one glyph's height: a single Arabic letter measures
-    // 20px tall while a line of this style is 29, which reported three lines
-    // for a two-line box.
-    final lines = TextPainter(
-      text: TextSpan(text: text, style: style),
-      textDirection: dir,
-      maxLines: w.maxLines,
-    )..layout(maxWidth: r.width);
-    // Unconstrained on purpose: a painter given a maxWidth reports that width
-    // back once the text overflows, which hid the cut the first time.
-    final natural = TextPainter(
-      text: TextSpan(text: text, style: style),
-      textDirection: dir,
-      maxLines: 1,
-    )..layout();
-    final metrics = lines.computeLineMetrics();
+    final lines = renderedLines(tester, f);
     debugPrint(
-      'INK title @$label: maxLines=${w.maxLines} dir=$dir '
+      'INK title @$label: maxLines=${w.maxLines} '
+      'dir=${w.textDirection} '
       'box=${r.width.toStringAsFixed(1)}x${r.height.toStringAsFixed(1)} '
       'left=${r.left.toStringAsFixed(1)} right=${r.right.toStringAsFixed(1)} '
       'screenW=${size.width.toStringAsFixed(1)} '
-      'lines=${metrics.length} '
-      'lineH=${metrics.isEmpty ? 0 : metrics.first.height.toStringAsFixed(1)} '
-      'naturalW=${natural.width.toStringAsFixed(1)} '
-      'overflowsOneLine=${natural.width > r.width}',
+      'lines=$lines '
+      'lineH=${(r.height / lines).toStringAsFixed(1)}',
     );
   }
 
