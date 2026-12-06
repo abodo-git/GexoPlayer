@@ -39,3 +39,5 @@ Tag editor ships as app-side overrides (v0.14.0; does not write into files). Not
   `AudioProcessingState.completed`. The notification is device-unverified either
   way, so this is a small lie rather than a broken control.
 Unverified on real devices: audio behaviour (gapless, ReplayGain, loop, EQ), notification and headset controls, Arabic font rendering, icon on launchers.
+
+- **Decision: now-playing cover vs lyrics vs title.** The cover is min(0.8 x shortest side, height - 281 - 114), floor 80. Three lyric lines is the target with a one-line title; two lines (76px) is the floor at 320x568 with a two-line title. When a title needs a second line the lyrics band gives, not the cover or the controls, so the screen does not become a function of track metadata. Do not "fix" a short lyrics band by shrinking the cover further.

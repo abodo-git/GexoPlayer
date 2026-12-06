@@ -137,6 +137,10 @@ void main() {
         reason: 'the title runs into the right edge at ${r.right}');
     expect(find.byKey(const ValueKey('np-seek-slider')), findsOneWidget);
     expect(find.byTooltip(tr('Repeat')), findsOneWidget);
+    // The floor that binds: with a two-line title the lyrics keep two lines.
+    final band = tester.getRect(find.byType(ListView).first);
+    expect(band.height, greaterThanOrEqualTo(76.0),
+        reason: 'two-line title leaves the lyrics ${band.height}px, under two lines');
     expect(tester.takeException(), isNull);
   });
 

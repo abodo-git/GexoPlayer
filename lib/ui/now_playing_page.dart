@@ -434,11 +434,12 @@ class _NowPlayingPageState extends State<NowPlayingPage> {
 
   Widget _cover(GxTrack? t) {
     final screen = MediaQuery.sizeOf(context);
-    final size = [
-      screen.shortestSide.clamp(160.0, 300.0) * 0.8,
-      screen.height - _fixedRows - _lyricsRoom,
-      _minCover,
-    ].reduce((a, b) => a > b ? a : b);
+    final wanted = screen.shortestSide.clamp(160.0, 300.0) * 0.8;
+    final room = screen.height - _fixedRows - _lyricsRoom;
+    // The smaller of the two terms, then the floor: never the larger.
+    final size = (wanted < room ? wanted : room) < _minCover
+        ? _minCover
+        : (wanted < room ? wanted : room);
     return Container(
       width: size,
       height: size,
