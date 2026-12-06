@@ -233,19 +233,19 @@ class _LibraryPageState extends State<LibraryPage> {
                             _folders(),
                             _flat(
                               lib.favoriteEntries(),
-                              // l10n-exempt: _flat translates title and
-                              // message through the catalogue itself.
-                              title: 'No favorites yet.',
-                              message:
-                                  'Open a track\'s menu, choose Add favorite, and it lands here.',
+                              title: tr('No favorites yet.'),
+                              message: tr(
+                                'Open a track\'s menu, choose Add favorite, '
+                                'and it lands here.',
+                              ),
                               icon: Icons.favorite_border,
                             ),
                             _flat(
                               lib.recentEntries(),
-                              // l10n-exempt: _flat translates both itself.
-                              title: 'Nothing played yet.',
-                              // l10n-exempt: _flat translates both itself.
-                              message: 'Play something and it shows up here.',
+                              title: tr('Nothing played yet.'),
+                              message: tr(
+                                'Play something and it shows up here.',
+                              ),
                               icon: Icons.history,
                             ),
                             _playlists(),
@@ -593,11 +593,13 @@ class _LibraryPageState extends State<LibraryPage> {
     IconData icon = Icons.music_note,
   }) {
     if (entries.isEmpty) {
+      // Both arrive already translated: the keys sit at the call sites, where
+      // the scan that reads the catalogue can see them.
       return GxEmptyState(
         palette: pal,
         icon: icon,
-        title: tr(title),
-        message: message == null ? null : tr(message),
+        title: title,
+        message: message,
       );
     }
     return _EntryList(

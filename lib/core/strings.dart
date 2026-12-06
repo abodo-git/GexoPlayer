@@ -151,14 +151,11 @@ const _ar = <String, String>{
       'حذف القائمة يزيل القائمة نفسها، لا المقطوعات ولا الملفات.',
   'No favorites yet.': 'المفضلة فارغة',
   'Nothing played yet.': 'لم يُشغَّل شيء بعد',
-  'Tap a row, Ctrl + Up / Down': 'اضغط على سطر ثم Ctrl + أعلى / أسفل',
   'Move that track in the playlist editor':
       'لتحريك المقطع في محرر قائمة التشغيل',
-  'Tap a row, Delete': 'اضغط على سطر ثم Delete',
   'Remove that track from the playlist': 'لإزالة المقطع من قائمة التشغيل',
   'Ctrl + \u2191\u2193 move \u00b7 Delete removes':
       'Ctrl + \u2191\u2193 للتحريك \u00b7 Delete للحذف',
-  'All tracks are missing': 'كل المقطوعات مفقودة',
   'all missing': 'كلها مفقودة',
   'None of these tracks can be found': 'لا يمكن العثور على أي من هذه المقطوعات',
   'Delete playlist': 'حذف القائمة',
@@ -183,7 +180,6 @@ const _ar = <String, String>{
   'Clear': 'تفريغ',
   'Export as M3U': 'تصدير كـ M3U',
   'Import M3U playlist': 'استيراد قائمة M3U',
-  'Library': 'المكتبة',
   'Play next': 'تشغيل التالي',
   'Playlist cleared': 'تم مسح القائمة',
   'Queue': 'قائمة الانتظار',
@@ -207,12 +203,10 @@ const _ar = <String, String>{
   'Find a playlist': 'ابحث عن قائمة',
   'No playlist matches that name': 'لا توجد قائمة بهذا الاسم',
   'Remove': 'إزالة',
-  'Removed': 'تم الحذف',
   'Removed "{}"': 'تم حذف «{}»',
   'Remove the missing tracks': 'إزالة المقطوعات المفقودة',
   'Delete the whole playlist': 'حذف القائمة كلها',
   'removed': 'عنصر محذوف',
-  'selected': 'محدد',
   'Selected': 'المحدد',
   'tracks': 'مقاطع',
   'track': 'مقطع',
@@ -276,9 +270,7 @@ const _ar = <String, String>{
   'Play': 'تشغيل',
   'Theme': 'السمة',
   'Accent colour': 'لون التمييز',
-  'No matches': 'لا توجد نتائج',
   'GexoPlayer ready': 'GexoPlayer جاهز',
-  'Add music to start  (menu, top right)': 'أضف موسيقى للبدء (القائمة)',
   'Settings': 'الإعدادات',
   'Language': 'اللغة',
   'Show remaining time': 'عرض الوقت المتبقي',
@@ -402,10 +394,6 @@ const _ar = <String, String>{
   'That list is empty': 'هذه القائمة فارغة',
   'Now playing': 'قيد التشغيل',
   'Reset': 'إعادة ضبط',
-  'Library is empty.\nUse the folder button to scan your music.':
-      'المكتبة فارغة.\nاستخدم زر المجلد لفحص موسيقاك.',
-  'No favorites yet. Tap the heart on the player.':
-      'لا توجد مفضلة بعد. اضغط على القلب في المشغل.',
   'No lyrics found\n(add a .lrc file next to the track)':
       'لا توجد كلمات\n(أضف ملف .lrc بجانب المقطع)',
   'No saved playlists. Use "Save playlist" in the player menu.':
