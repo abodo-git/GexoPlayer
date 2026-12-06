@@ -49,7 +49,7 @@ void main() {
   setUpAll(() => loadTestFonts(arabic: true));
   tearDown(() => GxL10n.lang = GxLang.en);
 
-  Future<void> shot(
+  Future<String?> shot(
     WidgetTester tester,
     double w,
     StateStore store, {
