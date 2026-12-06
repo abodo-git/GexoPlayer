@@ -23,6 +23,11 @@ String trAddingTo(String name) => tr('Adding to "{}"').replaceFirst('{}', name);
 /// the number where it belongs rather than following English's order.
 String trFound(int n) => tr('{} found').replaceFirst('{}', '$n');
 
+/// "3 of 12" - where you are in the queue. Each locale orders the two numbers
+/// itself rather than following English's.
+String trOfTotal(int at, int total) =>
+    tr('{} of {}').replaceFirst('{}', '$at').replaceFirst('{}', '$total');
+
 /// "1 track" / "2 tracks", translated.
 String trTracks(int n) => '$n ${tr(n == 1 ? 'track' : 'tracks')}';
 
@@ -200,6 +205,11 @@ const _ar = <String, String>{
       'اكتب للبحث في العناوين والفنانين والألبومات والأنواع',
   'Nothing matches that': 'لا شيء يطابق ذلك',
   'The playing track is hidden by the search': 'المقطع الحالي مخفي بسبب البحث',
+  'Up next': 'المقاطع التالية',
+  '{} of {}': '{} من {}',
+  'Nothing queued after this track': 'لا شيء بعد هذا المقطع',
+  'Repeat the list and it starts again.': 'كرّر القائمة لتعود من البداية.',
+  'Repeat the list': 'كرّر القائمة',
   '{} found': '{} نتيجة',
   'Try a shorter word, or clear the search.': 'جرّب كلمة أقصر، أو امسح البحث.',
   'Clear search': 'مسح البحث',

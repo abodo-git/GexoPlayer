@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
@@ -11,6 +13,7 @@ import 'playlist_picker.dart';
 import '../core/playlist.dart';
 import '../core/track.dart';
 import 'bidi_text.dart';
+import 'empty_state.dart';
 import 'seek_slider.dart';
 import 'theme.dart';
 
@@ -105,25 +108,43 @@ class _NowPlayingPageState extends State<NowPlayingPage> {
 
   @override
   Widget build(BuildContext context) {
-    return Theme(
-      data: pal.material().copyWith(
-        colorScheme: pal.material().colorScheme.copyWith(
-          primary: accentText,
-          secondary: accentText,
-        ),
-      ),
-      child: Scaffold(
-        appBar: AppBar(
-          backgroundColor: Colors.transparent,
-          elevation: 0,
-          title: Text(
-            tr('Now playing'),
-            style: TextStyle(color: pal.text, fontSize: 14),
+    // A pushed route is built by the navigator, above the page that opened it,
+    // so it inherits neither the palette theme nor the reading direction. This
+    // page had neither, which left the whole screen laying out left to right in
+    // Arabic: the app bar title against the wrong edge and the up-next line's
+    // icon leading from the wrong side.
+    return Directionality(
+      textDirection: GxL10n.rtl ? TextDirection.rtl : TextDirection.ltr,
+      child: Theme(
+        data: pal.material().copyWith(
+          colorScheme: pal.material().colorScheme.copyWith(
+            primary: accentText,
+            secondary: accentText,
           ),
         ),
-        body: ListenableBuilder(
-          listenable: widget.changes,
-          builder: (_, _) => _body(),
+        child: Scaffold(
+          appBar: AppBar(
+            backgroundColor: Colors.transparent,
+            elevation: 0,
+            title: Text(
+              tr('Now playing'),
+              style: TextStyle(color: pal.text, fontSize: 14),
+            ),
+            actions: [
+              // What is coming, from the one screen where you are listening:
+              // before this the queue was only reachable by going back.
+              IconButton(
+                key: const ValueKey('np-up-next'),
+                tooltip: tr('Up next'),
+                icon: Icon(Icons.queue_music, color: pal.text, size: 20),
+                onPressed: _showUpNext,
+              ),
+            ],
+          ),
+          body: ListenableBuilder(
+            listenable: widget.changes,
+            builder: (_, _) => _body(),
+          ),
         ),
       ),
     );
@@ -172,12 +193,177 @@ class _NowPlayingPageState extends State<NowPlayingPage> {
               ),
             ),
           if (widget.library != null && t != null) _trackActions(t),
+          _nextLine(e),
           const SizedBox(height: 8),
           Expanded(child: _lyricsView()),
           _seek(),
           _transport(e),
           const SizedBox(height: 10),
         ],
+      ),
+    );
+  }
+
+  /// "Up next · <title>" under the artist, tappable, so the next track is
+  /// visible without opening anything.
+  Widget _nextLine(AudioEngine e) {
+    final pl = e.playlist;
+    final i = pl.index;
+    if (i == null || i + 1 >= pl.tracks.length) return const SizedBox.shrink();
+    final next = pl.tracks[i + 1];
+    // Quiet, but never below 4.5:1 on either surface.
+    final quiet = quietTone(pal.text, [pal.windowBg, pal.panelBg]);
+    return InkWell(
+      key: const ValueKey('np-next-line'),
+      onTap: _showUpNext,
+      borderRadius: BorderRadius.circular(12),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.queue_music, size: 13, color: accentText),
+            const SizedBox(width: 4),
+            Text(
+              '${tr('Up next')} · ',
+              style: TextStyle(color: quiet, fontSize: 11),
+            ),
+            Flexible(
+              child: UserText(
+                next.title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(color: pal.text, fontSize: 11),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// The tracks after the playing one, with where you are in the list.
+  Future<void> _showUpNext() async {
+    final e = widget.engine;
+    final pl = e.playlist;
+    final cur = pl.index;
+    final total = pl.tracks.length;
+    final upcoming = [for (var i = (cur ?? -1) + 1; i < total; i++) i];
+    // Quiet, but never below 4.5:1 on either surface.
+    final quiet = quietTone(pal.text, [pal.windowBg, pal.panelBg]);
+    // showGxSheet supplies the palette theme and the reading direction: a
+    // modal is built by the navigator, above the page that opened it.
+    await showGxSheet<void>(
+      context: context,
+      palette: pal,
+      backgroundColor: pal.panelBg,
+      showDragHandle: true,
+      builder: (ctx) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 6),
+              child: Row(
+                children: [
+                  Icon(Icons.queue_music, size: 16, color: accentText),
+                  const SizedBox(width: 6),
+                  Text(
+                    tr('Up next'),
+                    style: TextStyle(
+                      color: pal.text,
+                      fontSize: 13,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  const Spacer(),
+                  if (cur != null)
+                    Text(
+                      // Where you are, not only which row is playing: a mark
+                      // alone leaves you counting.
+                      trOfTotal(cur + 1, total),
+                      key: const ValueKey('np-up-next-count'),
+                      style: TextStyle(color: quiet, fontSize: 12),
+                    ),
+                ],
+              ),
+            ),
+            if (upcoming.isEmpty)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: GxEmptyState(
+                  palette: pal,
+                  icon: Icons.queue_music,
+                  title: tr('Nothing queued after this track'),
+                  message: tr('Repeat the list and it starts again.'),
+                  action: FilledButton.tonalIcon(
+                    key: const ValueKey('np-repeat-all'),
+                    onPressed: () {
+                      pl.repeat = GxRepeat.all;
+                      e.onChanged();
+                      Navigator.of(ctx).pop();
+                    },
+                    icon: const Icon(Icons.repeat, size: 18),
+                    label: Text(tr('Repeat the list')),
+                  ),
+                ),
+              )
+            else
+              Flexible(
+                child: ListView.builder(
+                  shrinkWrap: true,
+                  itemCount: upcoming.length,
+                  itemBuilder: (_, k) {
+                    final i = upcoming[k];
+                    final t = pl.tracks[i];
+                    return ListTile(
+                      key: ValueKey('np-up-$i'),
+                      dense: true,
+                      leading: SizedBox(
+                        width: 22,
+                        child: Text(
+                          '${i + 1}.',
+                          // Digits read left to right in both languages.
+                          textDirection: TextDirection.ltr,
+                          style: TextStyle(
+                            fontFamily: 'monospace',
+                            fontSize: 12,
+                            color: quiet,
+                          ),
+                        ),
+                      ),
+                      title: UserText(
+                        t.title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(color: pal.text, fontSize: 13),
+                      ),
+                      subtitle: t.artist == null
+                          ? null
+                          : UserText(
+                              t.artist!,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(color: quiet, fontSize: 11),
+                            ),
+                      trailing: Text(
+                        t.duration == null ? '' : fmtTime(t.duration!),
+                        style: TextStyle(
+                          fontFamily: 'monospace',
+                          fontSize: 11,
+                          color: quiet,
+                        ),
+                      ),
+                      onTap: () {
+                        Navigator.of(ctx).pop();
+                        unawaited(e.playIndex(i));
+                      },
+                    );
+                  },
+                ),
+              ),
+          ],
+        ),
       ),
     );
   }
@@ -309,77 +495,90 @@ class _NowPlayingPageState extends State<NowPlayingPage> {
   }
 
   Widget _seek() {
-    return ValueListenableBuilder<Duration>(
-      valueListenable: widget.position,
-      builder: (_, pos, _) => ValueListenableBuilder<Duration>(
-        valueListenable: widget.duration,
-        builder: (_, dur, _) {
-          return GxSeekSlider(
-            sliderKey: const ValueKey('np-seek-slider'),
-            position: pos,
-            duration: dur,
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            label: (text, preview) => Text(
-              text,
-              style: TextStyle(
-                color: preview ? accentText : pal.text.withValues(alpha: 0.7),
-                fontSize: 12,
+    // A timeline is physical: it runs left to right in both languages, the way
+    // a video scrubber does, so a drag towards the right always goes forward.
+    return Directionality(
+      textDirection: TextDirection.ltr,
+      child: ValueListenableBuilder<Duration>(
+        valueListenable: widget.position,
+        builder: (_, pos, _) => ValueListenableBuilder<Duration>(
+          valueListenable: widget.duration,
+          builder: (_, dur, _) {
+            return GxSeekSlider(
+              sliderKey: const ValueKey('np-seek-slider'),
+              position: pos,
+              duration: dur,
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              label: (text, preview) => Text(
+                text,
+                style: TextStyle(
+                  color: preview ? accentText : pal.text.withValues(alpha: 0.7),
+                  fontSize: 12,
+                ),
               ),
-            ),
-            onSeek: widget.engine.seek,
-          );
-        },
+              onSeek: widget.engine.seek,
+            );
+          },
+        ),
       ),
     );
   }
 
   Widget _transport(AudioEngine e) {
     final pl = e.playlist;
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: [
-        IconButton(
-          tooltip: tr('Shuffle'),
-          icon: Icon(Icons.shuffle, color: pl.shuffle ? accentText : pal.text),
-          onPressed: () {
-            pl.shuffle = !pl.shuffle;
-            e.onChanged();
-          },
-        ),
-        IconButton(
-          tooltip: tr('Previous'),
-          iconSize: 36,
-          icon: const Icon(Icons.skip_previous),
-          onPressed: e.previous,
-        ),
-        IconButton(
-          tooltip: tr(e.playing ? 'Pause' : 'Play'),
-          iconSize: 64,
-          icon: Icon(
-            e.playing ? Icons.pause_circle_filled : Icons.play_circle_fill,
-            color: accentText,
+    // Playback controls are a fixed cluster in both languages: previous stays
+    // to the left of play, so the arrows keep the meaning they were drawn for.
+    return Directionality(
+      textDirection: TextDirection.ltr,
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          IconButton(
+            tooltip: tr('Shuffle'),
+            icon: Icon(
+              Icons.shuffle,
+              color: pl.shuffle ? accentText : pal.text,
+            ),
+            onPressed: () {
+              pl.shuffle = !pl.shuffle;
+              e.onChanged();
+            },
           ),
-          onPressed: e.toggle,
-        ),
-        IconButton(
-          tooltip: tr('Next'),
-          iconSize: 36,
-          icon: const Icon(Icons.skip_next),
-          onPressed: e.next,
-        ),
-        IconButton(
-          tooltip: tr('Repeat'),
-          icon: Icon(
-            pl.repeat == GxRepeat.one ? Icons.repeat_one : Icons.repeat,
-            color: pl.repeat == GxRepeat.off ? pal.text : accentText,
+          IconButton(
+            tooltip: tr('Previous'),
+            iconSize: 36,
+            icon: const Icon(Icons.skip_previous),
+            onPressed: e.previous,
           ),
-          onPressed: () {
-            pl.repeat =
-                GxRepeat.values[(pl.repeat.index + 1) % GxRepeat.values.length];
-            e.onChanged();
-          },
-        ),
-      ],
+          IconButton(
+            tooltip: tr(e.playing ? 'Pause' : 'Play'),
+            iconSize: 64,
+            icon: Icon(
+              e.playing ? Icons.pause_circle_filled : Icons.play_circle_fill,
+              color: accentText,
+            ),
+            onPressed: e.toggle,
+          ),
+          IconButton(
+            tooltip: tr('Next'),
+            iconSize: 36,
+            icon: const Icon(Icons.skip_next),
+            onPressed: e.next,
+          ),
+          IconButton(
+            tooltip: tr('Repeat'),
+            icon: Icon(
+              pl.repeat == GxRepeat.one ? Icons.repeat_one : Icons.repeat,
+              color: pl.repeat == GxRepeat.off ? pal.text : accentText,
+            ),
+            onPressed: () {
+              pl.repeat = GxRepeat
+                  .values[(pl.repeat.index + 1) % GxRepeat.values.length];
+              e.onChanged();
+            },
+          ),
+        ],
+      ),
     );
   }
 }
