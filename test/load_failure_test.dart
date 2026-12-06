@@ -125,8 +125,11 @@ void main() {
 
     expect(find.byKey(const ValueKey('load-banner')), findsOneWidget);
     expect(find.text('Your saved data could not be read'), findsOneWidget);
-    // The banner names the file he can be pointed at, not just "an error".
-    expect(find.textContaining('.corrupt-'), findsOneWidget);
+    // The banner names the file he can be pointed at, not just "an error":
+    // the name is split so the milliseconds stay whole at any width.
+    expect(find.byKey(const ValueKey('load-copy-aside')), findsOneWidget);
+    expect(find.textContaining('state.json.corrupt'), findsOneWidget);
+    expect(find.textContaining('-1796558510591862'), findsOneWidget);
     // The file was moved aside, so the live path is free for this session.
     expect(store.open, isTrue, reason: 'nothing left to protect');
   });
