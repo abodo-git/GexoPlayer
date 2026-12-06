@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:audio_service/audio_service.dart';
 
 import 'media_session.dart';
+import 'session_controls.dart';
 import 'track.dart';
 
 /// Android media session (notification, lock screen, headset buttons).
@@ -71,26 +72,16 @@ class AudioServicePort implements MediaSessionPort {
                 artUri: _art(track),
               ),
       );
+      // Built in session_controls.dart: the compact notification indices are
+      // derived from the controls list that was actually built.
       _handler.playbackState.add(
-        PlaybackState(
-          controls: [
-            if (canPrevious) MediaControl.skipToPrevious,
-            playing ? MediaControl.pause : MediaControl.play,
-            if (canNext) MediaControl.skipToNext,
-            MediaControl.stop,
-          ],
-          systemActions: const {
-            MediaAction.seek,
-            MediaAction.seekForward,
-            MediaAction.seekBackward,
-          },
-          androidCompactActionIndices: const [0, 1, 2],
-          processingState: track == null
-              ? AudioProcessingState.idle
-              : AudioProcessingState.ready,
+        sessionPlaybackState(
+          hasTrack: track != null,
           playing: playing,
-          updatePosition: position,
+          position: position,
           speed: speed,
+          canNext: canNext,
+          canPrevious: canPrevious,
         ),
       );
     } catch (_) {}
