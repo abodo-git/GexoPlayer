@@ -7,6 +7,7 @@ import 'package:gexoplayer/core/audio_engine.dart';
 import 'package:gexoplayer/core/backend.dart';
 import 'package:gexoplayer/core/lyrics.dart';
 import 'package:gexoplayer/core/strings.dart';
+import 'package:gexoplayer/core/track.dart';
 import 'package:gexoplayer/ui/now_playing_page.dart';
 import 'package:gexoplayer/ui/theme.dart';
 
@@ -31,6 +32,7 @@ void main() {
     WidgetTester tester,
     Size size, {
     String? title,
+    String? path,
     bool lyrics = true,
   }) async {
     GxL10n.lang = GxLang.ar;
@@ -43,7 +45,10 @@ void main() {
       checkFiles: false,
     );
     final tracks = demoTracks(cover: cover);
-    if (title != null) {
+    if (path != null) {
+      // Exactly what the app shows for a file with no title tag.
+      tracks[0] = GxTrack.fromPath(path)..cover = cover;
+    } else if (title != null) {
       tracks.first.title = title;
       tracks.first.artist = 'جيكسو كوارتيت';
     }
@@ -104,18 +109,27 @@ void main() {
     final title = find.text(_tagTitle);
     expect(title, findsOneWidget);
     final r = tester.getRect(title);
-    final oneLine = TextPainter(
-      text: TextSpan(
-        text: 'أ',
-        style: tester.widget<Text>(title).style,
-      ),
-      textDirection: TextDirection.rtl,
-    )..layout();
+    final w = tester.widget<Text>(title);
+    final painter = TextPainter(
+      text: TextSpan(text: _tagTitle, style: w.style),
+      textDirection: w.textDirection ?? TextDirection.rtl,
+      maxLines: 2,
+    )..layout(maxWidth: r.width);
+    // Line metrics, not one glyph's height: a single Arabic letter measures
+    // 20px tall while a line of this style is 29, which made an earlier
+    // version of this report three lines for a two-line box.
+    final metrics = painter.computeLineMetrics();
     expect(
-      (r.height / oneLine.height).round(),
+      metrics.length,
       2,
-      reason: 'the title is ${r.height.toStringAsFixed(1)}px tall, which is '
-          'not two lines of ${oneLine.height.toStringAsFixed(1)}px',
+      reason: 'the title fits on ${metrics.length} line(s) at '
+          '${r.width.toStringAsFixed(1)}px',
+    );
+    expect(
+      r.height,
+      closeTo(metrics.length * metrics.first.height, 2.0),
+      reason: 'the title box is ${r.height.toStringAsFixed(1)}px, not two '
+          'lines of ${metrics.first.height.toStringAsFixed(1)}px',
     );
     expect(r.left, greaterThanOrEqualTo(15.0),
         reason: 'the title runs into the left edge at ${r.left}');
@@ -123,6 +137,47 @@ void main() {
         reason: 'the title runs into the right edge at ${r.right}');
     expect(find.byKey(const ValueKey('np-seek-slider')), findsOneWidget);
     expect(find.byTooltip(tr('Repeat')), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a file name of Arabic and Latin starts where the string starts', (
+    tester,
+  ) async {
+    // Stripping the extension off an untagged file can leave a mixed run, and
+    // the Latin tail is where a reorder would show: the file name is the whole
+    // title here, so its first character has to sit where the string starts.
+    const path = '/demo/أغنية_blue_hour_v2.mp3';
+    final shown = GxTrack.fromPath(path).title;
+    expect(shown, 'أغنية_blue_hour_v2');
+    await open(tester, const Size(320, 568), path: path);
+    final f = find.text(shown);
+    expect(f, findsOneWidget);
+    final w = tester.widget<Text>(f.first);
+    final dir = w.textDirection!;
+    // Unconstrained: with a maxWidth every caret past the cut collapses to the
+    // same edge, which hides the thing being measured.
+    final painter = TextPainter(
+      text: TextSpan(text: shown, style: w.style),
+      textDirection: dir,
+      maxLines: 1,
+    )..layout();
+    double x(int i) =>
+        painter.getOffsetForCaret(TextPosition(offset: i), Rect.zero).dx;
+    expect(dir, TextDirection.rtl,
+        reason: 'the name starts with Arabic, so the line is right to left');
+    expect(x(0), greaterThan(x(1)),
+        reason: 'the first character is not where the string starts: '
+            'x(0)=${x(0).toStringAsFixed(1)} x(1)=${x(1).toStringAsFixed(1)}');
+    expect(x(0), greaterThan(x(shown.length - 1)),
+        reason: 'the string does not start on the right: '
+            'x(0)=${x(0).toStringAsFixed(1)} '
+            'x(last)=${x(shown.length - 1).toStringAsFixed(1)}');
+    final latin = shown.indexOf('blue_hour_v2');
+    expect(
+      x(latin),
+      lessThan(x(latin + 'blue_hour_v2'.length - 1)),
+      reason: 'the Latin run inside the name reads right to left',
+    );
     expect(tester.takeException(), isNull);
   });
 }

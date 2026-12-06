@@ -414,24 +414,31 @@ class _NowPlayingPageState extends State<NowPlayingPage> {
     );
   }
 
-  /// How much of the screen's height the cover may take.
+  /// The cover takes what is left once the lyrics have their three lines.
   ///
   /// The width term alone (80% of the shortest side) took 256 of a 568-high
-  /// screen and left the lyrics a 55px band, one line of a song: this screen is
-  /// a lyrics screen on a short phone and was not one. Solved from the measured
-  /// rows: at 320x568 the fixed rows below the cover take 55px of lyrics at
-  /// 256, so 0.34 gives 193 and a band of about 118, which is three 38px lines.
-  /// At 280x700 the width term (224) is still smaller than 0.34 x 700 (238), so
-  /// that layout does not move - a cap that shrinks a correct layout would be a
-  /// regression wearing a fix's clothes.
-  static const _coverHeightShare = 0.34;
+  /// screen and left the lyrics 93.9px, two and a half lines: this screen is a
+  /// lyrics screen on a short phone and was not one. A share of the height did
+  /// not work either - solved to give three lines at 320 it also shrank 280,
+  /// which was already right. So the rule is subtraction, from two numbers that
+  /// were measured rather than guessed: everything above and below the lyrics
+  /// costs 281px of the screen (measured identically at 320x568 and 280x700),
+  /// and three 38px lyric lines are 114. At 320x568 that leaves the cover 173
+  /// and the band exactly 114; at 280x700 it leaves 305, the width term (224)
+  /// is smaller, and that layout does not move.
+  static const _lyricsRoom = 114.0;
+  static const _fixedRows = 281.0;
+
+  /// Never let the cover collapse on a very short screen.
+  static const _minCover = 80.0;
 
   Widget _cover(GxTrack? t) {
     final screen = MediaQuery.sizeOf(context);
     final size = [
       screen.shortestSide.clamp(160.0, 300.0) * 0.8,
-      screen.height * _coverHeightShare,
-    ].reduce((a, b) => a < b ? a : b);
+      screen.height - _fixedRows - _lyricsRoom,
+      _minCover,
+    ].reduce((a, b) => a > b ? a : b);
     return Container(
       width: size,
       height: size,
