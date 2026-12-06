@@ -77,11 +77,12 @@ void main() {
       RepaintBoundary(
         key: key,
         child: MaterialApp(
+          // A fresh Navigator per shot: MaterialApp keeps the initial route
+          // it was built with, so pumping a second `home` without this would
+          // leave the first page (and its store) on screen.
+          key: ValueKey('app-$name'),
           debugShowCheckedModeBanner: false,
           home: PlayerPage(
-            // A fresh state per shot: the same page pumped twice with a
-            // different store would keep the first store it was built with.
-            key: ValueKey(name),
             backend: FakeBackend(),
             persist: true,
             libraryStore: GxLibraryStore(() async => libFile),

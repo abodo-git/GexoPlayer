@@ -55,6 +55,15 @@ class _UnreadableStore extends StateStore {
   }
 }
 
+/// A library that loads without touching disk: the page's Retry awaits the
+/// library store, and a real read never finishes under the test's clock.
+class _MemoryLibrary extends GxLibraryStore {
+  _MemoryLibrary() : super(() async => throw StateError('unused in tests'));
+  @override
+  Future<GxLibrary> load() async =>
+      GxLibrary()..favorites.add('/demo/blue_hour.mp3');
+}
+
 /// Records which door a write went through, so the gate's effect is visible
 /// without touching disk.
 class _RecordingStore extends StateStore {
@@ -100,7 +109,7 @@ void main() {
         home: PlayerPage(
           backend: FakeBackend(),
           persist: true,
-          libraryStore: GxLibraryStore(() async => libFile),
+          libraryStore: _MemoryLibrary(),
           stateStore: store,
         ),
       ),
