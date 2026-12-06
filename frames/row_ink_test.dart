@@ -225,11 +225,26 @@ void main() {
       'INK ellipsis: ${ell.inside} px inside row, ${ell.excluded} excluded, '
       'cols ${span(tc)}, title ink ${span(titleCols)}, title centre $centre',
     );
+    // The ellipsis replaces the glyphs it truncates, so the difference is the
+    // dropped tail plus the dots, not the dots alone. What identifies the
+    // visual end: the difference reaches the title's own left edge (the end of
+    // an RTL title) and leaves the start of the title, on the right, untouched.
+    final width = titleCols.last - titleCols.first;
+    final untouchedRight = titleCols.last - tc.last;
+    debugPrint(
+      'INK ellipsis edge gap left=${tc.first - titleCols.first} '
+      'untouched right=$untouchedRight of title width $width',
+    );
     expect(tc.length, greaterThan(2), reason: 'ellipsis mask measured nothing');
     expect(
-      tc.last,
-      lessThan(centre),
-      reason: 'ellipsis ink is not on the visual end (left) of an RTL title',
+      tc.first - titleCols.first,
+      lessThanOrEqualTo(3),
+      reason: 'ellipsis does not reach the left (visual end) of the title',
+    );
+    expect(
+      untouchedRight,
+      greaterThan(width * 0.25),
+      reason: 'the start of the title (right edge) was altered by truncation',
     );
   });
 }
