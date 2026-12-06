@@ -146,7 +146,10 @@ void main() {
         .map((t) => t.data ?? '')
         .firstWhere((d) => d.contains('يُزال'));
     expect(body, contains('يمكن التراجع'));
-    expect('.'.allMatches(body).length, 2, reason: 'two complete sentences');
+    // The file is part of the promise: a person reading this must not have to
+    // wonder whether the track is being deleted from disk.
+    expect(body, contains('القرص'), reason: 'it says the file stays on disk');
+    expect('.'.allMatches(body).length, 3, reason: 'three complete sentences');
   });
 
   testWidgets('the chosen accent shows a check on its own colour', (

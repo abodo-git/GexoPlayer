@@ -1776,9 +1776,14 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
                                         if (_playlistId == p.id) {
                                           setState(() => _playlistId = null);
                                         }
-                                        Navigator.of(ctx).pop();
-                                        gxToast(
+                                        // Raised on the page's messenger, not
+                                        // through gxToast: the sheet is still
+                                        // the current route at this instant.
+                                        final messenger = ScaffoldMessenger.of(
                                           context,
+                                        );
+                                        Navigator.of(ctx).pop();
+                                        messenger.showSnackBar(
                                           gxActionSnackBar(
                                             context,
                                             content: Text(
