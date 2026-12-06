@@ -79,6 +79,20 @@ class GxEmptyState extends StatelessWidget {
         ],
       ),
     );
-    return fill ? Center(child: body) : body;
+    if (!fill) return body;
+    // Centred when there is room, and scrollable instead of overflowing when
+    // there is not: a banner, a keyboard or a very short window can leave an
+    // empty state less height than its own content needs.
+    return LayoutBuilder(
+      builder: (context, c) {
+        if (!c.hasBoundedHeight) return Center(child: body);
+        return SingleChildScrollView(
+          child: ConstrainedBox(
+            constraints: BoxConstraints(minHeight: c.maxHeight),
+            child: Center(child: body),
+          ),
+        );
+      },
+    );
   }
 }

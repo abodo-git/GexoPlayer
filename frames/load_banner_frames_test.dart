@@ -105,6 +105,20 @@ void main() {
     } else {
       debugPrint('OVERFLOW $name w=${w.toInt()} -> ${overflow ?? 'none'}');
     }
+    final hasBanner = find.byKey(const ValueKey('load-banner')).evaluate().isNotEmpty;
+    if (!hasBanner) {
+      // The healthy baseline has no banner to measure: the frame's job there
+      // is only the overflow it reports.
+      if (Platform.environment['SHOTS_DIR'] != null) {
+        await savePng(
+          tester,
+          key,
+          '${Platform.environment['SHOTS_DIR']}/$name.png',
+        );
+      }
+      return overflow?.toString();
+    }
+    final banner = tester.getRect(find.byKey(const ValueKey('load-banner')));
     final banner = tester.getRect(find.byKey(const ValueKey('load-banner')));
     final retry = tester.getRect(find.byKey(const ValueKey('load-retry')));
     final fresh = tester.getRect(find.byKey(const ValueKey('load-start-fresh')));
