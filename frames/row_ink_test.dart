@@ -334,7 +334,12 @@ void main() {
       // Pixel width each part takes, from the render tree.
       final sTitle = tester.getSize(find.byType(UserText));
       final sDur = tester.getSize(find.text('4:12'));
-      final sFav = tester.getSize(find.byType(IconButton));
+      final sFav = tester.getSize(
+        find.ancestor(
+          of: find.byIcon(Icons.favorite_border),
+          matching: find.byType(IconButton),
+        ),
+      );
       final sMenu = tester.getSize(find.byType(PopupMenuButton<String>));
       debugPrint(
         'INK WIDTHS w=${w.toInt()} row=${row.width} title=${sTitle.width} '
