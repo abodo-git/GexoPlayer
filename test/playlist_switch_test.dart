@@ -520,4 +520,58 @@ void main() {
     expect(lib.playlistNamed('Road trip')!.paths.length, 4);
     expect(find.text('Road trip'), findsWidgets);
   });
+
+  testWidgets('reorder undo reconciles with changes made since the drag', (
+    tester,
+  ) async {
+    final lib = await pump(tester);
+    lib.setPlaylistTracks('pl-a', const [
+      '/demo/blue_hour.mp3',
+      '/demo/amber.flac',
+      '/demo/night_drive.mp3',
+    ]);
+    final morning = lib.playlistById('pl-a')!;
+    await openSheet(tester);
+    await tester.tap(find.byTooltip('Playlist actions').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Edit tracks'));
+    await tester.pumpAndSettle();
+
+    // Drag the last row to the top: blue, amber, night becomes night, blue, amber.
+    final handles = find.byIcon(Icons.drag_handle);
+    final last = tester.getCenter(handles.last);
+    final first = tester.getCenter(handles.first);
+    final g = await tester.startGesture(last);
+    await tester.pump(const Duration(milliseconds: 100));
+    final dy = (last.dy - first.dy) / 10;
+    for (var i = 0; i < 11; i++) {
+      await g.moveBy(Offset(0, -dy));
+      await tester.pump(const Duration(milliseconds: 40));
+    }
+    await g.up();
+    await tester.pumpAndSettle();
+    expect(morning.paths, [
+      '/demo/night_drive.mp3',
+      '/demo/blue_hour.mp3',
+      '/demo/amber.flac',
+    ]);
+
+    // Closing ends the session and offers the undo.
+    await tester.tap(find.byTooltip('Close'));
+    await tester.pumpAndSettle();
+
+    // Something else removes a track between the drag and the Undo, so the
+    // snapshot and the playlist no longer describe the same set of tracks.
+    lib.setPlaylistTracks('pl-a', const [
+      '/demo/night_drive.mp3',
+      '/demo/amber.flac',
+    ]);
+    expect(morning.paths, ['/demo/night_drive.mp3', '/demo/amber.flac']);
+
+    await tester.tap(find.text('Undo'));
+    await tester.pumpAndSettle();
+
+    // The deleted track stays deleted; the rest go back to their old order.
+    expect(morning.paths, ['/demo/amber.flac', '/demo/night_drive.mp3']);
+  });
 }

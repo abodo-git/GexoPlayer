@@ -1135,6 +1135,9 @@ class _PlayerPageState extends State<PlayerPage> {
   /// entries. Changes go straight to the stored playlist.
   Future<void> _editTracks(GxSavedPlaylist p) async {
     final removed = <MapEntry<int, String>>[];
+    // The order the session opened with, kept only if a drag changes it.
+    final opened = List<String>.from(p.paths);
+    var reordered = false;
     // Row the keyboard acts on; the queue uses the playing track instead,
     // but an editor has no playing track.
     int? sel;
@@ -1322,6 +1325,7 @@ class _PlayerPageState extends State<PlayerPage> {
                                   if (newIndex > oldIndex) newIndex -= 1;
                                   final path = p.paths.removeAt(oldIndex);
                                   p.paths.insert(newIndex, path);
+                                  reordered = true;
                                   save();
                                 },
                                 itemBuilder: (_, i) {
@@ -1396,6 +1400,10 @@ class _PlayerPageState extends State<PlayerPage> {
       _undoRemovals.addAll(removed);
       _undoPlaylist = p;
     }
+    if (reordered) {
+      _undoOrder = opened;
+      _undoPlaylist = p;
+    }
     // The editor's Close can pop the playlists sheet underneath it too, in
     // which case that sheet's own close handler has already run and will never
     // see this batch. Whichever one runs last shows the toast.
@@ -1406,6 +1414,10 @@ class _PlayerPageState extends State<PlayerPage> {
   /// closes so the undo toast can sit on the player instead of behind a sheet.
   final List<MapEntry<int, String>> _undoRemovals = [];
   GxSavedPlaylist? _undoPlaylist;
+
+  /// The order the edited playlist had before the session, when a drag changed
+  /// it. Restored by reconciling against what the playlist holds at Undo time.
+  List<String>? _undoOrder;
 
   /// The loaded playlist, when it is empty and the queue is showing its empty
   /// state - the copy then names the playlist instead of talking about a queue.
@@ -1777,16 +1789,21 @@ class _PlayerPageState extends State<PlayerPage> {
   /// second call finds nothing to do.
   void _endEditSession() {
     final undoPaths = _undoPlaylist;
-    if (_undoRemovals.isEmpty || undoPaths == null || !mounted) return;
+    final order = _undoOrder;
+    if (undoPaths == null || !mounted) return;
+    if (_undoRemovals.isEmpty && order == null) return;
     final batch = List<MapEntry<int, String>>.from(_undoRemovals);
     _undoRemovals.clear();
+    _undoOrder = null;
     _undoPlaylist = null;
     final messenger = ScaffoldMessenger.of(context);
     messenger.hideCurrentSnackBar();
     messenger.showSnackBar(
       gxActionSnackBar(
         context,
-        content: Text(trRemoved(batch.length)),
+        content: Text(
+          batch.isEmpty ? tr('Playlist reordered') : trRemoved(batch.length),
+        ),
         duration: const Duration(seconds: 6),
         action: SnackBarAction(
           label: tr('Undo'),
@@ -1801,6 +1818,9 @@ class _PlayerPageState extends State<PlayerPage> {
                 e.value,
               );
             }
+            if (order != null) {
+              _restoreOrder(undoPaths, order);
+            }
             library.setPlaylistTracks(undoPaths.id, undoPaths.paths);
             _libChanged();
             if (mounted) setState(() {});
@@ -1808,6 +1828,35 @@ class _PlayerPageState extends State<PlayerPage> {
         ),
       ),
     );
+  }
+
+  /// Put [order] back without overwriting what changed since the drag.
+  ///
+  /// The snapshot is a list of paths, so it is reconciled against what the
+  /// playlist holds now rather than assigned: a track removed elsewhere stays
+  /// removed, a track added elsewhere keeps its place at the end, and repeated
+  /// paths keep their count.
+  void _restoreOrder(GxSavedPlaylist p, List<String> order) {
+    final left = <String, int>{};
+    for (final path in p.paths) {
+      left[path] = (left[path] ?? 0) + 1;
+    }
+    final next = <String>[];
+    for (final path in order) {
+      final n = left[path] ?? 0;
+      if (n == 0) continue;
+      next.add(path);
+      left[path] = n - 1;
+    }
+    for (final path in p.paths) {
+      final n = left[path] ?? 0;
+      if (n == 0) continue;
+      next.add(path);
+      left[path] = n - 1;
+    }
+    p.paths
+      ..clear()
+      ..addAll(next);
   }
 
   Widget _favButton(GxTrack? t) {
