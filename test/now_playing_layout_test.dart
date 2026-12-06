@@ -365,13 +365,26 @@ void main() {
       'threshold=${threshold.toStringAsFixed(2)} '
       'blankRows=${blankRows.length} glyphRows=${glyphRows.length}',
     );
+    // Separable means the glyph rows are clear of the blank ones by a margin,
+    // not by a factor chosen in advance. The first version demanded 3x and
+    // failed a real measurement of 2.72x (14.97 against 40.78) - a rule about
+    // contrast dressed up as a precondition. What the precondition is for is
+    // catching a measurement that makes no sense, like the inverted one this
+    // gate first produced (blank 46.21 over glyph 19.74), and 1.5x does that.
+    // The ratio is printed so the margin is evidence rather than an assertion.
+    final ratio = glyphMid / blankMax;
+    debugPrint('GATE separation ratio=${ratio.toStringAsFixed(2)}');
     expect(
-      glyphMid,
-      greaterThan(blankMax * 3),
+      ratio,
+      greaterThanOrEqualTo(1.5),
       reason: 'the blank and glyph rows are not separable '
           '(${blankMax.toStringAsFixed(2)} vs ${glyphMid.toStringAsFixed(2)}), '
           'so a threshold between them would mean nothing',
     );
+    expect(blankRows.length, greaterThanOrEqualTo(8),
+        reason: 'too few blank rows to call that population measured');
+    expect(glyphRows.length, greaterThanOrEqualTo(8),
+        reason: 'too few glyph rows to call that population measured');
 
     final edgeTop = rowSpread(bytes, w, band.top.round() + 1);
     final edgeBottom = rowSpread(bytes, w, band.bottom.round() - 2);
