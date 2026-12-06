@@ -570,24 +570,57 @@ void main() {
 
     // Precondition: the same picture in both captures. A ratio between two
     // different scroll positions, or two different lines, is a number about
-    // nothing, so the ink has to occupy the same rows and the same columns
-    // before the division below is allowed to mean anything.
+    // nothing, so the ink has to sit in the same place before the division
+    // below is allowed to mean anything.
+    //
+    // Compared outside the fade zone, because inside it the mask is supposed to
+    // take ink away: measured over the whole band the first run of this check
+    // came back masked 1..112 against bare 0..113, which is the fade working,
+    // not a different picture. Anywhere else in the band the mask is opaque, so
+    // a difference there is a difference in geometry. The masked extent also has
+    // to sit inside the bare one: a mask can hide ink, it cannot create it.
+    final zone = (masked.band.height * 0.08).round();
+    ({int first, int last}) outside(List<double> rows) {
+      final v = <double>[
+        for (var i = 0; i < rows.length; i++)
+          if (i >= zone && i < rows.length - zone) rows[i],
+      ];
+      final e = extent(v, peak(rows) * 0.10);
+      return (
+        first: e.first < 0 ? e.first : e.first + zone,
+        last: e.last < 0 ? e.last : e.last + zone,
+      );
+    }
+
     final mRows = extent(masked.rows, peak(masked.rows) * 0.10);
     final bRows = extent(bare.rows, peak(bare.rows) * 0.10);
+    final mOutside = outside(masked.rows);
+    final bOutside = outside(bare.rows);
     final mCols = extent(masked.cols, peak(masked.cols) * 0.10);
     final bCols = extent(bare.cols, peak(bare.cols) * 0.10);
     debugPrint(
       'RATIO rows: masked ${mRows.first}..${mRows.last} '
-      'bare ${bRows.first}..${bRows.last}; cols: masked '
-      '${mCols.first}..${mCols.last} bare ${bCols.first}..${bCols.last}',
+      'bare ${bRows.first}..${bRows.last}; outside the zone masked '
+      '${mOutside.first}..${mOutside.last} bare ${bOutside.first}..'
+      '${bOutside.last}; cols: masked ${mCols.first}..${mCols.last} bare '
+      '${bCols.first}..${bCols.last}; zone=$zone rows of '
+      '${masked.rows.length}',
     );
     expect(
-      (mRows.first, mRows.last, mCols.first, mCols.last),
-      (bRows.first, bRows.last, bCols.first, bCols.last),
+      (mOutside.first, mOutside.last, mCols.first, mCols.last),
+      (bOutside.first, bOutside.last, bCols.first, bCols.last),
       reason: 'the two captures are not the same picture, so their ratio is '
-          'not the mask: masked rows ${mRows.first}..${mRows.last} cols '
-          '${mCols.first}..${mCols.last}, bare rows ${bRows.first}..'
-          '${bRows.last} cols ${bCols.first}..${bCols.last}',
+          'not the mask: outside the fade zone masked rows '
+          '${mOutside.first}..${mOutside.last} cols ${mCols.first}..'
+          '${mCols.last}, bare rows ${bOutside.first}..${bOutside.last} cols '
+          '${bCols.first}..${bCols.last}',
+    );
+    expect(
+      mRows.first >= bRows.first && mRows.last <= bRows.last,
+      isTrue,
+      reason: 'the masked capture has ink the unmasked one does not (masked '
+          '${mRows.first}..${mRows.last} against bare ${bRows.first}..'
+          '${bRows.last}), which a mask cannot do',
     );
 
     // The zone the gradient covers: the outer 8% of the band, same as the
