@@ -1,0 +1,103 @@
+// ignore_for_file: deprecated_member_use
+import 'package:fake_async/fake_async.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:gexoplayer/core/audio_engine.dart';
+import 'package:gexoplayer/core/backend.dart';
+import 'package:gexoplayer/core/sleep_timer.dart';
+
+/// The sleep timer's last five seconds.
+///
+/// The timer fires while nobody is looking, which is the whole point of it, so
+/// the two things that can go wrong there are both about what the player is left
+/// in: a cut at full volume, and a volume that never comes back. Both are
+/// measured here rather than trusted.
+
+void main() {
+  test('the last seconds come down in steps, and the pause follows them', () {
+    fakeAsync((a) {
+      final fractions = <double>[];
+      var fired = 0;
+      final t = GxSleepTimer(
+        fade: const Duration(seconds: 4),
+        onFade: fractions.add,
+        onFire: () => fired++,
+      )..start(const Duration(seconds: 10));
+
+      a.elapse(const Duration(seconds: 5));
+      expect(fractions, isEmpty, reason: 'outside the fade window');
+
+      a.elapse(const Duration(seconds: 5));
+      expect(fired, 1);
+      expect(fractions, [0.75, 0.5, 0.25, 0.0, 1.0],
+          reason: 'down to nothing, then back to the user\'s level after the '
+              'pause - a fade that stops at 0.25 is a cut with extra steps, and '
+              'one that stays at 0 leaves the next play silent');
+      expect(t.active, isFalse);
+    });
+  });
+
+  test('a cancelled timer puts the volume back at once', () {
+    fakeAsync((a) {
+      final fractions = <double>[];
+      final t = GxSleepTimer(
+        fade: const Duration(seconds: 4),
+        onFade: fractions.add,
+        onFire: () {},
+      )..start(const Duration(seconds: 10));
+
+      a.elapse(const Duration(seconds: 8));
+      expect(fractions.last, lessThan(1.0), reason: 'the fade is under way');
+
+      t.cancel();
+      expect(fractions.last, 1.0,
+          reason: 'cancelling must not leave the player damped until someone '
+              'touches the volume');
+      a.elapse(const Duration(seconds: 10));
+      expect(fractions.last, 1.0);
+    });
+  });
+
+  test('a timer with no fade never touches the volume', () {
+    fakeAsync((a) {
+      final fractions = <double>[];
+      final t = GxSleepTimer(onFade: fractions.add, onFire: () {});
+      t.start(const Duration(seconds: 3));
+      a.elapse(const Duration(seconds: 4));
+      expect(t.active, isFalse);
+      expect(fractions, isEmpty);
+    });
+  });
+
+  test('the engine takes the volume down and hands it back', () {
+    fakeAsync((a) {
+      final backend = FakeBackend();
+      final engine = AudioEngine(
+        onChanged: () {},
+        backend: backend,
+        checkFiles: false,
+      );
+      engine.setVolume(0.8);
+      a.flushMicrotasks();
+      expect(backend.volume, closeTo(80, 0.001));
+
+      engine.toggle();
+      a.flushMicrotasks();
+      expect(engine.playing, isTrue, reason: 'something has to be playing');
+
+      engine.sleep.start(const Duration(seconds: 10));
+      a.elapse(const Duration(seconds: 8));
+      a.flushMicrotasks();
+      expect(backend.volume, closeTo(80 * 0.4, 0.001),
+          reason: 'two of the five fading seconds left, so 0.4 of the volume');
+
+      a.elapse(const Duration(seconds: 3));
+      a.flushMicrotasks();
+      expect(engine.sleep.active, isFalse);
+      expect(engine.playing, isFalse, reason: 'the timer stops the music');
+      expect(backend.volume, closeTo(80, 0.001),
+          reason: 'and the volume is the user\'s again, not the fade\'s');
+      expect(engine.volume, closeTo(0.8, 0.0001),
+          reason: 'the user\'s own setting was never overwritten');
+    });
+  });
+}

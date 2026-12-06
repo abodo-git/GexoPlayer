@@ -25,6 +25,11 @@ class AudioEngine {
   late final GxSleepTimer sleep;
 
   double _volume = 0.8;
+
+  /// The sleep timer's fade, 1.0 when nothing is fading. Kept apart from
+  /// [_volume] on purpose: the user's volume is theirs and a fade is not
+  /// allowed to change it, or a cancelled timer leaves the player damped.
+  double _fade = 1.0;
   double get volume => _volume;
   bool _muted = false;
   bool get muted => _muted;
@@ -70,6 +75,15 @@ class AudioEngine {
     this.backend.position.listen((p) => _lastPos = p);
     this.backend.duration.listen((d) => _lastDur = d);
     sleep = GxSleepTimer(
+      // The last five seconds come down rather than stop: the timer exists to
+      // end the music while someone is falling asleep, and a cut at full volume
+      // is the thing that ends that instead.
+      fade: const Duration(seconds: 5),
+      onFade: (f) {
+        _fade = f;
+        unawaited(_applyVolume());
+        onChanged();
+      },
       onFire: () async {
         if (this.backend.isPlaying) await this.backend.playOrPause();
         onChanged();
@@ -390,7 +404,9 @@ class AudioEngine {
   Future<void> _applyVolume() async {
     final out = _muted
         ? 0.0
-        : (_volume * 100 * eq.preampGain).clamp(0.0, 130.0).toDouble();
+        : (_volume * 100 * _fade * eq.preampGain)
+              .clamp(0.0, 130.0)
+              .toDouble();
     await backend.setVolume(out);
   }
 
