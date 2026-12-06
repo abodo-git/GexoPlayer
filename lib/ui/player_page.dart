@@ -72,7 +72,7 @@ class PlayerPage extends StatefulWidget {
   State<PlayerPage> createState() => _PlayerPageState();
 }
 
-class _PlayerPageState extends State<PlayerPage> {
+class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
   late final AudioEngine engine = AudioEngine(
     backend: widget.backend,
     checkFiles: widget.backend == null,
@@ -274,12 +274,53 @@ class _PlayerPageState extends State<PlayerPage> {
     if (mounted) setState(() {});
   }
 
+  /// True from an edit until the library has been written. A flush with
+  /// nothing dirty writes nothing.
+  bool _libDirty = false;
+  bool _snapDirty = false;
+
+  /// False while a saved library is still loading: writing then would
+  /// replace the saved file with an empty library.
+  bool _libReady = true;
+
+  /// Write what is pending now. Android can kill a backgrounded app without
+  /// running dispose, so leaving the foreground must not wait for the debounce.
+  /// Idempotent: a clean state writes nothing, and a state that is not ready
+  /// (still restoring) writes nothing rather than a partial one.
+  void _flushNow() {
+    if (_savesLibrary && _libDirty && _libReady) {
+      _libSaveTimer?.cancel();
+      _libDirty = false;
+      unawaited(_libStore.save(library));
+    }
+    if (widget.persist && _snapDirty && _restored) {
+      _saveTimer?.cancel();
+      _snapDirty = false;
+      unawaited(_store.save(_snapshot()));
+    }
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    // inactive arrives first and detached is not guaranteed, so all three.
+    if (state == AppLifecycleState.inactive ||
+        state == AppLifecycleState.paused ||
+        state == AppLifecycleState.hidden ||
+        state == AppLifecycleState.detached) {
+      _flushNow();
+    }
+  }
+
   void _libChanged() {
     if (!_savesLibrary) return;
+    _libDirty = true;
     _libSaveTimer?.cancel();
     _libSaveTimer = Timer(
       const Duration(seconds: 1),
-      () => unawaited(_libStore.save(library)),
+      () {
+        _libDirty = false;
+        unawaited(_libStore.save(library));
+      },
     );
   }
 
@@ -314,8 +355,11 @@ class _PlayerPageState extends State<PlayerPage> {
       library.played(t.path);
       _libChanged();
     };
+    WidgetsBinding.instance.addObserver(this);
     if (widget.persist) {
+      _libReady = false;
       _libStore.load().then((l) {
+        _libReady = true;
         if (mounted) setState(() => library = l);
       });
     }
@@ -354,6 +398,7 @@ class _PlayerPageState extends State<PlayerPage> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _saveTimer?.cancel();
     _libSaveTimer?.cancel();
     _binder?.dispose();
@@ -398,11 +443,12 @@ class _PlayerPageState extends State<PlayerPage> {
 
   void _persistSoon() {
     if (!_restored) return;
+    _snapDirty = true;
     _saveTimer?.cancel();
-    _saveTimer = Timer(
-      const Duration(milliseconds: 600),
-      () => unawaited(_store.save(_snapshot())),
-    );
+    _saveTimer = Timer(const Duration(milliseconds: 600), () {
+      _snapDirty = false;
+      unawaited(_store.save(_snapshot()));
+    });
   }
 
   // --- Library actions -----------------------------------------------------
