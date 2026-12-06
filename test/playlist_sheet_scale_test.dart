@@ -174,6 +174,32 @@ void main() {
     });
   }
 
+  testWidgets('the chips stay put and still flick the list', (tester) async {
+    // Two invariants at once: the filter bar does not move while the list
+    // scrolls under it, and a thumb resting on it can still flick the list.
+    // Pinning the bar outside the scrollable would give the first and lose
+    // the second, which is why it is a pinned sliver instead.
+    await open(tester, libWith(30), const Size(320, 568));
+    final chip = tester.getRect(find.byKey(const ValueKey('smart-favorites')));
+    final first = tester.getRect(find.byKey(const ValueKey('pl-p0'))).top;
+    await tester.drag(
+      find.byKey(const ValueKey('pl-p1')),
+      const Offset(0, -200),
+    );
+    await tester.pumpAndSettle();
+    expect(
+      tester.getRect(find.byKey(const ValueKey('smart-favorites'))),
+      chip,
+      reason: 'the filter bar moved with the list',
+    );
+    expect(
+      tester.getRect(find.byKey(const ValueKey('pl-p0'))).top,
+      lessThan(first - 100),
+      reason: 'the list did not scroll under the pinned bar',
+    );
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('a thumb resting on a chip still flicks the list', (tester) async {
     // The chip row scrolls sideways inside a sheet that scrolls up and down.
     // A vertical drag that starts on a chip has to move the list, or the
