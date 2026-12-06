@@ -722,8 +722,25 @@ class _LibraryPageState extends State<LibraryPage> {
                             lib.dedupePlaylist(p.id);
                             setState(widget.onChanged);
                           case 'delete':
+                            final backup = p.copy();
                             lib.deletePlaylist(p.id);
                             setState(widget.onChanged);
+                            gxToast(
+                              context,
+                              gxActionSnackBar(
+                                context,
+                                content: Text(
+                                  '${tr('Deleted')} "${backup.name}"',
+                                ),
+                                action: SnackBarAction(
+                                  label: tr('Undo'),
+                                  onPressed: () {
+                                    lib.restorePlaylist(backup);
+                                    if (mounted) setState(widget.onChanged);
+                                  },
+                                ),
+                              ),
+                            );
                         }
                       },
                       itemBuilder: (_) => [
@@ -884,6 +901,7 @@ class _LibraryPageState extends State<LibraryPage> {
                   },
                   onFavoriteChanged: () => setState(widget.onChanged),
                   target: _target,
+                  inSheet: true,
                 ),
               ),
             ],
@@ -1038,6 +1056,10 @@ class _EntryList extends StatefulWidget {
   /// The playlist the selection goes to, when the library was opened to fill
   /// one. Null means ask which playlist.
   final GxSavedPlaylist? target;
+
+  /// True when this list is the body of a sheet. A toast raised from inside a
+  /// sheet is painted behind it, so the sheet has to close first.
+  final bool inSheet;
   const _EntryList({
     required this.entries,
     required this.library,
@@ -1048,6 +1070,7 @@ class _EntryList extends StatefulWidget {
     this.onPlayNext,
     required this.onFavoriteChanged,
     this.target,
+    this.inSheet = false,
   });
   @override
   State<_EntryList> createState() => _EntryListState();
@@ -1095,6 +1118,8 @@ class _EntryListState extends State<_EntryList> {
       widget.onFavoriteChanged();
       if (mounted) {
         _cancel();
+        // The sheet would hide the confirmation, so it closes on the same tap.
+        if (widget.inSheet) Navigator.of(context).maybePop();
         ScaffoldMessenger.maybeOf(context)?.showSnackBar(
           SnackBar(
             content: Text(

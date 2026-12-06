@@ -94,7 +94,10 @@ void main() {
     // No picker: it went to the playlist named on the chip.
     expect(find.byKey(const ValueKey('pick-p2')), findsNothing);
     expect(lib.playlistById('p1')!.length, greaterThan(0));
-    expect(find.textContaining('Morning'), findsWidgets);
+    // The sheet closes on the add: a toast raised under it would be invisible.
+    expect(find.byType(BottomSheet), findsNothing);
+    final bar = tester.getRect(find.byType(SnackBar));
+    expect(bar.top, greaterThan(600));
   });
 
   testWidgets('tapping the chip changes the destination', (tester) async {

@@ -461,6 +461,21 @@ SnackBar gxActionSnackBar(
   ),
 );
 
+/// Show a toast, and say so loudly in debug when a modal is on top.
+///
+/// A snackbar is raised in the page's Scaffold, which sits under a sheet or
+/// dialog route: the toast is painted behind the modal, invisible and
+/// untappable. Call sites close the sheet first; this turns a silent mistake
+/// into a failed assert the moment it happens.
+void gxToast(BuildContext context, SnackBar bar) {
+  assert(
+    ModalRoute.of(context)?.isCurrent ?? true,
+    'gxToast while a modal route is on top: the toast would be hidden behind '
+    'it. Close the sheet or dialog first.',
+  );
+  ScaffoldMessenger.maybeOf(context)?.showSnackBar(bar);
+}
+
 /// Whether a hardware keyboard is plausible on this device. Used to keep
 /// keyboard hints off phone screens, where they are dead weight.
 bool hasHardwareKeyboard(BuildContext context) {
