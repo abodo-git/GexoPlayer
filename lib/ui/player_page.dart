@@ -524,7 +524,11 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
       color: palette.text.withValues(alpha: 0.8),
       fontSize: 12,
     );
-    return Row(
+    // A file name is a Latin token: laid out left to right even inside an
+    // Arabic line, or the milliseconds render before the name they belong to.
+    return Directionality(
+      textDirection: TextDirection.ltr,
+      child: Row(
       mainAxisSize: MainAxisSize.min,
       children: [
         Flexible(
@@ -546,6 +550,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
           ),
         ),
       ],
+      ),
     );
   }
 
