@@ -20,6 +20,13 @@ import 'theme.dart';
 /// Full-screen now playing: big cover, accent colour from the art,
 /// synced lyrics (.lrc next to the file) and transport.
 class NowPlayingPage extends StatefulWidget {
+  /// The lyrics band fades its first and last few pixels so a line that rests
+  /// half out of the viewport is not sliced. A test sets this to false to
+  /// measure the band without the fade: that is the plant the pixel gate needs,
+  /// because dark edges alone do not prove the fade is what darkened them.
+  @visibleForTesting
+  static bool debugLyricsFade = true;
+
   final AudioEngine engine;
   final Listenable changes;
   final ValueListenable<Duration> position;
@@ -500,20 +507,7 @@ class _NowPlayingPageState extends State<NowPlayingPage> {
         // boundaries would too, but only where the band is a whole number of
         // lines, which it is at 320x568 (114px, exactly three) and is not at
         // 280x700 (195px, 5.13 lines) - so the fade is the one that always holds.
-        return ShaderMask(
-          shaderCallback: (rect) => const LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [
-              Colors.transparent,
-              Colors.black,
-              Colors.black,
-              Colors.transparent,
-            ],
-            stops: [0.0, 0.08, 0.92, 1.0],
-          ).createShader(rect),
-          blendMode: BlendMode.dstIn,
-          child: ListView.builder(
+        final list = ListView.builder(
           controller: _scroll,
           itemExtent: _lineH,
           padding: const EdgeInsets.symmetric(horizontal: 24),
@@ -542,7 +536,26 @@ class _NowPlayingPageState extends State<NowPlayingPage> {
               ),
             );
           },
-          ),
+        );
+        // A test can take the fade away. A gate that finds the edges dark has
+        // not shown that the fade is what made them dark - the page could be
+        // dark there for another reason - so the plant runs the same
+        // measurement with the mask gone and requires the edges to light up.
+        if (!NowPlayingPage.debugLyricsFade) return list;
+        return ShaderMask(
+          shaderCallback: (rect) => const LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [
+              Colors.transparent,
+              Colors.black,
+              Colors.black,
+              Colors.transparent,
+            ],
+            stops: [0.0, 0.08, 0.92, 1.0],
+          ).createShader(rect),
+          blendMode: BlendMode.dstIn,
+          child: list,
         );
       },
     );

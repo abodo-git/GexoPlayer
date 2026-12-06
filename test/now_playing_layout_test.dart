@@ -391,22 +391,85 @@ void main() {
     debugPrint(
       'GATE edges: top=${edgeTop.toStringAsFixed(2)} '
       'bottom=${edgeBottom.toStringAsFixed(2)} '
-      'threshold=${threshold.toStringAsFixed(2)}',
+      'blank max=${blankMax.toStringAsFixed(2)}',
     );
+    // The edge bound is the blank population's own maximum, not a number
+    // picked to sit between two measurements: a faded edge row should be no
+    // brighter than the empty space between two lyric lines.
     expect(
       edgeTop,
-      lessThan(threshold),
+      lessThanOrEqualTo(blankMax),
       reason: 'a sliced lyric line reaches the band\'s top edge '
-          '(${edgeTop.toStringAsFixed(2)} against a threshold of '
-          '${threshold.toStringAsFixed(2)})',
+          '(${edgeTop.toStringAsFixed(2)} against a blank maximum of '
+          '${blankMax.toStringAsFixed(2)})',
     );
     expect(
       edgeBottom,
-      lessThan(threshold),
+      lessThanOrEqualTo(blankMax),
       reason: 'a sliced lyric line reaches the band\'s bottom edge '
-          '(${edgeBottom.toStringAsFixed(2)} against a threshold of '
-          '${threshold.toStringAsFixed(2)})',
+          '(${edgeBottom.toStringAsFixed(2)} against a blank maximum of '
+          '${blankMax.toStringAsFixed(2)})',
     );
     expect(tester.takeException(), isNull);
+  });
+  testWidgets('the gate fails when the fade is taken away', (tester) async {
+    // The plant, and the reason the gate above means anything. Dark edges on
+    // their own do not show that the fade is what made them dark; the same
+    // measurement with the mask removed has to light them up. If it does not,
+    // the gate is measuring the page and not the fade.
+    NowPlayingPage.debugLyricsFade = false;
+    addTearDown(() => NowPlayingPage.debugLyricsFade = true);
+    final key = await open(tester, const Size(320, 568));
+    final band = bandRect(tester);
+    final img = await shot(tester, key);
+    final data = await tester.runAsync(
+      () => img.toByteData(format: ui.ImageByteFormat.rawRgba),
+    );
+    final bytes = data!;
+    final w = img.width;
+    final lineTexts = find.descendant(
+      of: find.byType(ListView),
+      matching: find.byType(Text),
+    );
+    final boxes = <Rect>[];
+    for (var i = 0; i < lineTexts.evaluate().length; i++) {
+      final para = tester.renderObject<RenderParagraph>(lineTexts.at(i));
+      final origin = para.localToGlobal(Offset.zero);
+      final text = (para.text as TextSpan).toPlainText();
+      for (final b in para.getBoxesForSelection(
+        TextSelection(baseOffset: 0, extentOffset: text.length),
+      )) {
+        boxes.add(b.toRect().shift(origin));
+      }
+    }
+    bool inBox(int y, int pad) =>
+        boxes.any((b) => y >= b.top + pad && y <= b.bottom - pad);
+    final glyphRows = <double>[];
+    final blankRows = <double>[];
+    for (var y = band.top.round(); y < band.bottom.round(); y++) {
+      if (inBox(y, 4)) {
+        glyphRows.add(rowSpread(bytes, w, y));
+      } else if (!inBox(y, 2)) {
+        blankRows.add(rowSpread(bytes, w, y));
+      }
+    }
+    final blankMax = blankRows.reduce(math.max);
+    glyphRows.sort();
+    final glyphMid = glyphRows[glyphRows.length ~/ 2];
+    final edgeTop = rowSpread(bytes, w, band.top.round() + 1);
+    final edgeBottom = rowSpread(bytes, w, band.bottom.round() - 2);
+    debugPrint(
+      'PLANT no fade: blank max=${blankMax.toStringAsFixed(2)} '
+      'glyph median=${glyphMid.toStringAsFixed(2)} '
+      'edge top=${edgeTop.toStringAsFixed(2)} '
+      'bottom=${edgeBottom.toStringAsFixed(2)}',
+    );
+    expect(
+      math.max(edgeTop, edgeBottom),
+      greaterThan(blankMax),
+      reason: 'without the fade the band\'s edges are no brighter than the '
+          'gaps between lines, so the gate above would pass on a page with no '
+          'fade at all',
+    );
   });
 }
