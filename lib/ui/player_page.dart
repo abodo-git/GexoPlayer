@@ -49,6 +49,10 @@ class PlayerPage extends StatefulWidget {
   final List<GxTrack>? initialTracks;
   final GxLibrary? initialLibrary;
 
+  /// Where the library is saved. Defaults to the app's support folder; a test
+  /// injects one to watch what reaches disk without turning all persistence on.
+  final GxLibraryStore? libraryStore;
+
   /// OS media session (notification, lock screen, headset buttons).
   final MediaSessionPort? sessionPort;
 
@@ -61,6 +65,7 @@ class PlayerPage extends StatefulWidget {
     this.initialTheme,
     this.initialTracks,
     this.initialLibrary,
+    this.libraryStore,
     this.sessionPort,
     this.launchFiles = const [],
   });
@@ -114,10 +119,16 @@ class _PlayerPageState extends State<PlayerPage> {
   bool _selecting = false;
   final StateStore _store = StateStore();
   late GxLibrary library = widget.initialLibrary ?? GxLibrary();
-  late final GxLibraryStore _libStore = GxLibraryStore(() async {
-    final dir = await getApplicationSupportDirectory();
-    return File(p.join(dir.path, 'gexoplayer_library.json'));
-  });
+  late final GxLibraryStore _libStore =
+      widget.libraryStore ??
+      GxLibraryStore(() async {
+        final dir = await getApplicationSupportDirectory();
+        return File(p.join(dir.path, 'gexoplayer_library.json'));
+      });
+
+  /// The library is written when the app persists, or when a store was handed
+  /// in on purpose.
+  bool get _savesLibrary => widget.persist || widget.libraryStore != null;
   Timer? _libSaveTimer;
   Future<File> _tagsFile() async {
     final dir = await getApplicationSupportDirectory();
@@ -265,7 +276,7 @@ class _PlayerPageState extends State<PlayerPage> {
   }
 
   void _libChanged() {
-    if (!widget.persist) return;
+    if (!_savesLibrary) return;
     _libSaveTimer?.cancel();
     _libSaveTimer = Timer(
       const Duration(seconds: 1),
@@ -350,7 +361,7 @@ class _PlayerPageState extends State<PlayerPage> {
     _tick.dispose();
     _posN.dispose();
     _durN.dispose();
-    if (widget.persist) unawaited(_libStore.save(library));
+    if (_savesLibrary) unawaited(_libStore.save(library));
     _posTimer?.cancel();
     _quietTimer?.cancel();
     _queueScroll.dispose();
