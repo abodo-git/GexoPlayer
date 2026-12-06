@@ -10,6 +10,7 @@ import 'package:gexoplayer/core/library.dart';
 import 'package:gexoplayer/core/tag_overrides.dart';
 import 'package:gexoplayer/core/strings.dart';
 import 'package:gexoplayer/ui/player_page.dart';
+import 'package:gexoplayer/ui/theme.dart';
 
 import 'support.dart';
 
@@ -167,23 +168,48 @@ void main() {
     expect(find.text('Playlist is empty'), findsOneWidget);
     expect(find.byKey(const ValueKey('empty-add')), findsOneWidget);
 
-    // Deleting from here closes the editor and drops the playlist, with the
-    // same undo the sheet offers: the list goes, the tracks do not.
+    // This entrance has no undo behind it, so it asks before it acts, and it
+    // states the same promise the sheet's delete keeps: the list goes, the
+    // tracks and the files stay.
     await tester.tap(find.byKey(const ValueKey('empty-delete')));
+    await tester.pumpAndSettle();
+    expect(
+      find.text(
+        'Deleting a playlist removes the list, not the tracks or the files.',
+      ),
+      findsOneWidget,
+    );
+    expect(lib.playlistById('pl-a'), isNotNull,
+        reason: 'nothing is deleted until the question is answered');
+
+    // The question lives in a dialog frame, and backing out of it changes
+    // nothing: the playlist and the editor are both still there.
+    final question = find.ancestor(
+      of: find.byKey(const ValueKey('empty-delete-confirm')),
+      matching: find.byType(GxDialogFrame),
+    );
+    expect(question, findsOneWidget);
+    await tester.tap(
+      find.descendant(of: question, matching: find.text('Cancel')),
+    );
+    await tester.pumpAndSettle();
+    expect(lib.playlistById('pl-a'), isNotNull);
+    expect(find.text('Playlist is empty'), findsOneWidget);
+
+    // Answering it deletes the list and closes the editor.
+    await tester.tap(find.byKey(const ValueKey('empty-delete')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('empty-delete-confirm')));
     await tester.pumpAndSettle();
     expect(lib.playlistById('pl-a'), isNull);
     expect(find.text('Playlist is empty'), findsNothing);
-    expect(find.text('Deleted "Morning"'), findsOneWidget);
+    expect(find.byKey(const ValueKey('empty-delete')), findsNothing);
 
-    // The Undo inside that snackbar, not any other one on screen.
-    final bar = find.ancestor(
-      of: find.text('Deleted "Morning"'),
-      matching: find.byType(SnackBar),
-    );
-    await tester.tap(find.descendant(of: bar, matching: find.text('Undo')));
-    await tester.pumpAndSettle();
-    expect(lib.playlistById('pl-a'), isNotNull,
-        reason: 'the undo puts the empty playlist back');
+    // The promise held: the tracks are still in the library, and the other
+    // playlist still points at its own.
+    expect(lib.entries.containsKey('/demo/blue_hour.mp3'), isTrue);
+    expect(lib.entries.containsKey('/demo/amber.flac'), isTrue);
+    expect(lib.playlistById('pl-b')!.paths, ['/demo/night_drive.mp3']);
   });
 
   testWidgets('keyboard hint appears where a keyboard is plausible', (
