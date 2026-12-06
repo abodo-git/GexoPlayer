@@ -959,14 +959,20 @@ class _TabStripState extends State<_TabStrip> {
                       end: 0,
                       top: 0,
                       bottom: 0,
-                      width: 20,
+                      width: 34,
                       child: IgnorePointer(
                         child: DecoratedBox(
                           decoration: BoxDecoration(
                             gradient: LinearGradient(
                               begin: AlignmentDirectional.centerStart,
                               end: AlignmentDirectional.centerEnd,
-                              colors: [base.withValues(alpha: 0), base],
+                              // Fully opaque over the last third: a tab cut
+                              // mid-word has to dissolve into the edge, not
+                              // end crisply, or its last letter reads as a
+                              // different word (Arabic المفضلة loses its ة and
+                              // reads as المفضل).
+                              colors: [base.withValues(alpha: 0), base, base],
+                              stops: const [0, 0.62, 1],
                             ),
                           ),
                         ),
