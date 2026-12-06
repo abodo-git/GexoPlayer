@@ -305,6 +305,7 @@ void main() {
     final data = await tester.runAsync(
       () => img.toByteData(format: ui.ImageByteFormat.rawRgba),
     );
+    final bytes = data!;
     final w = img.width;
 
     // The threshold is derived from two populations measured here, not chosen:
@@ -326,9 +327,9 @@ void main() {
     final blankRows = <double>[];
     for (var y = band.top.round(); y < band.bottom.round(); y++) {
       if (inBox(y, 4)) {
-        glyphRows.add(rowSpread(data!, w, y));
+        glyphRows.add(rowSpread(bytes, w, y));
       } else if (!inBox(y, 2)) {
-        blankRows.add(rowSpread(data, w, y));
+        blankRows.add(rowSpread(bytes, w, y));
       }
     }
     expect(blankRows, isNotEmpty,
@@ -355,8 +356,8 @@ void main() {
           'so a threshold between them would mean nothing',
     );
 
-    final edgeTop = rowSpread(data!, w, band.top.round() + 1);
-    final edgeBottom = rowSpread(data, w, band.bottom.round() - 2);
+    final edgeTop = rowSpread(bytes, w, band.top.round() + 1);
+    final edgeBottom = rowSpread(bytes, w, band.bottom.round() - 2);
     debugPrint(
       'GATE edges: top=${edgeTop.toStringAsFixed(2)} '
       'bottom=${edgeBottom.toStringAsFixed(2)} '
