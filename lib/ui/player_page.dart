@@ -543,13 +543,18 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
                   '{}',
                   p.basename(aside),
                 ),
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
                 style: TextStyle(
                   color: palette.text.withValues(alpha: 0.8),
                   fontSize: 12,
                 ),
               ),
             ),
-          Row(
+          // Two Arabic labels do not fit side by side on a very narrow
+          // screen: they wrap instead of running off the edge.
+          Wrap(
+            spacing: 4,
             children: [
               TextButton(
                 key: const ValueKey('load-retry'),
