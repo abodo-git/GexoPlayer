@@ -1339,28 +1339,55 @@ class _EntryListState extends State<_EntryList> {
         if (_selecting)
           _selectionBar()
         else
+          // Two full-width rows on purpose rather than a wrap: a wrap put the
+          // third action alone on a line at 420 wide, which reads as a button
+          // that fell off the others.
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 12),
-            child: Wrap(
-              spacing: 8,
-              runSpacing: 4,
+            child: Column(
               children: [
-                FilledButton.icon(
-                  onPressed: () => widget.onPlay(0),
-                  icon: const Icon(Icons.play_arrow),
-                  label: Text(tr('Play all')),
+                Row(
+                  children: [
+                    Expanded(
+                      child: FilledButton.icon(
+                        onPressed: () => widget.onPlay(0),
+                        icon: const Icon(Icons.play_arrow),
+                        label: Text(
+                          tr('Play all'),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        onPressed: () => widget.onAdd(widget.entries),
+                        icon: const Icon(Icons.playlist_add),
+                        label: Text(
+                          tr('Add to queue'),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
-                OutlinedButton.icon(
-                  onPressed: () => widget.onAdd(widget.entries),
-                  icon: const Icon(Icons.playlist_add),
-                  label: Text(tr('Add to queue')),
-                ),
-                if (widget.onPlayNext != null)
-                  OutlinedButton.icon(
-                    onPressed: () => widget.onPlayNext!(widget.entries),
-                    icon: const Icon(Icons.playlist_play),
-                    label: Text(tr('Play next')),
+                if (widget.onPlayNext != null) ...[
+                  const SizedBox(height: 6),
+                  SizedBox(
+                    width: double.infinity,
+                    child: OutlinedButton.icon(
+                      onPressed: () => widget.onPlayNext!(widget.entries),
+                      icon: const Icon(Icons.playlist_play),
+                      label: Text(
+                        tr('Play next'),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
                   ),
+                ],
               ],
             ),
           ),

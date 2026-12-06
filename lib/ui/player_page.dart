@@ -84,6 +84,21 @@ class _PlayerPageState extends State<PlayerPage> {
   bool _searching = false;
   String _query = '';
 
+  /// Where the playing row sits in the queue list. Until now the list had no
+  /// controller, so a track change left the listener looking at rows that had
+  /// stopped playing.
+  final ScrollController _queueScroll = ScrollController();
+  int? _revealedIndex;
+  bool _revealQueued = false;
+
+  /// False while the user's hands are on the queue: the reveal waits for him
+  /// to stop rather than pulling the list out from under him.
+  bool _scrollQuiet = true;
+  Timer? _quietTimer;
+
+  /// Measured from a rendered row: dense tile, compact density, 13px text.
+  static const double _queueRowHeight = 40;
+
   /// Multi-select for bulk queue edits. Keyed by track, not index, so a
   /// reorder cannot move the selection onto another track.
   final Set<GxTrack> _sel = {};
@@ -328,6 +343,8 @@ class _PlayerPageState extends State<PlayerPage> {
     _durN.dispose();
     if (widget.persist) unawaited(_libStore.save(library));
     _posTimer?.cancel();
+    _quietTimer?.cancel();
+    _queueScroll.dispose();
     _searchCtl.dispose();
     _searchFocus.dispose();
     _rootFocus.dispose();
@@ -2598,14 +2615,23 @@ class _PlayerPageState extends State<PlayerPage> {
               )
             : SizedBox(
                 width: 34,
-                child: Text(
-                  '${i + 1}.',
-                  style: TextStyle(
-                    fontFamily: 'monospace',
-                    fontSize: 12,
-                    color: palette.playlistText.withValues(alpha: 0.6),
-                  ),
-                ),
+                child: selected
+                    // The row that is playing says so in the slot the numbers
+                    // use, not only by its tint: a background alone is easy to
+                    // miss on a dim screen.
+                    ? Icon(
+                        Icons.play_arrow,
+                        size: 16,
+                        color: palette.playlistSelectedText,
+                      )
+                    : Text(
+                        '${i + 1}.',
+                        style: TextStyle(
+                          fontFamily: 'monospace',
+                          fontSize: 12,
+                          color: palette.playlistText.withValues(alpha: 0.6),
+                        ),
+                      ),
               ),
         title: UserText(
           t.missing ? '${t.display}  (file missing)' : t.display,
@@ -2735,6 +2761,51 @@ class _PlayerPageState extends State<PlayerPage> {
         },
       ),
     );
+  }
+
+  /// Bring the playing row into view - but only when it is actually out of
+  /// view, and never while the user is scrolling the queue himself: motion he
+  /// did not ask for takes away the row he was reading.
+  void _revealCurrent(GxPlaylist pl) {
+    if (_query.trim().isNotEmpty) return;
+    final i = pl.index ?? -1;
+    if (i < 0 || _revealedIndex == i || _revealQueued) return;
+    if (!_scrollQuiet) return;
+    _revealQueued = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _revealQueued = false;
+      if (!mounted || !_queueScroll.hasClients) return;
+      final pos = _queueScroll.position;
+      final top = i * _queueRowHeight;
+      final bottom = top + _queueRowHeight;
+      final visible = pos.pixels;
+      final visibleTo = visible + pos.viewportDimension;
+      if (top >= visible && bottom <= visibleTo) {
+        _revealedIndex = i;
+        return;
+      }
+      _revealedIndex = i;
+      final target = (top - pos.viewportDimension / 3).clamp(
+        0.0,
+        pos.maxScrollExtent,
+      );
+      _queueScroll.animateTo(
+        target,
+        duration: const Duration(milliseconds: 220),
+        curve: Curves.easeOut,
+      );
+    });
+  }
+
+  /// The user has the queue under his thumb. Suspend the reveal until he has
+  /// been still for a moment, then let it run if the row is still out of view.
+  void _noteManualScroll() {
+    _scrollQuiet = false;
+    _quietTimer?.cancel();
+    _quietTimer = Timer(const Duration(seconds: 4), () {
+      _scrollQuiet = true;
+      if (mounted) setState(() {});
+    });
   }
 
   Widget _playlistView(GxPlaylist pl) {
@@ -2901,6 +2972,7 @@ class _PlayerPageState extends State<PlayerPage> {
   }
 
   Widget _queueBody(GxPlaylist pl) {
+    _revealCurrent(pl);
     final matches = pl.search(_query);
     final filtering = _query.trim().isNotEmpty;
     return Container(
@@ -2983,18 +3055,31 @@ class _PlayerPageState extends State<PlayerPage> {
                       itemBuilder: (_, k) =>
                           _row(pl, matches[k], key: ValueKey(matches[k])),
                     ))
-            : ReorderableListView.builder(
-                buildDefaultDragHandles: true,
-                itemCount: pl.tracks.length,
-                onReorder: (oldIndex, newIndex) {
-                  setState(() {
-                    if (newIndex > oldIndex) newIndex -= 1;
-                    pl.move(oldIndex, newIndex);
-                  });
-                  _persistSoon();
+            : NotificationListener<ScrollNotification>(
+                onNotification: (n) {
+                  // A drag is the user's own doing. Our own animation and the
+                  // position ticking are not, so only a drag suspends the
+                  // reveal.
+                  final dragged =
+                      (n is ScrollStartNotification && n.dragDetails != null) ||
+                      (n is ScrollUpdateNotification && n.dragDetails != null);
+                  if (dragged) _noteManualScroll();
+                  return false;
                 },
-                itemBuilder: (_, i) =>
-                    _row(pl, i, key: ObjectKey(pl.tracks[i])),
+                child: ReorderableListView.builder(
+                  scrollController: _queueScroll,
+                  buildDefaultDragHandles: true,
+                  itemCount: pl.tracks.length,
+                  onReorder: (oldIndex, newIndex) {
+                    setState(() {
+                      if (newIndex > oldIndex) newIndex -= 1;
+                      pl.move(oldIndex, newIndex);
+                    });
+                    _persistSoon();
+                  },
+                  itemBuilder: (_, i) =>
+                      _row(pl, i, key: ObjectKey(pl.tracks[i])),
+                ),
               ),
       ),
     );
