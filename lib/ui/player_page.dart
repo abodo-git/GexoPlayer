@@ -966,6 +966,7 @@ class _PlayerPageState extends State<PlayerPage> {
     if (dir == null) return null;
     try {
       final r = await library.scan(Directory(dir));
+      if (r.error != null) return 'Could not read that folder. Nothing was removed.';
       _libChanged();
       return trScanResult(r.added, r.updated, r.removed, r.failed);
     } catch (_) {

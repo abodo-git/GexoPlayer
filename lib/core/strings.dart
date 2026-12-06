@@ -123,6 +123,8 @@ const _ar = <String, String>{
   'Could not read that playlist file': 'تعذر قراءة ملف القائمة',
   'Could not save the playlist': 'تعذر حفظ القائمة',
   'Could not scan that folder': 'تعذر فحص هذا المجلد',
+  'Could not read that folder. Nothing was removed.':
+      'تعذرت قراءة هذا المجلد. لم يُزل شيء.',
   'Edit tracks': 'تعديل المقطوعات',
   'No audio files found in that folder': 'لا توجد ملفات صوتية في هذا المجلد',
   'PRE': 'مسبق',

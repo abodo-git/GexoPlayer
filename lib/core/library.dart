@@ -134,7 +134,17 @@ class GxFolder {
 
 class GxScanResult {
   final int added, updated, removed, failed;
-  const GxScanResult(this.added, this.updated, this.removed, this.failed);
+
+  /// Set when the folder could not be listed (missing, unmounted, no
+  /// permission). A failed listing is not an empty one: nothing was removed.
+  final String? error;
+  const GxScanResult(
+    this.added,
+    this.updated,
+    this.removed,
+    this.failed, {
+    this.error,
+  });
 }
 
 /// Computed lists that need no saving of their own.
@@ -155,6 +165,10 @@ class GxLibrary {
   /// smart lists, which are computed rather than stored.
   final Map<String, int> plays = {};
   final Map<String, int> lastPlayed = {};
+
+  /// When a path was first indexed. Path-keyed like plays, so a file that
+  /// leaves and returns keeps its place in Recently added.
+  final Map<String, int> addedAt = {};
   final List<String> recent = [];
   final List<GxSavedPlaylist> playlists = [];
   final List<String> roots = [];
@@ -564,14 +578,24 @@ class GxLibrary {
     void Function(int done, int total)? onProgress,
   }) async {
     final files = <File>[];
-    await for (final e
-        in dir.list(recursive: true, followLinks: false).handleError((_) {})) {
-      if (e is File &&
-          gxAudioExts.contains(p.extension(e.path).toLowerCase())) {
-        files.add(e);
+    final root = p.normalize(dir.path);
+    String? error;
+    if (!dir.existsSync()) {
+      error = 'missing';
+    } else {
+      await for (final e
+          in dir
+              .list(recursive: true, followLinks: false)
+              .handleError((Object x) => error ??= '$x')) {
+        if (e is File &&
+            gxAudioExts.contains(p.extension(e.path).toLowerCase())) {
+          files.add(e);
+        }
       }
     }
-    final root = p.normalize(dir.path);
+    // A listing that failed says nothing about what is in the folder: keep
+    // every entry, remove nothing, and say so.
+    if (error != null) return GxScanResult(0, 0, 0, 0, error: error);
     if (!roots.contains(root)) roots.add(root);
     final seen = <String>{};
     var added = 0, updated = 0, failed = 0, done = 0;
@@ -611,9 +635,10 @@ class GxLibrary {
             year: g.year,
             durationMs: g.duration?.inMilliseconds,
             mtimeMs: todo[path]!,
-            addedMs: old?.addedMs ?? now,
+            addedMs: old?.addedMs ?? addedAt[path] ?? now,
           );
           entries[path] = e;
+          addedAt[path] = e.addedMs;
           old == null ? added++ : updated++;
         }
       }
@@ -641,6 +666,7 @@ class GxLibrary {
     'playlists': [for (final p in playlists) p.toJson()],
     'plays': plays,
     'lastPlayed': lastPlayed,
+    'addedAt': addedAt,
   };
 
   static GxLibrary fromJson(Map<String, dynamic> j) {
@@ -672,6 +698,16 @@ class GxLibrary {
       lp.forEach((k, v) {
         if (k is String && v is int && v > 0) l.lastPlayed[k] = v;
       });
+    }
+    final aa = j['addedAt'];
+    if (aa is Map) {
+      aa.forEach((k, v) {
+        if (k is String && v is int && v > 0) l.addedAt[k] = v;
+      });
+    }
+    // Libraries saved before addedAt existed: seed it from the entries.
+    for (final e in l.entries.values) {
+      if (e.addedMs > 0) l.addedAt.putIfAbsent(e.path, () => e.addedMs);
     }
     final pl = j['playlists'];
     if (pl is List) {

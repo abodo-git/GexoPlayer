@@ -4,10 +4,12 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gexoplayer/core/library.dart';
 
-// A folder that goes away (SD card out, drive unplugged) and comes back.
-// scan() drops the entries of vanished files, so the marks a person made on
-// them (favourite, plays, recent, playlist rows) must live on, and be there
-// again when the folder returns. Marking is only useful if it is reversible.
+// A folder that goes away (SD card out, drive unplugged, permission lost) and
+// comes back. A listing that fails is not an empty listing: scan() must keep
+// what it knows, say it could not read, and remove nothing. And the marks a
+// person made (favourite, plays, recent, playlists, when a file was added)
+// are path-keyed and must outlive even a genuine removal. Marking is only
+// useful if it is reversible.
 void main() {
   late Directory root;
   late Directory card;
@@ -19,61 +21,126 @@ void main() {
     File('test/fixtures/tagged.mp3').copySync('${card.path}/Blue Hour.mp3');
     File('test/fixtures/tagged.flac').copySync('${card.path}/Amber.flac');
   });
-  tearDown(() => root.deleteSync(recursive: true));
+  tearDown(() {
+    if (card.existsSync()) Process.runSync('chmod', ['755', card.path]);
+    root.deleteSync(recursive: true);
+  });
 
-  test('marks survive a folder that goes away and comes back', () async {
+  String keyOf(GxLibrary l, String part) =>
+      l.entries.keys.firstWhere((k) => k.contains(part));
+
+  test('a folder that is gone: entries and marks stay, error is reported',
+      () async {
     final lib = GxLibrary();
     await lib.scan(card);
-    final blue = lib.entries.keys.firstWhere((k) => k.contains('Blue Hour'));
-    final amber = lib.entries.keys.firstWhere((k) => k.contains('Amber'));
-    final addedBefore = lib.entries[blue]!.addedMs;
+    final blue = keyOf(lib, 'Blue Hour');
+    final amber = keyOf(lib, 'Amber');
     lib.toggleFavorite(blue);
     lib.played(blue);
     lib.played(blue);
     lib.played(amber);
     final pl = lib.savePlaylist('Drive', [blue, amber])!;
-    final playsBefore = lib.plays[blue];
-    final lastBefore = lib.lastPlayed[blue];
+    final added = lib.entries[blue]!.addedMs;
+    final plays = lib.plays[blue];
 
-    // Card out: the folder does not exist at the next scan.
     card.renameSync(away.path);
-    final gone = await lib.scan(card);
-    debugPrint('RESCAN away: removed=${gone.removed} entries=${lib.length}');
-    expect(lib.entries, isEmpty, reason: 'nothing under the card is known');
-    expect(lib.favorites, contains(blue), reason: 'favourite kept');
-    expect(lib.plays[blue], playsBefore, reason: 'play count kept');
-    expect(lib.lastPlayed[blue], lastBefore, reason: 'last played kept');
-    expect(lib.recent, containsAll([blue, amber]), reason: 'recent kept');
-    final p = lib.playlistById(pl.id)!;
-    expect(p.paths, [blue, amber], reason: 'playlist rows kept');
-    expect(lib.missingIn(p), [blue, amber], reason: 'shown as missing');
-    expect(lib.favoriteEntries(), isEmpty, reason: 'no phantom rows');
+    final r = await lib.scan(card);
+    debugPrint('RESCAN away: error=${r.error} removed=${r.removed} '
+        'entries=${lib.length}');
+    expect(r.error, isNotNull, reason: 'the failure is reported');
+    expect(r.removed, 0);
+    expect(lib.length, 2, reason: 'nothing was removed');
+    expect(lib.favorites, contains(blue));
+    expect(lib.plays[blue], plays);
+    expect(lib.playlistById(pl.id)!.paths, [blue, amber]);
 
-    // Card back.
     away.renameSync(card.path);
     final back = await lib.scan(card);
-    debugPrint('RESCAN back: added=${back.added} entries=${lib.length} '
-        'addedMs same=${lib.entries[blue]!.addedMs == addedBefore}');
-    expect(back.added, 2);
-    expect(lib.favoriteEntries().map((e) => e.path), [blue],
-        reason: 'the favourite is a row again');
-    expect(lib.plays[blue], playsBefore);
-    expect(lib.missingIn(lib.playlistById(pl.id)!), isEmpty,
-        reason: 'playlist rows resolve again');
-    expect(lib.smart(GxSmart.favorites).map((e) => e.path), [blue]);
+    expect(back.error, isNull);
+    expect(back.added, 0, reason: 'known files are not new');
+    expect(back.removed, 0);
+    expect(lib.entries[blue]!.addedMs, added, reason: 'added date unchanged');
+    expect(lib.favoriteEntries().map((e) => e.path), [blue]);
   });
 
-  test('the marks also survive a save and load while the card is out',
+  test('an unreadable root removes nothing and reports the error', () async {
+    final lib = GxLibrary();
+    await lib.scan(card);
+    Process.runSync('chmod', ['000', card.path]);
+    var readable = true;
+    try {
+      card.listSync();
+    } catch (_) {
+      readable = false;
+    }
+    if (readable) {
+      markTestSkipped('running with rights that ignore chmod 000');
+      return;
+    }
+    final r = await lib.scan(card);
+    debugPrint('RESCAN unreadable: error=${r.error != null} '
+        'removed=${r.removed} entries=${lib.length}');
+    expect(r.error, isNotNull);
+    expect(r.removed, 0);
+    expect(lib.length, 2);
+  });
+
+  test('a genuinely removed file keeps its marks and its added date',
       () async {
     final lib = GxLibrary();
     await lib.scan(card);
-    final blue = lib.entries.keys.firstWhere((k) => k.contains('Blue Hour'));
+    final blue = keyOf(lib, 'Blue Hour');
     lib.toggleFavorite(blue);
-    card.renameSync(away.path);
+    lib.played(blue);
+    final added = lib.entries[blue]!.addedMs;
+    final plays = lib.plays[blue];
+    final file = File(blue);
+    final saved = file.readAsBytesSync();
+
+    file.deleteSync();
+    final gone = await lib.scan(card);
+    expect(gone.error, isNull);
+    expect(gone.removed, 1, reason: 'a successful listing without it');
+    expect(lib.entries[blue], isNull);
+    expect(lib.favorites, contains(blue));
+    expect(lib.plays[blue], plays);
+    expect(lib.favoriteEntries(), isEmpty, reason: 'no phantom row');
+
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+    file.writeAsBytesSync(saved);
+    final back = await lib.scan(card);
+    debugPrint('RESCAN back: added=${back.added} addedMs same='
+        '${lib.entries[blue]!.addedMs == added}');
+    expect(back.added, 1);
+    expect(lib.entries[blue]!.addedMs, added,
+        reason: 'keeps its place in Recently added');
+    expect(lib.favoriteEntries().map((e) => e.path), [blue]);
+    expect(lib.plays[blue], plays);
+  });
+
+  test('the added date also survives a save and load', () async {
+    final lib = GxLibrary();
+    await lib.scan(card);
+    final blue = keyOf(lib, 'Blue Hour');
+    final added = lib.entries[blue]!.addedMs;
+    final file = File(blue);
+    final saved = file.readAsBytesSync();
+    file.deleteSync();
     await lib.scan(card);
     final reloaded = GxLibrary.fromJson(lib.toJson());
-    away.renameSync(card.path);
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+    file.writeAsBytesSync(saved);
     await reloaded.scan(card);
-    expect(reloaded.favoriteEntries().map((e) => e.path), [blue]);
+    expect(reloaded.entries[blue]!.addedMs, added);
+  });
+
+  test('a library saved before addedAt existed seeds it from the entries',
+      () async {
+    final lib = GxLibrary();
+    await lib.scan(card);
+    final blue = keyOf(lib, 'Blue Hour');
+    final j = lib.toJson()..remove('addedAt');
+    final old = GxLibrary.fromJson(j);
+    expect(old.addedAt[blue], lib.entries[blue]!.addedMs);
   });
 }
