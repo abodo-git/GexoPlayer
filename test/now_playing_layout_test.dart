@@ -311,18 +311,28 @@ void main() {
     // The threshold is derived from two populations measured here, not chosen:
     // rows that cross a lyric glyph, and rows in the gaps between lines. The
     // numbers are printed so the gate carries its own evidence.
-    final lineFinder = find
-        .descendant(of: find.byType(ListView), matching: find.byType(Text))
-        .first;
-    final para = tester.renderObject<RenderParagraph>(lineFinder);
-    final origin = para.localToGlobal(Offset.zero);
-    final text = (para.text as TextSpan).toPlainText();
-    final boxes = para.getBoxesForSelection(
-      TextSelection(baseOffset: 0, extentOffset: text.length),
+    // Every lyric line in the band, not just one. A row outside the first
+    // line's box still crosses a different line, so treating it as blank is
+    // how the first version of this reported a blank population of 46.21
+    // against a glyph population of 19.74 - inverted, because the "blank" rows
+    // were full of the other two lines.
+    final lineTexts = find.descendant(
+      of: find.byType(ListView),
+      matching: find.byType(Text),
     );
-    bool inBox(int y, int pad) => boxes.any(
-      (b) => y >= origin.dy + b.top + pad && y <= origin.dy + b.bottom - pad,
-    );
+    final boxes = <Rect>[];
+    for (var i = 0; i < lineTexts.evaluate().length; i++) {
+      final para = tester.renderObject<RenderParagraph>(lineTexts.at(i));
+      final origin = para.localToGlobal(Offset.zero);
+      final text = (para.text as TextSpan).toPlainText();
+      for (final b in para.getBoxesForSelection(
+        TextSelection(baseOffset: 0, extentOffset: text.length),
+      )) {
+        boxes.add(b.shift(origin));
+      }
+    }
+    bool inBox(int y, int pad) =>
+        boxes.any((b) => y >= b.top + pad && y <= b.bottom - pad);
     final glyphRows = <double>[];
     final blankRows = <double>[];
     for (var y = band.top.round(); y < band.bottom.round(); y++) {
@@ -338,21 +348,26 @@ void main() {
         reason: 'no lyric line inside the band, so there is no glyph '
             'population and nothing here is measurable');
     final blankMax = blankRows.reduce(math.max);
-    final glyphMin = glyphRows.reduce(math.min);
-    // Between the two, a quarter of the way up from the blank side: the fade
-    // only has to hold the edge row under a value no glyph row reaches.
-    final threshold = blankMax + 0.25 * (glyphMin - blankMax);
+    // The median glyph row, not the minimum: the rows at a glyph's own top and
+    // bottom edge are nearly blank by nature, so a minimum measures the edge of
+    // a letter rather than the letter.
+    glyphRows.sort();
+    final glyphMid = glyphRows[glyphRows.length ~/ 2];
+    // Between the two populations, a quarter of the way up from the blank
+    // side: the fade only has to hold the edge rows under a value that the
+    // middle of a lyric line comfortably exceeds.
+    final threshold = blankMax + 0.25 * (glyphMid - blankMax);
     debugPrint(
       'GATE populations: blank max=${blankMax.toStringAsFixed(2)} '
-      'glyph min=${glyphMin.toStringAsFixed(2)} '
+      'glyph median=${glyphMid.toStringAsFixed(2)} '
       'threshold=${threshold.toStringAsFixed(2)} '
       'blankRows=${blankRows.length} glyphRows=${glyphRows.length}',
     );
     expect(
-      glyphMin,
+      glyphMid,
       greaterThan(blankMax * 3),
       reason: 'the blank and glyph rows are not separable '
-          '(${blankMax.toStringAsFixed(2)} vs ${glyphMin.toStringAsFixed(2)}), '
+          '(${blankMax.toStringAsFixed(2)} vs ${glyphMid.toStringAsFixed(2)}), '
           'so a threshold between them would mean nothing',
     );
 
