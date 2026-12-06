@@ -59,5 +59,8 @@ void main() {
     await tester.tap(find.text('open'));
     await tester.pumpAndSettle();
     await savePng(tester, key, '$dir/picker_ar.png');
+    await tester.tap(find.byKey(const ValueKey('pick-new')));
+    await tester.pumpAndSettle();
+    await savePng(tester, key, '$dir/picker_new_ar.png');
   }, skip: dir == null);
 }

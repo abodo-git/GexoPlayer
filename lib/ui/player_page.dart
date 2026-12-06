@@ -2598,6 +2598,7 @@ class _PlayerPageState extends State<PlayerPage> {
   }
 
   Widget _nowPlaying() {
+    final compact = mini && MediaQuery.sizeOf(context).height < 400;
     final t = engine.playlist.current;
     final sub = [
       if (t?.artist != null) t!.artist!,
@@ -2616,13 +2617,13 @@ class _PlayerPageState extends State<PlayerPage> {
         ),
         child: Row(
           children: [
-            _cover(t, 64),
+            _cover(t, compact ? 40 : 64),
             const SizedBox(width: 10),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
+                  UserText(
                     t == null ? tr('GexoPlayer ready') : t.title,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
@@ -2631,7 +2632,7 @@ class _PlayerPageState extends State<PlayerPage> {
                   if (sub.isNotEmpty)
                     Padding(
                       padding: const EdgeInsets.only(top: 3),
-                      child: Text(
+                      child: UserText(
                         sub,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
@@ -3169,9 +3170,7 @@ class _PlayerPageState extends State<PlayerPage> {
                             palette: palette,
                             icon: Icons.search_off,
                             title: tr('Nothing matches that'),
-                            message: tr(
-                              'Try a shorter word.',
-                            ),
+                            message: tr('Try a shorter word.'),
                             action: TextButton.icon(
                               key: const ValueKey('queue-clear-search'),
                               onPressed: () => setState(() {

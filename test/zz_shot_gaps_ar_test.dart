@@ -64,6 +64,41 @@ void main() {
     return key;
   }
 
+  for (final label in ['Settings', 'Appearance', 'Save playlist']) {
+    testWidgets('route audit: $label', (tester) async {
+      GxL10n.lang = GxLang.ar;
+      final key = await pumpPlayer(tester);
+      await tester.tap(find.byIcon(Icons.more_vert));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(tr(label)));
+      await tester.pumpAndSettle();
+      await savePng(
+        tester,
+        key,
+        '$dir/audit_${label.replaceAll(' ', '_')}_ar.png',
+      );
+    }, skip: dir == null);
+  }
+
+  testWidgets('route audit: unsaved changes', (tester) async {
+    GxL10n.lang = GxLang.ar;
+    final key = await pumpPlayer(tester);
+    await tester.tap(find.byKey(const ValueKey('playlist-chip')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('الصباح'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(Icons.more_horiz).first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(tr('Remove')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('playlist-chip')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('قائمة 1'));
+    await tester.pumpAndSettle();
+    expect(find.text(tr('Unsaved changes')), findsOneWidget);
+    await savePng(tester, key, '$dir/audit_unsaved_ar.png');
+  }, skip: dir == null);
+
   testWidgets('gaps: keyboard shortcuts', (tester) async {
     GxL10n.lang = GxLang.ar;
     final key = await pumpPlayer(tester);

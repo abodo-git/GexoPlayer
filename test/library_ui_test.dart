@@ -91,7 +91,14 @@ void main() {
     expect(find.text('After Dark'), findsOneWidget);
     // The card keeps a bare numeral: at three columns the inflected form
     // ellipsised. The artist row below carries the count as words.
-    expect(find.text('Gexo Quartet  \u2022  2'), findsOneWidget);
+    expect(find.text('Gexo Quartet'), findsOneWidget);
+    expect(find.byIcon(Icons.music_note), findsNWidgets(3));
+    expect(
+      find.byWidgetPredicate(
+        (w) => w is Semantics && w.properties.label == '2 tracks',
+      ),
+      findsNWidgets(2),
+    );
   });
 
   testWidgets('opening an album and tapping Play all sends tracks in order', (

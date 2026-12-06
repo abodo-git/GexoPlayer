@@ -149,7 +149,8 @@ class _LibraryPageState extends State<LibraryPage> {
                       onChanged: (v) => setState(() => _q = v),
                     )
                   : Text(
-                      '${tr('Library')}  (${lib.length})',
+                      tr('Library tracks: {}')
+                          .replaceFirst('{}', '${lib.length}'),
                       style: TextStyle(color: pal.text, fontSize: 16),
                     ),
               actions: [
@@ -426,8 +427,11 @@ class _LibraryPageState extends State<LibraryPage> {
       itemBuilder: (_, i) {
         final a = albums[i];
         return InkWell(
-          onTap: () =>
-              _open(a.name, a.tracks.toList(), subtitle: _shown(a.artist)),
+          onTap: () => _open(
+            _shown(a.name),
+            a.tracks.toList(),
+            subtitle: _shown(a.artist),
+          ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -447,17 +451,45 @@ class _LibraryPageState extends State<LibraryPage> {
                   fontSize: 13,
                 ),
               ),
-              Text(
-                // A bare numeral, not a word: at three columns the inflected
-                // form ("مقطع واحد") ellipsised to "مقط...". Every place the
-                // count reads as a sentence uses trTracks.
-                '${_shown(a.artist)}  \u2022  ${a.tracks.length}',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  color: pal.text.withValues(alpha: 0.6),
-                  fontSize: 11,
-                ),
+              Row(
+                children: [
+                  Expanded(
+                    child: UserText(
+                      _shown(a.artist),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: pal.text.withValues(alpha: 0.6),
+                        fontSize: 11,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 4),
+                  Semantics(
+                    label: trTracks(a.tracks.length),
+                    child: ExcludeSemantics(
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            Icons.music_note,
+                            size: 12,
+                            color: quietTone(pal.text, [pal.windowBg], min: 3),
+                          ),
+                          Text(
+                            '${a.tracks.length}',
+                            style: TextStyle(
+                              color: quietTone(pal.text, [
+                                pal.windowBg,
+                              ], min: 4.5),
+                              fontSize: 11,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ],
           ),
@@ -480,11 +512,7 @@ class _LibraryPageState extends State<LibraryPage> {
             // gives the row a letter that stands for a placeholder phrase
             // ("ف" for فنان غير معروف) beside real initials like A and G.
             child: a.name.isEmpty || a.name == GxLibrary.unknownArtist
-                ? Icon(
-                    Icons.person_outline,
-                    size: 20,
-                    color: pal.accentText,
-                  )
+                ? Icon(Icons.person_outline, size: 20, color: pal.accentText)
                 : Text(
                     a.name[0].toUpperCase(),
                     style: TextStyle(color: pal.accentText),
@@ -500,7 +528,7 @@ class _LibraryPageState extends State<LibraryPage> {
               fontSize: 12,
             ),
           ),
-          onTap: () => _open(a.name, a.tracks),
+          onTap: () => _open(_shown(a.name), a.tracks),
         );
       },
     );

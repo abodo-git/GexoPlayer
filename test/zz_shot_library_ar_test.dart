@@ -80,6 +80,78 @@ void main() {
     await savePng(tester, key, '$dir/library_artists_ar.png');
   }, skip: dir == null);
 
+  testWidgets('library in Arabic: track list sheet', (tester) async {
+    final key = await pump(tester);
+    expect(find.text('مقاطع المكتبة: 4'), findsOneWidget);
+    await tester.tap(find.text('Tone Poems'));
+    await tester.pumpAndSettle();
+    expect(find.text('Blue Hour'), findsOneWidget);
+    await savePng(tester, key, '$dir/library_tracks_ar.png');
+  }, skip: dir == null);
+
+  testWidgets('library in Arabic: scan result', (tester) async {
+    GxL10n.lang = GxLang.ar;
+    tester.view.physicalSize = const Size(420, 820);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    final key = GlobalKey();
+    await tester.pumpWidget(
+      RepaintBoundary(
+        key: key,
+        child: MaterialApp(
+          debugShowCheckedModeBanner: false,
+          home: LibraryPage(
+            library: lib(),
+            palette: modernPalette,
+            onChanged: () {},
+            onPlay: (t, s) async {},
+            onAdd: (t) async {},
+            onScan: () async => trScanResult(12, 2, 1, 3),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip(tr('Add folder to library')));
+    await tester.pumpAndSettle();
+    expect(find.text(trScanResult(12, 2, 1, 3)), findsOneWidget);
+    await savePng(tester, key, '$dir/library_scan_ar.png');
+  }, skip: dir == null);
+
+  testWidgets('library in Arabic: remove confirmation', (tester) async {
+    final key = await pump(tester);
+    await tester.tap(find.text('Tone Poems'));
+    await tester.pumpAndSettle();
+    await tester.longPress(find.text('Blue Hour'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('lib-forget')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('lib-forget-confirm')), findsOneWidget);
+    await savePng(tester, key, '$dir/library_forget_ar.png');
+  }, skip: dir == null);
+
+  testWidgets('library in Arabic: rename dialog', (tester) async {
+    final key = await pump(tester);
+    await tester.ensureVisible(find.text(tr('Playlists')));
+    await tester.tap(find.text(tr('Playlists')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip(tr('Playlist actions')).first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(tr('Rename')));
+    await tester.pumpAndSettle();
+    await savePng(tester, key, '$dir/library_rename_ar.png');
+  }, skip: dir == null);
+
+  for (final label in ['Genres', 'Folders', 'Favorites', 'Recent']) {
+    testWidgets('library in Arabic: $label tab', (tester) async {
+      final key = await pump(tester);
+      await tester.ensureVisible(find.text(tr(label)));
+      await tester.tap(find.text(tr(label)));
+      await tester.pumpAndSettle();
+      await savePng(tester, key, '$dir/library_${label.toLowerCase()}_ar.png');
+    }, skip: dir == null);
+  }
+
   testWidgets('library in Arabic: search', (tester) async {
     final key = await pump(tester);
     await tester.tap(find.byKey(const ValueKey('lib-search')));

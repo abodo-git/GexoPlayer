@@ -116,6 +116,7 @@ String trRemoved(int n) =>
     '$n ${tr(n == 1 ? 'track removed' : 'tracks removed')}';
 
 const _ar = <String, String>{
+  'Library tracks: {}': 'مقاطع المكتبة: {}',
   'Add to playlist': 'إضافة إلى قائمة',
   'Already in': 'موجود بالفعل في',
   'Close': 'إغلاق',
