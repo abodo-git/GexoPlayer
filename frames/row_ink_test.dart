@@ -39,12 +39,15 @@ void main() {
 
   Size? titleSize;
   Rect? rowRect;
+  Rect? lastRow;
 
   Future<_Frame> render(
     WidgetTester tester,
     _T t,
     _D d, {
     bool collide = false,
+    double width = 320,
+    bool real = false,
   }) async {
     GxL10n.lang = GxLang.ar;
     tester.view.physicalSize = const Size(420, 400);
@@ -96,7 +99,7 @@ void main() {
               child: Material(
                 color: modernPalette.panelBg,
                 child: SizedBox(
-                  width: 320,
+                  width: width,
                   child: Stack(
                     children: [
                       ListTile(
@@ -107,7 +110,29 @@ void main() {
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             if (!collide) Text('4:12', style: durStyle(d)),
-                            const SizedBox(width: 40, height: 40),
+                            if (real) ...[
+                              // The library row's own trailing controls
+                              // (library_page.dart _row): favorite and menu.
+                              IconButton(
+                                visualDensity: VisualDensity.compact,
+                                icon: Icon(
+                                  Icons.favorite_border,
+                                  size: 18,
+                                  color: modernPalette.text,
+                                ),
+                                onPressed: () {},
+                              ),
+                              PopupMenuButton<String>(
+                                icon: Icon(
+                                  Icons.more_vert,
+                                  size: 18,
+                                  color: modernPalette.text,
+                                ),
+                                padding: EdgeInsets.zero,
+                                itemBuilder: (_) => const [],
+                              ),
+                            ] else
+                              const SizedBox(width: 40, height: 40),
                           ],
                         ),
                       ),
@@ -129,6 +154,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
+    lastRow = tester.getRect(find.byType(ListTile));
     if (t == _T.text && d == _D.text) {
       titleSize = tester.getSize(find.byType(UserText));
       rowRect = tester.getRect(find.byType(ListTile));
@@ -283,4 +309,40 @@ void main() {
       reason: 'the shared-columns check cannot fail: a planted overlap passed',
     );
   });
+
+  // The guard on the layout, not the instrument: the library row's real
+  // ListTile with its real trailing controls (the search results use the same
+  // _EntryList row, library_page.dart _searchResults), at narrow widths. If
+  // the layout ever pushes the title into the duration, columns are shared.
+  for (final w in [320.0, 260.0, 200.0]) {
+    testWidgets('real row at ${w.toInt()} wide: title and duration share no '
+        'column', (tester) async {
+      final full = await render(tester, _T.text, _D.text, width: w, real: true);
+      final row = lastRow!;
+      final noTitle = await render(
+        tester,
+        _T.transparent,
+        _D.text,
+        width: w,
+        real: true,
+      );
+      final noDur = await render(
+        tester,
+        _T.text,
+        _D.transparent,
+        width: w,
+        real: true,
+      );
+      final tc = inkCols(diff(full, noTitle, row).cols);
+      final dc = inkCols(diff(full, noDur, row).cols);
+      final shared = tc.toSet().intersection(dc.toSet());
+      debugPrint(
+        'INK REAL w=${w.toInt()} row=$row title ${span(tc)}, '
+        'duration ${span(dc)}, shared ${shared.length} ${shared.take(8)}',
+      );
+      expect(tc.length, greaterThan(10), reason: 'title mask measured nothing');
+      expect(dc.length, greaterThan(5), reason: 'duration mask measured nothing');
+      expect(shared, isEmpty, reason: 'title ink reaches the duration');
+    });
+  }
 }
