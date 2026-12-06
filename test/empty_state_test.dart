@@ -174,7 +174,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('No favorites yet.'), findsOneWidget);
     expect(
-      find.text('Tap the heart on a track and it lands here.'),
+      find.text('Open a track\'s menu, choose Add favorite, and it lands here.'),
       findsOneWidget,
     );
     expect(find.byIcon(Icons.favorite_border), findsOneWidget);

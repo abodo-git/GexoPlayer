@@ -237,7 +237,7 @@ class _LibraryPageState extends State<LibraryPage> {
                               // message through the catalogue itself.
                               title: 'No favorites yet.',
                               message:
-                                  'Tap the heart on a track and it lands here.',
+                                  'Open a track\'s menu, choose Add favorite, and it lands here.',
                               icon: Icons.favorite_border,
                             ),
                             _flat(

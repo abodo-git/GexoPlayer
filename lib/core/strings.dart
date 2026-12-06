@@ -358,8 +358,8 @@ const _ar = <String, String>{
   'Make one from the queue, or start an empty one.':
       'أنشئ واحدة من قائمة الانتظار، أو ابدأ بواحدة فارغة.',
   'Make one below to get started.': 'أنشئ واحدة بالأسفل للبدء.',
-  'Tap the heart on a track and it lands here.':
-      'اضغط على القلب على أي مقطع ليصل إلى هنا.',
+  "Open a track's menu, choose Add favorite, and it lands here.":
+      'افتح قائمة أي مقطع واختر إضافة إلى المفضلة ليصل إلى هنا.',
   'Play something and it shows up here.': 'شغّل أي شيء ليظهر هنا.',
   'results': 'نتائج',
   'result': 'نتيجة',
