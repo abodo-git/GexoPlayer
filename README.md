@@ -109,6 +109,9 @@ lib/core   playlist, track, audio engine (media_kit wrapper), EQ, M3U, persisted
 lib/ui     screens and widgets (player page, equalizer sheet, themes)
 docs       architecture and roadmap
 ```
+### One destructive action, one promise
+A destructive action reachable from two places carries the same promise and the same undo on both, or one of them is lying. Deleting a playlist from the sheet and from the empty editor both remove the list only, keep the tracks and the files, and offer Undo; the wording that says so lives on the dialog, not only in the code.
+
 ### Identifiers inside Arabic text
 A filename, a path or a hash is LTR content in an RTL flow, and the bidi algorithm will reorder it without complaint: a name split into two halves renders as the suffix then the name, and no width or count assertion notices. Give the identifier half its own `Directionality(textDirection: TextDirection.ltr)`. This is also why the frames are looked at and not only measured.
 
