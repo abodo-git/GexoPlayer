@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gexoplayer/core/backend.dart';
 import 'package:gexoplayer/core/library.dart';
@@ -128,6 +129,35 @@ void main() {
     expect(find.textContaining('.corrupt-'), findsOneWidget);
     // The file was moved aside, so the live path is free for this session.
     expect(store.open, isTrue, reason: 'nothing left to protect');
+  });
+
+  testWidgets('the kept file name is copied to the clipboard, whole', (
+    tester,
+  ) async {
+    // The clipboard is a platform channel: assert what the app actually hands
+    // the platform, not the toast that follows it. A copy that silently does
+    // nothing must not pass on a confirmation.
+    final calls = <MethodCall>[];
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(SystemChannels.platform, (call) async {
+      if (call.method == 'Clipboard.setData') calls.add(call);
+      return null;
+    });
+    addTearDown(
+      () => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(SystemChannels.platform, null),
+    );
+
+    final store = _UnreadableStore(stateFile);
+    await pump(tester, store);
+    await tester.tap(find.byKey(const ValueKey('load-copy-aside')));
+    await tester.pumpAndSettle();
+
+    expect(calls, hasLength(1));
+    final args = calls.single.arguments as Map<Object?, Object?>;
+    expect(args['text'], store.asidePath,
+        reason: 'the whole path, not the shortened label on screen');
+    expect(find.text('Copied the file name'), findsOneWidget);
   });
 
   testWidgets('a restore that throws keeps the saved file and says so', (
