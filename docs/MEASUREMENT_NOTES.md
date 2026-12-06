@@ -70,10 +70,13 @@ box in both before dividing.
 The ramp, measured at 320x568 with the half-line offset: 0.05, 0.16, 0.27,
 0.38, 0.49, 0.60, 0.71, 0.82 across the eight rows of the nine-row zone that
 carry ink, about 0.11 a row. The gate in `test/now_playing_layout_test.dart`
-requires every step to stay between -0.10 and +0.25, the two ends to be at
-least 0.60 apart, and the mask to reach 0.90 within three rows past the zone -
-the gradient ends at the zone's inner edge, so a bound on the last row inside
-the zone would be a bound on the sampling and not on the fade. With the mask
+requires every step to stay between -0.10 and +0.25 and the two ends to be at
+least 0.60 apart. Where the ramp finishes cannot be measured on this line: the
+ink stops at the zone's inner edge, so there is no row further in to sample,
+and the first version of that bound - "0.90 within three rows past the zone" -
+failed on an empty list rather than on the fade. The other end is measured in
+the middle of the band instead, where the mask is identity and the rows of ink
+have to come through at 0.95 to 1.05 of their unmasked selves. With the mask
 off every row divides by itself, the profile is 1.00 across, and the same
 verdict function refuses it: that is the plant.
 

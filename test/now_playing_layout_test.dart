@@ -636,18 +636,28 @@ void main() {
       for (var i = 0; i < zoneRows; i++)
         if (ratioAt(i) != null) ratioAt(i)!,
     ];
-    // A couple of rows past the zone, to see the ramp finish: the gradient ends
-    // at the zone's inner edge, so that is where the mask has to be opaque, and
-    // a bound on the last row inside the zone would be a bound on the sampling
-    // rather than on the fade.
-    final past = <double>[
-      for (var i = zoneRows; i < zoneRows + 3; i++)
-        if (ratioAt(i) != null) ratioAt(i)!,
+    // The other end of the ramp, measured where it can be: the ink on this line
+    // stops at the zone's inner edge, so there is no row further in to sample.
+    // The middle of the band is the same claim from the other side - the mask
+    // has finished by the time the second line starts, so the rows between the
+    // lines there must come through untouched.
+    double median(List<double> v) {
+      final c = [...v]..sort();
+      return c.isEmpty ? 0 : c[c.length ~/ 2];
+    }
+
+    final midRows = [
+      for (var i = zoneRows; i < masked.rows.length - zoneRows; i++)
+        if (bare.rows[i] >= peak(bare.rows) * 0.10) i,
     ];
+    final midMasked = median([for (final i in midRows) masked.rows[i]]);
+    final midBare = median([for (final i in midRows) bare.rows[i]]);
+    final midRatio = midBare == 0 ? 0.0 : midMasked / midBare;
     debugPrint(
       'RATIO zone rows=$zoneRows measured=${ratios.length} '
       'profile=${ratios.map((r) => r.toStringAsFixed(2)).join(', ')} '
-      'past=${past.map((r) => r.toStringAsFixed(2)).join(', ')}',
+      'mid-band ${midMasked.toStringAsFixed(2)} of '
+      '${midBare.toStringAsFixed(2)} = ${midRatio.toStringAsFixed(3)}',
     );
     expect(
       ratios.length,
@@ -695,14 +705,23 @@ void main() {
       reason: 'the fade is not one ramp across the zone: '
           '${maskedFaults.join('; ')}',
     );
-    // The other end of the ramp: the mask has to be opaque by the time the zone
-    // ends, or the gradient is still dimming lines that are meant to be whole.
+    // The gradient ends where the zone ends: in the middle of the band the mask
+    // is identity, so those rows have to come through at full strength. A mask
+    // that kept fading past its zone would dim whole lines, which is the fault
+    // the zone width exists to prevent.
     expect(
-      past.any((r) => r >= 0.90),
-      isTrue,
-      reason: 'three rows past the zone the mask has still not reached opaque '
-          '(${past.map((r) => r.toStringAsFixed(2)).join(', ')}), so the '
-          'gradient is wider than the zone it is given',
+      midRows.length,
+      greaterThanOrEqualTo(4),
+      reason: 'only ${midRows.length} rows of ink in the middle of the band, '
+          'so there is nothing there to say whether the mask finished',
+    );
+    expect(
+      midRatio,
+      inInclusiveRange(0.95, 1.05),
+      reason: 'the middle of the band is not untouched: ${midMasked.toStringAsFixed(2)} '
+          'against ${midBare.toStringAsFixed(2)}, a ratio of '
+          '${midRatio.toStringAsFixed(3)}, so the mask is still dimming rows '
+          'the gradient should have left alone',
     );
 
     // The plant: the same measurement, and the same verdict function, on a page
