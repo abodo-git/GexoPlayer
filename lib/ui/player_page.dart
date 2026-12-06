@@ -528,28 +528,21 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     // Arabic line, or the milliseconds render before the name they belong to.
     return Directionality(
       textDirection: TextDirection.ltr,
+      // The prefix takes whatever is left after the suffix, so the milliseconds
+      // are never clipped and the row can never overflow.
       child: Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Flexible(
-          child: Text(
-            head,
-            maxLines: 1,
-            softWrap: false,
-            overflow: TextOverflow.ellipsis,
-            style: style,
+        children: [
+          Expanded(
+            child: Text(
+              head,
+              maxLines: 1,
+              softWrap: false,
+              overflow: TextOverflow.ellipsis,
+              style: style,
+            ),
           ),
-        ),
-        Flexible(
-          child: Text(
-            tail,
-            maxLines: 1,
-            softWrap: false,
-            overflow: TextOverflow.clip,
-            style: style,
-          ),
-        ),
-      ],
+          Text(tail, maxLines: 1, softWrap: false, style: style),
+        ],
       ),
     );
   }
