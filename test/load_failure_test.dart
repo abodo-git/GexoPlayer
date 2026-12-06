@@ -57,12 +57,16 @@ void main() {
     } catch (_) {}
   });
 
-  // Real file IO does not run under the test's fake clock: the store's load
-  // only finishes inside runAsync, so the banner is asserted after that.
-  Future<void> settleIo(WidgetTester tester) async {
-    await tester.runAsync(
-      () => Future<void>.delayed(const Duration(milliseconds: 200)),
-    );
+  // Real file IO does not run under the test's fake clock, and a store's load
+  // is a chain of awaits (exists, read, move aside): each one needs a turn, so
+  // settle in rounds rather than one long wait.
+  Future<void> settleIo(WidgetTester tester, {int rounds = 8}) async {
+    for (var i = 0; i < rounds; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 20)),
+      );
+      await tester.pump();
+    }
     await tester.pumpAndSettle();
   }
 
@@ -123,9 +127,7 @@ void main() {
     // The page's own periodic save, then the debounce.
     await tester.pump(const Duration(seconds: 5));
     await tester.pump(const Duration(seconds: 1));
-    await tester.runAsync(
-      () => Future<void>.delayed(const Duration(milliseconds: 250)),
-    );
+    await settleIo(tester);
 
     final recovery = File('${stateFile.path}.recovery');
     debugPrint('RECOVERY exists=${recovery.existsSync()} '
@@ -169,10 +171,7 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('load-start-fresh')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('load-start-fresh-confirm')));
-    await tester.pumpAndSettle();
-    await tester.runAsync(
-      () => Future<void>.delayed(const Duration(milliseconds: 250)),
-    );
+    await settleIo(tester);
 
     expect(find.byKey(const ValueKey('load-banner')), findsNothing);
     expect(store.open, isTrue, reason: 'the deliberate choice opens the gate');

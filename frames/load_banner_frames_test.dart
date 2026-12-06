@@ -69,10 +69,13 @@ void main() {
       ),
     );
     if (realIo) {
-      // A file read is real IO: it only finishes outside the fake clock.
-      await tester.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 250)),
-      );
+      // A file read is real IO and a chain of awaits: each needs a turn.
+      for (var i = 0; i < 8; i++) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 20)),
+        );
+        await tester.pump();
+      }
     }
     await tester.pumpAndSettle();
 
