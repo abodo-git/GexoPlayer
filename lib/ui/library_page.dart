@@ -176,6 +176,11 @@ class _LibraryPageState extends State<LibraryPage> {
                     bar: TabBar(
                       isScrollable: true,
                       tabAlignment: TabAlignment.start,
+                      // 2px tighter per side than the default: at 420 the
+                      // Favorites tab was cut by 3.5px at the strip's edge,
+                      // and 4px a tab brings it inside without pulling the
+                      // next tab in far enough to be cut itself.
+                      labelPadding: const EdgeInsets.symmetric(horizontal: 14),
                       indicatorColor: pal.accent,
                       labelColor: pal.accentText,
                       unselectedLabelColor: pal.text,
