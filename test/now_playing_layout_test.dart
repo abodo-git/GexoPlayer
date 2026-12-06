@@ -132,6 +132,41 @@ void main() {
     return math.sqrt(math.max(0.0, sum2 / w - mean * mean));
   }
 
+  /// How much luminance varies down one image column. The row version is the
+  /// vertical profile; this one gives the ink's horizontal extent, which is the
+  /// other half of "the same picture in both captures".
+  double colSpread(ByteData d, int w, int h, int x) {
+    var sum = 0.0, sum2 = 0.0;
+    for (var y = 0; y < h; y++) {
+      final o = (y * w + x) * 4;
+      final l = 0.2126 * d.getUint8(o) +
+          0.7152 * d.getUint8(o + 1) +
+          0.0722 * d.getUint8(o + 2);
+      sum += l;
+      sum2 += l * l;
+    }
+    final mean = sum / h;
+    return math.sqrt(math.max(0.0, sum2 / h - mean * mean));
+  }
+
+  /// Where a profile carries ink, as first and last index over a floor that is
+  /// relative to the profile's own peak: the mask scales ink down, so an
+  /// absolute floor would move the box when the fade is doing its job and the
+  /// two captures could never be compared.
+  ({int first, int last}) extent(List<double> v, double floor) {
+    var first = -1;
+    var last = -1;
+    for (var i = 0; i < v.length; i++) {
+      if (v[i] >= floor) {
+        if (first < 0) first = i;
+        last = i;
+      }
+    }
+    return (first: first, last: last);
+  }
+
+  double peak(List<double> v) => v.reduce(math.max);
+
   Rect coverRect(WidgetTester tester) =>
       tester.getRect(find.byType(Image).first);
 
@@ -487,4 +522,154 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   }
+
+  /// The fade as a curve rather than a single row.
+  ///
+  /// A per-row profile of the masked capture alone cannot be an assertion: the
+  /// mask multiplies ink that varies row to row, so past the middle of the zone
+  /// the numbers describe the glyph, not the gradient. Dividing by the same row
+  /// in the unmasked capture takes the ink out and leaves the mask's own alpha.
+  /// That only means something if both captures are the same picture, so the
+  /// ink's extent is compared before anything is divided.
+  testWidgets('the fade is a ramp, row by row, with the ink divided out', (
+    tester,
+  ) async {
+    const size = Size(320, 568);
+
+    Future<({Rect band, List<double> rows, List<double> cols})> profile(
+      WidgetTester tester,
+      GlobalKey key,
+    ) async {
+      final band = bandRect(tester);
+      final img = await shot(tester, key);
+      final data = await tester.runAsync(
+        () => img.toByteData(format: ui.ImageByteFormat.rawRgba),
+      );
+      final bytes = data!;
+      final w = img.width;
+      final h = img.height;
+      final rows = <double>[
+        for (var y = band.top.round(); y < band.bottom.round(); y++)
+          rowSpread(bytes, w, y),
+      ];
+      final cols = <double>[
+        for (var x = 0; x < w; x++) colSpread(bytes, w, h, x),
+      ];
+      return (band: band, rows: rows, cols: cols);
+    }
+
+    final key = await open(tester, size);
+    await halfLine(tester);
+    final masked = await profile(tester, key);
+
+    NowPlayingPage.debugLyricsFade = false;
+    addTearDown(() => NowPlayingPage.debugLyricsFade = true);
+    final key2 = await open(tester, size);
+    await halfLine(tester);
+    final bare = await profile(tester, key2);
+
+    // Precondition: the same picture in both captures. A ratio between two
+    // different scroll positions, or two different lines, is a number about
+    // nothing, so the ink has to occupy the same rows and the same columns
+    // before the division below is allowed to mean anything.
+    final mRows = extent(masked.rows, peak(masked.rows) * 0.10);
+    final bRows = extent(bare.rows, peak(bare.rows) * 0.10);
+    final mCols = extent(masked.cols, peak(masked.cols) * 0.10);
+    final bCols = extent(bare.cols, peak(bare.cols) * 0.10);
+    debugPrint(
+      'RATIO rows: masked ${mRows.first}..${mRows.last} '
+      'bare ${bRows.first}..${bRows.last}; cols: masked '
+      '${mCols.first}..${mCols.last} bare ${bCols.first}..${bCols.last}',
+    );
+    expect(
+      (mRows.first, mRows.last, mCols.first, mCols.last),
+      (bRows.first, bRows.last, bCols.first, bCols.last),
+      reason: 'the two captures are not the same picture, so their ratio is '
+          'not the mask: masked rows ${mRows.first}..${mRows.last} cols '
+          '${mCols.first}..${mCols.last}, bare rows ${bRows.first}..'
+          '${bRows.last} cols ${bCols.first}..${bCols.last}',
+    );
+
+    // The zone the gradient covers: the outer 8% of the band, same as the
+    // brightest-row gate above.
+    final zoneRows = (masked.band.height * 0.08).round();
+    final ratios = <double>[];
+    for (var i = 0; i < zoneRows && i < bare.rows.length; i++) {
+      if (bare.rows[i] < peak(bare.rows) * 0.10) continue;
+      ratios.add(masked.rows[i] / bare.rows[i]);
+    }
+    debugPrint(
+      'RATIO zone rows=$zoneRows measured=${ratios.length} '
+      'profile=${ratios.map((r) => r.toStringAsFixed(2)).join(', ')}',
+    );
+    expect(
+      ratios.length,
+      greaterThanOrEqualTo(4),
+      reason: 'only ${ratios.length} rows in the fade zone carry ink, so there '
+          'is no ramp to measure',
+    );
+
+    // The mask can only take light away, it takes most of it at the edge, and
+    // it stops taking it further in. That is the whole shape of a fade, and it
+    // is what these bounds say: the first measured row is heavily dimmed, the
+    // last is nearly untouched, the curve never goes back down by more than the
+    // pixel noise of two renders, and the two ends differ by enough to be a
+    // ramp rather than a flat line.
+    List<String> faults(List<double> r) {
+      final out = <String>[];
+      if (r.length < 4) out.add('only ${r.length} rows carry ink');
+      if (r.isEmpty) return out;
+      if (r.first > 0.75) {
+        out.add('the outermost row is not dimmed '
+            '(${r.first.toStringAsFixed(2)} of its unmasked self)');
+      }
+      if (r.last < 0.85) {
+        out.add('the innermost row is still dimmed '
+            '(${r.last.toStringAsFixed(2)}), so the gradient never reaches '
+            'opaque');
+      }
+      if (r.last - r.first < 0.15) {
+        out.add('the zone is flat: ${r.first.toStringAsFixed(2)} at the edge '
+            'against ${r.last.toStringAsFixed(2)} inside');
+      }
+      for (var i = 1; i < r.length; i++) {
+        if (r[i] < r[i - 1] - 0.10) {
+          out.add('the ratio dips at row $i (${r[i - 1].toStringAsFixed(2)} '
+              'then ${r[i].toStringAsFixed(2)})');
+        }
+      }
+      return out;
+    }
+
+    final maskedFaults = faults(ratios);
+    expect(
+      maskedFaults,
+      isEmpty,
+      reason: 'the fade is not one ramp across the zone: '
+          '${maskedFaults.join('; ')}',
+    );
+
+    // The plant: the same measurement, and the same verdict function, on a page
+    // with no mask. If the ramp above came from the page rather than from the
+    // fade, this would pass too.
+    final bareRatios = <double>[
+      for (var i = 0; i < zoneRows && i < bare.rows.length; i++)
+        if (bare.rows[i] >= peak(bare.rows) * 0.10)
+          bare.rows[i] / bare.rows[i],
+    ];
+    final bareFaults = faults(bareRatios);
+    debugPrint(
+      'RATIO plant no fade: ${bareRatios.map((r) => r.toStringAsFixed(2)).join(', ')} '
+      '-> ${bareFaults.join('; ')}',
+    );
+    expect(
+      bareFaults,
+      isNotEmpty,
+      reason: 'with the mask gone the zone still measures as a ramp '
+          '(${bareRatios.map((r) => r.toStringAsFixed(2)).join(', ')}), so '
+          'this check is describing the page and not the fade',
+    );
+    expect(tester.takeException(), isNull);
+  });
+
 }
