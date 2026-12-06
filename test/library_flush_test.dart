@@ -38,9 +38,16 @@ void main() {
     return l;
   }
 
-  Future<List<String>?> savedOrder(WidgetTester tester) async {
+  // File IO needs the real zone: a write started under the test's fake clock
+  // never gets its continuations run, so the lifecycle event is sent from
+  // inside runAsync as well.
+  Future<List<String>?> savedOrder(
+    WidgetTester tester, {
+    AppLifecycleState? send,
+  }) async {
     return tester.runAsync<List<String>?>(() async {
-      await Future<void>.delayed(const Duration(milliseconds: 150));
+      if (send != null) tester.binding.handleAppLifecycleStateChanged(send);
+      await Future<void>.delayed(const Duration(milliseconds: 250));
       if (!file.existsSync()) return null;
       final j = jsonDecode(file.readAsStringSync()) as Map<String, dynamic>;
       final pls = j['playlists'] as List;
@@ -96,8 +103,7 @@ void main() {
       // Instrument check: the debounce is still holding it, nothing on disk.
       expect(await savedOrder(tester), isNull, reason: 'debounce pending');
 
-      tester.binding.handleAppLifecycleStateChanged(state);
-      final onDisk = await savedOrder(tester);
+      final onDisk = await savedOrder(tester, send: state);
       debugPrint('FLUSH ${state.name}: on disk = $onDisk');
       expect(onDisk, moved, reason: 'saved on leaving the app');
     });
