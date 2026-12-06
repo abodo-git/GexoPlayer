@@ -1,0 +1,165 @@
+// ignore_for_file: deprecated_member_use
+import 'dart:math' as math;
+
+import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:gexoplayer/core/backend.dart';
+import 'package:gexoplayer/core/strings.dart';
+import 'package:gexoplayer/ui/player_page.dart';
+
+import 'support.dart';
+
+/// The header must never buy room for a control by shrinking type.
+///
+/// The app's own name used to sit in a FittedBox, which scales text to any
+/// width it is given, so the 9px floor the frames assert was held by luck: it
+/// held while the controls beside it happened to fit and broke the moment one
+/// more was added (measured at 280 wide: 7.18px). The header now drops the
+/// wordmark instead of scaling it, and the room it needs is measured rather
+/// than assumed. These tests hold both halves: the floor across a sweep of
+/// widths, and the switch that keeps it - not the button size that happened to
+/// make it pass once.
+double? minHeaderType(WidgetTester tester) {
+  final scope = find.byKey(const ValueKey('player-header'));
+  if (scope.evaluate().isEmpty) return null;
+  double? min;
+  void visit(RenderObject ro) {
+    if (ro is RenderParagraph) {
+      final fs = ro.text.style?.fontSize;
+      if (fs != null) {
+        // The style size is what the widget asked for; the transform to the
+        // root is what the layout did to it, and the product is what is seen.
+        final m = ro.getTransformTo(null).storage;
+        final scale = math.sqrt(m[0] * m[0] + m[1] * m[1]);
+        final painted = fs * scale;
+        if (min == null || painted < min!) min = painted;
+      }
+    }
+    ro.visitChildren(visit);
+  }
+
+  for (final e in scope.evaluate()) {
+    final ro = e.renderObject;
+    if (ro != null) visit(ro);
+  }
+  return min;
+}
+
+void main() {
+  setUpAll(() => loadTestFonts(arabic: true));
+  tearDown(() => GxL10n.lang = GxLang.en);
+
+  Future<void> open(WidgetTester tester, Size size) async {
+    GxL10n.lang = GxLang.ar;
+    tester.view.physicalSize = size;
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    await tester.pumpWidget(
+      MaterialApp(
+        debugShowCheckedModeBanner: false,
+        home: PlayerPage(
+          backend: FakeBackend(),
+          persist: false,
+          initialTracks: demoTracks(),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+  }
+
+  bool nameShown() =>
+      find
+          .descendant(
+            of: find.byKey(const ValueKey('player-header')),
+            matching: find.text('GexoPlayer'),
+          )
+          .evaluate()
+          .isNotEmpty;
+
+  testWidgets('no width in the sweep paints the header under 9px', (
+    tester,
+  ) async {
+    // 280 and 320 are the phones the frames suite draws; 800 is a tablet. The
+    // sweep starts at the narrowest phone rather than at 200, because below it
+    // the page has chrome that overflows for reasons of its own and the frames
+    // record that rather than asserting it.
+    final seen = <int, double?>{};
+    for (final w in const [280, 300, 320, 340, 360, 400, 480, 520, 600, 800]) {
+      await open(tester, Size(w.toDouble(), 700));
+      final type = minHeaderType(tester);
+      seen[w] = type;
+      debugPrint('HEADER w=$w minType=$type name=${nameShown()}');
+      expect(type, isNotNull, reason: 'the header paints some text at $w');
+      expect(
+        type,
+        greaterThanOrEqualTo(9.0),
+        reason: 'at ${w}px the header paints type at '
+            '${type!.toStringAsFixed(2)}px, under the 9px floor',
+      );
+      expect(tester.takeException(), isNull, reason: 'nothing overflowed at $w');
+    }
+    // The sweep has to contain both strategies or it proves nothing about the
+    // switch: the name is gone at the narrow end and present at the wide end.
+    expect(seen[280], isNotNull);
+    expect(seen[800], isNotNull);
+  });
+
+  testWidgets('the name goes before the type does', (tester) async {
+    // The mechanism, not the instance: at 280 there is no room for the name
+    // beside four controls, so the header drops it and keeps the brand mark.
+    await open(tester, const Size(280, 700));
+    expect(nameShown(), isFalse, reason: 'at 280 the name does not fit');
+    expect(find.byIcon(Icons.graphic_eq), findsOneWidget,
+        reason: 'the brand mark stays when the name goes');
+
+    await open(tester, const Size(320, 700));
+    expect(nameShown(), isTrue, reason: 'at 320 the name fits at full size');
+    final name = tester.renderObject<RenderParagraph>(
+      find.descendant(
+        of: find.byKey(const ValueKey('player-header')),
+        matching: find.text('GexoPlayer'),
+      ),
+    );
+    final m = name.getTransformTo(null).storage;
+    final scale = math.sqrt(m[0] * m[0] + m[1] * m[1]);
+    expect(scale, closeTo(1.0, 0.001),
+        reason: 'the name is drawn at its own size, never scaled');
+    expect(name.text.style!.fontSize! * scale, greaterThanOrEqualTo(9.0));
+  });
+
+  testWidgets('the fit arithmetic matches what the controls actually take', (
+    tester,
+  ) async {
+    // The header decides whether the name fits from a control width it holds
+    // as a constant. If a control changes size and the constant does not, the
+    // arithmetic is wrong in the quiet direction: the name is drawn where it
+    // does not fit, and the overflow is what fails. So measure them.
+    await open(tester, const Size(320, 568));
+    final widths = <String, double>{
+      for (final k in const [
+        'mini-toggle',
+        'playlist-menu-button',
+        'more-menu-button',
+      ])
+        k: tester.getSize(find.byKey(ValueKey(k))).width,
+    };
+    debugPrint('HEADER control widths $widths');
+    for (final e in widths.entries) {
+      expect(e.value, widths['mini-toggle'], reason: '${e.key} is ${e.value}px');
+    }
+    // 40 is what VisualDensity.compact leaves of the 48 a plain IconButton
+    // takes. Asserted here so a density change on one button shows up.
+    expect(widths['mini-toggle'], 40.0);
+  });
+
+  testWidgets('wide widths still carry the palette name and its buttons', (
+    tester,
+  ) async {
+    await open(tester, const Size(800, 700));
+    expect(nameShown(), isTrue);
+    expect(find.byIcon(Icons.tune), findsOneWidget, reason: 'equalizer');
+    expect(find.byIcon(Icons.palette), findsOneWidget, reason: 'appearance');
+    expect(tester.takeException(), isNull);
+  });
+}

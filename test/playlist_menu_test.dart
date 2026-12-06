@@ -120,6 +120,51 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('the three-dot menu no longer offers any of the five', (
+    tester,
+  ) async {
+    // A removal is only done when its absence is asserted. Without this the
+    // next refactor can put Library back in the old menu and the player offers
+    // the same action from two doors, which is the thing this change fixed.
+    GxL10n.lang = GxLang.ar;
+    tester.view.physicalSize = const Size(320, 568);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    await tester.pumpWidget(
+      MaterialApp(
+        debugShowCheckedModeBanner: false,
+        home: PlayerPage(
+          backend: FakeBackend(),
+          persist: false,
+          initialTracks: demoTracks(),
+          initialLibrary: libWith(2),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('more-menu-button')));
+    await tester.pumpAndSettle();
+    // The menu is open: Equalizer is one of the items that stayed.
+    expect(find.text(tr('Equalizer')), findsOneWidget);
+    for (final gone in const [
+      'Playlist library',
+      'Save current playlist',
+      'Import M3U playlist',
+      'Export as M3U',
+      'Clear playlist',
+    ]) {
+      expect(
+        find.descendant(
+          of: find.byType(PopupMenuItem<String>),
+          matching: find.text(tr(gone)),
+        ),
+        findsNothing,
+        reason: '$gone belongs to the playlist menu now, not this one',
+      );
+    }
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('choosing a name replaces the queue', (tester) async {
     final lib = libWith(3);
     await open(tester, lib, const Size(320, 568));

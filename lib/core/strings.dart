@@ -243,8 +243,6 @@ const _ar = <String, String>{
   'Done': 'تم',
   'Save playlist': 'حفظ القائمة',
   'Save current playlist': 'حفظ القائمة الحالية',
-  'Every track leaves the queue. You can undo this once.': 'كل مقطع هيخرج من القائمة. تقدر ترجّعه مرة واحدة.',
-  'Clear': 'تفريغ',
   'Playlist library': 'مكتبة القوائم',
   'Save': 'حفظ',
   'Sort by album': 'ترتيب حسب الألبوم',

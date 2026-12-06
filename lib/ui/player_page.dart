@@ -2743,11 +2743,66 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     );
   }
 
+  /// The width a compact IconButton takes in this row (48 minus the 8 that
+  /// VisualDensity.compact removes). The menu buttons here are built on the
+  /// same IconButton, so they take the same width. Pinned by
+  /// test/header_layout_test, which measures the rendered widths.
+  static const double _headerControlWidth = 40.0;
+
+  /// The width a single line of [s] takes in [style], measured with the same
+  /// style the widget paints it with, so the answer is the real one.
+  static double _textWidth(String s, TextStyle style, TextScaler scaler) {
+    final tp = TextPainter(
+      text: TextSpan(text: s, style: style),
+      textDirection: TextDirection.ltr,
+      textScaler: scaler,
+      maxLines: 1,
+    )..layout();
+    final w = tp.width;
+    tp.dispose();
+    return w;
+  }
+
   Widget _header() {
     // Narrow phones keep only the essentials in the header so the product
     // name is never truncated; the rest moves into the overflow menu.
     final compact = MediaQuery.sizeOf(context).width < 520;
+    final nameStyle = TextStyle(
+      color: palette.text,
+      fontSize: compact ? 14.5 : 16,
+      fontWeight: FontWeight.bold,
+      letterSpacing: compact ? 0.2 : 0.5,
+    );
+    final subStyle = TextStyle(
+      color: palette.text.withValues(alpha: 0.45),
+      fontSize: 11,
+    );
+    // The wordmark is painted at its own size or not at all. It used to sit in
+    // a FittedBox, which scaled it to whatever was left: one more control in
+    // this row took the app's own name to 7.18px at 280 wide, measured in
+    // frames/load_banner_frames_test, under the 9px floor the frames assert.
+    // So the row changes strategy instead of shrinking type - the name goes and
+    // the brand mark stays - and the space it needs is measured rather than
+    // assumed, so a longer name, another control or another locale moves the
+    // switch instead of pushing type under the floor.
+    final scaler = MediaQuery.textScalerOf(context);
+    final nameWidth = _textWidth(
+      // l10n-exempt: the app's own name.
+      'GexoPlayer',
+      nameStyle,
+      scaler,
+    );
+    final subWidth = _textWidth(palette.name, subStyle, scaler);
+    final controls = 3 + (mini ? 0 : 1) + (compact ? 0 : 2);
+    final space = MediaQuery.sizeOf(context).width -
+        24 /* the container's horizontal padding */ -
+        20 /* the brand mark */ -
+        8 /* the gap after it */ -
+        controls * _headerControlWidth;
+    final showName = space >= nameWidth;
+    final showPalette = space >= nameWidth + 8 + subWidth;
     return Container(
+      key: const ValueKey('player-header'),
       padding: EdgeInsets.symmetric(horizontal: 12, vertical: 6),
       decoration: BoxDecoration(
         color: palette.panelBg,
@@ -2757,33 +2812,17 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
         children: [
           Icon(Icons.graphic_eq, color: palette.accentText, size: 20),
           SizedBox(width: 8),
-          Flexible(
-            flex: 4,
-            child: FittedBox(
-              fit: BoxFit.scaleDown,
-              alignment: AlignmentDirectional.centerStart,
-              child: Text(
-                // l10n-exempt: the app's own name.
-                'GexoPlayer',
-                maxLines: 1,
-                style: TextStyle(
-                  color: palette.text,
-                  fontSize: compact ? 14.5 : 16,
-                  fontWeight: FontWeight.bold,
-                  letterSpacing: compact ? 0.2 : 0.5,
-                ),
-              ),
-            ),
-          ),
-          if (!compact) ...[
-            SizedBox(width: 8),
+          if (showName)
             Text(
-              palette.name,
-              style: TextStyle(
-                color: palette.text.withValues(alpha: 0.45),
-                fontSize: 11,
-              ),
+              // l10n-exempt: the app's own name.
+              'GexoPlayer',
+              maxLines: 1,
+              softWrap: false,
+              style: nameStyle,
             ),
+          if (showPalette) ...[
+            SizedBox(width: 8),
+            Text(palette.name, maxLines: 1, softWrap: false, style: subStyle),
           ],
           const Spacer(flex: 1),
           IconButton(
@@ -2952,7 +2991,9 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
             },
           ),
           PopupMenuButton<String>(
+            key: const ValueKey('more-menu-button'),
             tooltip: tr('Menu'),
+            visualDensity: VisualDensity.compact,
             icon: Icon(Icons.more_vert, color: palette.text),
             onSelected: (v) {
               switch (v) {
