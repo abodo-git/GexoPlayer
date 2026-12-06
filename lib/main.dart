@@ -12,8 +12,9 @@ Future<void> main(List<String> args) async {
   WidgetsFlutterBinding.ensureInitialized();
   MediaKit.ensureInitialized();
   MediaSessionPort? session;
-  if (Platform.isAndroid || Platform.isWindows)
+  if (Platform.isAndroid || Platform.isWindows) {
     session = await AudioServicePort.init();
+  }
   runApp(GexoPlayerApp(session: session, launchFiles: audioFromArgs(args)));
 }
 
