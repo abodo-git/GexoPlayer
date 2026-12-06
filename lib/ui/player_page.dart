@@ -14,6 +14,7 @@ import 'package:flutter/services.dart';
 import 'package:path/path.dart' as p;
 
 import '../core/audio_engine.dart';
+import '../core/audio_focus.dart';
 import '../core/backend.dart';
 import '../core/library.dart';
 import '../core/media_session.dart';
@@ -58,6 +59,10 @@ class PlayerPage extends StatefulWidget {
   /// OS media session (notification, lock screen, headset buttons).
   final MediaSessionPort? sessionPort;
 
+  /// The phone's own audio events - a call, the headphones coming out. Null in
+  /// tests and on desktop, where there is no such thing to listen to.
+  final AudioFocusSource? audioFocus;
+
   /// Files passed on the command line / "Open with": play them now.
   final List<String> launchFiles;
   const PlayerPage({
@@ -70,6 +75,7 @@ class PlayerPage extends StatefulWidget {
     this.libraryStore,
     this.stateStore,
     this.sessionPort,
+    this.audioFocus,
     this.launchFiles = const [],
   });
   /// A test can take the confirm away, so the case that proves cancelling
@@ -94,6 +100,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     },
   );
   GxSessionBinder? _binder;
+  GxAudioFocus? _focus;
   final ValueNotifier<int> _tick = ValueNotifier(0);
   final ValueNotifier<Duration> _posN = ValueNotifier(Duration.zero);
   final ValueNotifier<Duration> _durN = ValueNotifier(Duration.zero);
@@ -387,6 +394,16 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     if (widget.sessionPort != null) {
       _binder = GxSessionBinder(engine, widget.sessionPort!);
     }
+    if (widget.audioFocus != null) {
+      _focus = GxAudioFocus(
+        source: widget.audioFocus!,
+        isPlaying: () => engine.playing,
+        // The engine only has a toggle, which is what pause and resume are
+        // when the rules have already checked the state they are called in.
+        pause: engine.toggle,
+        resume: engine.toggle,
+      )..attach();
+    }
     engine.onTrackStarted = (t) {
       library.played(t.path);
       _libChanged();
@@ -649,6 +666,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     _saveTimer?.cancel();
     _libSaveTimer?.cancel();
     _binder?.dispose();
+    _focus?.dispose();
     _tick.dispose();
     _posN.dispose();
     _durN.dispose();
