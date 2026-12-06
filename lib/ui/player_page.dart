@@ -2743,12 +2743,14 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     );
   }
 
-  /// The width a control takes in this row: 48, Material's minimum tap
-  /// target. VisualDensity.compact does not shrink it - the tap target is
-  /// padded out to 48 regardless, which the first version of this got wrong by
-  /// assuming 40 and the test measured at 48. Pinned by
-  /// test/header_layout_test, which measures the rendered widths.
-  static const double _headerControlWidth = 48.0;
+  /// What the two kinds of control in this row measure, as the render tree
+  /// reports them: an IconButton at VisualDensity.compact is 40 wide, and a
+  /// PopupMenuButton is 48 because it pads its tap target back out to
+  /// Material's minimum. Both were guessed wrong once - 40 for everything, then
+  /// 48 for everything - and the test measures them, so a guess cannot drift
+  /// silently in the direction that draws the name where it does not fit.
+  static const double _iconControl = 40.0;
+  static const double _menuControl = 48.0;
 
   /// The width a single line of [s] takes in [style], measured with the same
   /// style the widget paints it with, so the answer is the real one.
@@ -2794,14 +2796,26 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
       scaler,
     );
     final subWidth = _textWidth(palette.name, subStyle, scaler);
-    final controls = 3 + (mini ? 0 : 1) + (compact ? 0 : 2);
-    final space = MediaQuery.sizeOf(context).width -
-        24 /* the container's horizontal padding */ -
-        20 /* the brand mark */ -
-        8 /* the gap after it */ -
-        controls * _headerControlWidth;
-    final showName = space >= nameWidth;
-    final showPalette = space >= nameWidth + 8 + subWidth;
+    final avail = MediaQuery.sizeOf(context).width -
+        24 /* the container's horizontal padding */;
+    // The row gives things up in order when it runs out of width: the name
+    // first, then the search button, then the brand mark. Each step is a
+    // strategy change, never a smaller type size, and 200px wide - the frames'
+    // stress width, below any phone - is where the last two are needed: four
+    // controls there take 176 of 176 pixels and the mark would overflow by 28.
+    var showMark = true;
+    var showSearch = !mini;
+    double chrome() =>
+        (showMark ? 20 + 8 : 0.0) +
+        _iconControl /* the mini toggle */ +
+        (showSearch ? _iconControl : 0.0) +
+        2 * _menuControl +
+        (compact ? 0.0 : 2 * _iconControl);
+    if (chrome() > avail) showSearch = false;
+    if (chrome() > avail) showMark = false;
+    final space = avail - chrome();
+    final showName = showMark && space >= nameWidth;
+    final showPalette = showName && space >= nameWidth + 8 + subWidth;
     return Container(
       key: const ValueKey('player-header'),
       padding: EdgeInsets.symmetric(horizontal: 12, vertical: 6),
@@ -2811,8 +2825,10 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
       ),
       child: Row(
         children: [
-          Icon(Icons.graphic_eq, color: palette.accentText, size: 20),
-          SizedBox(width: 8),
+          if (showMark) ...[
+            Icon(Icons.graphic_eq, color: palette.accentText, size: 20),
+            SizedBox(width: 8),
+          ],
           if (showName)
             Text(
               // l10n-exempt: the app's own name.
@@ -2839,7 +2855,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
               _persistSoon();
             },
           ),
-          if (!mini)
+          if (showSearch)
             IconButton(
               tooltip: tr('Search (Ctrl+F)'),
               visualDensity: VisualDensity.compact,

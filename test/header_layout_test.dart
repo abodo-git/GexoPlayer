@@ -151,10 +151,10 @@ void main() {
   testWidgets('the fit arithmetic matches what the controls actually take', (
     tester,
   ) async {
-    // The header decides whether the name fits from a control width it holds
-    // as a constant. If a control changes size and the constant does not, the
-    // arithmetic is wrong in the quiet direction: the name is drawn where it
-    // does not fit, and the overflow is what fails. So measure them.
+    // The header decides what it can afford from two constants it holds. They
+    // were guessed wrong twice - 40 for everything, then 48 for everything -
+    // and both times the test caught it, which is the point: an optimistic
+    // constant draws the name where it does not fit and nothing looks wrong.
     await open(tester, const Size(320, 568));
     final widths = <String, double>{
       for (final k in const [
@@ -165,13 +165,31 @@ void main() {
         k: tester.getSize(find.byKey(ValueKey(k))).width,
     };
     debugPrint('HEADER control widths $widths');
-    for (final e in widths.entries) {
-      expect(e.value, widths['mini-toggle'], reason: '${e.key} is ${e.value}px');
-    }
-    // 48 is Material's minimum tap target and it is what every control in this
-    // row takes, compact density or not. Asserted here so a change on one
-    // button - or a density that starts shrinking the target - shows up.
-    expect(widths['mini-toggle'], 48.0);
+    // An IconButton at VisualDensity.compact is 40; a PopupMenuButton pads its
+    // tap target back out to 48.
+    expect(widths['mini-toggle'], 40.0, reason: 'compact IconButton');
+    expect(widths['playlist-menu-button'], 48.0, reason: 'PopupMenuButton');
+    expect(widths['more-menu-button'], 48.0, reason: 'PopupMenuButton');
+  });
+
+  testWidgets('at 200 wide the header gives up the search button, not the '
+      'layout', (tester) async {
+    // 200 is the frames' stress width, below any phone. Four controls there
+    // take all 176 usable pixels, so the mark overflowed the row by 28 and the
+    // frames job went red on a width nobody uses. The header now gives up the
+    // search button first and the mark second, and nothing overflows.
+    await open(tester, const Size(200, 700));
+    final header = tester.getRect(find.byKey(const ValueKey('player-header')));
+    debugPrint('HEADER at 200: width=${header.width}');
+    expect(tester.takeException(), isNull,
+        reason: 'the header fits at 200 rather than overflowing');
+    expect(find.byIcon(Icons.graphic_eq), findsOneWidget,
+        reason: 'the brand mark survives; only the search button goes');
+    expect(find.byTooltip(tr('Search (Ctrl+F)')), findsNothing,
+        reason: 'the search button is the first thing given up');
+    // The actions the user asked for are still there.
+    expect(find.byKey(const ValueKey('playlist-menu-button')), findsOneWidget);
+    expect(find.byKey(const ValueKey('more-menu-button')), findsOneWidget);
   });
 
   testWidgets('wide widths still carry the palette name and its buttons', (
