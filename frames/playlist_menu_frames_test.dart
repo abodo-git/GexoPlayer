@@ -173,6 +173,7 @@ void main() {
         if (r.right > maxRight) maxRight = r.right;
         if (r.left < minLeft) minLeft = r.left;
       }
+      anchor(tester, label, size);
       debugPrint(
         'INK menu-bounds @$label: left=${minLeft.toStringAsFixed(1)} '
         'right=${maxRight.toStringAsFixed(1)} '
@@ -181,6 +182,36 @@ void main() {
       debugPrint('FRAME exception @$label: ${tester.takeException()}');
       if (dir.isNotEmpty) {
         await savePng(tester, key, '$dir/plmenu_empty_${label}_ar.png');
+      }
+    });
+
+    testWidgets('FRAME menu with one long name at $label', (tester) async {
+      final lib = GxLibrary();
+      for (final t in demoTracks()) {
+        lib.entries[t.path] = GxEntry(t.path, t.title)..durationMs = 200000;
+      }
+      lib.createPlaylist(
+        _longName,
+        paths: const ['/demo/blue_hour.mp3'],
+        id: 'long',
+      );
+      final key = await open(tester, lib, size);
+      anchor(tester, 'long-$label', size);
+      final nameRow = find.byKey(const ValueKey('plmenu-long'));
+      final r = tester.getRect(nameRow.first);
+      final para = tester.renderObject<RenderParagraph>(
+        find.descendant(of: nameRow.first, matching: find.byType(RichText)),
+      );
+      debugPrint(
+        'INK long-name @$label: row=(${r.left.toStringAsFixed(1)},'
+        '${r.top.toStringAsFixed(1)} ${r.width.toStringAsFixed(1)}x'
+        '${r.height.toStringAsFixed(1)}) '
+        'ellipsised=${para.didExceedMaxLines} '
+        'intrinsicWidth=${para.getMaxIntrinsicWidth(double.infinity).toStringAsFixed(0)}',
+      );
+      debugPrint('FRAME exception long-$label: ${tester.takeException()}');
+      if (dir.isNotEmpty) {
+        await savePng(tester, key, '$dir/plmenu_long_${label}_ar.png');
       }
     });
 
