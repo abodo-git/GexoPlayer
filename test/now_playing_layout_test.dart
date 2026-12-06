@@ -626,14 +626,28 @@ void main() {
     // The zone the gradient covers: the outer 8% of the band, same as the
     // brightest-row gate above.
     final zoneRows = (masked.band.height * 0.08).round();
-    final ratios = <double>[];
-    for (var i = 0; i < zoneRows && i < bare.rows.length; i++) {
-      if (bare.rows[i] < peak(bare.rows) * 0.10) continue;
-      ratios.add(masked.rows[i] / bare.rows[i]);
+    double? ratioAt(int i) {
+      if (i >= bare.rows.length) return null;
+      if (bare.rows[i] < peak(bare.rows) * 0.10) return null;
+      return masked.rows[i] / bare.rows[i];
     }
+
+    final ratios = <double>[
+      for (var i = 0; i < zoneRows; i++)
+        if (ratioAt(i) != null) ratioAt(i)!,
+    ];
+    // A couple of rows past the zone, to see the ramp finish: the gradient ends
+    // at the zone's inner edge, so that is where the mask has to be opaque, and
+    // a bound on the last row inside the zone would be a bound on the sampling
+    // rather than on the fade.
+    final past = <double>[
+      for (var i = zoneRows; i < zoneRows + 3; i++)
+        if (ratioAt(i) != null) ratioAt(i)!,
+    ];
     debugPrint(
       'RATIO zone rows=$zoneRows measured=${ratios.length} '
-      'profile=${ratios.map((r) => r.toStringAsFixed(2)).join(', ')}',
+      'profile=${ratios.map((r) => r.toStringAsFixed(2)).join(', ')} '
+      'past=${past.map((r) => r.toStringAsFixed(2)).join(', ')}',
     );
     expect(
       ratios.length,
@@ -656,19 +670,19 @@ void main() {
         out.add('the outermost row is not dimmed '
             '(${r.first.toStringAsFixed(2)} of its unmasked self)');
       }
-      if (r.last < 0.85) {
-        out.add('the innermost row is still dimmed '
-            '(${r.last.toStringAsFixed(2)}), so the gradient never reaches '
-            'opaque');
-      }
-      if (r.last - r.first < 0.15) {
-        out.add('the zone is flat: ${r.first.toStringAsFixed(2)} at the edge '
-            'against ${r.last.toStringAsFixed(2)} inside');
+      if (r.last - r.first < 0.60) {
+        out.add('the zone is too flat: ${r.first.toStringAsFixed(2)} at the '
+            'edge against ${r.last.toStringAsFixed(2)} inside');
       }
       for (var i = 1; i < r.length; i++) {
-        if (r[i] < r[i - 1] - 0.10) {
+        final step = r[i] - r[i - 1];
+        if (step < -0.10) {
           out.add('the ratio dips at row $i (${r[i - 1].toStringAsFixed(2)} '
               'then ${r[i].toStringAsFixed(2)})');
+        }
+        if (step > 0.25) {
+          out.add('the ratio jumps at row $i (${r[i - 1].toStringAsFixed(2)} '
+              'then ${r[i].toStringAsFixed(2)}), so this is not a gradient');
         }
       }
       return out;
@@ -680,6 +694,15 @@ void main() {
       isEmpty,
       reason: 'the fade is not one ramp across the zone: '
           '${maskedFaults.join('; ')}',
+    );
+    // The other end of the ramp: the mask has to be opaque by the time the zone
+    // ends, or the gradient is still dimming lines that are meant to be whole.
+    expect(
+      past.any((r) => r >= 0.90),
+      isTrue,
+      reason: 'three rows past the zone the mask has still not reached opaque '
+          '(${past.map((r) => r.toStringAsFixed(2)).join(', ')}), so the '
+          'gradient is wider than the zone it is given',
     );
 
     // The plant: the same measurement, and the same verdict function, on a page
