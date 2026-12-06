@@ -1766,49 +1766,56 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
                                     TextButton.icon(
                                       key: const ValueKey('empty-delete'),
                                       style: dangerButtonStyle(palette),
-                                      onPressed: () {
+                                      onPressed: () async {
                                         // Same promise as the sheet's delete:
                                         // the list goes, the tracks and files
-                                        // stay, and it can be undone.
-                                        final backup = p.copy();
+                                        // stay. Asked before it happens, since
+                                        // this entrance has no undo behind it.
+                                        final ok = await showGxDialog<bool>(
+                                          context: ctx,
+                                          palette: palette,
+                                          builder: (d) => GxDialogFrame(
+                                            palette: palette,
+                                            title: Text(tr('Delete playlist')),
+                                            body: Text(
+                                              tr(
+                                                'Deleting a playlist removes '
+                                                'the list, not the tracks or '
+                                                'the files.',
+                                              ),
+                                              style: TextStyle(
+                                                color: palette.text.withValues(
+                                                  alpha: 0.8,
+                                                ),
+                                              ),
+                                            ),
+                                            actions: [
+                                              TextButton(
+                                                onPressed: () =>
+                                                    Navigator.of(d).pop(false),
+                                                child: Text(tr('Cancel')),
+                                              ),
+                                              FilledButton(
+                                                key: const ValueKey(
+                                                  'empty-delete-confirm',
+                                                ),
+                                                style: dangerFilledStyle(
+                                                  palette,
+                                                ),
+                                                onPressed: () =>
+                                                    Navigator.of(d).pop(true),
+                                                child: Text(tr('Delete')),
+                                              ),
+                                            ],
+                                          ),
+                                        );
+                                        if (ok != true || !mounted) return;
                                         library.deletePlaylist(p.id);
                                         _libChanged();
                                         if (_playlistId == p.id) {
                                           setState(() => _playlistId = null);
                                         }
-                                        // Raised on the page's messenger, not
-                                        // through gxToast: the sheet is still
-                                        // the current route at this instant.
-                                        final messenger = ScaffoldMessenger.of(
-                                          context,
-                                        );
-                                        Navigator.of(ctx).pop();
-                                        // After the frame that closes the
-                                        // sheet: a snackbar raised in the same
-                                        // frame as the pop is swallowed.
-                                        WidgetsBinding.instance
-                                            .addPostFrameCallback((_) {
-                                          if (!mounted) return;
-                                          messenger.showSnackBar(
-                                            gxActionSnackBar(
-                                            context,
-                                            content: Text(
-                                              '${tr('Deleted')} '
-                                              '"${backup.name}"',
-                                            ),
-                                            action: SnackBarAction(
-                                              label: tr('Undo'),
-                                                onPressed: () {
-                                                  library.restorePlaylist(
-                                                    backup,
-                                                  );
-                                                  _libChanged();
-                                                  setState(() {});
-                                                },
-                                              ),
-                                            ),
-                                          );
-                                        });
+                                        if (ctx.mounted) Navigator.of(ctx).pop();
                                       },
                                       icon: const Icon(Icons.delete_outline),
                                       label: Text(tr('Delete playlist')),
