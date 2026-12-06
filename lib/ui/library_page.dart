@@ -1,4 +1,3 @@
-import 'dart:isolate';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
@@ -7,9 +6,9 @@ import '../core/strings.dart';
 
 import '../core/library.dart';
 import '../core/saved_playlist.dart';
-import '../core/metadata.dart';
 import '../core/track.dart';
 import 'bidi_text.dart';
+import 'cover_cache.dart';
 import 'empty_state.dart';
 import 'playlist_picker.dart';
 import 'theme.dart';
@@ -58,7 +57,7 @@ class LibraryPage extends StatefulWidget {
 }
 
 class _LibraryPageState extends State<LibraryPage> {
-  final Map<String, Future<Uint8List?>> _covers = {};
+  late final GxCoverCache _covers = GxCoverCache(loader: widget.coverLoader);
   bool _scanning = false;
   bool _searching = false;
   String _q = '';
@@ -99,11 +98,7 @@ class _LibraryPageState extends State<LibraryPage> {
   GxLibrary get lib => widget.library;
   GxPalette get pal => widget.palette;
 
-  Future<Uint8List?> _cover(String path) => _covers.putIfAbsent(path, () {
-    final custom = widget.coverLoader;
-    if (custom != null) return custom(path);
-    return Isolate.run(() => GxMetadata.readSync(path).cover);
-  });
+  Future<Uint8List?> _cover(String path) => _covers.read(path);
 
   String _fmt(Duration d) {
     final h = d.inHours, m = d.inMinutes % 60, s = d.inSeconds % 60;
@@ -398,7 +393,7 @@ class _LibraryPageState extends State<LibraryPage> {
   Widget _noArt(double size) => Icon(
     Icons.album,
     size: size * 0.45,
-    color: pal.text.withValues(alpha: 0.3),
+    color: quietTone(pal.text, [pal.panelBg], min: 3.0),
   );
 
   Widget _albums() {

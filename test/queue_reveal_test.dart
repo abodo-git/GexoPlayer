@@ -1,6 +1,10 @@
+import 'dart:io';
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gexoplayer/core/backend.dart';
+import 'package:gexoplayer/core/strings.dart';
 import 'package:gexoplayer/core/track.dart';
 import 'package:gexoplayer/ui/player_page.dart';
 
@@ -11,11 +15,17 @@ import 'support.dart';
 void main() {
   setUpAll(loadTestFonts);
 
+  final cover = File('test/fixtures/cover.png').readAsBytesSync();
+
   GxTrack tk(String path, String title) => GxTrack(path, title)
     ..duration = const Duration(seconds: 60)
     ..metaLoaded = true;
 
-  Future<void> pumpPlayer(WidgetTester tester, {int tracks = 40}) async {
+  Future<void> pumpPlayer(
+    WidgetTester tester, {
+    int tracks = 40,
+    Map<int, Uint8List> covers = const {},
+  }) async {
     tester.view.physicalSize = const Size(420, 820);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.resetPhysicalSize);
@@ -25,7 +35,8 @@ void main() {
           backend: FakeBackend(),
           persist: false,
           initialTracks: [
-            for (var i = 0; i < tracks; i++) tk('/m/$i.mp3', 'Track ${i + 1}'),
+            for (var i = 0; i < tracks; i++)
+              tk('/m/$i.mp3', 'Track ${i + 1}')..cover = covers[i],
           ],
         ),
       ),
@@ -119,5 +130,111 @@ void main() {
       findsOneWidget,
     );
     expect(find.descendant(of: list, matching: find.text('2.')), findsNothing);
+  });
+
+  testWidgets('the reveal lands the row in the middle of the panel', (
+    tester,
+  ) async {
+    await pumpPlayer(tester);
+    await next(tester, 30);
+    final list = queueRect(tester);
+    final r = tester.getRect(queueRow('Track 31'));
+    final middle = list.top + list.height / 2;
+    // Within a fifth of the panel's height of the middle, not pinned to an
+    // edge the list happened to stop at.
+    expect((r.center.dy - middle).abs(), lessThan(list.height / 5));
+  });
+
+  testWidgets('a row shows its cover, and a row without one keeps the note', (
+    tester,
+  ) async {
+    final art = cover;
+    await pumpPlayer(tester, tracks: 4, covers: {1: art, 3: art});
+    final list = find.byType(ReorderableListView);
+    expect(
+      find.descendant(of: list, matching: find.byType(Image)),
+      findsNWidgets(2),
+    );
+    expect(
+      find.descendant(of: list, matching: find.byIcon(Icons.music_note)),
+      findsNWidgets(2),
+    );
+  });
+
+  testWidgets(
+    'a row with no cover keeps a legible note tile, not an empty box',
+    (tester) async {
+      await pumpPlayer(tester, tracks: 3, covers: {0: cover});
+      final list = find.byType(ReorderableListView);
+      final note = tester.widget<Icon>(
+        find
+            .descendant(of: list, matching: find.byIcon(Icons.music_note))
+            .first,
+      );
+      // A glyph at 8px on a fill that matches the row reads as an empty box; the
+      // note tile is 0.4 of the 28px tile and carries the panel fill behind it.
+      expect(note.size, closeTo(28 * 0.4, 0.01));
+      final tile = tester.widget<Container>(
+        find
+            .ancestor(
+              of: find
+                  .descendant(of: list, matching: find.byIcon(Icons.music_note))
+                  .first,
+              matching: find.byType(Container),
+            )
+            .first,
+      );
+      final deco = tile.decoration! as BoxDecoration;
+      expect(deco.color, isNot(Colors.transparent));
+      expect(tile.constraints!.maxWidth, closeTo(28, 0.01));
+    },
+  );
+
+  testWidgets('the row number reads left to right, even in Arabic', (
+    tester,
+  ) async {
+    GxL10n.lang = GxLang.ar;
+    addTearDown(() => GxL10n.lang = GxLang.en);
+    await pumpPlayer(tester, tracks: 3);
+    final list = find.byType(ReorderableListView);
+    final numText = tester.widget<Text>(
+      find.descendant(of: list, matching: find.text('2.')).first,
+    );
+    // Without an explicit direction the full stop is reordered to ".2".
+    expect(numText.textDirection, TextDirection.ltr);
+  });
+
+  testWidgets('the thumbnail keeps its place when a row starts playing', (
+    tester,
+  ) async {
+    final art = cover;
+    await pumpPlayer(tester, tracks: 4, covers: {2: art});
+    final list = find.byType(ReorderableListView);
+    final before = tester.getRect(
+      find.descendant(of: list, matching: find.byType(Image)),
+    );
+    await next(tester, 1);
+    final after = tester.getRect(
+      find.descendant(of: list, matching: find.byType(Image)),
+    );
+    // The glyph takes the number's slot, not the art's: same width, same place.
+    expect(after.left, closeTo(before.left, 0.01));
+    expect(after.width, closeTo(before.width, 0.01));
+  });
+
+  testWidgets('in Arabic the thumbnail sits on the leading edge, the right', (
+    tester,
+  ) async {
+    GxL10n.lang = GxLang.ar;
+    addTearDown(() => GxL10n.lang = GxLang.en);
+    final art = cover;
+    await pumpPlayer(tester, tracks: 4, covers: {0: art});
+    final list = find.byType(ReorderableListView);
+    final thumb = tester.getRect(
+      find.descendant(of: list, matching: find.byType(Image)),
+    );
+    final title = tester.getRect(queueRow('Track 1'));
+    expect(thumb.center.dx, greaterThan(title.center.dx));
+    expect(thumb.right, greaterThan(420 - 60));
   });
 }

@@ -6,6 +6,7 @@ import 'level_meter.dart';
 import '../core/tag_overrides.dart';
 
 import 'dart:convert';
+import 'dart:typed_data';
 import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
@@ -18,6 +19,7 @@ import '../core/backend.dart';
 import '../core/library.dart';
 import '../core/media_session.dart';
 import 'bidi_text.dart';
+import 'cover_cache.dart';
 import 'empty_state.dart';
 import 'library_page.dart';
 import 'now_playing_page.dart';
@@ -98,6 +100,11 @@ class _PlayerPageState extends State<PlayerPage> {
 
   /// Measured from a rendered row: dense tile, compact density, 13px text.
   static const double _queueRowHeight = 40;
+
+  /// The same cover pipeline the album grid reads through, so a queue row and
+  /// an album tile share one read and one cache.
+  final GxCoverCache _coverCache = GxCoverCache();
+  final Set<String> _artPending = {};
 
   /// Multi-select for bulk queue edits. Keyed by track, not index, so a
   /// reorder cannot move the selection onto another track.
@@ -2464,10 +2471,32 @@ class _PlayerPageState extends State<PlayerPage> {
     );
   }
 
+  /// Cover bytes for a queue row: what the track already carries, else the
+  /// shared cache, which reads each path at most once.
+  static const double _rowArtSize = 28;
+
+  Uint8List? _rowArt(GxTrack t) {
+    if (t.cover != null) return t.cover;
+    if (_coverCache.knows(t.path)) return _coverCache.peek(t.path);
+    if (_artPending.add(t.path)) {
+      unawaited(
+        _coverCache.read(t.path).then((_) {
+          _artPending.remove(t.path);
+          if (mounted) setState(() {});
+        }),
+      );
+    }
+    return null;
+  }
+
+  /// The same note tile the now-playing cover falls back to: panel fill, a
+  /// note at 0.4 of the box, 0.3 alpha. One fallback, not a fourth one.
   Widget _noArt(double size) => Icon(
     Icons.music_note,
-    size: size * 0.5,
-    color: palette.text.withValues(alpha: 0.35),
+    size: size * 0.4,
+    // A graphic that says "no artwork", so it clears 3:1 on the tile; at 0.3
+    // alpha it measured 2.5:1 and read as an empty box.
+    color: quietTone(palette.text, [palette.panelBg], min: 3.0),
   );
 
   void _openNowPlaying() {
@@ -2614,24 +2643,58 @@ class _PlayerPageState extends State<PlayerPage> {
                 onChanged: (_) => _toggleSel(t),
               )
             : SizedBox(
-                width: 34,
-                child: selected
-                    // The row that is playing says so in the slot the numbers
-                    // use, not only by its tint: a background alone is easy to
-                    // miss on a dim screen.
-                    ? Icon(
-                        Icons.play_arrow,
-                        size: 16,
-                        color: palette.playlistSelectedText,
-                      )
-                    : Text(
-                        '${i + 1}.',
-                        style: TextStyle(
-                          fontFamily: 'monospace',
-                          fontSize: 12,
-                          color: palette.playlistText.withValues(alpha: 0.6),
+                width: 60,
+                child: Row(
+                  children: [
+                    // The art takes the leading edge in both directions; the
+                    // number (or the play glyph) sits between it and the title,
+                    // in a slot of its own so a row does not shift when it
+                    // starts playing.
+                    Container(
+                      width: _rowArtSize,
+                      height: _rowArtSize,
+                      clipBehavior: Clip.antiAlias,
+                      decoration: BoxDecoration(
+                        color: palette.panelBg,
+                        border: Border.all(
+                          color: palette.border.withValues(alpha: 0.6),
                         ),
+                        borderRadius: BorderRadius.circular(3),
                       ),
+                      child: _rowArt(t) != null
+                          ? Image.memory(
+                              _rowArt(t)!,
+                              fit: BoxFit.cover,
+                              gaplessPlayback: true,
+                              errorBuilder: (_, _, _) => _noArt(_rowArtSize),
+                            )
+                          : _noArt(_rowArtSize),
+                    ),
+                    const SizedBox(width: 4),
+                    SizedBox(
+                      width: 22,
+                      child: selected
+                          ? Icon(
+                              Icons.play_arrow,
+                              size: 16,
+                              color: palette.playlistSelectedText,
+                            )
+                          : Text(
+                              '${i + 1}.',
+                              // Digits and their full stop read left to
+                              // right even in Arabic, or it renders as ".2".
+                              textDirection: TextDirection.ltr,
+                              style: TextStyle(
+                                fontFamily: 'monospace',
+                                fontSize: 12,
+                                color: palette.playlistText.withValues(
+                                  alpha: 0.6,
+                                ),
+                              ),
+                            ),
+                    ),
+                  ],
+                ),
               ),
         title: UserText(
           t.missing ? '${t.display}  (file missing)' : t.display,
@@ -2785,10 +2848,10 @@ class _PlayerPageState extends State<PlayerPage> {
         return;
       }
       _revealedIndex = i;
-      final target = (top - pos.viewportDimension / 3).clamp(
-        0.0,
-        pos.maxScrollExtent,
-      );
+      // Land it in the middle of the panel, not at an edge where it reads as
+      // the last row the list happened to stop on.
+      final target = (top - (pos.viewportDimension - _queueRowHeight) / 2)
+          .clamp(0.0, pos.maxScrollExtent);
       _queueScroll.animateTo(
         target,
         duration: const Duration(milliseconds: 220),
