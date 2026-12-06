@@ -97,6 +97,8 @@ const _ar = <String, String>{
   'That name is already used': 'هذا الاسم مستخدم بالفعل',
   'Not available while a filter is active. Both act on the whole playlist.':
       'غير متاح أثناء تفعيل التصفية. تعمل الأداتان على القائمة كاملة.',
+  'Find a playlist': 'ابحث عن قائمة',
+  'No playlist matches that name': 'لا توجد قائمة بهذا الاسم',
   'Remove': 'إزالة',
   'Removed': 'تم الحذف',
   'removed': 'عنصر محذوف',

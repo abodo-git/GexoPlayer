@@ -34,21 +34,37 @@ class GxPlaylistPicker {
     bool selectOnly = false,
   }) {
     if (paths.isEmpty && !selectOnly) return Future.value(null);
+    // The sheet's filter lives in this call, so it starts empty every time the
+    // sheet is opened and does not outlive it.
+    var query = '';
     return showGxSheet<GxSavedPlaylist>(
       context: context,
       palette: palette,
       isScrollControlled: true,
       backgroundColor: palette.windowBg,
+      // The body is a plain scroll view now, so the handle composes: it is the
+      // one dismissal route a list cannot swallow.
+      showDragHandle: true,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setSheet) {
-          final list = library.playlistsByName();
+          final all = library.playlistsByName();
+          final filtering = query.trim().isNotEmpty;
+          final q = query.trim().toLowerCase();
+          final shown = filtering
+              ? all.where((p) => p.name.toLowerCase().contains(q)).toList()
+              : all;
+          // Hugs its content: three rows do not need most of the screen, and
+          // a long list stops growing here and scrolls instead.
+          final maxHeight = MediaQuery.sizeOf(ctx).height * 0.62;
           return SafeArea(
-            child: DraggableScrollableSheet(
-              expand: false,
-              initialChildSize: 0.55,
-              builder: (_, scroll) => ListView(
-                controller: scroll,
+            top: false,
+            child: ConstrainedBox(
+              constraints: BoxConstraints(maxHeight: maxHeight),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
                 children: [
+                  // Pinned: the title and the count are what tell the user
+                  // what this sheet is doing once the list is scrolled.
                   ListTile(
                     title: Text(
                       tr('Add to playlist'),
@@ -66,47 +82,112 @@ class GxPlaylistPicker {
                               fontSize: 12,
                             ),
                           ),
-                  ),
-                  for (final p in list)
-                    ListTile(
-                      key: ValueKey('pick-${p.id}'),
-                      dense: true,
-                      leading: Icon(Icons.queue_music, color: palette.accent),
-                      title: UserText(
-                        p.name,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(color: palette.text),
-                      ),
-                      subtitle: Text(
-                        trTracks(p.length),
-                        style: TextStyle(
-                          color: palette.text.withValues(alpha: 0.6),
-                          fontSize: 12,
-                        ),
-                      ),
-                      onTap: () {
-                        if (selectOnly) {
-                          Navigator.of(ctx).pop(p);
-                          return;
-                        }
-                        final n = library.addToPlaylist(p.id, paths);
-                        onChanged?.call();
-                        Navigator.of(ctx).pop(p);
-                        // Say where they went: the sheet closes on the same
-                        // tap, so the destination would otherwise vanish.
-                        ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-                          SnackBar(
-                            content: Text(
-                              n == 0
-                                  ? '${tr('Already in')} "${p.name}"'
-                                  : '${trTracks(n)} ${tr('added to')} "${p.name}"',
-                            ),
-                          ),
-                        );
-                      },
+                    trailing: IconButton(
+                      tooltip: tr('Close'),
+                      icon: Icon(Icons.close, color: palette.text),
+                      onPressed: () => Navigator.of(ctx).pop(),
                     ),
+                  ),
+                  // Only worth a field once the list is long enough that
+                  // scanning it is work.
+                  if (all.length > 5)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(12, 0, 12, 6),
+                      child: TextField(
+                        key: const ValueKey('pick-search'),
+                        style: TextStyle(color: palette.text, fontSize: 14),
+                        decoration: InputDecoration(
+                          isDense: true,
+                          prefixIcon: Icon(
+                            Icons.search,
+                            size: 18,
+                            color: palette.text.withValues(alpha: 0.6),
+                          ),
+                          hintText: tr('Find a playlist'),
+                          hintStyle: TextStyle(
+                            color: palette.text.withValues(alpha: 0.5),
+                            fontSize: 13,
+                          ),
+                          suffixText: filtering
+                              ? '${shown.length}/${all.length}'
+                              : null,
+                        ),
+                        onChanged: (v) => setSheet(() => query = v),
+                      ),
+                    ),
+                  Flexible(
+                    child: shown.isEmpty
+                        ? Padding(
+                            padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
+                            child: Text(
+                              tr('No playlist matches that name'),
+                              style: TextStyle(
+                                color: palette.text.withValues(alpha: 0.7),
+                                fontSize: 13,
+                              ),
+                            ),
+                          )
+                        : ListView(
+                            shrinkWrap: true,
+                            padding: EdgeInsets.zero,
+                            children: [
+                              for (final p in shown)
+                                ListTile(
+                                  key: ValueKey('pick-${p.id}'),
+                                  dense: true,
+                                  leading: Icon(
+                                    Icons.queue_music,
+                                    color: palette.accent,
+                                  ),
+                                  title: UserText(
+                                    p.name,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(color: palette.text),
+                                  ),
+                                  subtitle: Text(
+                                    trTracks(p.length),
+                                    style: TextStyle(
+                                      color: palette.text.withValues(
+                                        alpha: 0.6,
+                                      ),
+                                      fontSize: 12,
+                                    ),
+                                  ),
+                                  onTap: () {
+                                    if (selectOnly) {
+                                      Navigator.of(ctx).pop(p);
+                                      return;
+                                    }
+                                    final n = library.addToPlaylist(
+                                      p.id,
+                                      paths,
+                                    );
+                                    onChanged?.call();
+                                    Navigator.of(ctx).pop(p);
+                                    // Say where they went: the sheet closes on
+                                    // the same tap, so the destination would
+                                    // otherwise vanish.
+                                    ScaffoldMessenger.maybeOf(
+                                      context,
+                                    )?.showSnackBar(
+                                      SnackBar(
+                                        content: Text(
+                                          n == 0
+                                              ? '${tr('Already in')} "${p.name}"'
+                                              : '${trTracks(n)} ${tr('added to')} "${p.name}"',
+                                        ),
+                                      ),
+                                    );
+                                  },
+                                ),
+                            ],
+                          ),
+                  ),
                   const Divider(height: 1),
+                  // Pinned at the bottom: with a long list this is the row the
+                  // user is most likely to want and least likely to find by
+                  // scrolling to the end.
                   ListTile(
                     key: const ValueKey('pick-new'),
                     dense: true,
@@ -115,55 +196,14 @@ class GxPlaylistPicker {
                       tr('New playlist'),
                       style: TextStyle(color: palette.text),
                     ),
-                    onTap: () async {
-                      final ctl = TextEditingController();
-                      final name = await showGxDialog<String>(
-                        context: ctx,
-                        palette: palette,
-                        builder: (d) => GxDialogFrame(
-                          palette: palette,
-                          title: Text(tr('New playlist')),
-                          body: TextField(
-                            controller: ctl,
-                            autofocus: true,
-                            decoration: InputDecoration(hintText: tr('Name')),
-                            onSubmitted: (v) => Navigator.of(d).pop(v),
-                          ),
-                          actions: [
-                            TextButton(
-                              onPressed: () => Navigator.of(d).pop(),
-                              child: Text(tr('Cancel')),
-                            ),
-                            FilledButton(
-                              onPressed: () => Navigator.of(d).pop(ctl.text),
-                              child: Text(tr('Save')),
-                            ),
-                          ],
-                        ),
-                      );
-                      final n = name?.trim();
-                      if (n == null || n.isEmpty) return;
-                      final p = library.createPlaylist(n, paths: paths);
-                      if (p == null) {
-                        if (ctx.mounted) {
-                          ScaffoldMessenger.of(ctx).showSnackBar(
-                            SnackBar(
-                              content: Text(tr('That name is already used')),
-                            ),
-                          );
-                        }
-                        return;
-                      }
-                      onChanged?.call();
-                      if (ctx.mounted) Navigator.of(ctx).pop(p);
-                      ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-                        SnackBar(
-                          content: Text(
-                            '${trTracks(paths.length)} ${tr('added to')} "${p.name}"',
-                          ),
-                        ),
-                      );
-                    },
+                    onTap: () => _newPlaylist(
+                      ctx,
+                      library: library,
+                      palette: palette,
+                      paths: paths,
+                      onChanged: onChanged,
+                      outer: context,
+                    ),
                   ),
                 ],
               ),
@@ -172,5 +212,83 @@ class GxPlaylistPicker {
         },
       ),
     );
+  }
+
+  static Future<void> _newPlaylist(
+    BuildContext ctx, {
+    required GxLibrary library,
+    required GxPalette palette,
+    required List<String> paths,
+    void Function()? onChanged,
+    required BuildContext outer,
+  }) async {
+    // A name that is already used is answered inside the dialog that asked for
+    // it. A toast would be raised while the picker still owns the screen, and
+    // a toast under a sheet is a toast nobody sees.
+    var typed = '';
+    var taken = false;
+    while (true) {
+      final ctl = TextEditingController(text: typed);
+      final answer = await showGxDialog<String>(
+        context: ctx,
+        palette: palette,
+        builder: (d) => StatefulBuilder(
+          builder: (d, setD) => GxDialogFrame(
+            palette: palette,
+            title: Text(tr('New playlist')),
+            body: TextField(
+              key: const ValueKey('new-playlist-name'),
+              controller: ctl,
+              autofocus: true,
+              style: TextStyle(color: palette.text),
+              decoration: InputDecoration(
+                hintText: tr('Name'),
+                errorText: taken ? tr('That name is already used') : null,
+              ),
+              onChanged: (_) => setD(() {}),
+              onSubmitted: (v) {
+                if (ctl.text.trim().isNotEmpty) Navigator.of(d).pop(v);
+              },
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(d).pop(),
+                child: Text(tr('Cancel')),
+              ),
+              FilledButton(
+                onPressed: ctl.text.trim().isEmpty
+                    ? null
+                    : () => Navigator.of(d).pop(ctl.text),
+                child: Text(tr('Save')),
+              ),
+            ],
+          ),
+        ),
+      );
+      if (answer == null) return;
+      final n = answer.trim();
+      if (n.isEmpty) return;
+      if (library.playlistNameTaken(n)) {
+        typed = n;
+        taken = true;
+        continue;
+      }
+      final p = library.createPlaylist(n, paths: paths);
+      if (p == null) {
+        typed = n;
+        taken = true;
+        continue;
+      }
+      onChanged?.call();
+      if (ctx.mounted) Navigator.of(ctx).pop(p);
+      ScaffoldMessenger.maybeOf(outer)?.showSnackBar(
+        SnackBar(
+          content: Text(
+            '${trTracks(paths.length)} ${tr('added to')} "${p.name}"',
+          ),
+        ),
+      );
+      return;
+    }
   }
 }
