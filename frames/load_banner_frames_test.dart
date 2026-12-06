@@ -73,6 +73,9 @@ void main() {
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.resetPhysicalSize);
     final key = GlobalKey();
+    // Unmount whatever the previous shot left, so this one really builds from
+    // scratch (two shots in one test otherwise share a half-torn-down tree).
+    await tester.pumpWidget(const SizedBox.shrink());
     await tester.pumpWidget(
       RepaintBoundary(
         key: key,
