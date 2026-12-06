@@ -135,8 +135,8 @@ class GxFolder {
 class GxScanResult {
   final int added, updated, removed, failed;
 
-  /// Set when the folder could not be listed (missing, unmounted, no
-  /// permission). A failed listing is not an empty one: nothing was removed.
+  /// Set when the folder exists but could not be listed (no permission, an
+  /// I/O error). A folder that does not exist is not an error: it is empty. A failed listing is not an empty one: nothing was removed.
   final String? error;
   const GxScanResult(
     this.added,
@@ -580,9 +580,11 @@ class GxLibrary {
     final files = <File>[];
     final root = p.normalize(dir.path);
     String? error;
-    if (!dir.existsSync()) {
-      error = 'missing';
-    } else {
+    // A root that does not exist means its tracks are gone: that is a
+    // successful, empty listing, and its entries go (the marks and addedAt are
+    // path-keyed and come back with them). A root that exists but cannot be
+    // listed is unknown, so nothing is touched.
+    if (dir.existsSync()) {
       await for (final e
           in dir
               .list(recursive: true, followLinks: false)

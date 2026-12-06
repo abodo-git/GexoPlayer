@@ -29,8 +29,13 @@ void main() {
   String keyOf(GxLibrary l, String part) =>
       l.entries.keys.firstWhere((k) => k.contains(part));
 
-  test('a folder that is gone: entries and marks stay, error is reported',
+  test('a folder that does not exist: its rows go, the marks wait for it',
       () async {
+    // Decision (Main, 2026-12-06): a missing root means the tracks are gone,
+    // so its entries are removed rather than kept as rows that cannot play.
+    // An ejected SD card lands here. Nothing is lost: favourites, plays,
+    // recent, playlist rows and addedAt are path-keyed and survive removal,
+    // and everything comes back on the next successful scan.
     final lib = GxLibrary();
     await lib.scan(card);
     final blue = keyOf(lib, 'Blue Hour');
@@ -47,20 +52,24 @@ void main() {
     final r = await lib.scan(card);
     debugPrint('RESCAN away: error=${r.error} removed=${r.removed} '
         'entries=${lib.length}');
-    expect(r.error, isNotNull, reason: 'the failure is reported');
-    expect(r.removed, 0);
-    expect(lib.length, 2, reason: 'nothing was removed');
+    expect(r.error, isNull);
+    expect(r.removed, 2);
+    expect(lib.entries, isEmpty, reason: 'no rows that cannot play');
     expect(lib.favorites, contains(blue));
     expect(lib.plays[blue], plays);
-    expect(lib.playlistById(pl.id)!.paths, [blue, amber]);
+    expect(lib.recent, containsAll([blue, amber]));
+    final p = lib.playlistById(pl.id)!;
+    expect(p.paths, [blue, amber]);
+    expect(lib.missingIn(p), [blue, amber]);
+    expect(lib.favoriteEntries(), isEmpty, reason: 'no phantom rows');
 
     away.renameSync(card.path);
     final back = await lib.scan(card);
-    expect(back.error, isNull);
-    expect(back.added, 0, reason: 'known files are not new');
-    expect(back.removed, 0);
-    expect(lib.entries[blue]!.addedMs, added, reason: 'added date unchanged');
+    expect(back.added, 2);
+    expect(lib.entries[blue]!.addedMs, added, reason: 'added date kept');
     expect(lib.favoriteEntries().map((e) => e.path), [blue]);
+    expect(lib.plays[blue], plays);
+    expect(lib.missingIn(lib.playlistById(pl.id)!), isEmpty);
   });
 
   test('an unreadable root removes nothing and reports the error', () async {
