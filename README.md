@@ -83,6 +83,9 @@ A fast, Winamp-inspired music player. One Flutter/Dart codebase for **Windows** 
 - Elapsed/remaining time toggle, resume where you left off
 - Core logic (playlist, EQ, M3U, state) is pure Dart and unit tested
 
+## Known limitations
+- The player page is laid out for phones and windows, not for very narrow screens: at 200 px wide it overflows by 13 px on the right before any banner is shown (measured 2026-12-06 in `frames/load_banner_frames_test.dart`, which compares a 200 px frame against the same page with the load-failure banner). The smallest phone is about 320 px, where nothing overflows.
+
 ## Build
 ```
 flutter pub get
