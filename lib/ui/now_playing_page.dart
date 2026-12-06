@@ -166,14 +166,24 @@ class _NowPlayingPageState extends State<NowPlayingPage> {
         children: [
           _cover(t),
           const SizedBox(height: 12),
-          UserText(
-            t?.title ?? 'Nothing playing',
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              color: pal.text,
-              fontSize: 20,
-              fontWeight: FontWeight.bold,
+          // The title sits inside the screen edge: at 320 the box ran 0 to 320
+          // and the text touched both edges, so the ellipsis and the last
+          // Arabic letter were pressed against the glass.
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: UserText(
+              t?.title ?? 'Nothing playing',
+              // Two lines on the narrowest phones. A title is either a tag or,
+              // when there is none, the file name (GxTrack.fromPath strips the
+              // extension), and at 320 a single line cut a long one at the
+              // identifying end. The cover cap below gives the height back.
+              maxLines: MediaQuery.sizeOf(context).width <= 320 ? 2 : 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                color: pal.text,
+                fontSize: 20,
+                fontWeight: FontWeight.bold,
+              ),
             ),
           ),
           if (t?.artist != null || t?.album != null)
@@ -404,9 +414,24 @@ class _NowPlayingPageState extends State<NowPlayingPage> {
     );
   }
 
+  /// How much of the screen's height the cover may take.
+  ///
+  /// The width term alone (80% of the shortest side) took 256 of a 568-high
+  /// screen and left the lyrics a 55px band, one line of a song: this screen is
+  /// a lyrics screen on a short phone and was not one. Solved from the measured
+  /// rows: at 320x568 the fixed rows below the cover take 55px of lyrics at
+  /// 256, so 0.34 gives 193 and a band of about 118, which is three 38px lines.
+  /// At 280x700 the width term (224) is still smaller than 0.34 x 700 (238), so
+  /// that layout does not move - a cap that shrinks a correct layout would be a
+  /// regression wearing a fix's clothes.
+  static const _coverHeightShare = 0.34;
+
   Widget _cover(GxTrack? t) {
-    final size =
-        MediaQuery.sizeOf(context).shortestSide.clamp(160.0, 300.0) * 0.8;
+    final screen = MediaQuery.sizeOf(context);
+    final size = [
+      screen.shortestSide.clamp(160.0, 300.0) * 0.8,
+      screen.height * _coverHeightShare,
+    ].reduce((a, b) => a < b ? a : b);
     return Container(
       width: size,
       height: size,

@@ -8,59 +8,30 @@ import 'package:gexoplayer/core/backend.dart';
 import 'package:gexoplayer/core/lyrics.dart';
 import 'package:gexoplayer/core/session_controls.dart';
 import 'package:gexoplayer/core/strings.dart';
+import 'package:gexoplayer/core/track.dart';
 import 'package:gexoplayer/ui/now_playing_page.dart';
 import 'package:gexoplayer/ui/theme.dart';
 
 import '../test/support.dart';
 
-/// The now playing screen, which is the screen someone looks at while
-/// listening and which had widget tests but no frame measurement.
+/// The now playing screen, which had widget tests but no frame measurement.
 ///
-/// Two questions it has to answer at the narrowest phone widths, in Arabic:
-/// does everything a listener needs stay on the screen (the cover is 80% of
-/// the shortest side, so on a 568-high screen it can crowd out the lyrics),
-/// and does the transport the screen draws agree with the control order the
+/// What it has to answer at the narrowest phone widths, in Arabic: how much
+/// room the lyrics get (the cover is 80% of the shortest side and took 256 of a
+/// 568-high screen, which left one line of a song), how a long title is cut,
+/// and whether the transport the screen draws agrees with the control order the
 /// media session publishes, since the notification's compact indices name
 /// positions in that list.
 const _lrc =
     '[ti:Blue Hour]\n[00:00.00]Streetlights hum along the shore\n[00:05.00]Waves keep time on the empty pier\n'
     '[00:10.00]Hold the colour of the evening\n[00:15.00]Before it fades from here\n';
 
-/// Arabic first, so the title is laid out right to left, with the file name
-/// last: the end of the string is the part that identifies the file, and it is
-/// the part an ellipsis eats.
-const _mixedTitle =
-    'أغنية الصباح الباكر على الطريق السريع blue_hour_final_v2.mp3';
-const _fileName = 'blue_hour_final_v2.mp3';
+/// A long Arabic title from a tag: the app shows a tag as it is.
+const _tagTitle = 'أغنية الصباح الباكر على الطريق السريع قبل أن يزول اللون';
 
-/// How many characters of [s] fit one line at [maxW], which is the prefix that
-/// survives a single-line ellipsis in a right-to-left layout.
-int _visibleChars(
-  String s,
-  TextStyle style,
-  TextDirection dir,
-  double maxW,
-) {
-  // Measured unconstrained: a painter that is given maxW reports maxW as its
-  // width once the text overflows, so the first version of this said all 60
-  // characters fitted when 22 of them were being cut.
-  var lo = 0;
-  var hi = s.length;
-  while (lo < hi) {
-    final mid = (lo + hi + 1) ~/ 2;
-    final p = TextPainter(
-      text: TextSpan(text: s.substring(0, mid), style: style),
-      textDirection: dir,
-      maxLines: 1,
-    )..layout();
-    if (p.width <= maxW) {
-      lo = mid;
-    } else {
-      hi = mid - 1;
-    }
-  }
-  return lo;
-}
+/// A track with no title tag keeps its file name, and GxTrack.fromPath strips
+/// the extension, so this is exactly what the app shows for an untagged file.
+const _untagged = '/demo/blue_hour_final_v2_remastered_2026.mp3';
 
 void main() {
   setUpAll(() => loadTestFonts(arabic: true));
@@ -73,7 +44,8 @@ void main() {
     Size size, {
     required bool queue,
     required bool lyrics,
-    bool mixed = false,
+    String? title,
+    bool untagged = false,
   }) async {
     GxL10n.lang = GxLang.ar;
     tester.view.physicalSize = size;
@@ -85,8 +57,11 @@ void main() {
       checkFiles: false,
     );
     final tracks = demoTracks(cover: cover);
-    if (mixed) {
-      tracks.first.title = _mixedTitle;
+    if (untagged) {
+      final t = GxTrack.fromPath(_untagged)..cover = cover;
+      tracks[0] = t;
+    } else if (title != null) {
+      tracks.first.title = title;
       tracks.first.artist = 'جيكسو كوارتيت';
       tracks.first.album = 'ألبوم تجريبي طويل الاسم';
     }
@@ -138,6 +113,65 @@ void main() {
     );
   }
 
+  /// The cover, and the room it leaves the lyrics.
+  void coverAndBand(String label, WidgetTester tester, Size size) {
+    if (find.byType(Image).evaluate().isNotEmpty) {
+      final r = tester.getRect(find.byType(Image).first);
+      debugPrint(
+        'INK cover @$label: h=${r.height.toStringAsFixed(1)} '
+        'w=${r.width.toStringAsFixed(1)} ofScreen=${size.width}x${size.height}',
+      );
+    } else {
+      debugPrint('INK cover @$label: absent');
+    }
+    final lyr = find.byType(ListView);
+    if (lyr.evaluate().isNotEmpty) {
+      final r = tester.getRect(lyr.first);
+      debugPrint(
+        'INK lyrics-band @$label: top=${r.top.toStringAsFixed(1)} '
+        'bottom=${r.bottom.toStringAsFixed(1)} '
+        'h=${r.height.toStringAsFixed(1)} '
+        'lines=${(r.height / 38).toStringAsFixed(2)}',
+      );
+    } else {
+      debugPrint('INK lyrics-band @$label: no lyrics view');
+    }
+  }
+
+  /// How many lines the title takes, against one line of the same style.
+  void titleLines(String label, WidgetTester tester, Size size, String text) {
+    final f = find.text(text);
+    if (f.evaluate().isEmpty) {
+      debugPrint('INK title @$label: absent');
+      return;
+    }
+    final r = tester.getRect(f.first);
+    final w = tester.widget<Text>(f.first);
+    final style = w.style ?? const TextStyle();
+    final dir = w.textDirection ?? TextDirection.rtl;
+    final oneLine = TextPainter(
+      text: TextSpan(text: 'أ', style: style),
+      textDirection: dir,
+    )..layout();
+    // Unconstrained on purpose: a painter given a maxWidth reports that width
+    // back once the text overflows, which hid the cut the first time.
+    final natural = TextPainter(
+      text: TextSpan(text: text, style: style),
+      textDirection: dir,
+      maxLines: 1,
+    )..layout();
+    debugPrint(
+      'INK title @$label: maxLines=${w.maxLines} dir=$dir '
+      'box=${r.width.toStringAsFixed(1)}x${r.height.toStringAsFixed(1)} '
+      'left=${r.left.toStringAsFixed(1)} right=${r.right.toStringAsFixed(1)} '
+      'screenW=${size.width.toStringAsFixed(1)} '
+      'oneLineH=${oneLine.height.toStringAsFixed(1)} '
+      'lines=${(r.height / oneLine.height).round()} '
+      'naturalW=${natural.width.toStringAsFixed(1)} '
+      'overflowsOneLine=${natural.width > r.width}',
+    );
+  }
+
   /// The order the screen draws the transport in, against the order the media
   /// session publishes. Both are read, neither is restated here: the session's
   /// list comes from sessionPlaybackState, the screen's from where the buttons
@@ -153,9 +187,6 @@ void main() {
       canNext: true,
       canPrevious: true,
     );
-    // The play/pause button carries whichever tooltip matches the engine's
-    // state, so both labels are accepted: what is compared is the order, not
-    // which of the two it happens to be showing.
     const screenName = <String, List<String>>{
       'skipToPrevious': ['Previous'],
       'pause': ['Pause', 'Play'],
@@ -175,54 +206,13 @@ void main() {
         break;
       }
     }
-    final onScreen = [...session]..sort((a, b) => (drawn[a] ?? 0).compareTo(drawn[b] ?? 0));
+    final onScreen = [...session]
+      ..sort((a, b) => (drawn[a] ?? 0).compareTo(drawn[b] ?? 0));
     debugPrint(
       'INK control-order @$label: session=${session.join(",")} '
       'screen=${onScreen.join(",")} '
       'agree=${session.join(",") == onScreen.join(",")} '
       'xs=${[for (final n in onScreen) "$n:${(drawn[n] ?? -1).toStringAsFixed(1)}"].join(" ")}',
-    );
-  }
-
-  /// The title at one line: how much of it survives, and whether the file name
-  /// inside it kept its own left-to-right order.
-  void titleLine(String label, WidgetTester tester, Size size) {
-    final f = find.text(_mixedTitle);
-    if (f.evaluate().isEmpty) {
-      debugPrint('INK title @$label: absent');
-      return;
-    }
-    final w = tester.widget<Text>(f.first);
-    final style = w.style ?? const TextStyle();
-    final dir = w.textDirection ?? TextDirection.rtl;
-    final maxW = size.width;
-    // Unconstrained, so the carets are real: with a maxWidth the painter
-    // collapses every caret past the cut to the same edge.
-    final painter = TextPainter(
-      text: TextSpan(text: _mixedTitle, style: style),
-      textDirection: dir,
-      maxLines: 1,
-    )..layout();
-    final start = _mixedTitle.indexOf(_fileName);
-    final firstChar = painter.getOffsetForCaret(
-      TextPosition(offset: start),
-      Rect.zero,
-    );
-    final lastChar = painter.getOffsetForCaret(
-      TextPosition(offset: start + _fileName.length - 1),
-      Rect.zero,
-    );
-    final fits = _visibleChars(_mixedTitle, style, dir, maxW);
-    debugPrint(
-      'INK title @$label: maxLines=${w.maxLines} dir=$dir '
-      'natural=${painter.width.toStringAsFixed(1)} '
-      'maxW=${maxW.toStringAsFixed(1)} '
-      'overflows=${painter.width > maxW} '
-      'chars=${_mixedTitle.length} visibleChars=$fits '
-      'fileStartsAt=$start fileStartVisible=${start < fits} '
-      'fileStartX=${firstChar.dx.toStringAsFixed(1)} '
-      'fileEndX=${lastChar.dx.toStringAsFixed(1)} '
-      'fileReadsLtr=${firstChar.dx < lastChar.dx}',
     );
   }
 
@@ -236,9 +226,8 @@ void main() {
     testWidgets('FRAME one track, no lyrics at $label', (tester) async {
       final key = await open(tester, size, queue: false, lyrics: false);
       debugPrint('FRAME screen @$label: ${size.width}x${size.height}');
-      box('cover @$label', tester, find.byIcon(Icons.music_note), size);
+      coverAndBand(label, tester, size);
       box('title @$label', tester, find.text('Blue Hour'), size);
-      box('artist @$label', tester, find.textContaining('Gexo Quartet'), size);
       box(
         'no-lyrics @$label',
         tester,
@@ -258,15 +247,10 @@ void main() {
     testWidgets('FRAME a queue with lyrics at $label', (tester) async {
       final key = await open(tester, size, queue: true, lyrics: true);
       debugPrint('FRAME screen @$label: ${size.width}x${size.height}');
-      box('cover @$label', tester, find.byIcon(Icons.music_note), size);
+      coverAndBand(label, tester, size);
       box('title @$label', tester, find.text('Blue Hour'), size);
       box('next-line @$label', tester,
           find.byKey(const ValueKey('np-next-line')), size);
-      // The lyrics area is what the cover and the fixed rows leave behind: a
-      // synced line is 17px tall, so anything under about 20 shows a clipped
-      // line and the screen stops being a lyrics screen.
-      final lyr = find.textContaining('Streetlights');
-      box('lyrics-first @$label', tester, lyr, size);
       box('seek @$label', tester, find.byKey(const ValueKey('np-seek-slider')),
           size);
       box('transport @$label', tester, find.byTooltip(tr('Repeat')), size);
@@ -277,7 +261,28 @@ void main() {
       }
     });
 
-    testWidgets('FRAME a mixed Arabic title with a file name at $label', (
+    testWidgets('FRAME a long Arabic tag title at $label', (tester) async {
+      final key = await open(
+        tester,
+        size,
+        queue: true,
+        lyrics: true,
+        title: _tagTitle,
+      );
+      debugPrint('FRAME screen @$label: ${size.width}x${size.height}');
+      coverAndBand(label, tester, size);
+      titleLines(label, tester, size, _tagTitle);
+      box('artist @$label', tester, find.textContaining('جيكسو'), size);
+      box('seek @$label', tester, find.byKey(const ValueKey('np-seek-slider')),
+          size);
+      box('transport @$label', tester, find.byTooltip(tr('Repeat')), size);
+      debugPrint('FRAME exception @$label: ${tester.takeException()}');
+      if (dir.isNotEmpty) {
+        await savePng(tester, key, '$dir/np_tagtitle_${label}_ar.png');
+      }
+    });
+
+    testWidgets('FRAME an untagged track named by its file at $label', (
       tester,
     ) async {
       final key = await open(
@@ -285,19 +290,18 @@ void main() {
         size,
         queue: true,
         lyrics: true,
-        mixed: true,
+        untagged: true,
       );
       debugPrint('FRAME screen @$label: ${size.width}x${size.height}');
-      titleLine(label, tester, size);
-      box('title-box @$label', tester, find.text(_mixedTitle), size);
-      box('artist @$label', tester, find.textContaining('جيكسو'), size);
+      final shown = GxTrack.fromPath(_untagged).title;
+      titleLines(label, tester, size, shown);
+      debugPrint('FRAME untagged-title @$label: "$shown"');
       box('seek @$label', tester, find.byKey(const ValueKey('np-seek-slider')),
           size);
       box('transport @$label', tester, find.byTooltip(tr('Repeat')), size);
-      controlOrder(label, tester);
       debugPrint('FRAME exception @$label: ${tester.takeException()}');
       if (dir.isNotEmpty) {
-        await savePng(tester, key, '$dir/np_mixed_${label}_ar.png');
+        await savePng(tester, key, '$dir/np_untagged_${label}_ar.png');
       }
     });
   }
