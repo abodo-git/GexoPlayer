@@ -2895,6 +2895,14 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
           PopupMenuButton<String>(
             key: const ValueKey('playlist-menu-button'),
             tooltip: tr('Playlists'),
+            // Under the button, not centred on it. Flutter's default centres
+            // the menu on the button and clamps it to the screen margin, which
+            // for a top-bar button means the menu covers the header and starts
+            // 46px above the button's bottom edge - measured in
+            // frames/playlist_menu_frames_test, not guessed. A menu that hangs
+            // under the control that opened it reads as a menu; one that covers
+            // the row reads as a dialog.
+            position: PopupMenuPosition.under,
             // A PopupMenuButton has no density knob: its tap target is padded
             // out to Material's 48, not the 40 a compact IconButton takes
             // beside it. header_layout_test measures both, because guessing
