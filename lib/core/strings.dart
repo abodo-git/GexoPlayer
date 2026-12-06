@@ -143,9 +143,12 @@ const _ar = <String, String>{
   'Remove from library': 'إزالة من المكتبة',
   'Removed from the library': 'أُزيلت من المكتبة',
   'The track leaves the library, but a playlist that contains it keeps the '
-          'row and shows it as missing. You can undo this.':
+          'row and shows it as missing. The file stays on disk. You can undo '
+          'this.':
       'يُزال المقطع من المكتبة، لكن قوائم التشغيل التي تحتويه تبقى محفوظة '
-      'وتُظهره كمفقود. يمكن التراجع عن ذلك.',
+      'وتُظهره كمفقود. الملف يبقى على القرص. يمكن التراجع عن ذلك.',
+  'Deleting a playlist removes the list, not the tracks or the files.':
+      'حذف القائمة يزيل القائمة نفسها، لا المقطوعات ولا الملفات.',
   'No favorites yet.': 'المفضلة فارغة',
   'Nothing played yet.': 'لم يُشغَّل شيء بعد',
   'Tap a row, Ctrl + Up / Down': 'اضغط على سطر ثم Ctrl + أعلى / أسفل',

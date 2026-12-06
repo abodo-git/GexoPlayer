@@ -1767,12 +1767,36 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
                                       key: const ValueKey('empty-delete'),
                                       style: dangerButtonStyle(palette),
                                       onPressed: () {
+                                        // Same promise as the sheet's delete:
+                                        // the list goes, the tracks and files
+                                        // stay, and it can be undone.
+                                        final backup = p.copy();
                                         library.deletePlaylist(p.id);
                                         _libChanged();
                                         if (_playlistId == p.id) {
                                           setState(() => _playlistId = null);
                                         }
                                         Navigator.of(ctx).pop();
+                                        gxToast(
+                                          context,
+                                          gxActionSnackBar(
+                                            context,
+                                            content: Text(
+                                              '${tr('Deleted')} '
+                                              '"${backup.name}"',
+                                            ),
+                                            action: SnackBarAction(
+                                              label: tr('Undo'),
+                                              onPressed: () {
+                                                library.restorePlaylist(
+                                                  backup,
+                                                );
+                                                _libChanged();
+                                                setState(() {});
+                                              },
+                                            ),
+                                          ),
+                                        );
                                       },
                                       icon: const Icon(Icons.delete_outline),
                                       label: Text(tr('Delete playlist')),

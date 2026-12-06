@@ -1307,7 +1307,8 @@ class _EntryListState extends State<_EntryList> {
         body: Text(
           tr(
             'The track leaves the library, but a playlist that contains it '
-            'keeps the row and shows it as missing. You can undo this.',
+            'keeps the row and shows it as missing. The file stays on disk. '
+            'You can undo this.',
           ),
           style: TextStyle(color: pal.text.withValues(alpha: 0.8)),
         ),

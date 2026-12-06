@@ -167,11 +167,18 @@ void main() {
     expect(find.text('Playlist is empty'), findsOneWidget);
     expect(find.byKey(const ValueKey('empty-add')), findsOneWidget);
 
-    // Deleting from here closes the editor and drops the playlist.
+    // Deleting from here closes the editor and drops the playlist, with the
+    // same undo the sheet offers: the list goes, the tracks do not.
     await tester.tap(find.byKey(const ValueKey('empty-delete')));
     await tester.pumpAndSettle();
     expect(lib.playlistById('pl-a'), isNull);
     expect(find.text('Playlist is empty'), findsNothing);
+    expect(find.text('Undo'), findsOneWidget);
+
+    await tester.tap(find.text('Undo'));
+    await tester.pumpAndSettle();
+    expect(lib.playlistById('pl-a'), isNotNull,
+        reason: 'the undo puts the empty playlist back');
   });
 
   testWidgets('keyboard hint appears where a keyboard is plausible', (
