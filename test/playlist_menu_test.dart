@@ -216,6 +216,28 @@ void main() {
         reason: 'the undo puts the queue back');
   });
 
+  testWidgets('the confirm speaks Arabic, not the English key it is looked '
+      'up by', (tester) async {
+    // Every string here is looked up by its English text, so the English line
+    // can reach the screen only when a translation is missing. The most
+    // destructive action in the player is not where a fallback belongs.
+    await open(tester, libWith(1), const Size(320, 568));
+    await tester.tap(find.byKey(const ValueKey('plmenu-clear')));
+    await tester.pumpAndSettle();
+    final dialog = find.byKey(const ValueKey('clear-confirm'));
+    Finder inDialog(String s) =>
+        find.descendant(of: dialog, matching: find.text(s));
+    expect(inDialog('كل مقطع هيخرج من القائمة. تقدر ترجّعه مرة واحدة.'),
+        findsOneWidget);
+    expect(inDialog('تفريغ'), findsOneWidget);
+    expect(inDialog('إلغاء'), findsOneWidget);
+    expect(inDialog('Every track leaves the queue. You can undo this once.'),
+        findsNothing, reason: 'the English key is a fallback, not the copy');
+    expect(inDialog('Clear'), findsNothing);
+    expect(inDialog('Cancel'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('without the confirm the first tap empties the queue, which is '
       'what the cancel case is protecting', (tester) async {
     // The plant. The case above only means something if removing the confirm
