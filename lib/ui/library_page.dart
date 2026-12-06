@@ -232,6 +232,8 @@ class _LibraryPageState extends State<LibraryPage> {
                             _folders(),
                             _flat(
                               lib.favoriteEntries(),
+                              // l10n-exempt: _flat translates title and
+                              // message through the catalogue itself.
                               title: 'No favorites yet.',
                               message:
                                   'Tap the heart on a track and it lands here.',
@@ -239,7 +241,9 @@ class _LibraryPageState extends State<LibraryPage> {
                             ),
                             _flat(
                               lib.recentEntries(),
+                              // l10n-exempt: _flat translates both itself.
                               title: 'Nothing played yet.',
+                              // l10n-exempt: _flat translates both itself.
                               message: 'Play something and it shows up here.',
                               icon: Icons.history,
                             ),

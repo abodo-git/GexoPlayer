@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../core/strings.dart';
+
 import '../core/audio_engine.dart';
 import 'theme.dart';
 
@@ -60,7 +62,7 @@ class _GxLevelMeterState extends State<GxLevelMeter> {
   @override
   Widget build(BuildContext context) {
     return Semantics(
-      label: 'Level meter',
+      label: tr('Level meter'),
       child: SizedBox(
         key: const ValueKey('level-meter'),
         height: 36,

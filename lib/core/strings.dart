@@ -31,6 +31,18 @@ String trOfTotal(int at, int total) =>
         .replaceFirst('{}', '$at')
         .replaceFirst('{}', '$total');
 
+/// The result of scanning a folder into the library, in one line.
+String trScanResult(int added, int updated, int removed, int failed) {
+  var line = tr('Library: {} added, {} updated, {} removed')
+      .replaceFirst('{}', '$added')
+      .replaceFirst('{}', '$updated')
+      .replaceFirst('{}', '$removed');
+  if (failed > 0) {
+    line += tr(', {} unreadable').replaceFirst('{}', '$failed');
+  }
+  return line;
+}
+
 /// "1 track" / "2 tracks", translated.
 String trTracks(int n) => '$n ${tr(n == 1 ? 'track' : 'tracks')}';
 
@@ -210,6 +222,19 @@ const _ar = <String, String>{
   'The playing track is hidden by the search': 'المقطع الحالي مخفي بسبب البحث',
   'Up next': 'المقاطع التالية',
   'Playing {} of {}': 'المقطع {} من {}',
+  'Play, pause, next, previous, stop':
+      'تشغيل، إيقاف مؤقت، التالي، السابق، إيقاف',
+  'On': 'تشغيل',
+  'Added {} tracks from folder': 'أُضيف {} مقطعًا من المجلد',
+  'Imported {} tracks': 'تم استيراد {} مقطعًا',
+  'Playlist saved: {}': 'تم حفظ القائمة: {}',
+  'Saved playlist "{}"': 'تم حفظ القائمة «{}»',
+  'Stop after {} min': 'الإيقاف بعد {} دقيقة',
+  'Level meter': 'مقياس المستوى',
+  'Mute': 'كتم الصوت',
+  'Library: {} added, {} updated, {} removed':
+      'المكتبة: {} أضيف، {} حُدّث، {} حُذف',
+  ', {} unreadable': '، {} غير مقروء',
   'Nothing queued after this track': 'لا شيء بعد هذا المقطع',
   'Repeat the list and it starts again.': 'كرّر القائمة لتعود من البداية.',
   'Repeat the list': 'كرّر القائمة',

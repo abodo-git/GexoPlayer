@@ -162,53 +162,60 @@ class GxSeekSliderState extends State<GxSeekSlider> {
         : widget.duration;
     final maxMs = _known ? widget.duration.inMilliseconds.toDouble() : 1.0;
     final accent = Theme.of(context).colorScheme.primary;
-    return Padding(
-      padding: widget.padding,
-      child: Column(
-        children: [
-          // Pinned to the theme's primary rather than left to the slider's
-          // own resolution, so the seek track cannot end up a different
-          // colour from the volume slider on the same screen.
-          SliderTheme(
-            data: SliderTheme.of(context).copyWith(
-              activeTrackColor: accent,
-              thumbColor: accent,
-              overlayColor: accent.withValues(alpha: 0.12),
-            ),
-            // Keyed on whether the length is known. A Slider that is first
-            // built disabled (length unknown) and later enabled keeps
-            // painting its disabled colours on this Flutter version - grey
-            // track, grey thumb - while happily accepting drags. A fresh
-            // element on the state change is the workaround; measured: the
-            // track went from 108,100,116 to the accent 150,113,255.
-            child: KeyedSubtree(
-              key: ValueKey<bool>(_known),
-              child: Slider(
-                key: widget.sliderKey,
-                value: _known ? shown.inMilliseconds.toDouble() : 0,
-                max: maxMs,
-                semanticFormatterCallback: (v) =>
-                    '${tr('Position')} ${fmtTime(Duration(milliseconds: v.round()))}',
-                onChangeStart: _known ? _start : null,
-                onChanged: _known ? _move : null,
-                onChangeEnd: _known ? _end : null,
+    // A timeline is physical: it runs left to right and the playhead moves
+    // right as time passes, in every language. The pin belongs here, in the
+    // control that is the timeline, not at each screen that shows it - a pin
+    // at one call site leaves the next screen free to mirror it.
+    return Directionality(
+      textDirection: TextDirection.ltr,
+      child: Padding(
+        padding: widget.padding,
+        child: Column(
+          children: [
+            // Pinned to the theme's primary rather than left to the slider's
+            // own resolution, so the seek track cannot end up a different
+            // colour from the volume slider on the same screen.
+            SliderTheme(
+              data: SliderTheme.of(context).copyWith(
+                activeTrackColor: accent,
+                thumbColor: accent,
+                overlayColor: accent.withValues(alpha: 0.12),
+              ),
+              // Keyed on whether the length is known. A Slider that is first
+              // built disabled (length unknown) and later enabled keeps
+              // painting its disabled colours on this Flutter version - grey
+              // track, grey thumb - while happily accepting drags. A fresh
+              // element on the state change is the workaround; measured: the
+              // track went from 108,100,116 to the accent 150,113,255.
+              child: KeyedSubtree(
+                key: ValueKey<bool>(_known),
+                child: Slider(
+                  key: widget.sliderKey,
+                  value: _known ? shown.inMilliseconds.toDouble() : 0,
+                  max: maxMs,
+                  semanticFormatterCallback: (v) =>
+                      '${tr('Position')} ${fmtTime(Duration(milliseconds: v.round()))}',
+                  onChangeStart: _known ? _start : null,
+                  onChanged: _known ? _move : null,
+                  onChangeEnd: _known ? _end : null,
+                ),
               ),
             ),
-          ),
-          Row(
-            children: [
-              widget.label(fmtTime(shown), preview),
-              const Spacer(),
-              if (widget.onToggleRemaining == null)
-                widget.label(fmtTime(right), false)
-              else
-                GestureDetector(
-                  onTap: widget.onToggleRemaining,
-                  child: widget.label(fmtTime(right), false),
-                ),
-            ],
-          ),
-        ],
+            Row(
+              children: [
+                widget.label(fmtTime(shown), preview),
+                const Spacer(),
+                if (widget.onToggleRemaining == null)
+                  widget.label(fmtTime(right), false)
+                else
+                  GestureDetector(
+                    onTap: widget.onToggleRemaining,
+                    child: widget.label(fmtTime(right), false),
+                  ),
+              ],
+            ),
+          ],
+        ),
       ),
     );
   }

@@ -481,7 +481,12 @@ class _PlayerPageState extends State<PlayerPage> {
     found.sort((a, b) => a.path.compareTo(b.path));
     await engine.addTracks(found);
     messenger.showSnackBar(
-      SnackBar(content: Text('Added ${found.length} tracks from folder')),
+      SnackBar(
+        content: Text(
+          tr('Added {} tracks from folder')
+              .replaceFirst('{}', '${found.length}'),
+        ),
+      ),
     );
     _persistSoon();
   }
@@ -506,7 +511,11 @@ class _PlayerPageState extends State<PlayerPage> {
       }
       await engine.addTracks(paths.map(GxTrack.fromPath));
       messenger.showSnackBar(
-        SnackBar(content: Text('Imported ${paths.length} tracks')),
+        SnackBar(
+          content: Text(
+            tr('Imported {} tracks').replaceFirst('{}', '${paths.length}'),
+          ),
+        ),
       );
       _persistSoon();
     } catch (_) {
@@ -531,7 +540,11 @@ class _PlayerPageState extends State<PlayerPage> {
         bytes: bytes,
       );
       if (out != null) {
-        messenger.showSnackBar(SnackBar(content: Text('Playlist saved: $out')));
+        messenger.showSnackBar(
+          SnackBar(
+            content: Text(tr('Playlist saved: {}').replaceFirst('{}', '$out')),
+          ),
+        );
       }
     } catch (_) {
       messenger.showSnackBar(
@@ -716,6 +729,7 @@ class _PlayerPageState extends State<PlayerPage> {
                             ChoiceChip(
                               key: ValueKey('lang-${l.name}'),
                               label: Text(
+                                // l10n-exempt: a language is named in itself.
                                 l == GxLang.en ? 'English' : 'العربية',
                                 style: TextStyle(color: palette.text),
                               ),
@@ -728,6 +742,7 @@ class _PlayerPageState extends State<PlayerPage> {
                       ),
                       const SizedBox(height: 14),
                       Text(
+                        // l10n-exempt: the name of a standard, not copy.
                         'ReplayGain',
                         style: TextStyle(
                           color: palette.text,
@@ -924,8 +939,7 @@ class _PlayerPageState extends State<PlayerPage> {
     try {
       final r = await library.scan(Directory(dir));
       _libChanged();
-      return 'Library: ${r.added} added, ${r.updated} updated, ${r.removed} removed'
-          '${r.failed > 0 ? ', ${r.failed} unreadable' : ''}';
+      return trScanResult(r.added, r.updated, r.removed, r.failed);
     } catch (_) {
       return 'Could not scan that folder';
     }
@@ -998,7 +1012,11 @@ class _PlayerPageState extends State<PlayerPage> {
     if (p != null) setState(() => _playlistId = p.id);
     _libChanged();
     messenger.showSnackBar(
-      SnackBar(content: Text('Saved playlist "${name.trim()}"')),
+      SnackBar(
+        content: Text(
+          tr('Saved playlist "{}"').replaceFirst('{}', name.trim()),
+        ),
+      ),
     );
   }
 
@@ -1134,7 +1152,11 @@ class _PlayerPageState extends State<PlayerPage> {
         bytes: bytes,
       );
       if (out != null) {
-        messenger.showSnackBar(SnackBar(content: Text('Playlist saved: $out')));
+        messenger.showSnackBar(
+          SnackBar(
+            content: Text(tr('Playlist saved: {}').replaceFirst('{}', '$out')),
+          ),
+        );
       }
     } catch (_) {
       messenger.showSnackBar(
@@ -2008,7 +2030,7 @@ class _PlayerPageState extends State<PlayerPage> {
   Widget _favButton(GxTrack? t) {
     final fav = t != null && library.favorites.contains(t.path);
     return IconButton(
-      tooltip: fav ? 'Remove favorite' : 'Add favorite',
+      tooltip: tr(fav ? 'Remove favorite' : 'Add favorite'),
       visualDensity: VisualDensity.compact,
       icon: Icon(
         fav ? Icons.favorite : Icons.favorite_border,
@@ -2156,8 +2178,9 @@ class _PlayerPageState extends State<PlayerPage> {
 
   static const _speeds = [0.5, 0.75, 1.0, 1.25, 1.5, 1.75, 2.0];
 
-  String _speedLabel(double s) =>
-      s == s.roundToDouble() ? '${s.toInt()}x' : '${s}x';
+  String _speedLabel(double s) => s == s.roundToDouble()
+      ? '${s.toInt()}x' // l10n-exempt: a rate; "x" is the same in both.
+      : '${s}x'; // l10n-exempt: a rate; "x" is the same in both.
 
   Future<void> _sleepMenu() async {
     final r = await showMenu<int>(
@@ -2165,7 +2188,10 @@ class _PlayerPageState extends State<PlayerPage> {
       position: RelativeRect.fromLTRB(1000, 56, 8, 0),
       items: [
         for (final m in [5, 10, 15, 30, 45, 60, 90])
-          PopupMenuItem(value: m, child: Text('Stop after $m min')),
+          PopupMenuItem(
+            value: m,
+            child: Text(tr('Stop after {} min').replaceFirst('{}', '$m')),
+          ),
         if (engine.sleep.active)
           PopupMenuItem(value: -1, child: Text(tr('Cancel sleep timer'))),
       ],
@@ -2266,6 +2292,7 @@ class _PlayerPageState extends State<PlayerPage> {
               fit: BoxFit.scaleDown,
               alignment: AlignmentDirectional.centerStart,
               child: Text(
+                // l10n-exempt: the app's own name.
                 'GexoPlayer',
                 maxLines: 1,
                 style: TextStyle(
@@ -3048,20 +3075,18 @@ class _PlayerPageState extends State<PlayerPage> {
       child: Material(
         color: palette.playlistBg,
         child: pl.tracks.isEmpty
-            ? Center(
-                child: Column(
+            // The shared empty-state shape, like every other empty list in the
+            // app: an icon, the name of what is empty, and the way out. This
+            // panel used to be a bare line of text and a button.
+            ? GxEmptyState(
+                palette: palette,
+                icon: Icons.queue_music,
+                title: _emptyPlaylistName == null
+                    ? tr('Nothing queued yet.')
+                    : tr('This playlist is empty.'),
+                action: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Text(
-                      _emptyPlaylistName == null
-                          ? tr('Nothing queued yet.')
-                          : tr('This playlist is empty.'),
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        color: palette.playlistText.withValues(alpha: 0.7),
-                      ),
-                    ),
-                    const SizedBox(height: 12),
                     // Two first-run paths: files straight into the queue, or a
                     // folder into the library, which is what a new user wants
                     // when the library is still empty. With an empty playlist
@@ -3313,6 +3338,7 @@ class _PlayerPageState extends State<PlayerPage> {
                     child: _chip(
                       active: engine.replayGain != GxReplayGain.off,
                       child: Text(
+                        // l10n-exempt: the standard's own abbreviation.
                         'RG',
                         style: TextStyle(color: palette.text, fontSize: 12),
                       ),
@@ -3401,7 +3427,7 @@ class _PlayerPageState extends State<PlayerPage> {
             },
           ),
           IconButton(
-            tooltip: engine.playing ? 'Pause' : 'Play',
+            tooltip: tr(engine.playing ? 'Pause' : 'Play'),
             iconSize: 52,
             icon: Icon(
               engine.playing
@@ -3479,13 +3505,18 @@ class _PlayerPageState extends State<PlayerPage> {
         : SizedBox(width: 96, child: _volumeSlider()),
   ];
 
-  Widget _volumeSlider() => Slider(
-    semanticFormatterCallback: (v) => '${tr('Volume')} ${(v * 100).round()}%',
-    value: engine.volume,
-    onChanged: (v) {
-      engine.setVolume(v);
-      setState(() {});
-      _persistSoon();
-    },
+  // Loud is to the right in every language: volume is a physical quantity, so
+  // the slider does not mirror with the reading direction.
+  Widget _volumeSlider() => Directionality(
+    textDirection: TextDirection.ltr,
+    child: Slider(
+      semanticFormatterCallback: (v) => '${tr('Volume')} ${(v * 100).round()}%',
+      value: engine.volume,
+      onChanged: (v) {
+        engine.setVolume(v);
+        setState(() {});
+        _persistSoon();
+      },
+    ),
   );
 }

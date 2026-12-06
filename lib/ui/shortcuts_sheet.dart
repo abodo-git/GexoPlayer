@@ -5,7 +5,10 @@ import 'theme.dart';
 
 /// The keyboard cheat sheet: one place that lists what the player listens for.
 class GxShortcutsSheet {
-  /// Rows are (keys, what it does). Keys are literal, not translated.
+  /// Rows are (keys, what it does). Both cells go through the catalogue when
+  /// they are drawn: a key name that has no entry ("Space") stays as it is,
+  /// and one that does ("Media keys") is translated.
+  // l10n-exempt: key names, translated cell by cell where the sheet draws them
   static const rows = <List<String>>[
     ['Space', 'Play or pause'],
     ['N / P', 'Next / previous track'],
@@ -55,7 +58,7 @@ class GxShortcutsSheet {
                       SizedBox(
                         width: 140,
                         child: Text(
-                          r[0],
+                          tr(r[0]),
                           style: TextStyle(
                             color: palette.accent,
                             fontSize: 12,

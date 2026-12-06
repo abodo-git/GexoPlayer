@@ -94,7 +94,7 @@ class _GxEqSheetState extends State<GxEqSheet> {
                 ),
                 const Spacer(),
                 Text(
-                  eq.enabled ? 'ON' : 'OFF',
+                  tr(eq.enabled ? 'On' : 'Off'),
                   style: TextStyle(
                     color: eq.enabled
                         ? p.accentText
@@ -133,32 +133,38 @@ class _GxEqSheetState extends State<GxEqSheet> {
             const SizedBox(height: 12),
             SizedBox(
               height: 190,
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  _PreampSlider(
-                    value: eq.preampDb,
-                    palette: p,
-                    onChanged: (v) {
-                      eq.preampDb = GxEq.clampDb(v);
-                      _apply();
-                    },
-                  ),
-                  const VerticalDivider(width: 12),
-                  for (var i = 0; i < GxEq.bandFreqs.length; i++)
-                    Expanded(
-                      child: _BandSlider(
-                        label: _labels[i],
-                        value: eq.bands[i],
-                        palette: p,
-                        onChanged: (v) {
-                          eq.setBand(i, v);
-                          eq.enabled = true;
-                          _apply();
-                        },
-                      ),
+              // A frequency axis is physical: bass sits at the left and treble
+              // at the right in every language. Left to the ambient direction
+              // it mirrors in Arabic, and the preamp ends up under the treble.
+              child: Directionality(
+                textDirection: TextDirection.ltr,
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    _PreampSlider(
+                      value: eq.preampDb,
+                      palette: p,
+                      onChanged: (v) {
+                        eq.preampDb = GxEq.clampDb(v);
+                        _apply();
+                      },
                     ),
-                ],
+                    const VerticalDivider(width: 12),
+                    for (var i = 0; i < GxEq.bandFreqs.length; i++)
+                      Expanded(
+                        child: _BandSlider(
+                          label: _labels[i],
+                          value: eq.bands[i],
+                          palette: p,
+                          onChanged: (v) {
+                            eq.setBand(i, v);
+                            eq.enabled = true;
+                            _apply();
+                          },
+                        ),
+                      ),
+                  ],
+                ),
               ),
             ),
             const SizedBox(height: 8),
