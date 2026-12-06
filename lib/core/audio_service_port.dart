@@ -11,7 +11,7 @@ import 'track.dart';
 class AudioServicePort implements MediaSessionPort {
   @override
   final GxSessionCommands commands = GxSessionCommands();
-  late final _Handler _handler;
+  late final GxAudioHandler _handler;
   final Map<String, Uri?> _artCache = {};
 
   AudioServicePort._();
@@ -21,7 +21,7 @@ class AudioServicePort implements MediaSessionPort {
     try {
       final port = AudioServicePort._();
       port._handler = await AudioService.init(
-        builder: () => _Handler(port.commands),
+        builder: () => GxAudioHandler(port.commands),
         config: const AudioServiceConfig(
           androidNotificationChannelId: 'com.gexotech.gexoplayer.audio',
           androidNotificationChannelName: 'GexoPlayer playback',
@@ -95,9 +95,15 @@ class AudioServicePort implements MediaSessionPort {
   }
 }
 
-class _Handler extends BaseAudioHandler with SeekHandler {
+/// What the OS asks the player to do, and what the player tells the OS back.
+///
+/// Public so the command path can be tested without a phone: a
+/// [BaseAudioHandler] is plain Dart, and only [AudioService.init] needs the
+/// platform. Stop is the one command with a second half - the engine stops, and
+/// the session has to be left empty and idle so the notification goes away.
+class GxAudioHandler extends BaseAudioHandler with SeekHandler {
   final GxSessionCommands c;
-  _Handler(this.c);
+  GxAudioHandler(this.c);
 
   @override
   Future<void> play() => c.play();
@@ -109,6 +115,17 @@ class _Handler extends BaseAudioHandler with SeekHandler {
   Future<void> skipToPrevious() => c.previous();
   @override
   Future<void> seek(Duration position) => c.seek(position);
+
+  /// Stop, from the notification or the lock screen.
+  ///
+  /// The engine is stopped first, then the session is emptied and left idle.
+  /// The base class's stop would only flip the last state to idle and would
+  /// throw if nothing had been published yet, and the item would still be
+  /// loaded, so the notification would keep the old track on it.
   @override
-  Future<void> stop() => c.stop();
+  Future<void> stop() async {
+    await c.stop();
+    mediaItem.add(null);
+    playbackState.add(sessionStoppedState());
+  }
 }

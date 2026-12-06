@@ -45,6 +45,21 @@ PlaybackState sessionPlaybackState({
   );
 }
 
+/// The state a session is left in after Stop.
+///
+/// Idle is the signal that ends the session: audio_service reads the move to
+/// [AudioProcessingState.idle] as the end of the foreground service, and that
+/// is what takes the notification off the lock screen. A stopped player that
+/// keeps its notification reads as one that will not let go, and the play
+/// button on it is attached to a track that is no longer cued. Nothing loaded,
+/// nothing playing, no controls.
+PlaybackState sessionStoppedState() => PlaybackState(
+  controls: const <MediaControl>[],
+  systemActions: const <MediaAction>{},
+  processingState: AudioProcessingState.idle,
+  playing: false,
+);
+
 /// Up to three positions in [controls] for Android's compact view, always
 /// including the play/pause button that Android draws as the transport
 /// control, and never a position past the end of [controls].
