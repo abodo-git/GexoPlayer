@@ -112,6 +112,13 @@ void main() {
     return key;
   }
 
+  /// The play/pause button, whichever state it is in.
+  Finder playPauseFinder() => find.byWidgetPredicate(
+    (w) =>
+        w is IconButton &&
+        (w.tooltip == tr('Play') || w.tooltip == tr('Pause')),
+  );
+
   /// Where a finder sits, and whether the screen still contains it.
   void box(String label, WidgetTester tester, Finder f, Size size) {
     if (f.evaluate().isEmpty) {
@@ -143,10 +150,14 @@ void main() {
       canNext: true,
       canPrevious: true,
     );
-    const screenName = <String, String>{
-      'skipToPrevious': 'Previous',
-      'pause': 'Pause',
-      'skipToNext': 'Next',
+    // The play/pause button carries whichever tooltip matches the engine's
+    // state, so both labels are accepted: what is compared is the order, not
+    // which of the two it happens to be showing.
+    const screenName = <String, List<String>>{
+      'skipToPrevious': ['Previous'],
+      'pause': ['Pause', 'Play'],
+      'play': ['Play'],
+      'skipToNext': ['Next'],
     };
     final session = <String>[
       for (final c in state.controls)
@@ -154,9 +165,12 @@ void main() {
     ];
     final drawn = <String, double>{};
     for (final name in session) {
-      final f = find.byTooltip(tr(screenName[name]!));
-      if (f.evaluate().isEmpty) continue;
-      drawn[name] = tester.getCenter(f.first).dx;
+      for (final label in screenName[name]!) {
+        final f = find.byTooltip(tr(label));
+        if (f.evaluate().isEmpty) continue;
+        drawn[name] = tester.getCenter(f.first).dx;
+        break;
+      }
     }
     final onScreen = [...session]..sort((a, b) => (drawn[a] ?? 0).compareTo(drawn[b] ?? 0));
     debugPrint(
@@ -229,7 +243,7 @@ void main() {
       );
       box('seek @$label', tester, find.byKey(const ValueKey('np-seek-slider')),
           size);
-      box('transport-play @$label', tester, find.byTooltip(tr('Pause')), size);
+      box('transport-play @$label', tester, playPauseFinder(), size);
       controlOrder(label, tester);
       debugPrint('FRAME exception @$label: ${tester.takeException()}');
       if (dir.isNotEmpty) {
