@@ -33,6 +33,10 @@ const _tagTitle = 'أغنية الصباح الباكر على الطريق ال
 /// the extension, so this is exactly what the app shows for an untagged file.
 const _untagged = '/demo/blue_hour_final_v2_remastered_2026.mp3';
 
+/// An untagged file whose name mixes Arabic and Latin: stripping the extension
+/// leaves a mixed run, and the Latin tail is where a reorder would show.
+const _untaggedMixed = '/demo/أغنية_blue_hour_v2.mp3';
+
 void main() {
   setUpAll(() => loadTestFonts(arabic: true));
   tearDown(() => GxL10n.lang = GxLang.en);
@@ -46,6 +50,7 @@ void main() {
     required bool lyrics,
     String? title,
     bool untagged = false,
+    bool untaggedMixed = false,
   }) async {
     GxL10n.lang = GxLang.ar;
     tester.view.physicalSize = size;
@@ -58,8 +63,9 @@ void main() {
     );
     final tracks = demoTracks(cover: cover);
     if (untagged) {
-      final t = GxTrack.fromPath(_untagged)..cover = cover;
-      tracks[0] = t;
+      tracks[0] = GxTrack.fromPath(_untagged)..cover = cover;
+    } else if (untaggedMixed) {
+      tracks[0] = GxTrack.fromPath(_untaggedMixed)..cover = cover;
     } else if (title != null) {
       tracks.first.title = title;
       tracks.first.artist = 'جيكسو كوارتيت';
@@ -149,10 +155,14 @@ void main() {
     final w = tester.widget<Text>(f.first);
     final style = w.style ?? const TextStyle();
     final dir = w.textDirection ?? TextDirection.rtl;
-    final oneLine = TextPainter(
-      text: TextSpan(text: 'أ', style: style),
+    // Line metrics, not one glyph's height: a single Arabic letter measures
+    // 20px tall while a line of this style is 29, which reported three lines
+    // for a two-line box.
+    final lines = TextPainter(
+      text: TextSpan(text: text, style: style),
       textDirection: dir,
-    )..layout();
+      maxLines: w.maxLines,
+    )..layout(maxWidth: r.width);
     // Unconstrained on purpose: a painter given a maxWidth reports that width
     // back once the text overflows, which hid the cut the first time.
     final natural = TextPainter(
@@ -160,13 +170,14 @@ void main() {
       textDirection: dir,
       maxLines: 1,
     )..layout();
+    final metrics = lines.computeLineMetrics();
     debugPrint(
       'INK title @$label: maxLines=${w.maxLines} dir=$dir '
       'box=${r.width.toStringAsFixed(1)}x${r.height.toStringAsFixed(1)} '
       'left=${r.left.toStringAsFixed(1)} right=${r.right.toStringAsFixed(1)} '
       'screenW=${size.width.toStringAsFixed(1)} '
-      'oneLineH=${oneLine.height.toStringAsFixed(1)} '
-      'lines=${(r.height / oneLine.height).round()} '
+      'lines=${metrics.length} '
+      'lineH=${metrics.isEmpty ? 0 : metrics.first.height.toStringAsFixed(1)} '
       'naturalW=${natural.width.toStringAsFixed(1)} '
       'overflowsOneLine=${natural.width > r.width}',
     );
@@ -249,6 +260,7 @@ void main() {
       debugPrint('FRAME screen @$label: ${size.width}x${size.height}');
       coverAndBand(label, tester, size);
       box('title @$label', tester, find.text('Blue Hour'), size);
+      titleLines(label, tester, size, 'Blue Hour');
       box('next-line @$label', tester,
           find.byKey(const ValueKey('np-next-line')), size);
       box('seek @$label', tester, find.byKey(const ValueKey('np-seek-slider')),
@@ -282,7 +294,28 @@ void main() {
       }
     });
 
-    testWidgets('FRAME an untagged track named by its file at $label', (
+    testWidgets('FRAME an untagged name with Arabic and Latin at $label', (
+    tester,
+  ) async {
+    final key = await open(
+      tester,
+      size,
+      queue: true,
+      lyrics: true,
+      untaggedMixed: true,
+    );
+    final shown = GxTrack.fromPath(_untaggedMixed).title;
+    titleLines(label, tester, size, shown);
+    debugPrint('FRAME untagged-mixed @$label: "$shown"');
+    box('seek @$label', tester, find.byKey(const ValueKey('np-seek-slider')),
+        size);
+    debugPrint('FRAME exception @$label: ${tester.takeException()}');
+    if (dir.isNotEmpty) {
+      await savePng(tester, key, '$dir/np_mixedname_${label}_ar.png');
+    }
+  });
+
+  testWidgets('FRAME an untagged track named by its file at $label', (
       tester,
     ) async {
       final key = await open(
