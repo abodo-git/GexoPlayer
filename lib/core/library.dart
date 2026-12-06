@@ -740,14 +740,31 @@ class GxLibraryStore with GxWriteGate {
   final Future<File> Function() _target;
   GxLibraryStore(this._target);
 
+  /// Why the last load fell back to an empty library, or null if it did not.
+  /// A file that exists but cannot be read is moved aside (never overwritten),
+  /// so the next save cannot destroy what might still be recoverable.
+  String? loadError;
+
+  /// Where an unreadable file was moved, if it was.
+  String? asidePath;
+
   Future<GxLibrary> load() async {
     hold('loading');
+    loadError = null;
+    asidePath = null;
     try {
       final f = await _target();
       if (!await f.exists()) return GxLibrary();
-      final raw = jsonDecode(await f.readAsString());
-      if (raw is Map<String, dynamic>) return GxLibrary.fromJson(raw);
-    } catch (_) {
+      try {
+        final raw = jsonDecode(await f.readAsString());
+        if (raw is Map<String, dynamic>) return GxLibrary.fromJson(raw);
+        loadError = 'not a library file';
+      } catch (e) {
+        loadError = '$e';
+      }
+      asidePath = await moveAside(f);
+    } catch (e) {
+      loadError ??= '$e';
     } finally {
       release('loading');
     }

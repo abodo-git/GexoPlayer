@@ -23,15 +23,26 @@ class StateStore with GxWriteGate {
   /// For tests: use a fixed file instead of the app support directory.
   StateStore({File? file}) : _file = file;
 
+  String? loadError;
+  String? asidePath;
+
   Future<GxPlayerState> load() async {
     hold('loading');
+    loadError = null;
+    asidePath = null;
     try {
       final f = await _target();
       if (!await f.exists()) return GxPlayerState();
-      final raw = jsonDecode(await f.readAsString());
-      if (raw is Map<String, dynamic>) return GxPlayerState.fromJson(raw);
-    } catch (_) {
-      // Corrupt or unreadable state: start fresh.
+      try {
+        final raw = jsonDecode(await f.readAsString());
+        if (raw is Map<String, dynamic>) return GxPlayerState.fromJson(raw);
+        loadError = 'not a state file';
+      } catch (e) {
+        loadError = '$e';
+      }
+      asidePath = await moveAside(f);
+    } catch (e) {
+      loadError ??= '$e';
     } finally {
       release('loading');
     }

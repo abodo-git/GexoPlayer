@@ -66,4 +66,40 @@ void main() {
     store.release('restoring');
     expect(store.open, isTrue);
   });
+
+  test('library: an unreadable file is moved aside, not overwritten', () async {
+    final file = File('${tmp.path}/lib.json')
+      ..writeAsStringSync('{"favorites": ["/precious.mp3"], broken');
+    final store = GxLibraryStore(() async => file);
+    final lib = await store.load();
+    expect(lib.entries, isEmpty);
+    expect(store.loadError, isNotNull, reason: 'the failure is reported');
+    final aside = store.asidePath;
+    expect(aside, isNotNull);
+    expect(File(aside!).readAsStringSync(), contains('/precious.mp3'),
+        reason: 'the original bytes are kept');
+    expect(file.existsSync(), isFalse, reason: 'nothing left to overwrite');
+    await store.save(GxLibrary()..favorites.add('/new.mp3'));
+    expect(read(file)['favorites'], ['/new.mp3']);
+    expect(File(aside).readAsStringSync(), contains('/precious.mp3'),
+        reason: 'still there after the next save');
+  });
+
+  test('library: a good file reports no error', () async {
+    final file = File('${tmp.path}/lib.json');
+    final store = GxLibraryStore(() async => file);
+    await store.save(GxLibrary()..favorites.add('/a.mp3'));
+    await store.load();
+    expect(store.loadError, isNull);
+    expect(store.asidePath, isNull);
+  });
+
+  test('state: an unreadable file is moved aside too', () async {
+    final file = File('${tmp.path}/state.json')..writeAsStringSync('nope');
+    final store = StateStore(file: file);
+    await store.load();
+    expect(store.loadError, isNotNull);
+    expect(File(store.asidePath!).readAsStringSync(), 'nope');
+    expect(file.existsSync(), isFalse);
+  });
 }
