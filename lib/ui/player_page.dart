@@ -72,6 +72,13 @@ class PlayerPage extends StatefulWidget {
     this.sessionPort,
     this.launchFiles = const [],
   });
+  /// A test can take the confirm away, so the case that proves cancelling
+  /// leaves the queue intact has something to fail against. It sits on the
+  /// widget rather than the state because the test reaches it from outside,
+  /// and the state class is private.
+  @visibleForTesting
+  static bool debugClearConfirm = true;
+
   @override
   State<PlayerPage> createState() => _PlayerPageState();
 }
@@ -851,11 +858,6 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
       );
     }
   }
-
-  /// A test can take the confirm away, so the case that proves cancelling
-  /// leaves the queue intact has something to fail against.
-  @visibleForTesting
-  static bool debugClearConfirm = true;
 
   Future<void> _clearPlaylistConfirmed() async {
     if (!PlayerPage.debugClearConfirm) {
