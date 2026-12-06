@@ -29,4 +29,13 @@ Working loop for every chunk: implement -> unit tests -> widget tests with real 
 
 Done: phases 1 to 4 and most of 5 and 6 (see above), plus themes, mini mode, settings, Arabic/RTL, app icon, genres, per-track resume.
 Tag editor ships as app-side overrides (v0.14.0; does not write into files). Not done: crossfade, visualizer (no PCM tap yet, so no honest FFT), Windows media keys/tray/single instance/installer, signed Android build, MSIX, SQLite index.
+
+- **Media session ended state** (not done, named so it is not lost): when a queue
+  finishes, the session port still publishes `ready`, so the notification offers
+  a play button for something that is over. `MediaSessionPort.publish()` carries
+  no completion signal and the engine advances as soon as a track completes, so
+  the port cannot know it ended: this needs a field on `publish()` (and on
+  `FakeSessionPort` and `GxSessionBinder`) before the port can publish
+  `AudioProcessingState.completed`. The notification is device-unverified either
+  way, so this is a small lie rather than a broken control.
 Unverified on real devices: audio behaviour (gapless, ReplayGain, loop, EQ), notification and headset controls, Arabic font rendering, icon on launchers.
