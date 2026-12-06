@@ -302,6 +302,8 @@ void main() {
   /// version of this gate passed on a page with no fade at all.
   Future<
       ({
+        List<double> topProfile,
+        List<double> bottomProfile,
         double zoneTop,
         double zoneBottom,
         double blankMax,
@@ -356,18 +358,28 @@ void main() {
     // with no ink there the fade has nothing to do, and a plant cannot tell a
     // faded page from an unfaded one.
     final fade = band.height * 0.08;
-    double zoneMax(double from, double to) {
-      var v = 0.0;
-      for (var y = from.round(); y <= to.round(); y++) {
-        final row = rowSpread(bytes, w, y);
-        if (row > v) v = row;
+    // The fade is a shape, not a value. A single row cannot see it: the
+    // brightest row in the zone sits at its inner end, where the gradient has
+    // already reached opaque, so the mask changes it by half a percent. Ten
+    // rows across the zone, outer edge first, show the ramp the gradient is.
+    const samples = 10;
+    List<double> profile(double from, double to) {
+      final out = <double>[];
+      for (var i = 0; i < samples; i++) {
+        final y = from + (to - from) * (i / (samples - 1));
+        out.add(rowSpread(bytes, w, y.round()));
       }
-      return v;
+      return out;
     }
 
+    final topProfile = profile(band.top, band.top + fade);
+    final bottomProfile =
+        profile(band.bottom, band.bottom - fade).reversed.toList();
     return (
-      zoneTop: zoneMax(band.top, band.top + fade),
-      zoneBottom: zoneMax(band.bottom - fade, band.bottom),
+      topProfile: topProfile,
+      bottomProfile: bottomProfile,
+      zoneTop: topProfile.reduce(math.max),
+      zoneBottom: bottomProfile.reduce(math.max),
       blankMax: blankRows.reduce(math.max),
       glyphMid: glyphRows[glyphRows.length ~/ 2],
       edgeTop: firstGlyph == null ? 0.0 : rowSpread(bytes, w, firstGlyph),
@@ -437,9 +449,42 @@ void main() {
 
       // The edge bound is the blank population's own maximum: a faded edge row
       // should be no brighter than the empty space between two lyric lines.
-      debugPrint(
-        'GATE @$label zones: top=${m.zoneTop.toStringAsFixed(2)} '
-        'bottom=${m.zoneBottom.toStringAsFixed(2)}');
+      String fmt(List<double> q) => q.map((v) => v.toStringAsFixed(1)).join(',');
+      debugPrint('GATE @$label profile top: ${fmt(m.topProfile)}');
+      debugPrint('GATE @$label profile bottom: ${fmt(m.bottomProfile)}');
+      for (final pair in [
+        ('top', m.topProfile),
+        ('bottom', m.bottomProfile),
+      ]) {
+        final name = pair.$1;
+        final prof = pair.$2;
+        // A fade rises from the outer edge inwards: no step falls, the outer
+        // edge is no brighter than a gap between two lyric lines, and the inner
+        // end reaches glyph brightness.
+        for (var i = 1; i < prof.length; i++) {
+          expect(
+            prof[i],
+            greaterThanOrEqualTo(prof[i - 1] - 1.5),
+            reason: 'the $name fade falls inward at sample $i (${fmt(prof)}), '
+                'which is not a fade',
+          );
+        }
+        expect(
+          prof.first,
+          lessThanOrEqualTo(m.blankMax),
+          reason: 'the outer edge of the $name fade is brighter than a gap '
+              'between lines (${prof.first.toStringAsFixed(2)} against '
+              '${m.blankMax.toStringAsFixed(2)}), so nothing is faded there',
+        );
+        expect(
+          prof.last,
+          greaterThan(m.blankMax),
+          reason: 'the inner end of the $name fade never reaches glyph '
+              'brightness (${prof.last.toStringAsFixed(2)} against a blank '
+              'maximum of ${m.blankMax.toStringAsFixed(2)}), so the zone has no '
+              'ink in it and the fade cannot be measured here',
+        );
+      }
       debugPrint(
         'GATE @$label edges: top=${m.edgeTop.toStringAsFixed(2)} '
         'bottom=${m.edgeBottom.toStringAsFixed(2)} '
@@ -463,27 +508,45 @@ void main() {
       final key2 = await open(tester, size);
       await halfLine(tester);
       final p = await measure(tester, key2);
-      final bare = math.max(p.zoneTop, p.zoneBottom);
+      String fmtP(List<double> q) =>
+          q.map((v) => v.toStringAsFixed(1)).join(',');
+      debugPrint('PLANT @$label no fade profile top: ${fmtP(p.topProfile)}');
       debugPrint(
-        'PLANT @$label no fade: zone top=${p.zoneTop.toStringAsFixed(2)} '
-        'bottom=${p.zoneBottom.toStringAsFixed(2)} '
-        'faded zone was '
-        '${math.max(m.zoneTop, m.zoneBottom).toStringAsFixed(2)} '
-        'blank max=${p.blankMax.toStringAsFixed(2)}',
-      );
+          'PLANT @$label no fade profile bottom: ${fmtP(p.bottomProfile)}');
+      debugPrint('PLANT @$label faded profile top was: ${fmtP(m.topProfile)}');
       // The plant uses the same bound as the gate: with the mask removed the
       // brightest row in the fade zone has to beat the empty space between two
       // lyric lines. Twice a faded zero would be zero, so the plant and the
       // gate have to agree about what a lit row is.
-      expect(
-        bare,
-        greaterThan(p.blankMax),
-        reason: 'with the fade gone the fade zone is still no brighter than '
-            'the gaps between lines (${bare.toStringAsFixed(2)} against a '
-            'blank maximum of ${p.blankMax.toStringAsFixed(2)}), so there is '
-            'no ink at the band edge for the fade to act on and the gate above '
-            'is measuring the page',
-      );
+      // Removing the mask has to destroy the ramp: the outer edge of the zone
+      // must then be lit, above the same bound the gate uses, because that is
+      // the row the gradient was darkening.
+      for (final pair in [
+        ('top', p.topProfile, m.topProfile),
+        ('bottom', p.bottomProfile, m.bottomProfile),
+      ]) {
+        final name = pair.$1;
+        final bareProf = pair.$2;
+        final fadedProf = pair.$3;
+        expect(
+          bareProf.first,
+          greaterThan(p.blankMax),
+          reason: 'with the mask gone the outer edge of the $name fade is still '
+              'no brighter than the gaps between lines '
+              '(${bareProf.first.toStringAsFixed(2)} against a blank maximum of '
+              '${p.blankMax.toStringAsFixed(2)}), so there is no ink at the '
+              'band edge for the fade to act on and the gate above is measuring '
+              'the page',
+        );
+        expect(
+          bareProf.first,
+          greaterThan(fadedProf.first + 5),
+          reason: 'the outer edge of the $name fade is as dark with the mask '
+              'gone as with it (${bareProf.first.toStringAsFixed(2)} against '
+              '${fadedProf.first.toStringAsFixed(2)}), so the mask is not what '
+              'darkens it',
+        );
+      }
       expect(tester.takeException(), isNull);
     });
   }
