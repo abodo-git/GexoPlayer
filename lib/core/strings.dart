@@ -199,6 +199,8 @@ const _ar = <String, String>{
   'Clear search': 'مسح البحث',
   'Add a folder of audio files to fill it.':
       'أضف مجلدًا من الملفات الصوتية لتملأه.',
+  'Make one from the queue, or start an empty one.':
+      'أنشئ واحدة من قائمة الانتظار، أو ابدأ بواحدة فارغة.',
   'results': 'نتيجة',
   'result': 'نتيجة',
   'Keyboard shortcuts': 'اختصارات لوحة المفاتيح',

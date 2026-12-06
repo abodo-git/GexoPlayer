@@ -1,7 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:gexoplayer/core/backend.dart';
 import 'package:gexoplayer/core/library.dart';
+import 'package:gexoplayer/core/state.dart';
+import 'package:gexoplayer/ui/empty_state.dart';
 import 'package:gexoplayer/ui/library_page.dart';
+import 'package:gexoplayer/ui/player_page.dart';
 import 'package:gexoplayer/ui/theme.dart';
 
 import 'support.dart';
@@ -82,6 +86,80 @@ void main() {
     // Search mode with an empty field shows its prompt again, not a dead end.
     expect(
       find.text('Type to search titles, artists, albums and genres'),
+      findsOneWidget,
+    );
+  });
+
+  test('the empty-state icon is legible, not decoration', () {
+    // Measured on a render once: the icon stroke sat at 2.49:1, below the 3:1
+    // floor for a meaningful graphic. It explains the screen, so it has to be
+    // readable on every surface an empty state can sit on.
+    for (final m in GxThemeMode.values) {
+      final p = paletteFor(m);
+      final tone = quietTone(p.text, [
+        p.windowBg,
+        p.panelBg,
+        p.playlistBg,
+      ], min: 3.0);
+      for (final bg in [p.windowBg, p.panelBg, p.playlistBg]) {
+        expect(
+          contrastRatio(Color.alphaBlend(tone, bg), bg),
+          greaterThanOrEqualTo(3.0),
+          reason: '${p.name} empty-state icon on $bg',
+        );
+      }
+    }
+    expect(GxEmptyState, isNotNull);
+  });
+
+  testWidgets('the queue filter with no match offers to clear itself', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(420, 820);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: PlayerPage(
+          backend: FakeBackend(),
+          persist: false,
+          initialTracks: demoTracks(),
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.tap(find.byTooltip('Search (Ctrl+F)'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).first, 'zzz');
+    await tester.pumpAndSettle();
+    expect(find.text('Nothing matches that'), findsOneWidget);
+    expect(
+      find.text('Try a shorter word, or clear the search.'),
+      findsOneWidget,
+    );
+    await tester.tap(find.byKey(const ValueKey('queue-clear-search')));
+    await tester.pumpAndSettle();
+    // The rows are back.
+    expect(find.text('Nothing matches that'), findsNothing);
+    expect(find.text('Blue Hour'), findsWidgets);
+  });
+
+  testWidgets('a playlist with nothing in it says so in the same words', (
+    tester,
+  ) async {
+    final lib = GxLibrary();
+    lib.entries['/m/a/1.mp3'] = GxEntry('/m/a/1.mp3', 'Blue Hour');
+    lib.createPlaylist('Morning', paths: const [], id: 'p1');
+    await pumpLib(tester, lib);
+    await tester.ensureVisible(find.text('Playlists'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Playlists'));
+    await tester.pumpAndSettle();
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('lib-pl-p1')),
+        matching: find.text('Empty playlist'),
+      ),
       findsOneWidget,
     );
   });

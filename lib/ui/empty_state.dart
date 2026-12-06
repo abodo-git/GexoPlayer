@@ -40,7 +40,18 @@ class GxEmptyState extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(icon, size: 32, color: palette.text.withValues(alpha: 0.3)),
+            // A meaningful graphic, not decoration: it clears 3:1 on the
+            // surfaces an empty state can sit on, so the icon reads as a
+            // library or a search rather than a grey box.
+            Icon(
+              icon,
+              size: 32,
+              color: quietTone(palette.text, [
+                palette.windowBg,
+                palette.panelBg,
+                palette.playlistBg,
+              ], min: 3.0),
+            ),
             const SizedBox(height: 12),
             Text(
               title,

@@ -27,14 +27,16 @@ Color ensureContrast(Color fg, Color bg, {double min = 4.5}) {
   return towards;
 }
 
-/// A label tone for a control that is present but switched off.
+/// A quiet tone of [text] that still clears [min] against the worst of
+/// [surfaces].
 ///
 /// Alpha rather than a flat colour, so it composites over whichever surface
-/// sits behind it; the alpha is the lowest one that still clears [min] on the
-/// worst of [surfaces]. Material's own disabled tone lands at about 2:1 on
+/// sits behind it. Used for anything the app draws quietly but still needs
+/// read: a disabled label (4.5:1, text), a meaningful graphic such as an
+/// empty-state icon (3:1). Material's own disabled tone lands at about 2:1 on
 /// these palettes, which reads as a smudge: a control that vanishes and a
 /// control you cannot read are the same problem.
-Color disabledLabel(Color text, List<Color> surfaces, {double min = 4.5}) {
+Color quietTone(Color text, List<Color> surfaces, {double min = 4.5}) {
   for (var a = 0.55; a < 1.0; a += 0.05) {
     final tone = text.withValues(alpha: a);
     if (surfaces.every(
@@ -186,10 +188,10 @@ class GxPalette {
     // onPrimary (which belongs to the readable tone).
     // A disabled text button is how the app says "this is here, but not
     // now" (the playlist editor's bulk actions behind a filter), so its label
-    // has to be readable: see [disabledLabel].
+    // has to be readable: see [quietTone].
     textButtonTheme: TextButtonThemeData(
       style: TextButton.styleFrom(
-        disabledForegroundColor: disabledLabel(text, [windowBg, panelBg]),
+        disabledForegroundColor: quietTone(text, [windowBg, panelBg]),
       ),
     ),
     filledButtonTheme: FilledButtonThemeData(

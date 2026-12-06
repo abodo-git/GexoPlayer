@@ -672,7 +672,9 @@ class _LibraryPageState extends State<LibraryPage> {
                     ],
                     Flexible(
                       child: Text(
-                        miss > 0 && miss == p.length
+                        p.length == 0
+                            ? tr('Empty playlist')
+                            : miss > 0 && miss == p.length
                             ? '${trTracks(p.length)} \u00b7 ${tr('all missing')}'
                             : miss > 0
                             ? '${trTracks(p.length)} \u00b7 $miss ${tr('missing')}'

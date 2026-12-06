@@ -18,6 +18,7 @@ import '../core/backend.dart';
 import '../core/library.dart';
 import '../core/media_session.dart';
 import 'bidi_text.dart';
+import 'empty_state.dart';
 import 'library_page.dart';
 import 'now_playing_page.dart';
 
@@ -1636,13 +1637,12 @@ class _PlayerPageState extends State<PlayerPage> {
                       },
                     ),
                   if (list.isEmpty)
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
-                      child: Text(
-                        tr('No playlists yet'),
-                        style: TextStyle(
-                          color: palette.text.withValues(alpha: 0.6),
-                        ),
+                    GxEmptyState(
+                      palette: palette,
+                      icon: Icons.queue_music,
+                      title: tr('No playlists yet'),
+                      message: tr(
+                        'Make one from the queue, or start an empty one.',
                       ),
                     ),
                   for (final p in list)
@@ -2963,12 +2963,19 @@ class _PlayerPageState extends State<PlayerPage> {
               )
             : filtering
             ? (matches.isEmpty
-                  ? Center(
-                      child: Text(
-                        tr('No matches'),
-                        style: TextStyle(
-                          color: palette.playlistText.withValues(alpha: 0.5),
-                        ),
+                  ? GxEmptyState(
+                      palette: palette,
+                      icon: Icons.search_off,
+                      title: tr('Nothing matches that'),
+                      message: tr('Try a shorter word, or clear the search.'),
+                      action: TextButton.icon(
+                        key: const ValueKey('queue-clear-search'),
+                        onPressed: () => setState(() {
+                          _query = '';
+                          _searchCtl.clear();
+                        }),
+                        icon: const Icon(Icons.backspace_outlined, size: 18),
+                        label: Text(tr('Clear search')),
                       ),
                     )
                   : ListView.builder(

@@ -146,7 +146,11 @@ class GxPlaylistPicker {
                                     style: TextStyle(color: palette.text),
                                   ),
                                   subtitle: Text(
-                                    trTracks(p.length),
+                                    // The same words the library uses for a
+                                    // playlist with nothing in it.
+                                    p.length == 0
+                                        ? tr('Empty playlist')
+                                        : trTracks(p.length),
                                     style: TextStyle(
                                       color: palette.text.withValues(
                                         alpha: 0.6,
