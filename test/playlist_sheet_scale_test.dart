@@ -192,13 +192,23 @@ void main() {
         .pixels;
 
     expect(offset(), 0);
+    // A pinned sliver holds still once it reaches the top of the list, so it is
+    // measured from there and not from its resting place under the title: the
+    // first drag scrolls the title away and parks the bar, the second drag
+    // proves it does not go with the list.
     await tester.drag(list, const Offset(0, -200));
     await tester.pumpAndSettle();
-    expect(offset(), greaterThan(100),
+    final parked = tester.getRect(find.byKey(const ValueKey('smart-favorites')));
+    final parkedOffset = offset();
+    expect(parked.top, lessThan(chip.top),
+        reason: 'the bar never reached the top of the list');
+    await tester.drag(list, const Offset(0, -200));
+    await tester.pumpAndSettle();
+    expect(offset(), greaterThan(parkedOffset + 100),
         reason: 'the list did not scroll under the pinned bar');
     expect(
       tester.getRect(find.byKey(const ValueKey('smart-favorites'))),
-      chip,
+      parked,
       reason: 'the filter bar moved with the list',
     );
     expect(tester.takeException(), isNull);
