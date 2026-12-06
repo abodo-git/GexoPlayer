@@ -736,6 +736,14 @@ class _PlayerPageState extends State<PlayerPage> {
                               ),
                               backgroundColor: palette.panelBg,
                               selectedColor: palette.playlistSelectedBg,
+                              // The check is the only thing saying which one
+                              // is chosen, so it has to read on the disc it
+                              // sits on. Flutter's default draws it in the
+                              // scheme's on-colour, which measured 2.56:1 on
+                              // this disc: black on purple.
+                              checkmarkColor: GxPalette.onColor(
+                                palette.playlistSelectedBg,
+                              ),
                               selected: GxL10n.lang == l,
                               onSelected: (_) => apply(() => GxL10n.lang = l),
                             ),
@@ -769,6 +777,9 @@ class _PlayerPageState extends State<PlayerPage> {
                               ),
                               backgroundColor: palette.panelBg,
                               selectedColor: palette.playlistSelectedBg,
+                              checkmarkColor: GxPalette.onColor(
+                                palette.playlistSelectedBg,
+                              ),
                               selected: engine.replayGain == m,
                               onSelected: (_) =>
                                   apply(() => engine.setReplayGain(m)),
@@ -857,6 +868,9 @@ class _PlayerPageState extends State<PlayerPage> {
                             ),
                             backgroundColor: palette.panelBg,
                             selectedColor: palette.playlistSelectedBg,
+                            checkmarkColor: GxPalette.onColor(
+                              palette.playlistSelectedBg,
+                            ),
                             avatar: CircleAvatar(
                               backgroundColor: paletteFor(m).accent,
                               radius: 6,
