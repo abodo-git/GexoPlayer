@@ -19,10 +19,11 @@ void main() {
   setUpAll(loadTestFonts);
   tearDown(() => GxL10n.lang = GxLang.en);
 
-  Future<void> open(
+  Future<FakeBackend> open(
     WidgetTester tester,
     NotificationPermissionPort port,
   ) async {
+    final backend = FakeBackend();
     tester.view.physicalSize = const Size(420, 820);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.resetPhysicalSize);
@@ -30,7 +31,7 @@ void main() {
       MaterialApp(
         debugShowCheckedModeBanner: false,
         home: PlayerPage(
-          backend: FakeBackend(),
+          backend: backend,
           persist: false,
           initialTracks: demoTracks(),
           notificationPermission: port,
@@ -38,32 +39,36 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
+    return backend;
   }
 
   testWidgets('the ask goes out when playback starts, not before', (
     tester,
   ) async {
     final port = FakeNotificationPermission(granted: true);
-    await open(tester, port);
+    final backend = await open(tester, port);
     expect(port.calls, 0, reason: 'nothing has played yet');
 
-    await tester.tap(find.byIcon(Icons.play_arrow).first);
+    // The ask hangs on playback starting, so playback is started where it
+    // starts: on the backend's playing stream. The transport button's own
+    // behaviour is pinned by its own tests.
+    await backend.playOrPause();
     await tester.pumpAndSettle();
     expect(port.calls, 1);
   });
 
   testWidgets('a granted permission says nothing at all', (tester) async {
     final port = FakeNotificationPermission(granted: true);
-    await open(tester, port);
-    await tester.tap(find.byIcon(Icons.play_arrow).first);
+    final backend = await open(tester, port);
+    await backend.playOrPause();
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('notif-notice')), findsNothing);
   });
 
   testWidgets('a refusal is explained once, and only once', (tester) async {
     final port = FakeNotificationPermission(granted: false);
-    await open(tester, port);
-    await tester.tap(find.byIcon(Icons.play_arrow).first);
+    final backend = await open(tester, port);
+    await backend.playOrPause();
     await tester.pumpAndSettle();
 
     final notice = find.byKey(const ValueKey('notif-notice'));
@@ -85,9 +90,9 @@ void main() {
     expect(notice, findsNothing);
 
     // Playback starting again does not bring it back, and does not ask again.
-    await tester.tap(find.byIcon(Icons.pause).first);
+    await backend.playOrPause(); // pause
     await tester.pumpAndSettle();
-    await tester.tap(find.byIcon(Icons.play_arrow).first);
+    await backend.playOrPause(); // and play once more
     await tester.pumpAndSettle();
     expect(port.calls, 1, reason: 'the permission is asked for once');
     expect(notice, findsNothing, reason: 'and the line is said once');
