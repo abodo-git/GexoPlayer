@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gexoplayer/core/backend.dart';
 import 'package:gexoplayer/core/library.dart';
+import 'package:gexoplayer/core/tag_overrides.dart';
 import 'package:gexoplayer/core/strings.dart';
 import 'package:gexoplayer/ui/player_page.dart';
 
@@ -573,5 +574,30 @@ void main() {
 
     // The deleted track stays deleted; the rest go back to their old order.
     expect(morning.paths, ['/demo/amber.flac', '/demo/night_drive.mp3']);
+  });
+
+  testWidgets('the playlist editor can open the tag editor for a track', (
+    tester,
+  ) async {
+    final lib = await pump(tester);
+    await openSheet(tester);
+    await tester.tap(find.byTooltip('Playlist actions').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Edit tracks'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('edit-tags-0')));
+    await tester.pumpAndSettle();
+    // The dialog is up, over the page rather than over the sheet.
+    expect(find.text('Edit tags'), findsOneWidget);
+    await tester.enterText(
+      find.byKey(const ValueKey('tag-title')),
+      'Edited from the playlist',
+    );
+    await tester.tap(find.byKey(const ValueKey('tag-save')));
+    await tester.pumpAndSettle();
+    expect(GxTagOverrides.instance.of('/demo/blue_hour.mp3')!.title,
+        'Edited from the playlist');
+    expect(lib.entries['/demo/blue_hour.mp3']!.title,
+        'Edited from the playlist');
   });
 }

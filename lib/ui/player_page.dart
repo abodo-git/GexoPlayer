@@ -108,8 +108,10 @@ class _PlayerPageState extends State<PlayerPage> {
     if (mounted) setState(() {});
   }
 
-  Future<void> _editTags(int i) async {
-    final t = engine.playlist.tracks[i];
+  Future<void> _editTags(int i) => _editTagsFor(engine.playlist.tracks[i]);
+
+  /// The tag editor for one track, wherever it was opened from.
+  Future<void> _editTagsFor(GxTrack t) async {
     final cur = GxTagOverrides.instance.of(t.path);
     final ctl = {
       'title': TextEditingController(text: t.title),
@@ -1366,18 +1368,44 @@ class _PlayerPageState extends State<PlayerPage> {
                                             : null,
                                       ),
                                     ),
-                                    trailing: IconButton(
-                                      tooltip: tr('Remove from playlist'),
-                                      icon: Icon(
-                                        Icons.remove_circle_outline,
-                                        size: 18,
-                                        color: palette.text,
-                                      ),
-                                      onPressed: () {
-                                        removed.add(MapEntry(i, path));
-                                        p.paths.removeAt(i);
-                                        save();
-                                      },
+                                    trailing: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        IconButton(
+                                          key: ValueKey('edit-tags-$i'),
+                                          tooltip: tr('Edit tags'),
+                                          icon: Icon(
+                                            Icons.edit_outlined,
+                                            size: 18,
+                                            color: palette.text,
+                                          ),
+                                          onPressed: () {
+                                            // The tag dialog opens from the
+                                            // page, so this sheet closes
+                                            // first: a toast raised over a
+                                            // sheet would be hidden by it.
+                                            Navigator.of(ctx).pop();
+                                            final entry = library.entries[path];
+                                            _editTagsFor(
+                                              entry?.toTrack() ??
+                                                  GxTrack.fromPath(path),
+                                            );
+                                          },
+                                        ),
+                                        IconButton(
+                                          tooltip: tr('Remove from playlist'),
+                                          icon: Icon(
+                                            Icons.remove_circle_outline,
+                                            size: 18,
+                                            color: palette.text,
+                                          ),
+                                          onPressed: () {
+                                            removed.add(MapEntry(i, path));
+                                            p.paths.removeAt(i);
+                                            save();
+                                          },
+                                        ),
+                                      ],
                                     ),
                                   );
                                 },
