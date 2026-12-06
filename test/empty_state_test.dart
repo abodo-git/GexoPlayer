@@ -179,4 +179,17 @@ void main() {
     );
     expect(find.byIcon(Icons.favorite_border), findsOneWidget);
   });
+
+  testWidgets('an album with one track opens a short sheet, not a panel', (
+    tester,
+  ) async {
+    await pumpLib(tester, filled());
+    await tester.tap(find.text('Tone Poems'));
+    await tester.pumpAndSettle();
+    expect(find.text('Blue Hour'), findsOneWidget);
+    expect(find.text('Play all'), findsOneWidget);
+    final sheet = tester.getRect(find.byType(BottomSheet));
+    expect(sheet.height, lessThan(820 * 0.45));
+    expect(sheet.bottom, 820);
+  });
 }

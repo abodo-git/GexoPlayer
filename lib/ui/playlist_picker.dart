@@ -4,6 +4,7 @@ import '../core/library.dart';
 import '../core/saved_playlist.dart';
 import '../core/strings.dart';
 import 'bidi_text.dart';
+import 'empty_state.dart';
 import 'theme.dart';
 
 /// Icon and label for the computed lists, shared by the player and the library.
@@ -116,7 +117,17 @@ class GxPlaylistPicker {
                       ),
                     ),
                   Flexible(
-                    child: shown.isEmpty
+                    child: all.isEmpty
+                        // No playlists at all: the row below is the way out, so
+                        // say so instead of showing an empty panel.
+                        ? GxEmptyState(
+                            palette: palette,
+                            icon: Icons.queue_music,
+                            title: tr('No playlists yet'),
+                            message: tr('Make one below to get started.'),
+                            fill: false,
+                          )
+                        : shown.isEmpty
                         ? Padding(
                             padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
                             child: Text(

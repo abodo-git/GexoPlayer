@@ -17,6 +17,7 @@ class GxEmptyState extends StatelessWidget {
     required this.title,
     this.message,
     this.action,
+    this.fill = true,
   });
 
   final GxPalette palette;
@@ -31,49 +32,53 @@ class GxEmptyState extends StatelessWidget {
   /// The control that does what [message] says.
   final Widget? action;
 
+  /// Centre it in the space it is given. False when the parent already places
+  /// it - a sheet that hugs its content must not be stretched by a child that
+  /// fills whatever it is handed.
+  final bool fill;
+
   @override
   Widget build(BuildContext context) {
     final muted = palette.text.withValues(alpha: 0.6);
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            // A meaningful graphic, not decoration: it clears 3:1 on the
-            // surfaces an empty state can sit on, so the icon reads as a
-            // library or a search rather than a grey box.
-            Icon(
-              icon,
-              size: 32,
-              color: quietTone(palette.text, [
-                palette.windowBg,
-                palette.panelBg,
-                palette.playlistBg,
-              ], min: 3.0),
+    final body = Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 24),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          // A meaningful graphic, not decoration: it clears 3:1 on the
+          // surfaces an empty state can sit on, so the icon reads as a
+          // library or a search rather than a grey box.
+          Icon(
+            icon,
+            size: 32,
+            color: quietTone(palette.text, [
+              palette.windowBg,
+              palette.panelBg,
+              palette.playlistBg,
+            ], min: 3.0),
+          ),
+          const SizedBox(height: 12),
+          Text(
+            title,
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              color: palette.text.withValues(alpha: 0.85),
+              fontSize: 15,
+              fontWeight: FontWeight.w600,
             ),
-            const SizedBox(height: 12),
+          ),
+          if (message != null) ...[
+            const SizedBox(height: 6),
             Text(
-              title,
+              message!,
               textAlign: TextAlign.center,
-              style: TextStyle(
-                color: palette.text.withValues(alpha: 0.85),
-                fontSize: 15,
-                fontWeight: FontWeight.w600,
-              ),
+              style: TextStyle(color: muted, fontSize: 13, height: 1.4),
             ),
-            if (message != null) ...[
-              const SizedBox(height: 6),
-              Text(
-                message!,
-                textAlign: TextAlign.center,
-                style: TextStyle(color: muted, fontSize: 13, height: 1.4),
-              ),
-            ],
-            if (action != null) ...[const SizedBox(height: 16), action!],
           ],
-        ),
+          if (action != null) ...[const SizedBox(height: 16), action!],
+        ],
       ),
     );
+    return fill ? Center(child: body) : body;
   }
 }

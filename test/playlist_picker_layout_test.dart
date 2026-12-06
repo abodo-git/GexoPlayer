@@ -199,4 +199,20 @@ void main() {
     expect(find.byType(BottomSheet), findsNothing);
     expect(find.textContaining('Road trip'), findsOneWidget);
   });
+
+  testWidgets('no playlists at all says so and points at the way out', (
+    tester,
+  ) async {
+    await open(tester, playlists: 0);
+    expect(find.text('No playlists yet'), findsOneWidget);
+    expect(find.text('Make one below to get started.'), findsOneWidget);
+    // The row it points at is on screen, not below a fold.
+    expect(find.byKey(const ValueKey('pick-new')), findsOneWidget);
+    expect(
+      tester.getRect(find.byKey(const ValueKey('pick-new'))).bottom,
+      lessThanOrEqualTo(820),
+    );
+    // And the sheet is still short rather than a panel of nothing.
+    expect(sheetHeight(tester), lessThan(820 * 0.45));
+  });
 }

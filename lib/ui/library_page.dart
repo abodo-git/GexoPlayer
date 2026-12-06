@@ -892,11 +892,15 @@ class _LibraryPageState extends State<LibraryPage> {
       // A plain sized list rather than a DraggableScrollableSheet: the handle
       // takes the top of the sheet, and a draggable scroll sheet under it lays
       // its rows out at the bottom, leaving a gap between the handle and the
-      // first row.
+      // first row. The sheet hugs its rows up to a cap, so an album with one
+      // track does not open a sheet of mostly empty panel.
       builder: (ctx) => SafeArea(
-        child: SizedBox(
-          height: MediaQuery.sizeOf(ctx).height * 0.62,
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            maxHeight: MediaQuery.sizeOf(ctx).height * 0.62,
+          ),
           child: Column(
+            mainAxisSize: MainAxisSize.min,
             children: [
               ListTile(
                 title: UserText(
@@ -917,8 +921,9 @@ class _LibraryPageState extends State<LibraryPage> {
                         ),
                       ),
               ),
-              Expanded(
+              Flexible(
                 child: _EntryList(
+                  shrinkWrap: true,
                   entries: entries,
                   library: lib,
                   palette: pal,
@@ -1100,8 +1105,13 @@ class _EntryList extends StatefulWidget {
   /// True when this list is the body of a sheet. A toast raised from inside a
   /// sheet is painted behind it, so the sheet has to close first.
   final bool inSheet;
+
+  /// Size to the rows instead of filling the space given: an album with one
+  /// track should not open a sheet of mostly empty panel.
+  final bool shrinkWrap;
   const _EntryList({
     required this.entries,
+    this.shrinkWrap = false,
     required this.library,
     required this.palette,
     required this.fmt,
@@ -1324,6 +1334,7 @@ class _EntryListState extends State<_EntryList> {
   @override
   Widget build(BuildContext context) {
     return Column(
+      mainAxisSize: widget.shrinkWrap ? MainAxisSize.min : MainAxisSize.max,
       children: [
         if (_selecting)
           _selectionBar()
@@ -1353,125 +1364,126 @@ class _EntryListState extends State<_EntryList> {
               ],
             ),
           ),
-        Expanded(
-          child: ListView.builder(
-            itemCount: widget.entries.length,
-            itemBuilder: (_, i) {
-              final e = widget.entries[i];
-              final fav = widget.library.favorites.contains(e.path);
-              final picked = _sel.contains(e.path);
-              return ListTile(
-                dense: true,
-                selected: _selecting && picked,
-                leading: _selecting
-                    ? Checkbox(
-                        value: picked,
-                        visualDensity: VisualDensity.compact,
-                        onChanged: (_) => _toggle(e.path),
-                      )
-                    : null,
-                title: UserText(
-                  e.title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(color: pal.text),
+        widget.shrinkWrap
+            ? Flexible(
+                child: ListView.builder(
+                  shrinkWrap: true,
+                  itemCount: widget.entries.length,
+                  itemBuilder: _row,
                 ),
-                subtitle: UserText(
-                  [
-                    if (e.artist != null) e.artist!,
-                    if (e.album != null) e.album!,
-                  ].join('  \u2022  '),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    color: pal.text.withValues(alpha: 0.6),
-                    fontSize: 12,
-                  ),
+              )
+            : Expanded(
+                child: ListView.builder(
+                  itemCount: widget.entries.length,
+                  itemBuilder: _row,
                 ),
-                trailing: _selecting
-                    ? null
-                    : Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          if (e.durationMs != null)
-                            Text(
-                              widget.fmt(Duration(milliseconds: e.durationMs!)),
-                              style: TextStyle(
-                                color: pal.text.withValues(alpha: 0.6),
-                                fontSize: 12,
-                              ),
-                            ),
-                          IconButton(
-                            tooltip: tr(
-                              fav ? 'Remove favorite' : 'Add favorite',
-                            ),
-                            visualDensity: VisualDensity.compact,
-                            icon: Icon(
-                              fav ? Icons.favorite : Icons.favorite_border,
-                              size: 18,
-                              color: fav ? pal.accentText : pal.text,
-                            ),
-                            onPressed: () {
-                              widget.library.toggleFavorite(e.path);
-                              setState(() {});
-                              widget.onFavoriteChanged();
-                            },
-                          ),
-                          PopupMenuButton<String>(
-                            tooltip: tr('Song actions'),
-                            icon: Icon(
-                              Icons.more_vert,
-                              size: 18,
-                              color: pal.text,
-                            ),
-                            padding: EdgeInsets.zero,
-                            onSelected: (v) {
-                              switch (v) {
-                                case 'next':
-                                  widget.onPlayNext?.call([e]);
-                                case 'queue':
-                                  widget.onAdd([e]);
-                                case 'playlist':
-                                  GxPlaylistPicker.show(
-                                    context,
-                                    library: widget.library,
-                                    paths: [e.path],
-                                    palette: pal,
-                                    onChanged: widget.onFavoriteChanged,
-                                  );
-                              }
-                            },
-                            itemBuilder: (_) => [
-                              if (widget.onPlayNext != null)
-                                PopupMenuItem(
-                                  value: 'next',
-                                  child: Text(tr('Play next')),
-                                ),
-                              PopupMenuItem(
-                                value: 'queue',
-                                child: Text(tr('Add to queue')),
-                              ),
-                              PopupMenuItem(
-                                value: 'playlist',
-                                child: Text(tr('Add to playlist')),
-                              ),
-                            ],
-                          ),
-                        ],
-                      ),
-                onTap: () {
-                  if (_selecting) {
-                    _toggle(e.path);
-                  } else {
-                    widget.onPlay(i);
-                  }
-                },
-                onLongPress: () => _start(e.path),
-              );
-            },
-          ),
-        ),
+              ),
       ],
+    );
+  }
+
+  Widget _row(BuildContext _, int i) {
+    final e = widget.entries[i];
+    final fav = widget.library.favorites.contains(e.path);
+    final picked = _sel.contains(e.path);
+    return ListTile(
+      dense: true,
+      selected: _selecting && picked,
+      leading: _selecting
+          ? Checkbox(
+              value: picked,
+              visualDensity: VisualDensity.compact,
+              onChanged: (_) => _toggle(e.path),
+            )
+          : null,
+      title: UserText(
+        e.title,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: TextStyle(color: pal.text),
+      ),
+      subtitle: UserText(
+        [
+          if (e.artist != null) e.artist!,
+          if (e.album != null) e.album!,
+        ].join('  \u2022  '),
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: TextStyle(color: pal.text.withValues(alpha: 0.6), fontSize: 12),
+      ),
+      trailing: _selecting
+          ? null
+          : Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (e.durationMs != null)
+                  Text(
+                    widget.fmt(Duration(milliseconds: e.durationMs!)),
+                    style: TextStyle(
+                      color: pal.text.withValues(alpha: 0.6),
+                      fontSize: 12,
+                    ),
+                  ),
+                IconButton(
+                  tooltip: tr(fav ? 'Remove favorite' : 'Add favorite'),
+                  visualDensity: VisualDensity.compact,
+                  icon: Icon(
+                    fav ? Icons.favorite : Icons.favorite_border,
+                    size: 18,
+                    color: fav ? pal.accentText : pal.text,
+                  ),
+                  onPressed: () {
+                    widget.library.toggleFavorite(e.path);
+                    setState(() {});
+                    widget.onFavoriteChanged();
+                  },
+                ),
+                PopupMenuButton<String>(
+                  tooltip: tr('Song actions'),
+                  icon: Icon(Icons.more_vert, size: 18, color: pal.text),
+                  padding: EdgeInsets.zero,
+                  onSelected: (v) {
+                    switch (v) {
+                      case 'next':
+                        widget.onPlayNext?.call([e]);
+                      case 'queue':
+                        widget.onAdd([e]);
+                      case 'playlist':
+                        GxPlaylistPicker.show(
+                          context,
+                          library: widget.library,
+                          paths: [e.path],
+                          palette: pal,
+                          onChanged: widget.onFavoriteChanged,
+                        );
+                    }
+                  },
+                  itemBuilder: (_) => [
+                    if (widget.onPlayNext != null)
+                      PopupMenuItem(
+                        value: 'next',
+                        child: Text(tr('Play next')),
+                      ),
+                    PopupMenuItem(
+                      value: 'queue',
+                      child: Text(tr('Add to queue')),
+                    ),
+                    PopupMenuItem(
+                      value: 'playlist',
+                      child: Text(tr('Add to playlist')),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+      onTap: () {
+        if (_selecting) {
+          _toggle(e.path);
+        } else {
+          widget.onPlay(i);
+        }
+      },
+      onLongPress: () => _start(e.path),
     );
   }
 }
