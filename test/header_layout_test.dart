@@ -106,15 +106,32 @@ void main() {
   });
 
   testWidgets('the name goes before the type does', (tester) async {
-    // The mechanism, not the instance: at 280 there is no room for the name
-    // beside four controls, so the header drops it and keeps the brand mark.
+    // The mechanism, not a width. Where the name appears depends on the font
+    // and on the controls, and this test runs on the test font, so the sweep
+    // finds the switch instead of naming it. What is asserted is the shape of
+    // the behaviour: at the narrow end the name is gone and the mark stays,
+    // at the switch the name is drawn at its own size without overflowing,
+    // and one step below the switch it is dropped rather than shrunk.
     await open(tester, const Size(280, 700));
     expect(nameShown(), isFalse, reason: 'at 280 the name does not fit');
     expect(find.byIcon(Icons.graphic_eq), findsOneWidget,
         reason: 'the brand mark stays when the name goes');
 
-    await open(tester, const Size(320, 700));
-    expect(nameShown(), isTrue, reason: 'at 320 the name fits at full size');
+    int? flip;
+    for (var w = 300; w <= 800; w += 20) {
+      await open(tester, Size(w.toDouble(), 700));
+      if (nameShown()) {
+        flip = w;
+        break;
+      }
+    }
+    debugPrint('HEADER the name first appears at $flip');
+    expect(flip, isNotNull,
+        reason: 'the name never appears, so the header has one strategy and '
+            'this proves nothing about the switch');
+    await open(tester, Size(flip!.toDouble(), 700));
+    expect(tester.takeException(), isNull,
+        reason: 'the name is drawn at $flip without overflowing');
     final name = tester.renderObject<RenderParagraph>(
       find.descendant(
         of: find.byKey(const ValueKey('player-header')),
@@ -126,6 +143,9 @@ void main() {
     expect(scale, closeTo(1.0, 0.001),
         reason: 'the name is drawn at its own size, never scaled');
     expect(name.text.style!.fontSize! * scale, greaterThanOrEqualTo(9.0));
+    await open(tester, Size(flip - 20.0, 700));
+    expect(nameShown(), isFalse,
+        reason: 'one step below $flip the name is dropped, not shrunk');
   });
 
   testWidgets('the fit arithmetic matches what the controls actually take', (
@@ -148,9 +168,10 @@ void main() {
     for (final e in widths.entries) {
       expect(e.value, widths['mini-toggle'], reason: '${e.key} is ${e.value}px');
     }
-    // 40 is what VisualDensity.compact leaves of the 48 a plain IconButton
-    // takes. Asserted here so a density change on one button shows up.
-    expect(widths['mini-toggle'], 40.0);
+    // 48 is Material's minimum tap target and it is what every control in this
+    // row takes, compact density or not. Asserted here so a change on one
+    // button - or a density that starts shrinking the target - shows up.
+    expect(widths['mini-toggle'], 48.0);
   });
 
   testWidgets('wide widths still carry the palette name and its buttons', (

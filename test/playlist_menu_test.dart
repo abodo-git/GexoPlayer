@@ -77,7 +77,9 @@ void main() {
     for (var i = 0; i < 3; i++) {
       expect(find.byKey(ValueKey('plmenu-p$i')), findsNothing);
     }
-    expect(find.byType(PopupMenuItem<String>), findsNWidgets(4));
+    // Five: the library, save, import, export and clear. Clear is an action
+    // like the others and it is separated by the divider, not omitted.
+    expect(find.byType(PopupMenuItem<String>), findsNWidgets(5));
     expect(tester.takeException(), isNull);
   });
 

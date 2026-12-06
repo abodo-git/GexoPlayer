@@ -354,7 +354,8 @@ void main() {
   });
 
   testWidgets(
-    'player: heart on now-playing marks favorite; menu opens Library',
+    'player: heart on now-playing marks favorite; menu opens the '
+    'playlist library',
     (tester) async {
       tester.view.physicalSize = const Size(420, 820);
       tester.view.devicePixelRatio = 1.0;
@@ -380,7 +381,11 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Playlist library'));
       await tester.pumpAndSettle();
-      expect(find.textContaining('Library is empty'), findsOneWidget);
+      // The item opens the playlist library - the sheet the chip opens - and
+      // with nothing saved that sheet says so in its own words. The full
+      // library page is a different room, reached from the queue, and this
+      // used to be its menu entry.
+      expect(find.text('No playlists yet'), findsOneWidget);
     },
   );
 

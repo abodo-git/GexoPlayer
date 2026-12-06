@@ -2743,11 +2743,12 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     );
   }
 
-  /// The width a compact IconButton takes in this row (48 minus the 8 that
-  /// VisualDensity.compact removes). The menu buttons here are built on the
-  /// same IconButton, so they take the same width. Pinned by
+  /// The width a control takes in this row: 48, Material's minimum tap
+  /// target. VisualDensity.compact does not shrink it - the tap target is
+  /// padded out to 48 regardless, which the first version of this got wrong by
+  /// assuming 40 and the test measured at 48. Pinned by
   /// test/header_layout_test, which measures the rendered widths.
-  static const double _headerControlWidth = 40.0;
+  static const double _headerControlWidth = 48.0;
 
   /// The width a single line of [s] takes in [style], measured with the same
   /// style the widget paints it with, so the answer is the real one.
