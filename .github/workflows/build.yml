@@ -41,7 +41,7 @@ jobs:
         # budget that silently reads zero is an amnesty wearing a ratchet's
         # clothes.
         env:
-          INFO_BUDGET: '68'
+          INFO_BUDGET: '64'
           BUDGET_SDK: '3.50.2'
         run: |
           set +e

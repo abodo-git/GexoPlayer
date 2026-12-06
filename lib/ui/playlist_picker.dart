@@ -245,6 +245,10 @@ class GxPlaylistPicker {
     // a toast under a sheet is a toast nobody sees.
     var typed = '';
     var taken = false;
+    // Read before the dialog, not after it: the await inside the loop is an
+    // async gap, and a BuildContext read after one may already be gone. The
+    // state itself is still checked for mounted before it is used.
+    final messenger = ScaffoldMessenger.maybeOf(outer);
     while (true) {
       final ctl = gxTextController(typed);
       final answer = await showGxDialog<String>(
@@ -299,13 +303,15 @@ class GxPlaylistPicker {
       }
       onChanged?.call();
       if (ctx.mounted) Navigator.of(ctx).pop(p);
-      ScaffoldMessenger.maybeOf(outer)?.showSnackBar(
-        SnackBar(
-          content: Text(
-            '${trTracks(paths.length)} ${tr('added to')} "${p.name}"',
+      if (messenger != null && messenger.mounted) {
+        messenger.showSnackBar(
+          SnackBar(
+            content: Text(
+              '${trTracks(paths.length)} ${tr('added to')} "${p.name}"',
+            ),
           ),
-        ),
-      );
+        );
+      }
       return;
     }
   }

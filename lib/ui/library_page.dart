@@ -39,7 +39,7 @@ class LibraryPage extends StatefulWidget {
   /// playlist. The chip names it and the add step is already answered.
   final GxSavedPlaylist? targetPlaylist;
 
-  LibraryPage({
+  const LibraryPage({
     super.key,
     required this.library,
     required this.palette,

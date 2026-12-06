@@ -22,6 +22,9 @@ class StateStore with GxWriteGate {
   }
 
   /// For tests: use a fixed file instead of the app support directory.
+  // An initializing formal is not available here: the parameter is named, and
+  // a named parameter cannot be private, so `this._file` would not compile.
+  // ignore: prefer_initializing_formals
   StateStore({File? file}) : _file = file;
 
   String? loadError;

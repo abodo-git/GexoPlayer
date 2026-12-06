@@ -2171,7 +2171,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
                                        scrollDirection: Axis.horizontal,
                                        padding: const EdgeInsets.symmetric(horizontal: 12),
                                        itemCount: GxSmart.values.length,
-                                       separatorBuilder: (_, __) => const SizedBox(width: 8),
+                                       separatorBuilder: (_, _) => const SizedBox(width: 8),
                                        itemBuilder: (_, i) {
                                          final s = GxSmart.values[i];
                                          final n = library.smart(s).length;
