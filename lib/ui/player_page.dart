@@ -1769,8 +1769,19 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
                                       onPressed: () async {
                                         // Same promise as the sheet's delete:
                                         // the list goes, the tracks and files
-                                        // stay. Asked before it happens, since
-                                        // this entrance has no undo behind it.
+                                        // stay. It asks first because this
+                                        // entrance cannot offer the undo the
+                                        // sheet offers: a snackbar raised while
+                                        // a sheet is current trips gxToast's own
+                                        // assert, and one raised in the same
+                                        // frame as the pop that closes the sheet
+                                        // is swallowed, so the user would be
+                                        // told nothing and offered nothing.
+                                        // Confirm-first is the honest shape here
+                                        // - an undo can be missed and then the
+                                        // delete stands, a question cannot. Do
+                                        // not "fix" this by adding a snackbar
+                                        // back: that is how the silence returns.
                                         final ok = await showGxDialog<bool>(
                                           context: ctx,
                                           palette: palette,
