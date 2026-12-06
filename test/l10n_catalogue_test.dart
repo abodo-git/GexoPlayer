@@ -271,6 +271,13 @@ const _passThroughs = <String, String>{
   'g.name': 'a genre tag read from the file, so it falls back to the tag',
 };
 
+/// A translation that is deliberately the English word. The standard's own
+/// name is the same in Arabic audio software, and inventing a transliteration
+/// would be a name the user does not recognise.
+const _sameAsKeyOk = <String, String>{
+  'ReplayGain': 'the name of the standard, written the same everywhere',
+};
+
 void main() {
   final files = Directory('lib')
       .listSync(recursive: true)
@@ -347,6 +354,32 @@ void main() {
       reason: 'these calls translate a value the scan cannot read, so nothing '
           'checks that its Arabic exists. Pass a literal, or name the source '
           'in _passThroughs:\n  ${unknown.join('\n  ')}',
+    );
+  });
+
+  test('no entry is empty or left as its English key', () {
+    final empty = <String>[];
+    final english = <String>[];
+    for (final e in arabicCatalogue.entries) {
+      if (e.value.trim().isEmpty) {
+        empty.add(e.key);
+      } else if (e.value == e.key && !_sameAsKeyOk.containsKey(e.key)) {
+        english.add(e.key);
+      }
+    }
+    expect(
+      empty,
+      isEmpty,
+      reason: 'these entries translate a key to nothing, so the line renders '
+          'blank:\n  ${empty.join('\n  ')}',
+    );
+    expect(
+      english,
+      isEmpty,
+      reason: 'these entries carry the English key as the Arabic, so the line '
+          'renders English. Translate it, or name it in _sameAsKeyOk with the '
+          'reason the English word is the right one:\n  '
+          '${english.join('\n  ')}',
     );
   });
 

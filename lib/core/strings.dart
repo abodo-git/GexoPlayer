@@ -10,6 +10,10 @@ class GxL10n {
 /// Every key that has an Arabic translation. Tests use this to catch gaps.
 Set<String> get arabicKeys => _ar.keys.toSet();
 
+/// The catalogue itself, for the test that reads what each entry says rather
+/// than only whether it exists. Nothing in the app reads this.
+Map<String, String> get arabicCatalogue => _ar;
+
 String tr(String en) => GxL10n.lang == GxLang.ar ? (_ar[en] ?? en) : en;
 
 /// "Adding to "Morning"" - the chip that names where a selection will go.
