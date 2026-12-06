@@ -1996,273 +1996,279 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
             // leaving a gap between the handle and the first row.
             child: SizedBox(
               height: MediaQuery.sizeOf(ctx).height * 0.62,
-              child: ListView(
+              child: Column(
                 children: [
-                  ListTile(
-                    title: Text(
-                      tr('Playlists'),
-                      style: TextStyle(
-                        color: palette.text,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                    subtitle: Text(
-                      tr('Tap a playlist to play it'),
-                      style: TextStyle(
-                        color: palette.text.withValues(alpha: 0.6),
-                        fontSize: 12,
-                      ),
-                    ),
-                  ),
-                  for (final s in GxSmart.values)
-                    ListTile(
-                      key: ValueKey('smart-${s.name}'),
-                      dense: true,
-                      leading: Icon(smartIcon(s), color: palette.text),
-                      title: Text(
-                        smartLabel(s),
-                        style: TextStyle(color: palette.text),
-                      ),
-                      subtitle: Text(
-                        trTracks(library.smart(s).length),
-                        style: TextStyle(
-                          color: palette.text.withValues(alpha: 0.6),
-                          fontSize: 12,
-                        ),
-                      ),
-                      onTap: () async {
-                        if (ctx.mounted) Navigator.of(ctx).pop();
-                        await _playSmart(s);
-                        refresh();
-                      },
-                    ),
-                  const Divider(height: 1),
-                  if (current != null && dirty)
-                    ListTile(
-                      key: const ValueKey('save-current'),
-                      dense: true,
-                      leading: Icon(Icons.save, color: palette.accentText),
-                      title: Text(
-                        '${tr('Save changes to')} "${current.name}"',
-                        style: TextStyle(
-                          color: palette.accentText,
-                          fontSize: 13,
-                        ),
-                      ),
-                      onTap: () {
-                        _saveCurrentQueue();
-                        refresh();
-                      },
-                    ),
-                  if (list.isEmpty)
-                    GxEmptyState(
-                      palette: palette,
-                      icon: Icons.queue_music,
-                      title: tr('No playlists yet'),
-                      message: tr(
-                        'Make one from the queue, or start an empty one.',
-                      ),
-                    ),
-                  for (final p in list)
-                    Builder(
-                      builder: (_) {
-                        final miss = library.missingIn(p).length;
-                        final dupes = library.duplicateCount(p);
-                        return ListTile(
-                          key: ValueKey('pl-${p.id}'),
-                          dense: true,
-                          selected: p.id == _playlistId,
-                          leading: Icon(
-                            p.id == _playlistId
-                                ? Icons.playlist_play
-                                : Icons.queue_music,
-                            color: p.id == _playlistId
-                                ? palette.accentText
-                                : palette.text,
-                          ),
-                          title: UserText(
-                            p.name,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
+                  Expanded(
+                    child: ListView(
+                      children: [
+                        ListTile(
+                          title: Text(
+                            tr('Playlists'),
                             style: TextStyle(
                               color: palette.text,
-                              fontWeight: p.id == _playlistId
-                                  ? FontWeight.bold
-                                  : FontWeight.normal,
+                              fontWeight: FontWeight.bold,
                             ),
                           ),
                           subtitle: Text(
-                            // "0 tracks" reads as a count of nothing; an empty
-                            // playlist is a state that wants an action. A row
-                            // with missing files says so in words: the amber
-                            // mark alone is a mystery on a phone, where a
-                            // tooltip needs a long press.
-                            p.length == 0
-                                ? tr('Empty playlist')
-                                : miss > 0
-                                ? '${trTracks(p.length)} · $miss ${tr('missing')}'
-                                : trTracks(p.length),
+                            tr('Tap a playlist to play it'),
                             style: TextStyle(
-                              color: p.length == 0
-                                  ? palette.text.withValues(alpha: 0.75)
-                                  : palette.text.withValues(alpha: 0.6),
+                              color: palette.text.withValues(alpha: 0.6),
                               fontSize: 12,
                             ),
                           ),
-                          onTap: () async {
-                            if (p.id == _playlistId) {
-                              Navigator.of(ctx).pop();
-                              return;
-                            }
-                            final go = await _keepOrDrop();
-                            if (!go) return;
-                            if (ctx.mounted) Navigator.of(ctx).pop();
-                            await _openPlaylist(p);
-                          },
-                          trailing: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              if (miss > 0)
-                                Padding(
-                                  padding: const EdgeInsets.only(right: 2),
-                                  child: Tooltip(
-                                    message: '$miss ${tr('missing')}',
-                                    child: Icon(
-                                      Icons.error_outline,
-                                      size: 16,
-                                      color: Colors.amber.shade600,
-                                    ),
+                        ),
+                        if (list.isEmpty)
+                          GxEmptyState(
+                            palette: palette,
+                            icon: Icons.queue_music,
+                            title: tr('No playlists yet'),
+                            message: tr(
+                              'Make one from the queue, or start an empty one.',
+                            ),
+                          ),
+                        for (final s in GxSmart.values)
+                          ListTile(
+                            key: ValueKey('smart-${s.name}'),
+                            dense: true,
+                            leading: Icon(smartIcon(s), color: palette.text),
+                            title: Text(
+                              smartLabel(s),
+                              style: TextStyle(color: palette.text),
+                            ),
+                            subtitle: Text(
+                              trTracks(library.smart(s).length),
+                              style: TextStyle(
+                                color: palette.text.withValues(alpha: 0.6),
+                                fontSize: 12,
+                              ),
+                            ),
+                            onTap: () async {
+                              if (ctx.mounted) Navigator.of(ctx).pop();
+                              await _playSmart(s);
+                              refresh();
+                            },
+                          ),
+                        const Divider(height: 1),
+                        if (current != null && dirty)
+                          ListTile(
+                            key: const ValueKey('save-current'),
+                            dense: true,
+                            leading: Icon(Icons.save, color: palette.accentText),
+                            title: Text(
+                              '${tr('Save changes to')} "${current.name}"',
+                              style: TextStyle(
+                                color: palette.accentText,
+                                fontSize: 13,
+                              ),
+                            ),
+                            onTap: () {
+                              _saveCurrentQueue();
+                              refresh();
+                            },
+                          ),
+                        for (final p in list)
+                          Builder(
+                            builder: (_) {
+                              final miss = library.missingIn(p).length;
+                              final dupes = library.duplicateCount(p);
+                              return ListTile(
+                                key: ValueKey('pl-${p.id}'),
+                                dense: true,
+                                selected: p.id == _playlistId,
+                                leading: Icon(
+                                  p.id == _playlistId
+                                      ? Icons.playlist_play
+                                      : Icons.queue_music,
+                                  color: p.id == _playlistId
+                                      ? palette.accentText
+                                      : palette.text,
+                                ),
+                                title: UserText(
+                                  p.name,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    color: palette.text,
+                                    fontWeight: p.id == _playlistId
+                                        ? FontWeight.bold
+                                        : FontWeight.normal,
                                   ),
                                 ),
-                              PopupMenuButton<String>(
-                                tooltip: tr('Playlist actions'),
-                                onSelected: (v) async {
-                                  switch (v) {
-                                    case 'edit':
-                                      if (ctx.mounted) Navigator.of(ctx).pop();
-                                      await _editTracks(p);
-                                      refresh();
-                                    case 'rename':
-                                      final n = await _nameDialog(
-                                        tr('Rename playlist'),
-                                        initial: p.name,
-                                        taken: (x) => library.playlistNameTaken(
-                                          x,
-                                          exceptId: p.id,
-                                        ),
-                                      );
-                                      if (n != null) {
-                                        library.renamePlaylist(p.id, n);
-                                      }
-                                      refresh();
-                                    case 'duplicate':
-                                      library.duplicatePlaylist(p.id);
-                                      _libChanged();
-                                      refresh();
-                                    case 'export':
-                                      await _exportPlaylistM3u(p);
-                                    case 'missing':
-                                      library.removeMissingFrom(p.id);
-                                      _libChanged();
-                                      refresh();
-                                    case 'dupes':
-                                      library.dedupePlaylist(p.id);
-                                      _libChanged();
-                                      refresh();
-                                    case 'delete':
-                                      final backup = p.copy();
-                                      library.deletePlaylist(p.id);
-                                      if (_playlistId == p.id) {
-                                        setState(() => _playlistId = null);
-                                      }
-                                      _libChanged();
-                                      refresh();
-                                      // Close the sheet first: a snackbar
-                                      // behind it cannot be tapped.
-                                      if (ctx.mounted) Navigator.of(ctx).pop();
-                                      if (mounted) {
-                                        ScaffoldMessenger.of(
-                                          context,
-                                        ).showSnackBar(
-                                          gxActionSnackBar(
-                                            context,
-                                            content: Text(
-                                              '${tr('Deleted')} "${backup.name}"',
-                                            ),
-                                            action: SnackBarAction(
-                                              label: tr('Undo'),
-                                              onPressed: () {
-                                                library.restorePlaylist(backup);
-                                                _libChanged();
-                                                if (mounted) setState(() {});
-                                              },
-                                            ),
-                                          ),
-                                        );
-                                      }
+                                subtitle: Text(
+                                  // "0 tracks" reads as a count of nothing; an empty
+                                  // playlist is a state that wants an action. A row
+                                  // with missing files says so in words: the amber
+                                  // mark alone is a mystery on a phone, where a
+                                  // tooltip needs a long press.
+                                  p.length == 0
+                                      ? tr('Empty playlist')
+                                      : miss > 0
+                                      ? '${trTracks(p.length)} · $miss ${tr('missing')}'
+                                      : trTracks(p.length),
+                                  style: TextStyle(
+                                    color: p.length == 0
+                                        ? palette.text.withValues(alpha: 0.75)
+                                        : palette.text.withValues(alpha: 0.6),
+                                    fontSize: 12,
+                                  ),
+                                ),
+                                onTap: () async {
+                                  if (p.id == _playlistId) {
+                                    Navigator.of(ctx).pop();
+                                    return;
                                   }
+                                  final go = await _keepOrDrop();
+                                  if (!go) return;
+                                  if (ctx.mounted) Navigator.of(ctx).pop();
+                                  await _openPlaylist(p);
                                 },
-                                itemBuilder: (_) => [
-                                  PopupMenuItem(
-                                    value: 'rename',
-                                    child: Text(tr('Rename')),
-                                  ),
-                                  PopupMenuItem(
-                                    value: 'edit',
-                                    child: Text(tr('Edit tracks')),
-                                  ),
-                                  PopupMenuItem(
-                                    value: 'duplicate',
-                                    child: Text(tr('Duplicate')),
-                                  ),
-                                  PopupMenuItem(
-                                    value: 'export',
-                                    child: Text(tr('Export as M3U')),
-                                  ),
-                                  if (miss > 0 || dupes > 0) ...[
-                                    const PopupMenuDivider(),
+                                trailing: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
                                     if (miss > 0)
-                                      PopupMenuItem(
-                                        value: 'missing',
-                                        child: Text(
-                                          '${tr('Remove missing')} ($miss)',
+                                      Padding(
+                                        padding: const EdgeInsets.only(right: 2),
+                                        child: Tooltip(
+                                          message: '$miss ${tr('missing')}',
+                                          child: Icon(
+                                            Icons.error_outline,
+                                            size: 16,
+                                            color: Colors.amber.shade600,
+                                          ),
                                         ),
                                       ),
-                                    if (dupes > 0)
-                                      PopupMenuItem(
-                                        value: 'dupes',
-                                        child: Text(
-                                          '${tr('Remove duplicates')} ($dupes)',
+                                    PopupMenuButton<String>(
+                                      tooltip: tr('Playlist actions'),
+                                      onSelected: (v) async {
+                                        switch (v) {
+                                          case 'edit':
+                                            if (ctx.mounted) Navigator.of(ctx).pop();
+                                            await _editTracks(p);
+                                            refresh();
+                                          case 'rename':
+                                            final n = await _nameDialog(
+                                              tr('Rename playlist'),
+                                              initial: p.name,
+                                              taken: (x) => library.playlistNameTaken(
+                                                x,
+                                                exceptId: p.id,
+                                              ),
+                                            );
+                                            if (n != null) {
+                                              library.renamePlaylist(p.id, n);
+                                            }
+                                            refresh();
+                                          case 'duplicate':
+                                            library.duplicatePlaylist(p.id);
+                                            _libChanged();
+                                            refresh();
+                                          case 'export':
+                                            await _exportPlaylistM3u(p);
+                                          case 'missing':
+                                            library.removeMissingFrom(p.id);
+                                            _libChanged();
+                                            refresh();
+                                          case 'dupes':
+                                            library.dedupePlaylist(p.id);
+                                            _libChanged();
+                                            refresh();
+                                          case 'delete':
+                                            final backup = p.copy();
+                                            library.deletePlaylist(p.id);
+                                            if (_playlistId == p.id) {
+                                              setState(() => _playlistId = null);
+                                            }
+                                            _libChanged();
+                                            refresh();
+                                            // Close the sheet first: a snackbar
+                                            // behind it cannot be tapped.
+                                            if (ctx.mounted) Navigator.of(ctx).pop();
+                                            if (mounted) {
+                                              ScaffoldMessenger.of(
+                                                context,
+                                              ).showSnackBar(
+                                                gxActionSnackBar(
+                                                  context,
+                                                  content: Text(
+                                                    '${tr('Deleted')} "${backup.name}"',
+                                                  ),
+                                                  action: SnackBarAction(
+                                                    label: tr('Undo'),
+                                                    onPressed: () {
+                                                      library.restorePlaylist(backup);
+                                                      _libChanged();
+                                                      if (mounted) setState(() {});
+                                                    },
+                                                  ),
+                                                ),
+                                              );
+                                            }
+                                        }
+                                      },
+                                      itemBuilder: (_) => [
+                                        PopupMenuItem(
+                                          value: 'rename',
+                                          child: Text(tr('Rename')),
                                         ),
-                                      ),
-                                  ],
-                                  const PopupMenuDivider(),
-                                  PopupMenuItem(
-                                    value: 'delete',
-                                    child: Row(
-                                      children: [
-                                        Icon(
-                                          Icons.delete_outline,
-                                          size: 18,
-                                          color: palette.dangerText,
+                                        PopupMenuItem(
+                                          value: 'edit',
+                                          child: Text(tr('Edit tracks')),
                                         ),
-                                        const SizedBox(width: 10),
-                                        Text(
-                                          tr('Delete'),
-                                          style: TextStyle(
-                                            color: palette.dangerText,
+                                        PopupMenuItem(
+                                          value: 'duplicate',
+                                          child: Text(tr('Duplicate')),
+                                        ),
+                                        PopupMenuItem(
+                                          value: 'export',
+                                          child: Text(tr('Export as M3U')),
+                                        ),
+                                        if (miss > 0 || dupes > 0) ...[
+                                          const PopupMenuDivider(),
+                                          if (miss > 0)
+                                            PopupMenuItem(
+                                              value: 'missing',
+                                              child: Text(
+                                                '${tr('Remove missing')} ($miss)',
+                                              ),
+                                            ),
+                                          if (dupes > 0)
+                                            PopupMenuItem(
+                                              value: 'dupes',
+                                              child: Text(
+                                                '${tr('Remove duplicates')} ($dupes)',
+                                              ),
+                                            ),
+                                        ],
+                                        const PopupMenuDivider(),
+                                        PopupMenuItem(
+                                          value: 'delete',
+                                          child: Row(
+                                            children: [
+                                              Icon(
+                                                Icons.delete_outline,
+                                                size: 18,
+                                                color: palette.dangerText,
+                                              ),
+                                              const SizedBox(width: 10),
+                                              Text(
+                                                tr('Delete'),
+                                                style: TextStyle(
+                                                  color: palette.dangerText,
+                                                ),
+                                              ),
+                                            ],
                                           ),
                                         ),
                                       ],
                                     ),
-                                  ),
-                                ],
-                              ),
-                            ],
+                                  ],
+                                ),
+                              );
+                            },
                           ),
-                        );
-                      },
+                      ],
                     ),
+                  ),
                   const Divider(height: 1),
                   ListTile(
                     key: const ValueKey('new-from-queue'),
