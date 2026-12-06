@@ -34,7 +34,7 @@ jobs:
         # caused it. A count that cannot be read fails too: a budget that
         # silently reads zero is an amnesty wearing a ratchet's clothes.
         env:
-          INFO_BUDGET: '73'
+          INFO_BUDGET: '72'
           BUDGET_SDK: '3.50.2'
         run: |
           set +e

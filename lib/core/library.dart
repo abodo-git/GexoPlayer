@@ -627,8 +627,9 @@ class GxLibrary {
           final path = paths[k];
           final g = tags[k];
           final old = entries[path];
-          if (g.title == null && g.artist == null && g.duration == null)
+          if (g.title == null && g.artist == null && g.duration == null) {
             failed++;
+          }
           final e = GxEntry(
             path,
             g.title ?? p.basenameWithoutExtension(path),
@@ -675,8 +676,9 @@ class GxLibrary {
 
   static GxLibrary fromJson(Map<String, dynamic> j) {
     final l = GxLibrary();
-    if (j['roots'] is List)
+    if (j['roots'] is List) {
       l.roots.addAll((j['roots'] as List).whereType<String>());
+    }
     if (j['entries'] is List) {
       for (final x in j['entries'] as List) {
         final e = GxEntry.fromJson(x);
