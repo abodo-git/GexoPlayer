@@ -10,6 +10,7 @@ import '../core/saved_playlist.dart';
 import '../core/metadata.dart';
 import '../core/track.dart';
 import 'bidi_text.dart';
+import 'empty_state.dart';
 import 'playlist_picker.dart';
 import 'theme.dart';
 
@@ -203,33 +204,19 @@ class _LibraryPageState extends State<LibraryPage> {
                 child: _searching
                     ? _searchResults()
                     : lib.length == 0 && lib.playlists.isEmpty
-                    ? Center(
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Padding(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 24,
-                              ),
-                              child: Text(
-                                tr('Library is empty.'),
-                                textAlign: TextAlign.center,
-                                style: TextStyle(
-                                  color: pal.text.withValues(alpha: 0.7),
-                                ),
-                              ),
-                            ),
-                            if (widget.onScan != null) ...[
-                              const SizedBox(height: 16),
-                              FilledButton.icon(
+                    ? GxEmptyState(
+                        palette: pal,
+                        icon: Icons.library_music_outlined,
+                        title: tr('Library is empty.'),
+                        message: tr('Add a folder of audio files to fill it.'),
+                        action: widget.onScan == null
+                            ? null
+                            : FilledButton.icon(
                                 key: const ValueKey('empty-scan'),
                                 onPressed: _scanning ? null : _scan,
                                 icon: const Icon(Icons.create_new_folder),
                                 label: Text(tr('Add folder')),
                               ),
-                            ],
-                          ],
-                        ),
                       )
                     : TabBarView(
                         children: [
@@ -316,10 +303,19 @@ class _LibraryPageState extends State<LibraryPage> {
     }
     final hits = lib.search(_q);
     if (hits.isEmpty) {
-      return Center(
-        child: Text(
-          tr('Nothing matches that'),
-          style: TextStyle(color: pal.text.withValues(alpha: 0.6)),
+      return GxEmptyState(
+        palette: pal,
+        icon: Icons.search_off,
+        title: tr('Nothing matches that'),
+        message: tr('Try a shorter word, or clear the search.'),
+        action: FilledButton.tonalIcon(
+          key: const ValueKey('empty-clear-search'),
+          onPressed: () => setState(() {
+            _q = '';
+            _searchCtl.clear();
+          }),
+          icon: const Icon(Icons.backspace_outlined, size: 18),
+          label: Text(tr('Clear search')),
         ),
       );
     }

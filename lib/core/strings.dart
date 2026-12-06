@@ -195,6 +195,10 @@ const _ar = <String, String>{
   'Type to search titles, artists, albums and genres':
       'اكتب للبحث في العناوين والفنانين والألبومات والأنواع',
   'Nothing matches that': 'لا شيء يطابق ذلك',
+  'Try a shorter word, or clear the search.': 'جرّب كلمة أقصر، أو امسح البحث.',
+  'Clear search': 'مسح البحث',
+  'Add a folder of audio files to fill it.':
+      'أضف مجلدًا من الملفات الصوتية لتملأه.',
   'results': 'نتيجة',
   'result': 'نتيجة',
   'Keyboard shortcuts': 'اختصارات لوحة المفاتيح',
