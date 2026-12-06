@@ -17,7 +17,13 @@ jobs:
       - uses: actions/checkout@v4
       - uses: subosito/flutter-action@v2
         with:
-          channel: stable
+          # Pinned, not `channel: stable`. The analyze gate asserts BUDGET_SDK
+          # exactly, so a floating channel would change the SDK under a build
+          # nobody touched: that gate would fail naming two versions, and any
+          # frame measurement from that day would be taken on a different
+          # instrument than the one before it. This is 3.50.2, the current
+          # stable; moving it is a commit that re-measures the budget with it.
+          flutter-version: '3.50.2'
           cache: true
       - run: flutter pub get
       - name: Row ink by difference (measurements are in the log)
