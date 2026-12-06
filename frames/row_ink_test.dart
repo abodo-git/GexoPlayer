@@ -1,6 +1,7 @@
 // ignore_for_file: deprecated_member_use
 // Kept outside test/ so the main suite and its analyze budget are unaffected;
 // run by .github/workflows/frames.yml.
+import 'dart:io';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
@@ -48,6 +49,7 @@ void main() {
     bool collide = false,
     double width = 320,
     bool real = false,
+    String? shot,
   }) async {
     GxL10n.lang = GxLang.ar;
     tester.view.physicalSize = const Size(420, 400);
@@ -155,6 +157,9 @@ void main() {
     );
     await tester.pumpAndSettle();
     lastRow = tester.getRect(find.byType(ListTile));
+    if (shot != null && Platform.environment['SHOTS_DIR'] != null) {
+      await savePng(tester, key, '${Platform.environment['SHOTS_DIR']}/$shot.png');
+    }
     if (t == _T.text && d == _D.text) {
       titleSize = tester.getSize(find.byType(UserText));
       rowRect = tester.getRect(find.byType(ListTile));
@@ -314,11 +319,28 @@ void main() {
   // ListTile with its real trailing controls (the search results use the same
   // _EntryList row, library_page.dart _searchResults), at narrow widths. If
   // the layout ever pushes the title into the duration, columns are shared.
-  for (final w in [320.0, 260.0, 200.0]) {
+  for (final w in [320.0, 280.0, 260.0, 200.0]) {
     testWidgets('real row at ${w.toInt()} wide: title and duration share no '
         'column', (tester) async {
-      final full = await render(tester, _T.text, _D.text, width: w, real: true);
+      final full = await render(
+        tester,
+        _T.text,
+        _D.text,
+        width: w,
+        real: true,
+        shot: 'row_real_w${w.toInt()}',
+      );
       final row = lastRow!;
+      // Pixel width each part takes, from the render tree.
+      final sTitle = tester.getSize(find.byType(UserText));
+      final sDur = tester.getSize(find.text('4:12'));
+      final sFav = tester.getSize(find.byType(IconButton));
+      final sMenu = tester.getSize(find.byType(PopupMenuButton<String>));
+      debugPrint(
+        'INK WIDTHS w=${w.toInt()} row=${row.width} title=${sTitle.width} '
+        'duration=${sDur.width} favourite=${sFav.width} menu=${sMenu.width} '
+        'trailing=${sDur.width + sFav.width + sMenu.width}',
+      );
       final noTitle = await render(
         tester,
         _T.transparent,

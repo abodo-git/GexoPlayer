@@ -21,7 +21,17 @@ jobs:
           cache: true
       - run: flutter pub get
       - name: Row ink by difference (measurements are in the log)
+        env:
+          SHOTS_DIR: /tmp/shots
+          SHOTS_DPR: '2'
         run: flutter test frames/row_ink_test.dart --reporter expanded 2>&1 | tee /tmp/frames.log; exit ${PIPESTATUS[0]}
       - name: Measurements
         if: always()
         run: grep -E "INK|DETERMINISM" /tmp/frames.log || echo "no INK lines were printed"
+      - name: Frames
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: row-frames
+          path: /tmp/shots
+          if-no-files-found: warn
