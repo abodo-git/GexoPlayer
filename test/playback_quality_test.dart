@@ -19,23 +19,20 @@ void main() {
     expect(fake.options['prefetch-playlist'], 'yes');
   });
 
-  test('replaygain is stored, and reaches the player only when a track opens',
-      () async {
+  test('replaygain is remembered but never written to the player', () async {
     await e.addTracks([GxTrack.fromPath(good)]);
     fake.options.remove('replaygain');
-    // Switching it on must not touch the file that is playing: mpv applies
-    // some property changes by reloading it, and the reload's error is
-    // indistinguishable from a broken file.
+    // The property write is gone for good: media_kit throws away mpv's return
+    // code, so a rejected write was silent, and some property updates make mpv
+    // reload the track that is opening. That reload is what v0.40.1 shipped.
     await e.setReplayGain(GxReplayGain.album);
-    expect(fake.options['replaygain'], isNull);
-    // The next track opens with it applied.
     await e.playIndex(0);
-    expect(fake.options['replaygain'], 'album');
-    await e.setReplayGain(GxReplayGain.off);
-    expect(fake.options['replaygain'], 'album',
-        reason: 'off is applied at the next open too, not to the playing file');
+    await e.setReplayGain(GxReplayGain.track);
     await e.playIndex(0);
-    expect(fake.options['replaygain'], 'no');
+    expect(fake.options.containsKey('replaygain'), isFalse,
+        reason: 'the engine must never set the replaygain property');
+    // The choice is still kept, so it is not lost while the feature is out.
+    expect(e.replayGain, GxReplayGain.track);
     final s = GxPlayerState()..replayGain = GxReplayGain.track;
     expect(GxPlayerState.fromJson(s.toJson()).replayGain, GxReplayGain.track);
     expect(
@@ -43,7 +40,8 @@ void main() {
       GxReplayGain.off,
     );
     await e.restore(s);
-    expect(fake.options['replaygain'], 'track');
+    expect(fake.options.containsKey('replaygain'), isFalse);
+    expect(e.replayGain, GxReplayGain.track);
   });
 
   test(
