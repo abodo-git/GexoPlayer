@@ -1,3 +1,5 @@
+import 'dart:ui' show Size;
+
 import 'package:flutter/foundation.dart';
 
 import 'strings.dart';
@@ -70,6 +72,10 @@ abstract class FramePort {
   /// hand-rolled move can match them.
   Future<void> startDragging();
 
+  /// Set the window's size, which is what makes a mode switch a window change
+  /// and not only a different arrangement of the same rectangle.
+  Future<void> setSize(Size size);
+
   Future<void> minimize();
   Future<void> toggleMaximize();
 
@@ -101,6 +107,10 @@ class FakeFramePort implements FramePort {
 
   @override
   Future<void> startDragging() async => calls.add('drag');
+
+  @override
+  Future<void> setSize(Size size) async =>
+      calls.add('size:${size.width.round()}x${size.height.round()}');
 
   @override
   Future<void> minimize() async => calls.add('minimize');

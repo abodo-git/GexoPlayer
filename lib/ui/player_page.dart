@@ -39,6 +39,7 @@ import '../core/track.dart';
 import '../core/tray.dart';
 import 'eq_sheet.dart';
 import 'drag_area.dart';
+import 'window_mode.dart';
 import 'seek_slider.dart';
 import 'theme.dart';
 import '../core/text_fold.dart';
@@ -3091,7 +3092,13 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
               color: mini ? palette.accentText : palette.text,
             ),
             onPressed: () {
-              setState(() => mini = !mini);
+              // The mode is the window, not just the arrangement inside it. He
+              // found the half-implemented version: the layout changed and the
+              // window did not, which reads as a toggle that does nothing.
+              final mode = mini ? GxWindowMode.full : GxWindowMode.mini;
+              setState(() => mini = mode == GxWindowMode.mini);
+              unawaited(widget.frame?.setSize(mode.defaultSize) ??
+                  Future<void>.value());
               _persistSoon();
             },
           ),

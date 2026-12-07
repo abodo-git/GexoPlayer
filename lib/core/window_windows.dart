@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:ui' show Size;
 
 import 'package:flutter/foundation.dart';
 import 'package:window_manager/window_manager.dart';
@@ -54,6 +55,15 @@ class WindowsWindow with WindowListener implements WindowPort, FramePort {
 
   @override
   Future<void> startDragging() => windowManager.startDragging();
+
+  @override
+  Future<void> setSize(Size size) async {
+    // A maximised window ignores a size change, and a mode switch on a
+    // maximised window should still land the shape he asked for.
+    if (await windowManager.isMaximized()) await windowManager.unmaximize();
+    await windowManager.setMinimumSize(const Size(0, 0));
+    await windowManager.setSize(size);
+  }
 
   @override
   Future<void> minimize() => windowManager.minimize();

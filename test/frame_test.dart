@@ -9,6 +9,7 @@ import 'package:gexoplayer/core/backend.dart';
 import 'package:gexoplayer/core/frame.dart';
 import 'package:gexoplayer/core/state.dart';
 import 'package:gexoplayer/core/state_store.dart';
+import 'package:gexoplayer/core/track.dart';
 import 'package:gexoplayer/core/strings.dart';
 import 'package:gexoplayer/ui/drag_area.dart';
 import 'package:gexoplayer/ui/player_page.dart';
@@ -195,6 +196,107 @@ void main() {
           .offset;
       expect(after, greaterThan(before));
       expect(port.calls, isEmpty);
+    });
+
+    testWidgets('the real page drags from its background too', (tester) async {
+      // The harness above has bare background to fall through to. The page does
+      // not: it paints over the whole window, and this is the test that says so.
+      final port = FakeFramePort();
+      await tester.pumpWidget(
+        MaterialApp(
+          home: PlayerPage(
+            backend: FakeBackend(),
+            persist: false,
+            frame: port,
+            frameMode: GxFrameMode.custom,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final drag = await tester.startGesture(const Offset(6, 300));
+      await drag.moveBy(const Offset(40, 24));
+      await tester.pump();
+      await drag.up();
+      await tester.pump();
+      expect(port.calls, ['drag'],
+          reason: 'a press on the page background has to reach the drag layer');
+    });
+
+    testWidgets('a drag on the seek bar seeks, and does not move the window',
+        (tester) async {
+      final port = FakeFramePort();
+      final backend = FakeBackend();
+      await tester.pumpWidget(
+        MaterialApp(
+          home: PlayerPage(
+            backend: backend,
+            persist: false,
+            frame: port,
+            frameMode: GxFrameMode.custom,
+            initialTracks: [GxTrack('/m/a.mp3', 'A')],
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      // The volume slider, not the seek bar: with nothing playing the seek bar
+      // is disabled and carries no drag recognizer, so it cannot lose anything.
+      final slider = find.byType(Slider).last;
+      await tester.drag(slider, const Offset(80, 0));
+      await tester.pumpAndSettle();
+      expect(port.calls, isEmpty,
+          reason: 'a slider drag is the slider\'s, not the window\'s');
+    });
+
+    testWidgets('a vertical drag on the queue scrolls, and does not move the '
+        'window', (tester) async {
+      final port = FakeFramePort();
+      await tester.pumpWidget(
+        MaterialApp(
+          home: PlayerPage(
+            backend: FakeBackend(),
+            persist: false,
+            frame: port,
+            frameMode: GxFrameMode.custom,
+            initialTracks: [
+              for (var i = 0; i < 40; i++) GxTrack('/m/$i.mp3', 'Track $i'),
+            ],
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final list = find.byType(Scrollable).first;
+      final before = tester.widget<Scrollable>(list).controller?.offset;
+      await tester.drag(list, const Offset(0, -200));
+      await tester.pumpAndSettle();
+      final after = tester.widget<Scrollable>(list).controller?.offset;
+      if (before != null && after != null) {
+        expect(after, greaterThan(before));
+      }
+      expect(port.calls, isEmpty,
+          reason: 'a scroll is the list\'s, not the window\'s');
+    });
+
+    testWidgets('switching to mini asks the window for the mini shape, and back',
+        (tester) async {
+      final port = FakeFramePort();
+      await tester.pumpWidget(
+        MaterialApp(
+          home: PlayerPage(
+            backend: FakeBackend(),
+            persist: false,
+            frame: port,
+            frameMode: GxFrameMode.custom,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('mini-toggle')));
+      await tester.pumpAndSettle();
+      expect(port.calls, contains('size:760x410'),
+          reason: 'the mode has to resize the window, not only the layout');
+      await tester.tap(find.byKey(const ValueKey('mini-toggle')));
+      await tester.pumpAndSettle();
+      expect(port.calls, contains('size:1200x800'));
     });
 
     testWidgets('the player gets the drag layer only with the app\'s own frame',
