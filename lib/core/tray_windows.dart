@@ -1,7 +1,10 @@
 import 'dart:async';
+import 'dart:io';
 
+import 'package:path/path.dart' as p;
 import 'package:tray_manager/tray_manager.dart';
 
+import 'app_log.dart';
 import 'tray.dart';
 
 /// The Windows tray icon, built on tray_manager's 0.5.x singleton API.
@@ -29,9 +32,28 @@ class WindowsTrayIcon with TrayListener implements TrayIconPort {
       trayManager.addListener(this);
       _listening = true;
     }
-    // tray_manager resolves this against data/flutter_assets next to the
-    // executable, so the asset key is all it needs in debug and in release.
-    await trayManager.setIcon('assets/tray_icon.png');
+    // An .ico, not a .png, and that is the whole bug he found: tray_manager
+    // resolves the path correctly - it joins the executable's directory with
+    // data/flutter_assets - but its Windows side loads the file with
+    // LoadImage(..., IMAGE_ICON, ..., LR_LOADFROMFILE), which does not read a
+    // PNG. The load returned NULL, the shell drew an empty slot, and the plugin
+    // still answered true, so nothing anywhere reported a failure.
+    final icon = 'assets/tray_icon.ico';
+    await trayManager.setIcon(icon);
+    // The plugin cannot tell us the load failed, so the one thing that can be
+    // checked is that the file it was pointed at is really there. A missing
+    // icon file is otherwise an empty slot and a successful return.
+    final resolved = p.join(
+      p.dirname(Platform.resolvedExecutable),
+      'data/flutter_assets',
+      icon,
+    );
+    if (!File(resolved).existsSync()) {
+      unawaited(
+        GxAppLog.write('TRAY icon missing at $resolved: the shell will draw an '
+            'empty slot and report nothing'),
+      );
+    }
     await trayManager.setToolTip('GexoPlayer');
   }
 

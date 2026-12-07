@@ -35,12 +35,12 @@ extension GxWindowModeSize on GxWindowMode {
         GxWindowMode.full => const Size(900, 620),
       };
 
-  /// The next shape the mode control goes to. It stops at full rather than
-  /// wrapping: a control that cycles forever can never show "this is the last
-  /// one", and a press that lands one too many times then looks like a bug.
+  /// The next shape the mode control goes to: full -> mini -> medium -> full.
+  /// From full the button shrinks, which is what the glyph on it shows, and the
+  /// three presses always return to where they started.
   GxWindowMode get next => switch (this) {
+        GxWindowMode.full => GxWindowMode.mini,
         GxWindowMode.mini => GxWindowMode.medium,
         GxWindowMode.medium => GxWindowMode.full,
-        GxWindowMode.full => GxWindowMode.full,
       };
 }

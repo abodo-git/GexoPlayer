@@ -403,7 +403,11 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
   Duration pos = Duration.zero, dur = Duration.zero;
   GxThemeMode themeMode = GxThemeMode.modern;
   int? accentColor;
-  bool mini = false;
+  /// The window shape in force. Mini and full are the two that exist as
+  /// layouts today; medium is the narrow tall column, which is the layout the
+  /// app already draws below 1000 wide.
+  GxWindowMode _mode = GxWindowMode.full;
+  bool get mini => _mode == GxWindowMode.mini;
   bool showRemaining = false;
 
   /// The frame on the window now, and the saved choice behind it.
@@ -488,7 +492,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
       if (!mounted) return;
       themeMode = s.theme;
       accentColor = s.accent;
-      mini = s.mini;
+      _mode = s.mini ? GxWindowMode.mini : GxWindowMode.full;
       GxL10n.lang = s.lang;
       showRemaining = s.showRemaining;
       _nativeTitleBar = s.nativeTitleBar;
@@ -3095,8 +3099,10 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
               // The mode is the window, not just the arrangement inside it. He
               // found the half-implemented version: the layout changed and the
               // window did not, which reads as a toggle that does nothing.
-              final mode = mini ? GxWindowMode.full : GxWindowMode.mini;
-              setState(() => mini = mode == GxWindowMode.mini);
+              // The cycle is mini -> medium -> full and stops at full, so the
+              // control never wraps without saying so.
+              final mode = _mode.next;
+              setState(() => _mode = mode);
               unawaited(widget.frame?.setSize(mode.defaultSize) ??
                   Future<void>.value());
               _persistSoon();

@@ -296,6 +296,10 @@ void main() {
           reason: 'the mode has to resize the window, not only the layout');
       await tester.tap(find.byKey(const ValueKey('mini-toggle')));
       await tester.pumpAndSettle();
+      expect(port.calls, contains('size:540x860'),
+          reason: 'medium is the narrow tall shape');
+      await tester.tap(find.byKey(const ValueKey('mini-toggle')));
+      await tester.pumpAndSettle();
       expect(port.calls, contains('size:1200x800'));
     });
 

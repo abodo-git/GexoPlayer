@@ -79,6 +79,7 @@ flutter:
   # to be a file the shell can load: this is the app icon at 32x32, the size
   # Windows asks for at the usual scaling.
   assets:
+    - assets/tray_icon.ico
     - assets/tray_icon.png
 
   # To add assets to your application, add an assets section, like this:

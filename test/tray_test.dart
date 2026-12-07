@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gexoplayer/core/audio_engine.dart';
 import 'package:gexoplayer/core/backend.dart';
@@ -14,6 +16,21 @@ import 'package:gexoplayer/core/tray.dart';
 /// is what this file pins.
 
 void main() {
+  test('the tray icon is an ico, and it ships', () {
+    // The bug he found: the tray registered, the tooltip appeared, and the
+    // image slot was empty. tray_manager resolves the path correctly but loads
+    // it with LoadImage(..., IMAGE_ICON, LR_LOADFROMFILE), which does not read a
+    // PNG - the load returned NULL and the plugin still answered true. So the
+    // file has to be an ico, and it has to be in the bundle.
+    final icon = File('assets/tray_icon.ico');
+    expect(icon.existsSync(), isTrue, reason: 'the ico must be in assets/');
+    final head = icon.readAsBytesSync().take(4).toList();
+    expect(head, [0, 0, 1, 0], reason: 'an .ico starts 00 00 01 00');
+    expect(File('pubspec.yaml').readAsStringSync(),
+        contains('- assets/tray_icon.ico'));
+  });
+
+
   tearDown(() => GxL10n.lang = GxLang.en);
 
   AudioEngine engineWith(FakeBackend backend, {int tracks = 2}) {
