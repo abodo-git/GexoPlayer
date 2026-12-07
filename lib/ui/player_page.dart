@@ -2963,6 +2963,9 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
   @override
   Widget build(BuildContext context) {
     final pl = engine.playlist;
+    if (mini) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _fitMiniWindow());
+    }
     // Read the keyboard inset above the Scaffold: the Scaffold consumes it for
     // its body, so inside it the value is always zero.
     final keyboardOpen = MediaQuery.viewInsetsOf(context).bottom > 0;
@@ -2983,6 +2986,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
               // sitting on the play button. As the bottom bar, the Scaffold
               // lays it out below the snackbar and nothing can land on it.
               bottomNavigationBar: SafeArea(
+                key: _miniBarKey,
                 top: false,
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
@@ -3006,10 +3010,10 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
                     final typing = keyboardOpen || _queueUnreadable;
                     final main = Column(
                       children: [
-                        if (!wide && !typing) _nowPlaying(),
+                        if (!wide && !typing && !mini) _nowPlaying(),
                         if (!mini && _searching) _searchBar(),
                         if (mini)
-                          Spacer()
+                          KeyedSubtree(key: _miniRowKey, child: _nowPlaying())
                         else
                           Expanded(child: _playlistView(pl)),
                         if (!mini && _selecting) _selectionBar(),
@@ -3075,7 +3079,33 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     return w;
   }
 
-  Widget _header() {
+  /// Mini's parts, measured so the window can be sized from the layout instead
+  /// of from a constant that has to be kept in step with it by hand.
+  final GlobalKey _miniHeaderKey = GlobalKey();
+  final GlobalKey _miniRowKey = GlobalKey();
+  final GlobalKey _miniBarKey = GlobalKey();
+  double? _miniHeightApplied;
+
+  /// Ask the window for the height mini actually draws.
+  void _fitMiniWindow() {
+    if (!mini) return;
+    final head = _miniHeaderKey.currentContext?.findRenderObject() as RenderBox?;
+    final row = _miniRowKey.currentContext?.findRenderObject() as RenderBox?;
+    final bar = _miniBarKey.currentContext?.findRenderObject() as RenderBox?;
+    if (head == null || row == null || bar == null) return;
+    if (!head.hasSize || !row.hasSize || !bar.hasSize) return;
+    final want = head.size.height + row.size.height + bar.size.height;
+    if (want <= 0) return;
+    if (_miniHeightApplied != null && (_miniHeightApplied! - want).abs() < 1) {
+      return;
+    }
+    _miniHeightApplied = want;
+    widget.frame?.setSize(Size(MediaQuery.sizeOf(context).width, want));
+  }
+
+  Widget _header() => KeyedSubtree(key: _miniHeaderKey, child: _headerBody());
+
+  Widget _headerBody() {
     // Narrow phones keep only the essentials in the header so the product
     // name is never truncated; the rest moves into the overflow menu.
     final compact = MediaQuery.sizeOf(context).width < 520;
@@ -3560,7 +3590,13 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
   }
 
   Widget _nowPlaying() {
-    final compact = mini && MediaQuery.sizeOf(context).height < 400;
+    // Mini is a strip: a wide, short frame left at the edge of a screen while
+    // something else is in front, so it shows the compact row and nothing more.
+    // This used to be a height threshold (under 400), which fought the window:
+    // the window was sized from the row, the row changed shape at the size the
+    // window chose, and the two settled 37 pixels apart with a band between
+    // them. A decision that depends on the height cannot size the height.
+    final compact = mini;
     final t = engine.playlist.current;
     final sub = [
       if (t?.artist != null) t!.artist!,
