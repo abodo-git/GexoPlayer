@@ -35,24 +35,77 @@ const gxAudioExts = {
 /// One indexed file. Cover art is not stored (loaded on demand).
 class GxEntry {
   final String path;
-  String title;
-  String? artist, album, genre;
   int? trackNumber, year, durationMs;
   int mtimeMs;
   int addedMs;
 
   GxEntry(
     this.path,
-    this.title, {
-    this.artist,
-    this.album,
-    this.genre,
+    String title, {
+    String? artist,
+    String? album,
+    String? genre,
     this.trackNumber,
     this.year,
     this.durationMs,
     this.mtimeMs = 0,
     this.addedMs = 0,
-  });
+  }) {
+    // Assigned here rather than in an initialising formal: the fields are
+    // private, and a named parameter cannot be.
+    _title = title;
+    _artist = artist;
+    _album = album;
+    _genre = genre;
+  }
+
+  late String _title;
+  String? _artist, _album, _genre;
+
+  /// The fields a search reads. Each one clears [searchText] when it is set,
+  /// so a tag edit refolds that entry and only that entry: the search used to
+  /// refold every entry in the library on every keystroke.
+  String get title => _title;
+  set title(String v) {
+    _title = v;
+    searchText = null;
+  }
+
+  String? get artist => _artist;
+  set artist(String? v) {
+    _artist = v;
+    searchText = null;
+  }
+
+  String? get album => _album;
+  set album(String? v) {
+    _album = v;
+    searchText = null;
+  }
+
+  String? get genre => _genre;
+  set genre(String? v) {
+    _genre = v;
+    searchText = null;
+  }
+
+  /// Title, artist, album and genre folded once, for the search to look in.
+  /// Null means it has to be folded again - on the first search after the
+  /// entry arrives, or after any of its four fields change.
+  String? searchText;
+
+  /// How many entries have been folded, over the life of the process. Read by
+  /// the scale test, which asserts that a keystroke folds nothing.
+  static int folds = 0;
+
+  String get folded {
+    final cached = searchText;
+    if (cached != null) return cached;
+    folds++;
+    return searchText = foldForSearch(
+      '$_title ${_artist ?? ''} ${_album ?? ''} ${_genre ?? ''}',
+    );
+  }
 
   Map<String, dynamic> toJson() => {
     'path': path,
@@ -285,13 +338,7 @@ class GxLibrary {
   List<GxEntry> search(String query) {
     final q = foldForSearch(query.trim());
     if (q.isEmpty) return entries.values.toList();
-    return entries.values
-        .where(
-          (e) => foldForSearch(
-            '${e.title} ${e.artist ?? ''} ${e.album ?? ''} ${e.genre ?? ''}',
-          ).contains(q),
-        )
-        .toList();
+    return entries.values.where((e) => e.folded.contains(q)).toList();
   }
 
   // --- Favorites, history, playlists ----------------------------------------
