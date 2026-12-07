@@ -77,8 +77,14 @@ File writeTone(String path) {
 }
 
 void main(List<String> args) {
-  final dllPath = args.isNotEmpty
-      ? args[0]
+  // `--plain` skips the filter entirely and only asks whether this dll plays a
+  // file at all. It separates "the engine is broken" from "the engine is fine
+  // and astats is what dies", which are different problems with different
+  // owners.
+  final plain = args.contains('--plain');
+  final positional = args.where((a) => !a.startsWith('--')).toList();
+  final dllPath = positional.isNotEmpty
+      ? positional[0]
       : 'build/windows/x64/runner/Release/libmpv-2.dll';
   final dll = File(dllPath);
   if (!dll.existsSync()) {
@@ -121,7 +127,7 @@ void main(List<String> args) {
   option('vo', 'null');
   option('ao', 'null');
   option('audio-display', 'no');
-  option('af', 'astats=metadata=1:reset=1');
+  if (!plain) option('af', 'astats=metadata=1:reset=1');
   option('terminal', 'no');
   option('msg-level', 'all=error');
   option('config', 'no');
@@ -147,6 +153,27 @@ void main(List<String> args) {
     exit(1);
   }
   print('loadfile: ok');
+
+  if (plain) {
+    // Playback only: wait for the position to move, then report it.
+    final pos = calloc<Double>();
+    var moved = 0.0;
+    final stop = DateTime.now().add(const Duration(seconds: 20));
+    while (DateTime.now().isBefore(stop) && moved <= 0) {
+      waitEvent(ctx, 0.25);
+      if (getProperty(ctx, 'time-pos'.toNativeUtf8(), mpvFormatDouble, pos) >= 0) {
+        moved = pos.value;
+      }
+    }
+    calloc.free(pos);
+    terminate(ctx);
+    if (moved <= 0) {
+      stderr.writeln('plain playback never advanced: this dll does not play a file here');
+      exit(1);
+    }
+    print('plain playback ok: time-pos reached ${moved.toStringAsFixed(3)} s');
+    exit(0);
+  }
 
   // The key keeps the filter's own prefix: mpv strips "lavfi." and keeps
   // "astats.", so the path is af-metadata/<label>/lavfi.astats.<key>.
