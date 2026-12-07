@@ -22,6 +22,10 @@ class GxAppLog {
     final cached = file;
     if (cached != null) return cached;
     final dir = await getApplicationSupportDirectory();
+    // path_provider hands back a path that may not exist yet on a fresh
+    // install; a write into a missing directory fails silently and the log
+    // he is being sent to look at would not be there.
+    await dir.create(recursive: true);
     return file = File(p.join(dir.path, 'gexoplayer.log'));
   }
 

@@ -113,10 +113,12 @@ class AudioEngine {
     _rg = s.replayGain;
     _meter = s.meter;
     if (_meter) await backend.setLevelMeter(true);
-    // ReplayGain is not written to the player at all any more: every way of
-    // setting mpv's replaygain property that we tried broke opening a track.
-    // The switch is out of the interface until it can be done properly, and
-    // the setting is kept in the state file so the choice is not lost.
+    // The gain setting is written before the track is opened, so a restored
+    // session comes back with the same volume treatment it was saved with.
+    await backend.setOption(
+      'replaygain',
+      _rg == GxReplayGain.off ? 'no' : _rg.name,
+    );
     playlist.tracks
       ..clear()
       ..addAll(s.tracks.map(GxTrack.fromPath));
@@ -229,6 +231,15 @@ class AudioEngine {
     _lastPos = Duration.zero;
     _lastDur = Duration.zero;
     _playingPath = t.path;
+    // Restored on purpose: the switch is back in the interface so he can turn
+    // it on himself and let the log name the failure. This is the shape that
+    // broke v0.40.1 - the write goes on as the track opens - and it is kept
+    // exactly that way, because a reproduction that is not the original shape
+    // proves nothing.
+    await backend.setOption(
+      'replaygain',
+      _rg == GxReplayGain.off ? 'no' : _rg.name,
+    );
     await backend.open(t.path);
     final at = resume[t.path];
     if (at != null) {

@@ -9,7 +9,6 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
-// ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:path/path.dart' as p;
@@ -1150,14 +1149,8 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     _reportedError = err;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      // The text is on screen, not only in the log: a person launching from
-      // the Start menu has no console to read.
-      final short = err.length > 120 ? '${err.substring(0, 120)}...' : err;
       ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-        SnackBar(
-          content: Text('${tr('Could not play this track')}: $short'),
-          duration: const Duration(seconds: 12),
-        ),
+        SnackBar(content: Text(tr('Could not play this track'))),
       );
     });
   }
@@ -1242,6 +1235,59 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
                         ],
                       ),
                       const SizedBox(height: 14),
+                      Text(
+                        // l10n-exempt: the name of a standard, not copy.
+                        'ReplayGain',
+                        style: TextStyle(
+                          color: palette.text,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      Wrap(
+                        spacing: 8,
+                        children: [
+                          for (final m in GxReplayGain.values)
+                            ChoiceChip(
+                              key: ValueKey('rg-${m.name}'),
+                              label: Text(
+                                tr(
+                                  m == GxReplayGain.off
+                                      ? 'Off'
+                                      : m == GxReplayGain.track
+                                      ? 'Track'
+                                      : 'Album',
+                                ),
+                                style: TextStyle(color: palette.text),
+                              ),
+                              backgroundColor: palette.panelBg,
+                              selectedColor: palette.playlistSelectedBg,
+                              checkmarkColor: GxPalette.onColor(
+                                palette.playlistSelectedBg,
+                              ),
+                              selected: engine.replayGain == m,
+                              onSelected: (_) =>
+                                  apply(() => engine.setReplayGain(m)),
+                            ),
+                        ],
+                      ),
+                      // What ReplayGain does, in plain words. A switch with a
+                      // name that means nothing is how a person meets this
+                      // feature, and the first thing they saw it do was empty
+                      // their playlist.
+                      Padding(
+                        padding: const EdgeInsets.only(top: 2, bottom: 6),
+                        child: Text(
+                          tr(
+                            'Evens out the volume between tracks or albums. '
+                            'It changes nothing in your files.',
+                          ),
+                          style: TextStyle(
+                            color: palette.text.withValues(alpha: 0.6),
+                            fontSize: 11,
+                          ),
+                        ),
+                      ),
                       SwitchListTile(
                         key: const ValueKey('level-meter-switch'),
                         contentPadding: EdgeInsets.zero,
@@ -4150,7 +4196,37 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
                     style: TextStyle(color: palette.text, fontSize: 12),
                   ),
                 ),
-                ],
+                PopupMenuButton<GxReplayGain>(
+                  tooltip: tr('ReplayGain'),
+                  initialValue: engine.replayGain,
+                  onSelected: (v) {
+                    engine.setReplayGain(v);
+                    _persistSoon();
+                  },
+                  itemBuilder: (_) => [
+                    for (final m in GxReplayGain.values)
+                      CheckedPopupMenuItem(
+                        value: m,
+                        checked: m == engine.replayGain,
+                        child: Text(
+                          m == GxReplayGain.off
+                              ? 'ReplayGain off'
+                              : 'ReplayGain: ${m.name}',
+                        ),
+                      ),
+                  ],
+                  child: IgnorePointer(
+                    child: _chip(
+                      active: engine.replayGain != GxReplayGain.off,
+                      child: Text(
+                        // l10n-exempt: the standard's own abbreviation.
+                        'RG',
+                        style: TextStyle(color: palette.text, fontSize: 12),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
             ),
           ),
           const SizedBox(width: 8),
