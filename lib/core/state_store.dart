@@ -18,6 +18,21 @@ class StateStore with GxWriteGate {
   /// before the state itself is loaded.
   static const fileName = 'gexoplayer_state.json';
 
+  /// The queue lives in its own file, beside the state.
+  ///
+  /// Pressing next changes the index and nothing else, and the queue is the
+  /// only large part of the state: a 5,000-track queue is 203 KB, so rewriting
+  /// it on every track advance is 203 KB of disk per track. The queue file is
+  /// written when the queue itself changes; the small file carries the index
+  /// and the position.
+  static const queueFileName = 'gexoplayer_queue.json';
+
+  /// Bytes written, and how many writes, split by file. Read by the tests that
+  /// guard what a track advance costs; nothing else reads them.
+  int bytesWritten = 0;
+  int stateWrites = 0;
+  int queueWrites = 0;
+
   /// The saved title-bar choice, read on its own.
   ///
   /// The frame has to be right before the first frame is drawn: a window that
@@ -38,11 +53,24 @@ class StateStore with GxWriteGate {
     return false;
   }
 
+  /// The queue as last read or written, so a save can tell whether the queue
+  /// changed at all.
+  List<String>? _queue;
+
+  /// A queue file that is there but unreadable. That is damage, not the old
+  /// format, and it has to be reported rather than look like a fresh install.
+  bool _queueDamaged = false;
+
   Future<File> _target() async {
     final cached = _file;
     if (cached != null) return cached;
     final dir = await getApplicationSupportDirectory();
     return _file = File(p.join(dir.path, fileName));
+  }
+
+  Future<File> _queueTarget() async {
+    final f = await _target();
+    return File(p.join(f.parent.path, queueFileName));
   }
 
   /// For tests: use a fixed file instead of the app support directory.
@@ -61,20 +89,106 @@ class StateStore with GxWriteGate {
     try {
       final f = await _target();
       if (!await f.exists()) return GxPlayerState();
+      Map<String, dynamic>? raw;
       try {
-        final raw = jsonDecode(await f.readAsString());
-        if (raw is Map<String, dynamic>) return GxPlayerState.fromJson(raw);
-        loadError = 'not a state file';
+        final decoded = jsonDecode(await f.readAsString());
+        if (decoded is Map<String, dynamic>) {
+          raw = decoded;
+        } else {
+          loadError = 'not a state file';
+        }
       } catch (e) {
         loadError = '$e';
       }
-      asidePath = await moveAside(f);
+      if (raw == null) {
+        asidePath = await moveAside(f);
+        return GxPlayerState();
+      }
+
+      // The queue file wins when it is there and readable. A queue file that
+      // is missing or unreadable falls back to the copy inside the state file,
+      // which is what an interrupted migration leaves behind.
+      final fromState = raw['tracks'] is List
+          ? (raw['tracks'] as List).whereType<String>().toList()
+          : <String>[];
+      _queueDamaged = false;
+      var tracks = await _readQueue();
+      final oldFormat = fromState.isNotEmpty;
+      if (_queueDamaged && !oldFormat) {
+        loadError = 'the queue file could not be read';
+      }
+      tracks ??= fromState;
+
+      final state = GxPlayerState.fromJson(raw)..tracks = tracks;
+      // fromJson checks the index against the tracks in the map it was given,
+      // and a migrated state file no longer carries them, so the index is put
+      // back here against the queue we actually have.
+      final savedIndex = raw['index'];
+      if (savedIndex is int && savedIndex >= 0 && savedIndex < tracks.length) {
+        state.index = savedIndex;
+      }
+
+      // A state file that still carries the queue is the old format. Finish
+      // the migration here, and in this order: the queue file first, the
+      // small state file only after that write succeeded. An interruption
+      // between the two leaves the old file whole, so the next launch reads
+      // the same queue and tries again.
+      if (oldFormat) {
+        final ok = await _writeQueue(tracks);
+        if (ok) await _writeState(state);
+      }
+      _queue = List<String>.of(tracks);
+      return state;
     } catch (e) {
       loadError ??= '$e';
     } finally {
       release('loading');
     }
     return GxPlayerState();
+  }
+
+  /// The queue file's contents, or null when it is absent or unreadable.
+  Future<List<String>?> _readQueue() async {
+    try {
+      final q = await _queueTarget();
+      if (!await q.exists()) return null;
+      final decoded = jsonDecode(await q.readAsString());
+      if (decoded is! List) {
+        _queueDamaged = true;
+        return null;
+      }
+      return decoded.whereType<String>().toList();
+    } catch (_) {
+      _queueDamaged = true;
+      return null;
+    }
+  }
+
+  Future<bool> _writeQueue(List<String> tracks) async {
+    try {
+      final q = await _queueTarget();
+      final body = jsonEncode(tracks);
+      await writeAtomic(q, body);
+      bytesWritten += body.length;
+      queueWrites++;
+      _queue = List<String>.of(tracks);
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Future<void> _writeState(GxPlayerState s) async {
+    try {
+      final f = await _target();
+      final json = s.toJson()..remove('tracks');
+      final body = jsonEncode(json);
+      await writeAtomic(f, body);
+      bytesWritten += body.length;
+      stateWrites++;
+    } catch (_) {
+      // Best-effort only.
+    }
   }
 
   /// The session's queue beside the live file, for a restore that never
@@ -90,11 +204,13 @@ class StateStore with GxWriteGate {
 
   Future<void> save(GxPlayerState s) async {
     if (!admitWrite('player state')) return;
-    try {
-      final f = await _target();
-      await writeAtomic(f, jsonEncode(s.toJson()));
-    } catch (_) {
-      // Best-effort only.
+    // The queue first, and only when it changed: a track advance changes the
+    // index, so it must not touch the queue file at all.
+    final known = _queue;
+    if (known == null || !listEquals(known, s.tracks)) {
+      final ok = await _writeQueue(s.tracks);
+      if (!ok) return;
     }
+    await _writeState(s);
   }
 }
