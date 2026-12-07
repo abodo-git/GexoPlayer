@@ -133,6 +133,17 @@ jobs:
           cache: true
       - run: flutter pub get
       - run: flutter build windows --release
+      # The engine swap lives in these two steps and in nothing else: the
+      # packaged app is the only thing that changes, and reverting this branch
+      # is deleting them. The smoke test runs before anything is packaged, so a
+      # dll that does not load or a filter that is not compiled in fails the job
+      # here instead of arriving on his machine as a build to try.
+      - name: Swap in the full libmpv (libavfilter present)
+        shell: pwsh
+        run: pwsh -File tool/libmpv-swap.ps1
+      - name: Smoke test - play a tone through astats and read the level back
+        shell: pwsh
+        run: pwsh -File tool/astats-smoke.ps1
       - name: Package zip
         shell: pwsh
         run: Compress-Archive -Path build\windows\x64\runner\Release\* -DestinationPath GexoPlayer-windows-x64.zip
@@ -142,6 +153,14 @@ jobs:
           $v = (Select-String -Path pubspec.yaml -Pattern '^version:\s*([0-9.]+)').Matches[0].Groups[1].Value
           choco install innosetup -y --no-progress
           & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" "/DAppVersion=$v" installer\gexoplayer.iss
+      - name: Report what the build weighs
+        shell: pwsh
+        run: |
+          Get-ChildItem GexoPlayer-windows-x64.zip, dist\GexoPlayer-Setup-*.exe | ForEach-Object {
+            Write-Host ("{0}  {1:N0} bytes  ({2:N1} MB)" -f $_.Name, $_.Length, ($_.Length / 1MB))
+          }
+          $dll = Get-ChildItem -Path build\windows\x64\runner\Release -Recurse -Filter libmpv-2.dll | Select-Object -First 1
+          Write-Host ("libmpv-2.dll  {0:N0} bytes" -f $dll.Length)
       - uses: actions/upload-artifact@v4
         with:
           name: GexoPlayer-windows
