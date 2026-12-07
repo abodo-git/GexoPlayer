@@ -230,7 +230,7 @@ void main() {
       writeOldFormat(tracks: 500);
       await StateStore(file: stateFile).load();
       final queueBefore = queueFile.readAsBytesSync();
-      File('${queueFile.path}.tmp').writeAsStringSync('[\"/music/track0.mp3\", \"/mus');
+      File('${queueFile.path}.tmp').writeAsStringSync('["/music/track0.mp3", "/mus');
 
       final store = StateStore(file: stateFile);
       final s = await store.load();
