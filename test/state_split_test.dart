@@ -220,4 +220,48 @@ void main() {
               'close for this measurement to mean anything');
     });
   });
+
+  group('a queue write that is killed or fails', () {
+    test('a truncated temp file from a killed write does not touch the queue',
+        () async {
+      // writeAtomic writes gexoplayer_queue.json.tmp and renames it over the
+      // queue. A kill during the temp write leaves exactly this: a partial
+      // temp file, and the queue as it was.
+      writeOldFormat(tracks: 500);
+      await StateStore(file: stateFile).load();
+      final queueBefore = queueFile.readAsBytesSync();
+      File('${queueFile.path}.tmp').writeAsStringSync('[\"/music/track0.mp3\", \"/mus');
+
+      final store = StateStore(file: stateFile);
+      final s = await store.load();
+      expect(s.tracks, hasLength(500),
+          reason: 'a half-written temp file was read as the queue');
+      expect(store.loadError, isNull);
+      expect(queueFile.readAsBytesSync(), queueBefore);
+    });
+
+    test('a queue write that fails leaves the queue and the state alone',
+        () async {
+      // The rename cannot happen when the temp path is a directory. The queue
+      // file must be byte-identical afterwards, and the state file must not be
+      // written either: it would then describe a queue that was never saved.
+      writeOldFormat(tracks: 400);
+      final store = StateStore(file: stateFile);
+      final s = await store.load();
+      final queueBefore = queueFile.readAsBytesSync();
+      final stateBefore = stateFile.readAsBytesSync();
+      Directory('${queueFile.path}.tmp').createSync();
+
+      s.tracks = [...s.tracks.sublist(0, 399)];
+      store.queueWrites = 0;
+      store.stateWrites = 0;
+      await store.save(s);
+
+      expect(store.queueWrites, 0, reason: 'the write reported success');
+      expect(store.stateWrites, 0,
+          reason: 'the state was written after the queue write failed');
+      expect(queueFile.readAsBytesSync(), queueBefore);
+      expect(stateFile.readAsBytesSync(), stateBefore);
+    });
+  });
 }
