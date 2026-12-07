@@ -3841,12 +3841,12 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     final n = pl.tracks.length;
     final filtering = _query.trim().isNotEmpty;
     final found = filtering ? pl.search(_query).length : 0;
-    // Never claim a length that is not known. With no durations read yet the
-    // total is zero, and "0:00" reads as a defect rather than as "not known";
-    // with only some of them read, the sum is marked as partial rather than
-    // passed off as the whole list.
-    final label =
-        filtering ? '$found / $n' : '${trTracks(n)}  \u00b7  ${_fmt(total)}';
+    // The count and the summed length, exactly as the queue has them. An
+    // unknown length is being removed at its source - the queue is rebuilt
+    // from the index now - rather than hidden here.
+    final label = filtering
+        ? '$found / $n'
+        : '${trTracks(n)}  ·  ${_fmt(total)}';
     final current = _currentPlaylist;
     final dirty = _queueDirty;
     return Padding(

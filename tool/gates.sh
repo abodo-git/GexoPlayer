@@ -42,14 +42,33 @@ else
   fi
 fi
 
-# 2. The gates that watch a class rather than a change.
-say 'class gates'
-flutter test \
-  test/l10n_catalogue_test.dart \
-  test/a11y_test.dart \
-  test/settings_test.dart \
-  test/frame_test.dart \
-  test/tray_test.dart || fail=1
+# 2. The whole suite.
+#
+# This used to run five files chosen for the classes they watch, and it was
+# called the gate. It was not one: the suite that CI runs caught a change of
+# mine that this list did not look at, on a test that had already decided what
+# the header should say. A gate that produces confidence without coverage is
+# worse than no gate, because the run that skips something still looks green.
+#
+# So: everything. If that gets slow, the answer is to make it faster or shard
+# it, not to run part of it and call it the gate.
+say 'the whole suite'
+if ! flutter test >/tmp/gx-tests.txt 2>&1; then
+  grep -E '^ *[0-9]+:[0-9]+ \+[0-9]+' /tmp/gx-tests.txt | tail -3
+  grep -E 'Failing tests:|^  /' /tmp/gx-tests.txt | head -20
+  echo 'FAIL: the test suite did not pass'
+  fail=1
+else
+  # "All tests passed" is also true of a run that matched nothing, so the count
+  # is checked against a floor. Lower the floor only in the commit that removes
+  # tests, and only by as much as it removed.
+  ran=$(grep -oE '\+[0-9]+' /tmp/gx-tests.txt | tail -1 | tr -d '+')
+  echo "tests passed: ${ran:-0} (floor 600)"
+  if [ "${ran:-0}" -lt 600 ]; then
+    echo "FAIL: only ${ran:-0} tests ran - the suite is not being run"
+    fail=1
+  fi
+fi
 
 say 'result'
 if [ "$fail" != 0 ]; then
