@@ -224,9 +224,10 @@ void main() {
   group('a queue write that is killed or fails', () {
     test('a truncated temp file from a killed write does not touch the queue',
         () async {
-      // writeAtomic writes gexoplayer_queue.json.tmp and renames it over the
-      // queue. A kill during the temp write leaves exactly this: a partial
-      // temp file, and the queue as it was.
+      // writeAtomic writes a sibling temp file - the queue's own name with
+      // .tmp on the end - and renames it over the queue. A kill during that
+      // write leaves exactly this: a partial temp file, and the queue as it
+      // was.
       writeOldFormat(tracks: 500);
       await StateStore(file: stateFile).load();
       final queueBefore = queueFile.readAsBytesSync();
