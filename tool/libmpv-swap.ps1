@@ -33,7 +33,12 @@ New-Item -ItemType Directory -Force -Path $work | Out-Null
 $archivePath = Join-Path $work $Archive
 if (-not (Test-Path $archivePath)) {
   Write-Host "downloading $Url"
-  Invoke-WebRequest -Uri $Url -OutFile $archivePath -MaximumRedirection 10
+  # curl.exe, not Invoke-WebRequest: the mirror hands off to a plain-http host,
+  # and PowerShell 7 refuses to follow an insecure redirect by default - a good
+  # default and the wrong tool here. curl is on the windows image and follows
+  # the same redirects as the machine the hash was first taken on.
+  & curl.exe -sSL --fail --retry 3 --retry-delay 2 -o $archivePath $Url
+  if ($LASTEXITCODE -ne 0) { throw "curl failed with $LASTEXITCODE downloading $Url" }
 }
 # A wrong file is usually not a corrupted download, it is an HTML page that
 # answered instead of a binary. Check the magic bytes first so the failure says
