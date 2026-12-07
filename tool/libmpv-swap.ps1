@@ -77,6 +77,13 @@ if ($newBytes -ne $DllBytes) {
   throw "extracted dll is $newBytes bytes, expected $DllBytes - the archive is not the build this was measured on"
 }
 
+# Keep the engine we ship, so the smoke test can be shown to fail on it. A
+# harness that only ever runs against the DLL it is meant to bless proves
+# nothing: this copy is the control.
+$shipped = Join-Path $target.DirectoryName 'libmpv-2.shipped.dll'
+Copy-Item -Force $target.FullName $shipped
+Write-Host "shipped engine kept for the control: $shipped $((Get-Item $shipped).Length) bytes"
+
 Copy-Item -Force $newDll $target.FullName
 $after = (Get-Item $target.FullName).Length
 Write-Host "swapped: $oldBytes -> $after bytes (+$($after - $oldBytes))"

@@ -152,12 +152,33 @@ jobs:
         if: github.ref_name == 'feat/engine-swap'
         shell: pwsh
         run: pwsh -File tool/libmpv-swap.ps1
+      # The control runs first. If the harness cannot refuse the engine we ship,
+      # which has no astats, then a green on the swapped dll means nothing, and
+      # the job says so instead of blessing a build on a test that cannot fail.
+      - name: Prove the smoke test can fail (the shipped engine has no astats)
+        if: github.ref_name == 'feat/engine-swap'
+        shell: pwsh
+        run: |
+          $shipped = 'build\windows\x64\runner\Release\libmpv-2.shipped.dll'
+          if (-not (Test-Path $shipped)) { throw "no control dll at $shipped - the swap kept no copy of the shipped engine" }
+          $out = dart run tool/astats_smoke.dart $shipped 2>&1 | Out-String
+          $code = $LASTEXITCODE
+          Write-Host $out
+          if ($code -ne 1) { throw "the smoke test exited $code on the shipped engine; a refusal is exit 1, and a crash or a pass is not a control" }
+          if ($out -notmatch 'no level metadata') { throw 'the smoke test failed on the shipped engine without naming the missing filter, so it did not refuse it for the right reason' }
+          Write-Host 'control ok: the smoke test refuses an engine without astats'
       - name: Smoke test - play a tone through astats and read the level back
         if: github.ref_name == 'feat/engine-swap'
         # Dart FFI, not PowerShell P/Invoke: the P/Invoke harness died with an
         # access violation on the first property call on two runners, in both
         # the string and the double form, so the instrument was the problem.
-        run: dart run tool/astats_smoke.dart
+        shell: pwsh
+        run: |
+          $out = dart run tool/astats_smoke.dart 2>&1 | Out-String
+          $code = $LASTEXITCODE
+          Write-Host $out
+          if ($code -ne 0) { throw "the smoke test failed on the swapped dll: exit $code" }
+          if ($out -notmatch 'astats measured') { throw 'the smoke test exited clean but never reported a measurement' }
       - name: Package zip
         shell: pwsh
         run: Compress-Archive -Path build\windows\x64\runner\Release\* -DestinationPath GexoPlayer-windows-x64.zip
