@@ -60,20 +60,41 @@ jobs:
           out=$(flutter analyze --no-fatal-infos 2>&1)
           status=$?
           printf '%s\n' "$out"
-          n=$(printf '%s\n' "$out" | grep -c 'info •')
-          echo "info-level notices: $n (budget $INFO_BUDGET) on $ver"
+          # Count the three severities separately and say each one out loud.
+          # A budget that counts issues lets a warning hide inside a number that
+          # looks like infos: that happened on run 47727444575, where 64 issues
+          # were 63 infos and 1 unused_import warning, and the summary line read
+          # "64 issues found" while the gate reported "63 (budget 64)".
+          n_err=$(printf '%s\n' "$out" | grep -c 'error •')
+          n_warn=$(printf '%s\n' "$out" | grep -c 'warning •')
+          n_info=$(printf '%s\n' "$out" | grep -c 'info •')
+          n_total=$(printf '%s\n' "$out" | grep -oE '^[0-9]+ issues? found' | grep -oE '^[0-9]+')
+          echo "analyze on $ver"
+          echo "  errors:   $n_err (must be 0)"
+          echo "  warnings: $n_warn (must be 0)"
+          echo "  infos:    $n_info (budget $INFO_BUDGET)"
+          echo "  issues reported in the summary line: ${n_total:-unreadable}"
+          if [ "$n_err" -ne 0 ] || [ "$n_warn" -ne 0 ]; then
+            echo "::error::flutter analyze reported $n_err errors and $n_warn warnings; the info budget covers infos only"
+            exit 1
+          fi
           if [ "$status" -ne 0 ]; then
-            echo "::error::flutter analyze reported errors or warnings"
+            echo "::error::flutter analyze exited $status with no errors or warnings it could count"
             exit "$status"
           fi
-          if [ "$n" -eq 0 ]; then
+          if [ -z "$n_total" ] || [ "$n_total" -ne $((n_err + n_warn + n_info)) ]; then
+            echo "::error::the severity counts do not add up to the summary line: the budget is unmeasured, not met"
+            exit 1
+          fi
+          if [ "$n_info" -eq 0 ]; then
             echo "::error::no info notices could be read from the analyze output; the budget is unmeasured, not met"
             exit 1
           fi
-          if [ "$n" -gt "$INFO_BUDGET" ]; then
-            echo "::error::info-level notices rose from $INFO_BUDGET to $n"
+          if [ "$n_info" -gt "$INFO_BUDGET" ]; then
+            echo "::error::info-level notices rose from $INFO_BUDGET to $n_info"
             exit 1
           fi
+
       - run: flutter test
 
   android:

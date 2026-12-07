@@ -268,8 +268,6 @@ const _ar = <String, String>{
   'Previous': 'السابق',
   'Playback speed': 'سرعة التشغيل',
   'Repeat (R)': 'تكرار (R)',
-  'ReplayGain': 'ReplayGain',
-  'Search (Ctrl+F)': 'بحث (Ctrl+F)',
   'Shuffle (S)': 'عشوائي (S)',
   'Track actions': 'خيارات المقطع',
   'Mini player': 'المشغل المصغر',
@@ -279,12 +277,12 @@ const _ar = <String, String>{
   'Minimise': 'تصغير',
   'System title bar': 'شريط عنوان النظام',
   'Could not play this track': 'تعذّر تشغيل هذه المقطوعة',
-  'Evens out the volume between tracks or albums. It changes nothing in your files.':
-      'يوحّد مستوى الصوت بين المقطوعات أو الألبومات. لا يغيّر شيئًا في ملفاتك.',
   "Use the Windows title bar instead of the app's own":
       'استخدم شريط عنوان ويندوز بدلًا من شريط التطبيق',
   'Show window': 'إظهار النافذة',
   'Hide to tray': 'إخفاء إلى منطقة الإشعارات',
+  'Search (Ctrl+F)': 'بحث (Ctrl+F)',
+  'Album': 'الألبوم',
   'Play': 'تشغيل',
   'Theme': 'السمة',
   'Accent colour': 'لون التمييز',
@@ -302,8 +300,6 @@ const _ar = <String, String>{
   'Forest': 'غابة',
   'Light': 'فاتح',
   'Off': 'إيقاف',
-  'Track': 'المقطع',
-  'Album': 'الألبوم',
   'Level meter (experimental)': 'مقياس المستوى (تجريبي)',
   'Shows real output loudness, not a spectrum':
       'يعرض شدة الصوت الفعلية، وليس طيفاً',

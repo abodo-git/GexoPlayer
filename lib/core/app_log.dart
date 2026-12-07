@@ -1,0 +1,65 @@
+import 'dart:io';
+
+import 'package:flutter/foundation.dart';
+import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart';
+
+/// A small rotating log file, for the things a person cannot see.
+///
+/// A Windows build launched from the Start menu has no console, so a
+/// debugPrint is written to nowhere. When something goes wrong at playback
+/// time the app has to be able to say what, in a file we can point at - which
+/// is the difference between a bug that takes three builds and one that takes
+/// one.
+///
+/// Best effort throughout: logging must never be the reason playback fails.
+class GxAppLog {
+  /// Where the log lives, or null before it has been resolved.
+  static File? file;
+
+  /// The file this process writes to, resolved once.
+  static Future<File> target() async {
+    final cached = file;
+    if (cached != null) return cached;
+    final dir = await getApplicationSupportDirectory();
+    return file = File(p.join(dir.path, 'gexoplayer.log'));
+  }
+
+  /// For tests: write here instead of the app's support directory.
+  static void useForTesting(File f) => file = f;
+
+  /// Rotate at this size. One old file is kept, so the log cannot grow without
+  /// bound on a machine nobody looks at.
+  static const int maxBytes = 256 * 1024;
+
+  static String _stamp() {
+    final now = DateTime.now();
+    String two(int n) => n.toString().padLeft(2, '0');
+    return '${now.year}-${two(now.month)}-${two(now.day)} '
+        '${two(now.hour)}:${two(now.minute)}:${two(now.second)}';
+  }
+
+  /// Append one line, rotating first if the file is full. Never throws.
+  static Future<void> write(String message) async {
+    debugPrint(message);
+    try {
+      final f = await target();
+      try {
+        if (await f.exists() && await f.length() > maxBytes) {
+          final old = File('${f.path}.1');
+          if (await old.exists()) await old.delete();
+          await f.rename(old.path);
+        }
+      } catch (_) {
+        // A failed rotation is not a reason to lose the line.
+      }
+      await f.writeAsString(
+        '${_stamp()} $message\n',
+        mode: FileMode.append,
+        flush: true,
+      );
+    } catch (_) {
+      // Best effort only.
+    }
+  }
+}

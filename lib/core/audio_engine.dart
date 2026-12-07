@@ -1,8 +1,8 @@
 import 'dart:async';
 
-import 'package:flutter/foundation.dart';
 import 'dart:io';
 
+import 'app_log.dart';
 import 'backend.dart';
 import 'equalizer.dart';
 import 'metadata.dart';
@@ -113,7 +113,10 @@ class AudioEngine {
     _rg = s.replayGain;
     _meter = s.meter;
     if (_meter) await backend.setLevelMeter(true);
-    await backend.setOption('replaygain', _rg.name == 'off' ? 'no' : _rg.name);
+    // ReplayGain is not written to the player at all any more: every way of
+    // setting mpv's replaygain property that we tried broke opening a track.
+    // The switch is out of the interface until it can be done properly, and
+    // the setting is kept in the state file so the choice is not lost.
     playlist.tracks
       ..clear()
       ..addAll(s.tracks.map(GxTrack.fromPath));
@@ -226,15 +229,6 @@ class AudioEngine {
     _lastPos = Duration.zero;
     _lastDur = Duration.zero;
     _playingPath = t.path;
-    // The gain setting goes on as the track opens, not on the one already
-    // playing: mpv applies some property changes by reloading the open file,
-    // and a reload mid-track can report an error that is indistinguishable
-    // from a broken file. Changing how loud the current song is, mid-song, is
-    // not worth that.
-    await backend.setOption(
-      'replaygain',
-      _rg == GxReplayGain.off ? 'no' : _rg.name,
-    );
     await backend.open(t.path);
     final at = resume[t.path];
     if (at != null) {
@@ -277,7 +271,7 @@ class AudioEngine {
   Future<void> _onPlayError(String message) async {
     final t = playlist.current;
     if (t == null) return;
-    debugPrint('PLAYBACK error on ${t.path}: $message');
+    unawaited(GxAppLog.write('PLAYBACK error on ${t.path}: $message'));
     if (!File(t.path).existsSync()) {
       t.missing = true;
       await _skip(true);

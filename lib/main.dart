@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:media_kit/media_kit.dart';
 
+import 'core/app_log.dart';
 import 'core/audio_focus.dart';
 import 'core/audio_service_port.dart';
 import 'core/audio_session_focus.dart';
@@ -18,6 +19,13 @@ import 'ui/player_page.dart';
 
 Future<void> main(List<String> args) async {
   WidgetsFlutterBinding.ensureInitialized();
+  // One line per launch, so the log exists before anything goes wrong and a
+  // report can say which build and which platform it came from.
+  unawaited(
+    GxAppLog.write(
+      'start ${Platform.operatingSystem} ${Platform.version} args=$args',
+    ),
+  );
   MediaKit.ensureInitialized();
   MediaSessionPort? session;
   if (Platform.isAndroid || Platform.isWindows) {
