@@ -167,18 +167,46 @@ jobs:
           if ($code -ne 1) { throw "the smoke test exited $code on the shipped engine; a refusal is exit 1, and a crash or a pass is not a control" }
           if ($out -notmatch 'no level metadata') { throw 'the smoke test failed on the shipped engine without naming the missing filter, so it did not refuse it for the right reason' }
           Write-Host 'control ok: the smoke test refuses an engine without astats'
-      - name: Smoke test - play a tone through astats and read the level back
+      # Two arms on the swapped dll, both allowed to fail so one run tells the
+      # whole story: does this engine play a file at all (no filter involved),
+      # and does astats report a level when it does. A crash in the first arm is
+      # an engine problem; a pass there and a crash in the second is astats.
+      - name: Swapped engine - does it play a file at all (no filter)
+        id: plain
         if: github.ref_name == 'feat/engine-swap'
-        # Dart FFI, not PowerShell P/Invoke: the P/Invoke harness died with an
-        # access violation on the first property call on two runners, in both
-        # the string and the double form, so the instrument was the problem.
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          $out = dart run tool/astats_smoke.dart --plain 2>&1 | Out-String
+          Write-Host $out
+          Set-Content -Path "$env:RUNNER_TEMP\plain.txt" -Value $out
+          if ($LASTEXITCODE -ne 0) { throw "plain playback failed: exit $LASTEXITCODE" }
+          if ($out -notmatch 'plain playback ok') { throw 'plain playback exited clean but never reported a position' }
+      - name: Swapped engine - astats level
+        id: astats
+        if: github.ref_name == 'feat/engine-swap'
+        continue-on-error: true
         shell: pwsh
         run: |
           $out = dart run tool/astats_smoke.dart 2>&1 | Out-String
-          $code = $LASTEXITCODE
           Write-Host $out
-          if ($code -ne 0) { throw "the smoke test failed on the swapped dll: exit $code" }
-          if ($out -notmatch 'astats measured') { throw 'the smoke test exited clean but never reported a measurement' }
+          Set-Content -Path "$env:RUNNER_TEMP\astats.txt" -Value $out
+          if ($LASTEXITCODE -ne 0) { throw "astats probe failed: exit $LASTEXITCODE" }
+          if ($out -notmatch 'astats measured') { throw 'astats probe exited clean but never reported a measurement' }
+      - name: Verdict
+        if: github.ref_name == 'feat/engine-swap' && always()
+        shell: pwsh
+        run: |
+          $plain = if (Test-Path "$env:RUNNER_TEMP\plain.txt") { Get-Content "$env:RUNNER_TEMP\plain.txt" -Raw } else { '' }
+          $astats = if (Test-Path "$env:RUNNER_TEMP\astats.txt") { Get-Content "$env:RUNNER_TEMP\astats.txt" -Raw } else { '' }
+          Write-Host "plain ok:   $($plain -match 'plain playback ok')"
+          Write-Host "astats ok:  $($astats -match 'astats measured')"
+          if ($plain -notmatch 'plain playback ok') {
+            throw 'the swapped engine does not play a file on this runner at all - that is the engine or the environment, not astats'
+          }
+          if ($astats -notmatch 'astats measured') {
+            throw 'the swapped engine plays, but astats reports no level - the filter is the problem'
+          }
       - name: Package zip
         shell: pwsh
         run: Compress-Archive -Path build\windows\x64\runner\Release\* -DestinationPath GexoPlayer-windows-x64.zip
