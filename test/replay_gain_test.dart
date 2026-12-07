@@ -91,6 +91,44 @@ void main() {
       expect(fake.volume, closeTo(base, 0.01));
     });
 
+    test('tags that arrive after open are picked up when the length lands',
+        () async {
+      // The real backend answers this empty until the file is parsed, and the
+      // engine used to read it exactly once, at open, where it is empty. The
+      // gain then stayed at unity and the level never moved - a failure that
+      // looks like ReplayGain doing nothing rather than an error.
+      fake.properties['metadata'] = '';
+      final base = await baseline();
+      await e.setReplayGain(GxReplayGain.track);
+      expect(fake.volume, closeTo(base, 0.01),
+          reason: 'nothing to apply before the tags are there');
+
+      fake.properties['metadata'] = metadata;
+      fake.emitDuration(const Duration(minutes: 3, seconds: 20));
+      await Future<void>.delayed(Duration.zero);
+      expect(fake.volume, closeTo(base * gxGainFactor(-6), 0.01),
+          reason: 'the tags arrived and the length said the file was parsed');
+    });
+
+    test('a track change keeps the gain without touching the mode', () async {
+      // The re-read has to happen on every track, not only the first: he
+      // switches tracks constantly, and a gain that resets on a track change
+      // reads as a second bug rather than the same one half fixed.
+      fake.properties['metadata'] = metadata;
+      final base = await baseline();
+      await e.setReplayGain(GxReplayGain.track);
+      expect(fake.volume, closeTo(base * gxGainFactor(-6), 0.01));
+
+      await e.addTracks([GxTrack('/m/b.mp3', 'B')]);
+      fake.properties['metadata'] = '';
+      await e.playIndex(1);
+      fake.properties['metadata'] = 'REPLAYGAIN_TRACK_GAIN: -12.00 dB\n';
+      fake.emitDuration(const Duration(minutes: 4, seconds: 12));
+      await Future<void>.delayed(Duration.zero);
+      expect(fake.volume, closeTo(base * gxGainFactor(-12), 0.01),
+          reason: 'the second track carries its own gain');
+    });
+
     test('the album peak limits the album gain', () async {
       fake.properties['metadata'] = 'REPLAYGAIN_ALBUM_GAIN: +6.00 dB\n'
           'REPLAYGAIN_ALBUM_PEAK: 0.900\n';

@@ -86,3 +86,25 @@ the fade working - it drives the outermost row below the floor - and a check
 that cannot tell that apart from a different picture would refuse every correct
 capture. Outside the zone both read 32..83, and the masked box must also sit
 inside the bare one, because a mask can hide ink and cannot create it.
+
+## A fake that cannot fail the way the real system fails is not testing the same system
+
+ReplayGain did nothing on a real player while every test of it passed. The
+engine read mpv's `metadata` property the instant `open()` returned, and
+`open()` returns when the loadfile command is accepted, not when the file has
+been parsed - so the read can come back empty, and an empty read is
+indistinguishable from a file with no ReplayGain tags. The gain stayed at
+unity, the volume was applied unchanged, and nothing anywhere said so.
+
+The tests could not see it because the fake backend answered `property()`
+synchronously and always, from a map that was already filled. A fake that never
+says "not yet" cannot fail this way, and a suite built on it is measuring the
+fake's generosity. The fix is not a better fake in general; it is a fake that
+can be wrong in the specific way the real thing is wrong - here, an empty read
+first and tags after the length arrives, which is what
+`test/replay_gain_test.dart` now asserts.
+
+The same shape appeared twice more in one night: a toast test whose harness had
+no gesture bar to clear, and a meter whose plugin returned success over nothing.
+In each case the double was more generous than the system, and the pass meant
+nothing.

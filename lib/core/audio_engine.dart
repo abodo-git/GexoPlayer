@@ -81,7 +81,21 @@ class AudioEngine {
     });
     this.backend.playingStream.listen((_) => onChanged());
     this.backend.position.listen((p) => _lastPos = p);
-    this.backend.duration.listen((d) => _lastDur = d);
+    this.backend.duration.listen((d) {
+      final firstLength = _lastDur == Duration.zero && d > Duration.zero;
+      _lastDur = d;
+      // The length arriving is the first evidence that the file has actually
+      // been parsed, and mpv's tags are only worth reading from then on. The
+      // read at the start of playback can come back empty because open()
+      // returns when the loadfile command is accepted, not when the tags are
+      // there - and an empty read is indistinguishable from a file with no
+      // ReplayGain, so the gain silently stayed at unity. Re-read here, once,
+      // when the length says the file is real.
+      if (firstLength && _rg != GxReplayGain.off) {
+        final t = playlist.current;
+        if (t != null) unawaited(_readReplayGain(t));
+      }
+    });
     sleep = GxSleepTimer(
       // The last five seconds come down rather than stop: the timer exists to
       // end the music while someone is falling asleep, and a cut at full volume
