@@ -233,15 +233,13 @@ class GxPlaylist {
 
   /// Indices of tracks matching [query] (title, artist, album, file name).
   /// An empty query matches everything.
+  /// The folded text comes from the track, so a keystroke compares strings
+  /// instead of folding the whole playlist again.
   List<int> search(String query) {
-    final q = foldForSearch(query.trim());
+    final q = foldQuery(query);
     return [
       for (var i = 0; i < tracks.length; i++)
-        if (q.isEmpty || _hay(tracks[i]).contains(q)) i,
+        if (q.isEmpty || tracks[i].folded.contains(q)) i,
     ];
   }
-
-  static String _hay(GxTrack t) => foldForSearch(
-    '${t.title} ${t.artist ?? ''} ${t.album ?? ''} ${t.fileName}',
-  );
 }

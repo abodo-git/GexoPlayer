@@ -1,3 +1,7 @@
+/// How many strings have been folded, for the tests that guard against a
+/// fold-per-entry loop. Nothing in the app reads it.
+int folds = 0;
+
 /// Folding for search boxes, so a match is about the letters a person types
 /// rather than the code points a tag happens to carry.
 ///
@@ -11,6 +15,7 @@
 /// keep the original string, because a search that rewrites what the user
 /// reads is a worse bug than one that misses.
 String foldForSearch(String s) {
+  folds++;
   final out = StringBuffer();
   for (final r in s.toLowerCase().runes) {
     if (_drop.contains(r) || _space.contains(r)) continue;
@@ -84,3 +89,29 @@ const _drop = <int>{
   0x200F, // right-to-left mark
   0xFEFF, // byte-order mark
 };
+
+/// The typed text, folded for a search box.
+///
+/// The query is the one string a search may fold on the spot: it arrives once
+/// per keystroke. Text that is searched *in* has to come folded from the thing
+/// that owns it (GxEntry.folded, GxTrack.folded), because folding it at the
+/// call site is the same fold-per-entry loop that made every keystroke cost a
+/// full library pass. fold_sites_test fails if this reaches lib/ui.
+String foldQuery(String s) => foldForSearch(s.trim());
+
+/// Folds each distinct string once, for text that is not an entry: a playlist
+/// name, or a path a playlist names that the library no longer has.
+class GxFoldCache {
+  final Map<String, String> _folded = {};
+
+  /// How many strings this cache folded, so a test can assert that a second
+  /// keystroke folds nothing.
+  int folds = 0;
+
+  String of(String s) {
+    final hit = _folded[s];
+    if (hit != null) return hit;
+    folds++;
+    return _folded[s] = foldForSearch(s);
+  }
+}

@@ -44,6 +44,14 @@ import 'seek_slider.dart';
 import 'theme.dart';
 import '../core/text_fold.dart';
 
+/// A playlist row's path folded once, keyed by the path, for a row the library
+/// no longer has. Rows the library knows are matched on the entry's own folded
+/// text, so the picker folds nothing per keystroke.
+final GxFoldCache _pathFolds = GxFoldCache();
+
+bool _rowMatches(GxEntry? entry, String path, String q) =>
+    (entry?.folded ?? _pathFolds.of(path)).contains(q);
+
 class PlayerPage extends StatefulWidget {
   /// Inject a backend (tests, screenshots) and turn persistence off.
   final AudioBackend? backend;
@@ -1754,15 +1762,11 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
           final miss = library.missingIn(p).length;
           final dupes = library.duplicateCount(p);
           final filtering = query.trim().isNotEmpty;
-          final q = foldForSearch(query.trim());
+          final q = foldQuery(query);
           final shown = <int>[
             for (var i = 0; i < p.paths.length; i++)
               if (!filtering ||
-                  foldForSearch(p.paths[i]).contains(q) ||
-                  foldForSearch(library.entries[p.paths[i]]?.title ?? '')
-                      .contains(q) ||
-                  foldForSearch(library.entries[p.paths[i]]?.artist ?? '')
-                      .contains(q))
+                  _rowMatches(library.entries[p.paths[i]], p.paths[i], q))
                 i,
           ];
           return SafeArea(

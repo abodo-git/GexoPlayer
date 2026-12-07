@@ -8,6 +8,10 @@ import 'empty_state.dart';
 import 'theme.dart';
 import '../core/text_fold.dart';
 
+/// Playlist names folded once each, keyed by the name itself: a rename makes a
+/// new key, so it refolds, and a keystroke folds nothing.
+final GxFoldCache _nameFolds = GxFoldCache();
+
 /// Icon and label for the computed lists, shared by the player and the library.
 IconData smartIcon(GxSmart s) => switch (s) {
   GxSmart.favorites => Icons.favorite,
@@ -53,9 +57,9 @@ class GxPlaylistPicker {
         builder: (ctx, setSheet) {
           final all = library.playlistsByName();
           final filtering = query.trim().isNotEmpty;
-          final q = foldForSearch(query.trim());
+          final q = foldQuery(query);
           final shown = filtering
-              ? all.where((p) => foldForSearch(p.name).contains(q)).toList()
+              ? all.where((p) => _nameFolds.of(p.name).contains(q)).toList()
               : all;
           // Hugs its content: three rows do not need most of the screen, and
           // a long list stops growing here and scrolls instead.

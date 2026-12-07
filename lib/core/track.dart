@@ -2,13 +2,55 @@ import 'dart:typed_data';
 
 import 'package:path/path.dart' as p;
 
+import 'text_fold.dart';
+
 /// One playable file. Tag fields are filled in lazily by [GxMetadata].
 class GxTrack {
   final String path;
-  String title;
-  String? artist;
-  String? album;
-  String? genre;
+
+  String _title;
+  String? _artist, _album, _genre;
+
+  /// The fields a search reads. Each one clears [searchText] when it is set,
+  /// so a tag edit refolds that track and only that track. Same shape as
+  /// GxEntry: the rule lives with the data, so no call site can fold a track
+  /// per keystroke by accident.
+  String get title => _title;
+  set title(String v) {
+    _title = v;
+    searchText = null;
+  }
+
+  String? get artist => _artist;
+  set artist(String? v) {
+    _artist = v;
+    searchText = null;
+  }
+
+  String? get album => _album;
+  set album(String? v) {
+    _album = v;
+    searchText = null;
+  }
+
+  String? get genre => _genre;
+  set genre(String? v) {
+    _genre = v;
+    searchText = null;
+  }
+
+  /// Title, artist, album and file name folded once, for the playlist search
+  /// to look in. Null means it has to be folded again: on the first search
+  /// after the track arrives, or after any of its four fields change.
+  String? searchText;
+
+  String get folded {
+    final cached = searchText;
+    if (cached != null) return cached;
+    return searchText = foldForSearch(
+      '$_title ${_artist ?? ''} ${_album ?? ''} $_fileName',
+    );
+  }
   int? trackNumber;
   int? year;
   Duration? duration;
@@ -18,7 +60,7 @@ class GxTrack {
   /// Set when the file could not be found or played; skipped on advance.
   bool missing = false;
 
-  GxTrack(this.path, this.title);
+  GxTrack(this.path, this._title);
 
   factory GxTrack.fromPath(String path) =>
       GxTrack(path, p.basenameWithoutExtension(path));
@@ -27,5 +69,7 @@ class GxTrack {
   String get display =>
       (artist == null || artist!.isEmpty) ? title : '$artist - $title';
 
-  String get fileName => p.basename(path);
+  String get _fileName => p.basename(path);
+
+  String get fileName => _fileName;
 }
