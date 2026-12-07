@@ -101,9 +101,15 @@ class AudioEngine {
 
   /// Apply a saved [GxPlayerState] and cue the current track at [resumeAt]
   /// without autoplaying.
+  ///
+  /// [resolve] turns a saved path into a track. The saved state holds paths
+  /// only - no tags, no lengths - so the caller decides how much a restored
+  /// track knows: the library index knows each scanned file's duration, and a
+  /// queue rebuilt from bare paths knows nothing about any of them.
   Future<void> restore(
     GxPlayerState s, {
     Duration resumeAt = Duration.zero,
+    GxTrack Function(String path)? resolve,
   }) async {
     eq.copyFrom(s.eq);
     resume
@@ -114,9 +120,10 @@ class AudioEngine {
     _rg = s.replayGain;
     _meter = s.meter;
     if (_meter) await backend.setLevelMeter(true);
+    final make = resolve ?? GxTrack.fromPath;
     playlist.tracks
       ..clear()
-      ..addAll(s.tracks.map(GxTrack.fromPath));
+      ..addAll(s.tracks.map(make));
     playlist.index = s.index;
     playlist.shuffle = s.shuffle;
     playlist.repeat = s.repeat;

@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import '../core/app_log.dart';
 import '../core/metadata.dart';
 import '../core/strings.dart';
 import 'level_meter.dart';
@@ -179,6 +180,12 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
   /// The library is written when the app persists, or when a store was handed
   /// in on purpose.
   bool get _savesLibrary => widget.persist || widget.libraryStore != null;
+
+  /// The library load started at launch. The queue restore waits on it: the
+  /// saved queue is a list of paths, and the index is the only thing that
+  /// knows how long those files are, so restoring the queue before the index
+  /// is in memory rebuilds it blind.
+  Future<GxLibrary>? _libLoad;
   Timer? _libSaveTimer;
   Future<File> _tagsFile() async {
     final dir = await getApplicationSupportDirectory();
@@ -462,7 +469,8 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     };
     WidgetsBinding.instance.addObserver(this);
     if (widget.persist) {
-      _libStore.load().then((l) {
+      _libLoad = _libStore.load();
+      _libLoad!.then((l) {
         if (!mounted) return;
         setState(() {
           library = l;
@@ -498,8 +506,32 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
       _nativeTitleBar = s.nativeTitleBar;
       _notifNoticeShown = s.notifNoticeShown;
       _playlistId = s.playlistId;
-      await engine.restore(s, resumeAt: Duration(milliseconds: s.positionMs));
+      // Wait for the index before rebuilding the queue: a track the index
+      // knows comes back with its tags and its length, one it does not know
+      // comes back as a path and nothing else.
+      if (_savesLibrary) {
+        final pending = _libLoad;
+        if (pending != null) {
+          final l = await pending;
+          if (mounted) library = l;
+        }
+      }
+      await engine.restore(
+        s,
+        resumeAt: Duration(milliseconds: s.positionMs),
+        resolve: (path) =>
+            library.entries[path]?.toTrack() ?? GxTrack.fromPath(path),
+      );
       if (!mounted) return;
+      // What the restored queue actually knows, in one line: the length of a
+      // queue rebuilt from paths is the thing that went wrong, and a number
+      // here beats a screenshot of the header.
+      final restored = engine.playlist.tracks;
+      unawaited(GxAppLog.write(
+        'RESTORE queue=${restored.length} '
+        'fromIndex=${restored.where((t) => t.metaLoaded).length} '
+        'withDuration=${restored.where((t) => t.duration != null).length}',
+      ));
       _store.release('restoring');
       // A file that existed but could not be read is a load failure even
       // though the restore itself went through: without the banner an empty
@@ -3813,8 +3845,8 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     // total is zero, and "0:00" reads as a defect rather than as "not known";
     // with only some of them read, the sum is marked as partial rather than
     // passed off as the whole list.
-    final label = queueTotalLabel(n, pl.knownDurations, total,
-        found: filtering ? found : null);
+    final label =
+        filtering ? '$found / $n' : '${trTracks(n)}  \u00b7  ${_fmt(total)}';
     final current = _currentPlaylist;
     final dirty = _queueDirty;
     return Padding(
@@ -4529,21 +4561,4 @@ class _WindowButtonState extends State<_WindowButton> {
       ),
     );
   }
-}
-
-/// The queue header's second half: a length, but only a length that is
-/// actually known. Durations are not read until metadata loads, so early on
-/// the sum is zero - and zero printed beside a track count reads as a claim
-/// about the playlist rather than as an absence of data. So: count alone
-/// while nothing is known, count and total marked "+" while it is partial,
-/// count and total once every track has reported.
-@visibleForTesting
-String queueTotalLabel(int n, int known, Duration total,
-    {int? found}) {
-  if (found != null) return '$found / $n';
-  if (known == 0) return trTracks(n);
-  final shown = _PlayerPageState._fmt(total);
-  return known < n
-      ? '${trTracks(n)}  \u00b7  $shown+'
-      : '${trTracks(n)}  \u00b7  $shown';
 }

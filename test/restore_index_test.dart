@@ -1,0 +1,80 @@
+// The Material library this app is built on is itself marked deprecated in
+// the newest SDK; the whole app still imports it, so the test does too.
+// ignore: deprecated_member_use
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:gexoplayer/core/audio_engine.dart';
+import 'package:gexoplayer/core/backend.dart';
+import 'package:gexoplayer/core/library.dart';
+import 'package:gexoplayer/core/state.dart';
+import 'package:gexoplayer/core/state_store.dart';
+import 'package:gexoplayer/core/strings.dart';
+import 'package:gexoplayer/core/track.dart';
+import 'package:gexoplayer/ui/player_page.dart';
+
+// The saved queue is a list of paths. The index is the only thing that knows
+// how long those files are, and a restore that rebuilds the queue without it
+// produces a queue whose every length is unknown - which the header then had
+// to render as a zero. These tests pin the queue to the index instead.
+//
+// In-memory stores on purpose: a widget test's clock never runs a file read to
+// completion, so a test that waits on one proves nothing about the page.
+
+class _MemoryState extends StateStore {
+  _MemoryState(this.state)
+      : super(file: null);
+  final GxPlayerState state;
+  @override
+  Future<GxPlayerState> load() async => state;
+}
+
+class _MemoryLibrary extends GxLibraryStore {
+  _MemoryLibrary(this.lib) : super(() async => throw StateError('unused'));
+  final GxLibrary lib;
+  @override
+  Future<GxLibrary> load() async => lib;
+}
+
+void main() {
+  const a = '/library/Blue Hour.mp3';
+  const b = '/library/Amber.flac';
+
+  GxLibrary indexed() => GxLibrary()
+    ..entries[a] = GxEntry(a, 'Blue Hour', durationMs: 180000)
+    ..entries[b] = GxEntry(b, 'Amber', durationMs: 240000);
+
+  test('a restored track takes its length from the index, not the disk',
+      () async {
+    final lib = indexed();
+    final e = AudioEngine(backend: FakeBackend(), onChanged: () {});
+    await e.restore(
+      GxPlayerState()..tracks = [a, '/library/never-scanned.mp3'],
+      resolve: (p) => lib.entries[p]?.toTrack() ?? GxTrack.fromPath(p),
+    );
+    expect(e.playlist.tracks[0].duration, const Duration(minutes: 3));
+    expect(e.playlist.tracks[0].metaLoaded, isTrue,
+        reason: 'an indexed track is complete; nothing needs reading');
+    // A path the index has never seen still comes back bare, and is left for
+    // the background read to fill in.
+    expect(e.playlist.tracks[1].duration, isNull);
+  });
+
+  testWidgets('the restored queue is complete when it first appears',
+      (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: PlayerPage(
+          backend: FakeBackend(),
+          persist: true,
+          stateStore: _MemoryState(GxPlayerState()..tracks = [a, b]),
+          libraryStore: _MemoryLibrary(indexed()),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final header =
+        tester.widget<Text>(find.byKey(const ValueKey('queue-total')));
+    expect(header.data, '${trTracks(2)}  \u00b7  7:00',
+        reason: 'both lengths are in the index; neither needs a file read');
+  });
+}
