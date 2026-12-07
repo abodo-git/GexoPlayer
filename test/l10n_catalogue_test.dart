@@ -275,7 +275,6 @@ const _passThroughs = <String, String>{
 /// name is the same in Arabic audio software, and inventing a transliteration
 /// would be a name the user does not recognise.
 const _sameAsKeyOk = <String, String>{
-  'ReplayGain': 'the name of the standard, written the same everywhere',
 };
 
 void main() {

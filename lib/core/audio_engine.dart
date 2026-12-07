@@ -7,7 +7,6 @@ import 'backend.dart';
 import 'equalizer.dart';
 import 'metadata.dart';
 import 'playlist.dart';
-import 'replay_gain.dart';
 import 'sleep_timer.dart';
 import 'state.dart';
 import 'track.dart';
@@ -44,8 +43,6 @@ class AudioEngine {
   double _speed = 1.0;
   double get speed => _speed;
 
-  GxReplayGain _rg = GxReplayGain.off;
-  GxReplayGain get replayGain => _rg;
   Duration? loopA, loopB;
   bool get looping => loopA != null && loopB != null;
 
@@ -84,16 +81,9 @@ class AudioEngine {
     this.backend.duration.listen((d) {
       final firstLength = _lastDur == Duration.zero && d > Duration.zero;
       _lastDur = d;
-      // The length arriving is the first evidence that the file has actually
-      // been parsed, and mpv's tags are only worth reading from then on. The
-      // read at the start of playback can come back empty because open()
-      // returns when the loadfile command is accepted, not when the tags are
-      // there - and an empty read is indistinguishable from a file with no
-      // ReplayGain, so the gain silently stayed at unity. Re-read here, once,
-      // when the length says the file is real.
-      if (firstLength && _rg != GxReplayGain.off) {
-        final t = playlist.current;
-        if (t != null) unawaited(_readReplayGain(t));
+      if (firstLength) {
+        // The length arriving is the first evidence that the file has actually
+        // been parsed.
       }
     });
     sleep = GxSleepTimer(
@@ -136,9 +126,6 @@ class AudioEngine {
       ..addAll(s.resume);
     _volume = s.volume;
     _speed = s.speed;
-    _rg = s.replayGain;
-    _meter = s.meter;
-    if (_meter) await backend.setLevelMeter(true);
     final make = resolve ?? GxTrack.fromPath;
     playlist.tracks
       ..clear()
@@ -257,7 +244,6 @@ class AudioEngine {
     _lastDur = Duration.zero;
     _playingPath = t.path;
     await backend.open(t.path);
-    await _readReplayGain(t);
     final at = resume[t.path];
     if (at != null) {
       unawaited(
@@ -314,37 +300,6 @@ class AudioEngine {
   /// when a track opens. Never written to disk: a failure to play is not a
   /// property of the library.
   String? playbackError;
-
-  bool _meter = false;
-  bool get meter => _meter;
-  /// Turn the meter on if the engine can honour it, and refuse out loud if it
-  /// cannot. A setting that can stop the player from playing has to fail
-  /// loudly and leave playback alone.
-  Future<bool> setMeter(bool on) async {
-    final was = _meter;
-    _meter = on;
-    final ok = await backend.setLevelMeter(on);
-    if (!ok) {
-      _meter = was;
-      unawaited(GxAppLog.write(
-        'level meter refused: this audio engine has no filter to measure with',
-      ));
-    }
-    onChanged();
-    return ok;
-  }
-
-  Future<double?> level() => backend.level();
-
-  Future<void> setReplayGain(GxReplayGain m) async {
-    _rg = m;
-    // Nothing is written to the player as a property any more: the gain is
-    // arithmetic on the volume, so the track that is playing can be levelled
-    // where it stands without a reload, a filter, or an error about either.
-    final t = playlist.current;
-    if (t != null) await _readReplayGain(t);
-    onChanged();
-  }
 
   /// A-B loop: first call sets A at [pos], second sets B, third clears.
   Future<void> cycleLoop(Duration pos) async {
@@ -470,43 +425,8 @@ class AudioEngine {
   Future<void> _applyVolume() async {
     final out = _muted
         ? 0.0
-        : (_volume * 100 * _fade * eq.preampGain * _rgFactor)
-              .clamp(0.0, 130.0)
-              .toDouble();
+        : (_volume * 100 * _fade * eq.preampGain).clamp(0.0, 130.0).toDouble();
     await backend.setVolume(out);
-  }
-
-  /// The ReplayGain multiplier in force: 1.0 when it is off or the file has no
-  /// tags.
-  ///
-  /// mpv's own `replaygain` property builds an audio filter, and the libmpv we
-  /// ship has none: his log shows "Audio filter initialized failed!" and the
-  /// track never starts. The gain is a number in the tags and applying it is
-  /// multiplication, so it goes through the core volume property instead - no
-  /// filter, no missing dependency, and it works on any mpv build.
-  double _rgFactor = 1.0;
-
-  /// Read the gain tags mpv parsed for the track that just opened.
-  Future<void> _readReplayGain(GxTrack t) async {
-    if (_rg == GxReplayGain.off) {
-      _rgFactor = 1.0;
-      // Switching it off has to give the volume back, not only stop applying a
-      // gain: the factor is part of the volume, so it is re-applied either way.
-      await _applyVolume();
-      return;
-    }
-    final raw = await backend.property('metadata');
-    final tags = gxParseReplayGainMetadata(raw);
-    final album = _rg == GxReplayGain.album;
-    final db = gxReplayGainDb(tags, album: album);
-    // The peak belongs to the same tag set as the gain: album gain with album
-    // peak, track with track, and the other one when the file carries only one.
-    final peak = album
-        ? (tags.albumPeak ?? tags.trackPeak)
-        : (tags.trackPeak ?? tags.albumPeak);
-    final applied = db == null ? null : gxClippedGainDb(db, peak);
-    _rgFactor = applied == null ? 1.0 : gxGainFactor(applied);
-    await _applyVolume();
   }
 
   /// Push the current EQ bands to the backend and re-apply volume (preamp).

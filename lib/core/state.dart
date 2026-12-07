@@ -5,9 +5,6 @@ import 'strings.dart';
 /// Visual theme choice.
 enum GxThemeMode { modern, classic, ocean, sunset, forest, light }
 
-/// ReplayGain mode (volume normalisation from file tags).
-enum GxReplayGain { off, track, album }
-
 /// Everything that survives an app restart. Pure Dart, unit tested;
 /// [StateStore] handles the file I/O.
 class GxPlayerState {
@@ -33,14 +30,11 @@ class GxPlayerState {
   bool nativeTitleBar = false;
   GxLang lang = GxLang.en;
 
-  /// Experimental loudness meter (needs a live audio probe).
-  bool meter = false;
 
   /// The notification explanation has been shown and dismissed. Once it has,
   /// the app does not bring the subject up again on its own.
   bool notifNoticeShown = false;
   double speed = 1.0;
-  GxReplayGain replayGain = GxReplayGain.off;
   final GxEq eq = GxEq();
 
   /// Saved positions (ms) for long tracks, keyed by path.
@@ -66,10 +60,8 @@ class GxPlayerState {
     'mini': mini,
     'nativeTitleBar': nativeTitleBar,
     'lang': lang.name,
-    'meter': meter,
     'notifNoticeShown': notifNoticeShown,
     'speed': speed,
-    'replayGain': replayGain.name,
     'eq': eq.toJson(),
     'resume': resume,
     'playlistId': playlistId,
@@ -94,13 +86,10 @@ class GxPlayerState {
     s.showRemaining = j['showRemaining'] == true;
     s.mini = j['mini'] == true;
     s.nativeTitleBar = j['nativeTitleBar'] == true;
-    s.meter = j['meter'] == true;
     s.notifNoticeShown = j['notifNoticeShown'] == true;
     s.lang = GxLang.values.asNameMap()[j['lang']] ?? GxLang.en;
     final sp = j['speed'];
     if (sp is num) s.speed = sp.toDouble().clamp(0.5, 2.0).toDouble();
-    s.replayGain =
-        GxReplayGain.values.asNameMap()[j['replayGain']] ?? GxReplayGain.off;
     final r = j['resume'];
     if (r is Map) {
       for (final en in r.entries) {

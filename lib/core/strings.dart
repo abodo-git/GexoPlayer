@@ -277,10 +277,6 @@ const _ar = <String, String>{
   'Minimise': 'تصغير',
   'System title bar': 'شريط عنوان النظام',
   'Could not play this track': 'تعذّر تشغيل هذه المقطوعة',
-  'ReplayGain': 'ReplayGain',
-  'Track': 'المقطع',
-  'Evens out the volume between tracks or albums. It changes nothing in your files.':
-      'يوحّد مستوى الصوت بين المقطوعات أو الألبومات. لا يغيّر شيئًا في ملفاتك.',
   "Use the Windows title bar instead of the app's own":
       'استخدم شريط عنوان ويندوز بدلًا من شريط التطبيق',
   'Show window': 'إظهار النافذة',
@@ -304,9 +300,6 @@ const _ar = <String, String>{
   'Forest': 'غابة',
   'Light': 'فاتح',
   'Off': 'إيقاف',
-  'Level meter (experimental)': 'مقياس المستوى (تجريبي)',
-  'Shows real output loudness, not a spectrum':
-      'يعرض شدة الصوت الفعلية، وليس طيفاً',
   'Edit tags': 'تعديل الوسوم',
   'Title': 'العنوان',
   'Artist': 'الفنان',
@@ -349,7 +342,6 @@ const _ar = <String, String>{
   'Playlist saved: {}': 'تم حفظ القائمة: {}',
   'Saved playlist "{}"': 'تم حفظ القائمة «{}»',
   'Stop after {} min': 'الإيقاف بعد {} دقيقة',
-  'Level meter': 'مقياس المستوى',
   'Mute': 'كتم الصوت',
   // Equalizer preset names. These describe a sound, not a product.
   'Flat': 'مسطّح',

@@ -3,7 +3,6 @@ import 'dart:async';
 import '../core/app_log.dart';
 import '../core/metadata.dart';
 import '../core/strings.dart';
-import 'level_meter.dart';
 import '../core/tag_overrides.dart';
 
 import 'dart:convert';
@@ -788,12 +787,10 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
       ..positionMs = pos.inMilliseconds
       ..volume = engine.volume
       ..speed = engine.speed
-      ..replayGain = engine.replayGain
       ..theme = themeMode
       ..accent = accentColor
       ..mini = mini
       ..lang = GxL10n.lang
-      ..meter = engine.meter
       ..showRemaining = showRemaining
       ..nativeTitleBar = _nativeTitleBar
       ..notifNoticeShown = _notifNoticeShown
@@ -1281,77 +1278,6 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
                         ],
                       ),
                       const SizedBox(height: 14),
-                      Text(
-                        // l10n-exempt: the name of a standard, not copy.
-                        'ReplayGain',
-                        style: TextStyle(
-                          color: palette.text,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      Wrap(
-                        spacing: 8,
-                        children: [
-                          for (final m in GxReplayGain.values)
-                            ChoiceChip(
-                              key: ValueKey('rg-${m.name}'),
-                              label: Text(
-                                tr(
-                                  m == GxReplayGain.off
-                                      ? 'Off'
-                                      : m == GxReplayGain.track
-                                      ? 'Track'
-                                      : 'Album',
-                                ),
-                                style: TextStyle(color: palette.text),
-                              ),
-                              backgroundColor: palette.panelBg,
-                              selectedColor: palette.playlistSelectedBg,
-                              checkmarkColor: GxPalette.onColor(
-                                palette.playlistSelectedBg,
-                              ),
-                              selected: engine.replayGain == m,
-                              onSelected: (_) =>
-                                  apply(() => engine.setReplayGain(m)),
-                            ),
-                        ],
-                      ),
-                      // What ReplayGain does, in plain words. A switch with a
-                      // name that means nothing is how a person meets this
-                      // feature, and the first thing they saw it do was empty
-                      // their playlist.
-                      Padding(
-                        padding: const EdgeInsets.only(top: 2, bottom: 6),
-                        child: Text(
-                          tr(
-                            'Evens out the volume between tracks or albums. '
-                            'It changes nothing in your files.',
-                          ),
-                          style: TextStyle(
-                            color: palette.text.withValues(alpha: 0.6),
-                            fontSize: 11,
-                          ),
-                        ),
-                      ),
-                      SwitchListTile(
-                        key: const ValueKey('level-meter-switch'),
-                        contentPadding: EdgeInsets.zero,
-                        title: Text(
-                          tr('Level meter (experimental)'),
-                          style: TextStyle(color: palette.text),
-                        ),
-                        subtitle: Text(
-                          tr('Shows real output loudness, not a spectrum'),
-                          style: TextStyle(
-                            color: palette.text.withValues(alpha: 0.6),
-                            fontSize: 11,
-                          ),
-                        ),
-                        value: engine.meter,
-                        onChanged: (v) =>
-                            apply(() => unawaited(engine.setMeter(v))),
-                      ),
                       SwitchListTile(
                         key: const ValueKey('show-remaining'),
                         contentPadding: EdgeInsets.zero,
@@ -4314,36 +4240,6 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
                     style: TextStyle(color: palette.text, fontSize: 12),
                   ),
                 ),
-                PopupMenuButton<GxReplayGain>(
-                  tooltip: tr('ReplayGain'),
-                  initialValue: engine.replayGain,
-                  onSelected: (v) {
-                    engine.setReplayGain(v);
-                    _persistSoon();
-                  },
-                  itemBuilder: (_) => [
-                    for (final m in GxReplayGain.values)
-                      CheckedPopupMenuItem(
-                        value: m,
-                        checked: m == engine.replayGain,
-                        child: Text(
-                          m == GxReplayGain.off
-                              ? 'ReplayGain off'
-                              : 'ReplayGain: ${m.name}',
-                        ),
-                      ),
-                  ],
-                  child: IgnorePointer(
-                    child: _chip(
-                      active: engine.replayGain != GxReplayGain.off,
-                      child: Text(
-                        // l10n-exempt: the standard's own abbreviation.
-                        'RG',
-                        style: TextStyle(color: palette.text, fontSize: 12),
-                      ),
-                    ),
-                  ),
-                ),
               ],
             ),
           ),
@@ -4356,7 +4252,6 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
   Widget _seekCluster() {
     return Column(
       children: [
-        if (engine.meter) GxLevelMeter(engine: engine, palette: palette),
         GxSeekSlider(
           sliderKey: const ValueKey('seek-slider'),
           position: pos,
