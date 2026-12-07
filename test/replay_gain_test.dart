@@ -36,6 +36,14 @@ void main() {
       expect(gxReplayGainDb(t, album: false), -5.0);
     });
 
+    test('a gain that would clip is lowered to the peak', () {
+      expect(gxClippedGainDb(6, 0.98), closeTo(0.1755, 0.01));
+      expect(gxClippedGainDb(6, 0.4), 6);
+      expect(gxClippedGainDb(-6, 0.99), -6);
+      expect(gxClippedGainDb(6, null), 6);
+      expect(gxClippedGainDb(6, 0), 6);
+    });
+
     test('dB becomes a multiplier', () {
       expect(gxGainFactor(0), closeTo(1.0, 1e-9));
       expect(gxGainFactor(-6), closeTo(0.5012, 0.001));
@@ -81,6 +89,16 @@ void main() {
       await e.setReplayGain(GxReplayGain.album);
       await e.playIndex(0);
       expect(fake.volume, closeTo(base, 0.01));
+    });
+
+    test('the album peak limits the album gain', () async {
+      fake.properties['metadata'] = 'REPLAYGAIN_ALBUM_GAIN: +6.00 dB\n'
+          'REPLAYGAIN_ALBUM_PEAK: 0.900\n';
+      final base = await baseline();
+      await e.setReplayGain(GxReplayGain.album);
+      expect(fake.volume,
+          closeTo(base * gxGainFactor(gxClippedGainDb(6, 0.9)), 0.01));
+      expect(fake.volume, lessThan(base * gxGainFactor(6)));
     });
 
     test('the property that broke mpv is never written', () async {

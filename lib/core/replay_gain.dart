@@ -73,5 +73,22 @@ double? gxReplayGainDb(GxReplayGainTags tags, {required bool album}) {
   return preferred ?? other;
 }
 
+/// The gain after the peak has had its say, which is what mpv's
+/// `replaygain-clip` does.
+///
+/// A tag can ask for +6 dB on a master that already peaks at 0.98. Applying it
+/// pushes the peak past full scale and the output clips - and clipping sounds
+/// worse than being quiet, which is the opposite of what the setting is for.
+/// So the applied gain is lowered to whatever the peak allows: with a peak of
+/// 0.98 the ceiling is about +0.18 dB, and that is what gets applied instead of
+/// clamping the audio at the output. A missing or nonsensical peak leaves the
+/// gain as tagged.
+double gxClippedGainDb(double db, double? peak) {
+  if (peak == null || peak.isNaN || peak.isInfinite || peak <= 0) return db;
+  // -20*log10(peak) is the most dB this file can take before the peak hits 1.0.
+  final ceiling = -20 * (math.log(peak) / math.ln10);
+  return db > ceiling ? ceiling : db;
+}
+
 /// The multiplier for a gain in dB. 0 dB is 1.0, -6 dB is about 0.501.
 double gxGainFactor(double db) => math.pow(10, db / 20).toDouble();

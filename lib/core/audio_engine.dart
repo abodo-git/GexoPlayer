@@ -456,8 +456,15 @@ class AudioEngine {
     }
     final raw = await backend.property('metadata');
     final tags = gxParseReplayGainMetadata(raw);
-    final db = gxReplayGainDb(tags, album: _rg == GxReplayGain.album);
-    _rgFactor = db == null ? 1.0 : gxGainFactor(db);
+    final album = _rg == GxReplayGain.album;
+    final db = gxReplayGainDb(tags, album: album);
+    // The peak belongs to the same tag set as the gain: album gain with album
+    // peak, track with track, and the other one when the file carries only one.
+    final peak = album
+        ? (tags.albumPeak ?? tags.trackPeak)
+        : (tags.trackPeak ?? tags.albumPeak);
+    final applied = db == null ? null : gxClippedGainDb(db, peak);
+    _rgFactor = applied == null ? 1.0 : gxGainFactor(applied);
     await _applyVolume();
   }
 
