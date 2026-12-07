@@ -1,5 +1,6 @@
 #include <flutter/dart_project.h>
 #include <flutter/flutter_view_controller.h>
+#include <dwmapi.h>
 #include <windows.h>
 
 #include "flutter_window.h"
@@ -43,6 +44,23 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
   if (!window.Create(L"GexoPlayer", origin, size)) {
     return EXIT_FAILURE;
   }
+  // Rounded corners, asked of Windows rather than faked by making the window
+  // transparent and clipping it in Flutter: DWM rounds the frame itself, which
+  // costs nothing in composition and survives being dragged between monitors
+  // with different scaling.
+  //
+  // DWMWA_WINDOW_CORNER_PREFERENCE is Windows 11 only. On Windows 10 the call
+  // fails and the corners stay square, which is the fallback we chose over the
+  // transparent route. The values are written out rather than taken from the
+  // SDK's enums so the file compiles against an older SDK too.
+  {
+    const DWORD kCornerPreference = 33;  // DWMWA_WINDOW_CORNER_PREFERENCE
+    const int kRound = 2;                // DWMWCP_ROUND
+    int preference = kRound;
+    ::DwmSetWindowAttribute(window.GetHandle(), kCornerPreference, &preference,
+                            sizeof(preference));
+  }
+
   window.SetQuitOnClose(true);
 
   ::MSG msg;

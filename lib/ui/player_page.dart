@@ -2949,6 +2949,11 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
   /// 48 for everything - and the test measures them, so a guess cannot drift
   /// silently in the direction that draws the name where it does not fit.
   static const double _iconControl = 40.0;
+
+  /// The hairline and its two gaps that separate the window controls from the
+  /// app's own, counted in [chrome] so the name gives way for it like anything
+  /// else in the row.
+  static const double _windowClusterGap = 17.0;
   static const double _menuControl = 48.0;
 
   /// The width a single line of [s] takes in [style], measured with the same
@@ -3010,7 +3015,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
         (showSearch ? _iconControl : 0.0) +
         2 * _menuControl +
         (compact ? 0.0 : 2 * _iconControl) +
-        (widget.frame == null ? 0.0 : 2 * _iconControl);
+        (widget.frame == null ? 0.0 : 2 * _iconControl + _windowClusterGap);
     if (chrome() > avail) showSearch = false;
     if (chrome() > avail) showMark = false;
     final space = avail - chrome();
@@ -3290,7 +3295,14 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
           // hand looks for them: the dash hides to the tray, the X closes the
           // app. Both only exist when the app draws its own frame - with the
           // system title bar these would be a second set of the same buttons.
+          // The window's own controls are chrome, not app controls, so they
+          // sit apart from the rest of the row behind a hairline: the eye
+          // should read "these end the window" before it reads three more
+          // icons.
           if (widget.frame != null) ...[
+            const SizedBox(width: 8),
+            Container(width: 1, height: 20, color: palette.border),
+            const SizedBox(width: 8),
             _WindowButton(
               key: const ValueKey('window-minimize'),
               button: GxWindowButton.minimize,
