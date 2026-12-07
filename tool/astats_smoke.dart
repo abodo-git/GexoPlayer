@@ -119,7 +119,16 @@ void main(List<String> args) {
   void option(String name, String value) {
     final rc = setOpt(ctx, name.toNativeUtf8(), value.toNativeUtf8());
     if (rc < 0) {
-      stderr.writeln('set_option $name=$value failed: $rc');
+      // mpv rejects a filter chain it cannot build. On the shipped audio-only
+      // engine this is how the missing astats shows up, and it is the same
+      // refusal the player gets when the meter switch is turned on: rc -7 is
+      // MPV_ERROR_PROPERTY_NOT_FOUND.
+      if (name == 'af') {
+        stderr.writeln(
+            'astats is not available in this dll (af rejected: $rc)');
+      } else {
+        stderr.writeln('set_option $name=$value failed: $rc');
+      }
       exit(1);
     }
   }

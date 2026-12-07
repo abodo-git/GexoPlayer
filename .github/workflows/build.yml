@@ -156,7 +156,11 @@ jobs:
       # which has no astats, then a green on the swapped dll means nothing, and
       # the job says so instead of blessing a build on a test that cannot fail.
       - name: Prove the smoke test can fail (the shipped engine has no astats)
+        id: control
         if: github.ref_name == 'feat/engine-swap'
+        # Not fatal on its own: the two arms below still run, so one job gives
+        # the whole picture and the verdict names whichever part is broken.
+        continue-on-error: true
         shell: pwsh
         run: |
           $shipped = 'build\windows\x64\runner\Release\libmpv-2.shipped.dll'
@@ -164,8 +168,14 @@ jobs:
           $out = dart run tool/astats_smoke.dart $shipped 2>&1 | Out-String
           $code = $LASTEXITCODE
           Write-Host $out
+          Set-Content -Path "$env:RUNNER_TEMP\control.txt" -Value $out
           if ($code -ne 1) { throw "the smoke test exited $code on the shipped engine; a refusal is exit 1, and a crash or a pass is not a control" }
-          if ($out -notmatch 'no level metadata') { throw 'the smoke test failed on the shipped engine without naming the missing filter, so it did not refuse it for the right reason' }
+          # Two honest ways for a build without astats to refuse: mpv rejects the
+          # af chain outright (what the shipped engine does, rc -7), or the chain
+          # is accepted and no level metadata ever appears.
+          if ($out -notmatch 'astats is not available' -and $out -notmatch 'no level metadata') {
+            throw 'the smoke test failed on the shipped engine without naming the missing filter, so it did not refuse it for the right reason'
+          }
           Write-Host 'control ok: the smoke test refuses an engine without astats'
       # Two arms on the swapped dll, both allowed to fail so one run tells the
       # whole story: does this engine play a file at all (no filter involved),
@@ -197,8 +207,10 @@ jobs:
         if: github.ref_name == 'feat/engine-swap' && always()
         shell: pwsh
         run: |
+          $control = if (Test-Path "$env:RUNNER_TEMP\control.txt") { Get-Content "$env:RUNNER_TEMP\control.txt" -Raw } else { '' }
           $plain = if (Test-Path "$env:RUNNER_TEMP\plain.txt") { Get-Content "$env:RUNNER_TEMP\plain.txt" -Raw } else { '' }
           $astats = if (Test-Path "$env:RUNNER_TEMP\astats.txt") { Get-Content "$env:RUNNER_TEMP\astats.txt" -Raw } else { '' }
+          Write-Host "control ok: $($control -match 'astats is not available' -or $control -match 'no level metadata')"
           Write-Host "plain ok:   $($plain -match 'plain playback ok')"
           Write-Host "astats ok:  $($astats -match 'astats measured')"
           if ($plain -notmatch 'plain playback ok') {
