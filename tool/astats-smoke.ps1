@@ -71,15 +71,30 @@ $rc = [Mpv]::mpv_initialize($ctx)
 if ($rc -lt 0) { throw "mpv_initialize failed: $rc" }
 Write-Host 'mpv_initialize: ok'
 
+# mpv_command takes a NULL-terminated array of strings. Without the terminator
+# mpv walks past the end of the array into whatever follows it in the heap, and
+# the damage surfaces at the next call - which is how the first run died with an
+# access violation inside mpv_get_property_string right after a "successful"
+# loadfile. The terminator is the fix; the free afterwards is housekeeping.
 function New-Argv([string[]]$items) {
-  $arr = New-Object IntPtr[] $items.Length
+  $arr = New-Object IntPtr[] ($items.Length + 1)
   for ($i = 0; $i -lt $items.Length; $i++) {
     $arr[$i] = [System.Runtime.InteropServices.Marshal]::StringToHGlobalAnsi($items[$i])
   }
+  $arr[$items.Length] = [IntPtr]::Zero
   return $arr
 }
+function Free-Argv([IntPtr[]]$arr) {
+  foreach ($h in $arr) {
+    if ($h -ne [IntPtr]::Zero) { [System.Runtime.InteropServices.Marshal]::FreeHGlobal($h) }
+  }
+}
 $argv = New-Argv @('loadfile', $wav)
-$rc = [Mpv]::mpv_command($ctx, $argv)
+try {
+  $rc = [Mpv]::mpv_command($ctx, $argv)
+} finally {
+  Free-Argv $argv
+}
 if ($rc -lt 0) { throw "loadfile failed: $rc" }
 Write-Host 'loadfile: ok'
 
