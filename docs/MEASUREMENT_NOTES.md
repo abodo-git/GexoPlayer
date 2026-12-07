@@ -101,8 +101,11 @@ synchronously and always, from a map that was already filled. A fake that never
 says "not yet" cannot fail this way, and a suite built on it is measuring the
 fake's generosity. The fix is not a better fake in general; it is a fake that
 can be wrong in the specific way the real thing is wrong - here, an empty read
-first and tags after the length arrives, which is what
-`test/replay_gain_test.dart` now asserts.
+first and tags after the length arrives. ReplayGain was removed from the player
+on 2026-12-07, and `test/replay_gain_test.dart` was removed with it; the lesson
+was not. `FakeBackend.properties` in `lib/core/backend.dart`
+still answers `property()` from a map a test fills, so any test that needs an
+empty read first can replay the same shape.
 
 The same shape appeared twice more in one night: a toast test whose harness had
 no gesture bar to clear, and a meter whose plugin returned success over nothing.
