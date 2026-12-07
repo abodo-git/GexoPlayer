@@ -275,6 +275,9 @@ const _ar = <String, String>{
   'Mini player': 'المشغل المصغر',
   'Full player': 'المشغل الكامل',
   'Pause': 'إيقاف مؤقت',
+  'Could not play this track': 'تعذّر تشغيل هذه المقطوعة',
+  'Evens out the volume between tracks or albums. It changes nothing in your files.':
+      'يوحّد مستوى الصوت بين المقطوعات أو الألبومات. لا يغيّر شيئًا في ملفاتك.',
   'Play': 'تشغيل',
   'Theme': 'السمة',
   'Accent colour': 'لون التمييز',

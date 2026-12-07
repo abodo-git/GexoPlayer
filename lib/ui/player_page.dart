@@ -103,6 +103,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
       if (mounted) setState(() {});
       _tick.value++;
       _binder?.sync();
+      _reportPlaybackError();
     },
   );
   GxSessionBinder? _binder;
@@ -1104,6 +1105,23 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
 
   // --- Appearance ------------------------------------------------------------
 
+  /// The last playback failure the interface has already said out loud.
+  String? _reportedError;
+
+  /// A track that will not play stops the player and says so. It is not a
+  /// missing file, so nothing about the queue is marked.
+  void _reportPlaybackError() {
+    final err = engine.playbackError;
+    if (err == null || err == _reportedError) return;
+    _reportedError = err;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+        SnackBar(content: Text(tr('Could not play this track'))),
+      );
+    });
+  }
+
   void _settings() {
     showGxSheet<void>(
       context: context,
@@ -1198,6 +1216,23 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
                                   apply(() => engine.setReplayGain(m)),
                             ),
                         ],
+                      ),
+                      // What ReplayGain does, in plain words. A switch with a
+                      // name that means nothing is how a person meets this
+                      // feature, and the first thing they saw it do was empty
+                      // their playlist.
+                      Padding(
+                        padding: const EdgeInsets.only(top: 2, bottom: 6),
+                        child: Text(
+                          tr(
+                            'Evens out the volume between tracks or albums. '
+                            'It changes nothing in your files.',
+                          ),
+                          style: TextStyle(
+                            color: palette.text.withValues(alpha: 0.6),
+                            fontSize: 11,
+                          ),
+                        ),
                       ),
                       SwitchListTile(
                         key: const ValueKey('level-meter-switch'),

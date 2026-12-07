@@ -1,4 +1,6 @@
 import 'dart:async';
+
+import 'package:flutter/foundation.dart';
 import 'dart:io';
 
 import 'backend.dart';
@@ -67,7 +69,7 @@ class AudioEngine {
   }) : backend = backend ?? MediaKitBackend() {
     unawaited(this.backend.setOption('gapless-audio', 'yes'));
     unawaited(this.backend.setOption('prefetch-playlist', 'yes'));
-    this.backend.errors.listen((_) => _onPlayError());
+    this.backend.errors.listen((m) => unawaited(_onPlayError(m)));
     this.backend.completed.listen((done) {
       if (done) _play(playlist.next(auto: true));
     });
@@ -219,10 +221,20 @@ class AudioEngine {
     }
     _skipStreak = 0;
     t.missing = false;
+    playbackError = null;
     noteProgress(); // leaving the previous track
     _lastPos = Duration.zero;
     _lastDur = Duration.zero;
     _playingPath = t.path;
+    // The gain setting goes on as the track opens, not on the one already
+    // playing: mpv applies some property changes by reloading the open file,
+    // and a reload mid-track can report an error that is indistinguishable
+    // from a broken file. Changing how loud the current song is, mid-song, is
+    // not worth that.
+    await backend.setOption(
+      'replaygain',
+      _rg == GxReplayGain.off ? 'no' : _rg.name,
+    );
     await backend.open(t.path);
     final at = resume[t.path];
     if (at != null) {
@@ -254,12 +266,32 @@ class AudioEngine {
     );
   }
 
-  void _onPlayError() {
+  /// A playback failure, from the backend's error stream.
+  ///
+  /// Two different things arrive here and they must not be dressed the same
+  /// way. A file that is not there is a claim about his library, and the red
+  /// strike is the styling that says so. A file that is there but will not
+  /// play is a failure of playback, and it stops rather than skipping: walking
+  /// the queue on one error marks every track in the list as broken, which
+  /// from the outside looks like the library was lost.
+  Future<void> _onPlayError(String message) async {
     final t = playlist.current;
     if (t == null) return;
-    t.missing = true;
-    unawaited(_skip(true));
+    debugPrint('PLAYBACK error on ${t.path}: $message');
+    if (!File(t.path).existsSync()) {
+      t.missing = true;
+      await _skip(true);
+      return;
+    }
+    playbackError = message.trim().isEmpty ? 'Playback failed' : message;
+    await backend.stop();
+    onChanged();
   }
+
+  /// The last playback failure, for the interface to say out loud. Cleared
+  /// when a track opens. Never written to disk: a failure to play is not a
+  /// property of the library.
+  String? playbackError;
 
   bool _meter = false;
   bool get meter => _meter;
@@ -273,10 +305,9 @@ class AudioEngine {
 
   Future<void> setReplayGain(GxReplayGain m) async {
     _rg = m;
-    await backend.setOption(
-      'replaygain',
-      m == GxReplayGain.off ? 'no' : m.name,
-    );
+    // Deliberately not written to the player here. The setting is applied when
+    // the next track opens (see _play), so switching it on cannot reload the
+    // file that is playing and cannot produce an error about it.
     onChanged();
   }
 

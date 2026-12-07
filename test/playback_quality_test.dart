@@ -19,10 +19,22 @@ void main() {
     expect(fake.options['prefetch-playlist'], 'yes');
   });
 
-  test('replaygain maps to mpv values and persists', () async {
+  test('replaygain is stored, and reaches the player only when a track opens',
+      () async {
+    await e.addTracks([GxTrack.fromPath(good)]);
+    fake.options.remove('replaygain');
+    // Switching it on must not touch the file that is playing: mpv applies
+    // some property changes by reloading it, and the reload's error is
+    // indistinguishable from a broken file.
     await e.setReplayGain(GxReplayGain.album);
+    expect(fake.options['replaygain'], isNull);
+    // The next track opens with it applied.
+    await e.playIndex(0);
     expect(fake.options['replaygain'], 'album');
     await e.setReplayGain(GxReplayGain.off);
+    expect(fake.options['replaygain'], 'album',
+        reason: 'off is applied at the next open too, not to the playing file');
+    await e.playIndex(0);
     expect(fake.options['replaygain'], 'no');
     final s = GxPlayerState()..replayGain = GxReplayGain.track;
     expect(GxPlayerState.fromJson(s.toJson()).replayGain, GxReplayGain.track);
@@ -92,12 +104,40 @@ void main() {
     expect(e.playlist.tracks.every((t) => t.missing), isTrue);
   });
 
-  test('a backend playback error marks the track and moves on', () async {
+  test('a file that will not play stops and says so, and marks nothing',
+      () async {
     await e.addTracks([GxTrack.fromPath(good), GxTrack.fromPath(good2)]);
+    expect(fake.opened, good);
     fake.emitError('unsupported');
     await Future<void>.delayed(Duration.zero);
     await Future<void>.delayed(Duration.zero);
+
+    // The file is there; the playback is not. The red strike means "this file
+    // is gone", so it is not applied, and the queue is not consumed to hide
+    // the failure.
+    expect(e.playlist.tracks[0].missing, isFalse);
+    expect(e.playlist.tracks[1].missing, isFalse);
+    expect(fake.opened, good, reason: 'the player stops instead of skipping');
+    expect(fake.isPlaying, isFalse);
+    expect(e.playbackError, 'unsupported');
+  });
+
+  test('a file that is gone is still marked, and still skipped', () async {
+    await e.addTracks([
+      GxTrack.fromPath('nope-missing.mp3'),
+      GxTrack.fromPath(good),
+    ]);
+    // The existsSync check is the only path that may claim a file is gone.
     expect(e.playlist.tracks[0].missing, isTrue);
-    expect(fake.opened, good2);
+    expect(fake.opened, good);
+  });
+
+  test('the failure clears when a track does open', () async {
+    await e.addTracks([GxTrack.fromPath(good), GxTrack.fromPath(good2)]);
+    fake.emitError('unsupported');
+    await Future<void>.delayed(Duration.zero);
+    expect(e.playbackError, 'unsupported');
+    await e.playIndex(1);
+    expect(e.playbackError, isNull);
   });
 }
