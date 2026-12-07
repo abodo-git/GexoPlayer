@@ -77,12 +77,34 @@ licence:
    Windows build pipeline.
 3. Leave the analyser out and keep the engine we have.
 
+## Decision: route 2, and what shinchiro's build is now
+
+Route 2 (our own LGPL build) is the chosen path, and it is cheaper than it
+looked because the build system behind the DLL we already ship is public:
+media-kit/libmpv-win32-audio-build. Its `packages/ffmpeg.cmake` passes
+`--disable-gpl --disable-nonfree --enable-version3 --disable-filters`, and its
+`packages/mpv.cmake` passes `-Dgpl=false`. So the engine we ship today is LGPL,
+version 3 on the FFmpeg side, and its filter set is a whitelist we can extend.
+
+The work is therefore: fork that build, add `astats`, `showwaves`,
+`showspectrum` and whatever else the analyser needs to the whitelist, keep
+`--disable-gpl`, and publish the DLL from the same CI job shape. The cost is
+that upstream moves when we bump the pin, deliberately, rather than
+automatically.
+
+That makes shinchiro's archive a proof, not a candidate: it answers whether
+these filters give a live meter and a visualiser on Windows, and then it is
+retired. Nothing ships from it, so its GPL version never has to be determined
+and nobody has to take it to counsel. Its open items below are closed by
+retirement rather than by work.
+
 ## Open items before any release containing this DLL
 
-- [ ] Independent verification of the archive hash against an upstream record.
-- [ ] GPL v2-or-later vs v3 for this build: needs the build configuration, not
-      a guess. It decides the exact obligations.
-- [ ] His decision on (1), (2) or (3) above.
+- [x] Decision taken: route 2. The shinchiro archive is a proof only and is
+      never distributed, so its licence version does not need determining.
+- [ ] The LGPL build from the media-kit fork, with the whitelist extended.
+- [ ] Independent verification of the archive hash against an upstream record -
+      still open, but it now only affects a file we test with, not one we ship.
 - [ ] Ordinary playback, ReplayGain and seek regressions on Windows with the
       swapped DLL - the smoke test proves astats works, not that nothing else
       broke.
