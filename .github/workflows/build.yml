@@ -154,8 +154,10 @@ jobs:
         run: pwsh -File tool/libmpv-swap.ps1
       - name: Smoke test - play a tone through astats and read the level back
         if: github.ref_name == 'feat/engine-swap'
-        shell: pwsh
-        run: pwsh -File tool/astats-smoke.ps1
+        # Dart FFI, not PowerShell P/Invoke: the P/Invoke harness died with an
+        # access violation on the first property call on two runners, in both
+        # the string and the double form, so the instrument was the problem.
+        run: dart run tool/astats_smoke.dart
       - name: Package zip
         shell: pwsh
         run: Compress-Archive -Path build\windows\x64\runner\Release\* -DestinationPath GexoPlayer-windows-x64.zip

@@ -55,6 +55,9 @@ dependencies:
 dev_dependencies:
   flutter_test:
     sdk: flutter
+  # tool/astats_smoke.dart talks to libmpv through dart:ffi directly. Already in
+  # the lockfile through media_kit; named here so the script may import it.
+  ffi: ^2.1.0
 
   # The "flutter_lints" package below contains a set of recommended lints to
   # encourage good coding practices. The lint set provided by the package is
