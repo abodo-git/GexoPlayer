@@ -1,0 +1,218 @@
+import 'dart:async';
+
+import 'audio_engine.dart';
+import 'strings.dart';
+
+/// Whether this platform gets a tray icon.
+///
+/// Windows only, for now, and deliberately: the phone has a notification and
+/// no tray, and the Linux desktop needs GTK headers and an AppIndicator host
+/// that neither the build nor the test machine has. One function, so the
+/// answer is in one place rather than scattered through platform checks.
+bool traySupportedOn(String platform) => platform == 'windows';
+
+/// What the tray menu can ask the player to do.
+enum GxTrayAction { playPause, previous, next, showHide, quit }
+
+/// One line of the tray menu, and what it does.
+class GxTrayItem {
+  final GxTrayAction action;
+  final String label;
+  const GxTrayItem(this.action, this.label);
+
+  @override
+  bool operator ==(Object other) =>
+      other is GxTrayItem && other.action == action && other.label == label;
+
+  @override
+  int get hashCode => Object.hash(action, label);
+
+  @override
+  String toString() => 'GxTrayItem($action, $label)';
+}
+
+/// The menu, built from what the player is doing right now.
+///
+/// Play/pause is first because it is the reason the icon exists: the window is
+/// hidden, and the one thing anyone reaches for there is the transport. The
+/// skips only appear when the queue has somewhere to go, so a menu never offers
+/// a button that does nothing. Hide/show and quit are always there - a window
+/// hidden to the tray has to have a way back, and an app whose only way out is
+/// the task manager is not finished.
+List<GxTrayItem> gxTrayMenu({
+  required bool playing,
+  required bool canPrevious,
+  required bool canNext,
+  required bool windowVisible,
+}) => [
+  GxTrayItem(GxTrayAction.playPause, tr(playing ? 'Pause' : 'Play')),
+  if (canPrevious) GxTrayItem(GxTrayAction.previous, tr('Previous')),
+  if (canNext) GxTrayItem(GxTrayAction.next, tr('Next')),
+  GxTrayItem(
+    GxTrayAction.showHide,
+    tr(windowVisible ? 'Hide to tray' : 'Show window'),
+  ),
+  GxTrayItem(GxTrayAction.quit, tr('Quit')),
+];
+
+/// The tray icon as the platform sees it. Implemented with tray_manager on
+/// Windows and by [FakeTrayIcon] in tests.
+abstract class TrayIconPort {
+  Future<void> show();
+  Future<void> setMenu(List<GxTrayItem> items);
+  Future<void> hide();
+  Future<void> dispose();
+}
+
+/// The window as the platform sees it. Implemented with window_manager on
+/// Windows and by [FakeWindowPort] in tests.
+abstract class WindowPort {
+  bool get visible;
+  Future<void> hide();
+  Future<void> show();
+  Future<void> quit();
+}
+
+/// What the close button does.
+///
+/// Hiding rather than quitting is the point of a tray icon - a player that
+/// exits when the window closes cannot be kept running for the music. The way
+/// out is the menu's Quit, which is why it is always on the menu.
+enum GxCloseAction { hide, quit }
+
+GxCloseAction closeActionFor({required bool quitting}) =>
+    quitting ? GxCloseAction.quit : GxCloseAction.hide;
+
+/// Binds the tray icon and the window to the player.
+///
+/// The rules live here, in plain Dart, because a tray icon cannot be seen from
+/// a test: what can be checked is which menu a given state produces, what each
+/// item does to the engine, and what the close button decides.
+class GxTrayController {
+  final TrayIconPort tray;
+  final WindowPort window;
+
+  AudioEngine? _engine;
+  bool _started = false;
+
+  GxTrayController({required this.tray, required this.window});
+
+  /// The engine arrives after the page that owns it is built.
+  void attach(AudioEngine engine) => _engine = engine;
+
+  /// Put the icon up and draw the first menu. Before this, [refresh] does
+  /// nothing: an icon that is not there cannot carry a menu.
+  Future<void> start() async {
+    await tray.show();
+    _started = true;
+    await refresh();
+  }
+
+  /// Redraw the menu from the player's state. Cheap to call on every change.
+  Future<void> refresh() async {
+    if (!_started) return;
+    final e = _engine;
+    final many = (e?.playlist.tracks.length ?? 0) > 1;
+    await tray.setMenu(
+      gxTrayMenu(
+        playing: e?.playing ?? false,
+        canPrevious: many,
+        canNext: many,
+        windowVisible: window.visible,
+      ),
+    );
+  }
+
+  Future<void> handle(GxTrayAction action) async {
+    final e = _engine;
+    switch (action) {
+      case GxTrayAction.playPause:
+        await e?.toggle();
+      case GxTrayAction.previous:
+        await e?.previous();
+      case GxTrayAction.next:
+        await e?.next();
+      case GxTrayAction.showHide:
+        if (window.visible) {
+          await window.hide();
+        } else {
+          await window.show();
+        }
+      case GxTrayAction.quit:
+        // No refresh after this one: the process is on its way out, and asking
+        // a window that no longer exists to redraw a menu is how a quit turns
+        // into an exception on the way out.
+        await window.quit();
+        return;
+    }
+    await refresh();
+  }
+
+  /// A click on the icon itself, which is the same choice as the menu's
+  /// hide/show line.
+  Future<void> iconClicked() => handle(GxTrayAction.showHide);
+
+  /// The window's close button, and the window's own close request.
+  Future<void> closeRequested({bool quitting = false}) async {
+    if (closeActionFor(quitting: quitting) == GxCloseAction.quit) {
+      await window.quit();
+      return;
+    }
+    await window.hide();
+    await refresh();
+  }
+
+  Future<void> dispose() async {
+    _started = false;
+    await tray.dispose();
+  }
+}
+
+/// Test double: records the menus it was given.
+class FakeTrayIcon implements TrayIconPort {
+  final List<List<GxTrayItem>> menus = [];
+  int shows = 0;
+  int hides = 0;
+  bool disposed = false;
+
+  List<GxTrayItem> get lastMenu => menus.last;
+  List<GxTrayAction> get lastActions => lastMenu.map((i) => i.action).toList();
+
+  @override
+  Future<void> show() async => shows++;
+
+  @override
+  Future<void> setMenu(List<GxTrayItem> items) async => menus.add(items);
+
+  @override
+  Future<void> hide() async => hides++;
+
+  @override
+  Future<void> dispose() async => disposed = true;
+}
+
+/// Test double: a window that is shown or hidden on request.
+class FakeWindowPort implements WindowPort {
+  bool _visible = true;
+  int shows = 0;
+  int hides = 0;
+  int quits = 0;
+
+  @override
+  bool get visible => _visible;
+
+  @override
+  Future<void> hide() async {
+    hides++;
+    _visible = false;
+  }
+
+  @override
+  Future<void> show() async {
+    shows++;
+    _visible = true;
+  }
+
+  @override
+  Future<void> quit() async => quits++;
+}

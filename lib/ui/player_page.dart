@@ -35,6 +35,7 @@ import '../core/saved_playlist.dart';
 import '../core/state.dart';
 import '../core/state_store.dart';
 import '../core/track.dart';
+import '../core/tray.dart';
 import 'eq_sheet.dart';
 import 'seek_slider.dart';
 import 'theme.dart';
@@ -68,6 +69,10 @@ class PlayerPage extends StatefulWidget {
   /// Null where there is nothing to ask (desktop, tests).
   final NotificationPermissionPort? notificationPermission;
 
+  /// The tray icon, on a desktop that has one. Null everywhere else, and the
+  /// page then behaves exactly as it did before.
+  final GxTrayController? tray;
+
   /// Files passed on the command line / "Open with": play them now.
   final List<String> launchFiles;
   const PlayerPage({
@@ -82,6 +87,7 @@ class PlayerPage extends StatefulWidget {
     this.sessionPort,
     this.audioFocus,
     this.notificationPermission,
+    this.tray,
     this.launchFiles = const [],
   });
   /// A test can take the confirm away, so the case that proves cancelling
@@ -103,6 +109,8 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
       if (mounted) setState(() {});
       _tick.value++;
       _binder?.sync();
+      final t = widget.tray;
+      if (t != null) unawaited(t.refresh());
     },
   );
   GxSessionBinder? _binder;
@@ -405,6 +413,11 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     });
     if (widget.sessionPort != null) {
       _binder = GxSessionBinder(engine, widget.sessionPort!);
+    }
+    final tray = widget.tray;
+    if (tray != null) {
+      tray.attach(engine);
+      unawaited(tray.start());
     }
     _playSub = engine.backend.playingStream.listen((playing) {
       if (playing) _askForNotifications();
