@@ -142,7 +142,11 @@ void main() {
     final gestureLine = 820 - 34;
     // A tap on the action must not land in the system gesture strip.
     expect(action.bottom, lessThanOrEqualTo(gestureLine.toDouble()));
-    expect(bar.bottom, greaterThan(gestureLine.toDouble()));
+    // The bar itself used to reach to the bottom of the window with its
+    // padding carrying the content clear of the strip. The transport is the
+    // Scaffold's bottom bar now, so the toast is laid out above it and the
+    // whole toast - not only its content - clears the strip.
+    expect(bar.bottom, lessThanOrEqualTo(gestureLine.toDouble()));
   });
 
   testWidgets('a two-digit count fits the toast at 320 wide', (tester) async {
