@@ -54,7 +54,13 @@ jobs:
           # imports it. This is the one increase, recorded with its cause; the
           # next one needs the same. Drop it back when the tree moves to
           # package:material_ui.
-          INFO_BUDGET: '65'
+          # A ratchet, not a round number: set to the measured count whenever
+          # it drops, so it only ever tightens. 63 is what lib/ and test/
+          # report on the pinned SDK; nearly all of it is the material ->
+          # material_ui deprecation, which is its own chunk. Two of headroom
+          # used to sit here and the gate fired on three unnecessary escapes
+          # in a test string instead of on anything worth reading.
+          INFO_BUDGET: '63'
           BUDGET_SDK: '3.50.2'
         run: |
           set +e

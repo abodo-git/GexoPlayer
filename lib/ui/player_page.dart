@@ -43,6 +43,7 @@ import 'window_mode.dart';
 import 'seek_slider.dart';
 import 'theme.dart';
 import '../core/text_fold.dart';
+import '../core/hit_list.dart';
 
 /// A playlist row's path folded once, keyed by the path, for a row the library
 /// no longer has. Rows the library knows are matched on the entry's own folded
@@ -1763,12 +1764,11 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
           final dupes = library.duplicateCount(p);
           final filtering = query.trim().isNotEmpty;
           final q = foldQuery(query);
-          final shown = <int>[
-            for (var i = 0; i < p.paths.length; i++)
-              if (!filtering ||
-                  _rowMatches(library.entries[p.paths[i]], p.paths[i], q))
-                i,
-          ];
+          final hits = GxHitList(
+            p.paths.length,
+            (i) => !filtering ||
+                _rowMatches(library.entries[p.paths[i]], p.paths[i], q),
+          );
           return SafeArea(
             child: CallbackShortcuts(
               bindings: {
@@ -1818,6 +1818,13 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
                                 if (t.duration != null)
                                   t.path: t.duration!.inMilliseconds,
                             };
+                            int msAt(int i) {
+                              final path = p.paths[i];
+                              return library.entries[path]?.durationMs ??
+                                  liveMs[path] ??
+                                  0;
+                            }
+
                             int ms(Iterable<int> idx) =>
                                 idx.fold<int>(0, (a, i) {
                                   final path = p.paths[i];
@@ -1835,9 +1842,9 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
                             }
                             // Follows the filter, so it never disagrees with
                             // the count in the search field beside it.
-                            return '${trTracks(shown.length)} ${tr('of')} '
+                            return '${trTracks(hits.length)} ${tr('of')} '
                                 '${p.length} · '
-                                '${_fmt(Duration(milliseconds: ms(shown)))}';
+                                '${_fmt(Duration(milliseconds: hits.weightTotal(msAt)))}';
                           }(),
                           style: TextStyle(
                             color: palette.text.withValues(alpha: 0.6),
@@ -1868,7 +1875,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
                               fontSize: 13,
                             ),
                             suffixText: filtering
-                                ? '${shown.length}/${p.length}'
+                                ? '${hits.length}/${p.length}'
                                 : null,
                           ),
                           onChanged: (v) => setSheet(() => query = v),
@@ -2052,7 +2059,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
                               )
                             : ReorderableListView.builder(
                                 buildDefaultDragHandles: false,
-                                itemCount: shown.length,
+                                itemCount: hits.length,
                                 // Reordering a filtered list would move rows
                                 // the user cannot see, so a drag does nothing
                                 // until the filter is cleared.
@@ -2065,7 +2072,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
                                   save();
                                 },
                                 itemBuilder: (_, k) {
-                                  final i = shown[k];
+                                  final i = hits[k];
                                   final path = p.paths[i];
                                   final e = library.entries[path];
                                   final gone = !File(path).existsSync();
