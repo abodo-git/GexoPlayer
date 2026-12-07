@@ -2749,7 +2749,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
 
   // --- Formatting ----------------------------------------------------------
 
-  String _fmt(Duration d) {
+  static String _fmt(Duration d) {
     final sign = d.isNegative ? '-' : '';
     final a = d.abs();
     final h = a.inHours;
@@ -3809,9 +3809,12 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     final n = pl.tracks.length;
     final filtering = _query.trim().isNotEmpty;
     final found = filtering ? pl.search(_query).length : 0;
-    final label = filtering
-        ? '$found / $n'
-        : '${trTracks(n)}  ·  ${_fmt(total)}';
+    // Never claim a length that is not known. With no durations read yet the
+    // total is zero, and "0:00" reads as a defect rather than as "not known";
+    // with only some of them read, the sum is marked as partial rather than
+    // passed off as the whole list.
+    final label = queueTotalLabel(n, pl.knownDurations, total,
+        found: filtering ? found : null);
     final current = _currentPlaylist;
     final dirty = _queueDirty;
     return Padding(
@@ -3864,6 +3867,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
             flex: 4,
             child: Text(
               label,
+              key: const ValueKey('queue-total'),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
@@ -4525,4 +4529,21 @@ class _WindowButtonState extends State<_WindowButton> {
       ),
     );
   }
+}
+
+/// The queue header's second half: a length, but only a length that is
+/// actually known. Durations are not read until metadata loads, so early on
+/// the sum is zero - and zero printed beside a track count reads as a claim
+/// about the playlist rather than as an absence of data. So: count alone
+/// while nothing is known, count and total marked "+" while it is partial,
+/// count and total once every track has reported.
+@visibleForTesting
+String queueTotalLabel(int n, int known, Duration total,
+    {int? found}) {
+  if (found != null) return '$found / $n';
+  if (known == 0) return trTracks(n);
+  final shown = _PlayerPageState._fmt(total);
+  return known < n
+      ? '${trTracks(n)}  \u00b7  $shown+'
+      : '${trTracks(n)}  \u00b7  $shown';
 }

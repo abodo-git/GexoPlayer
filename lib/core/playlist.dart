@@ -109,6 +109,14 @@ class GxPlaylist {
     return true;
   }
 
+  /// How many tracks have a known duration.
+  ///
+  /// A sum of known durations is not the same thing as the length of the list:
+  /// before metadata has been read every track's duration is null and the sum
+  /// is zero, which the header then printed as "0:00" - a wrong number rather
+  /// than an absent one. The count is what lets the interface say which it has.
+  int get knownDurations => tracks.where((t) => t.duration != null).length;
+
   /// Sum of the known durations (tracks whose length is still unknown
   /// contribute nothing).
   Duration get totalDuration {
