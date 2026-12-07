@@ -25,6 +25,12 @@ class GxPlayerState {
 
   /// Compact player: now playing, seek bar and transport only.
   bool mini = false;
+
+  /// Windows: keep the system title bar instead of drawing the app's own.
+  /// The app's frame is the default; this is the way back for anyone it does
+  /// not suit, and it is saved because a window that changes shape on every
+  /// launch would be worse than either choice.
+  bool nativeTitleBar = false;
   GxLang lang = GxLang.en;
 
   /// Experimental loudness meter (needs a live audio probe).
@@ -58,6 +64,7 @@ class GxPlayerState {
     'accent': accent,
     'showRemaining': showRemaining,
     'mini': mini,
+    'nativeTitleBar': nativeTitleBar,
     'lang': lang.name,
     'meter': meter,
     'notifNoticeShown': notifNoticeShown,
@@ -86,6 +93,7 @@ class GxPlayerState {
     if (ac is int) s.accent = ac & 0xFFFFFFFF | 0xFF000000;
     s.showRemaining = j['showRemaining'] == true;
     s.mini = j['mini'] == true;
+    s.nativeTitleBar = j['nativeTitleBar'] == true;
     s.meter = j['meter'] == true;
     s.notifNoticeShown = j['notifNoticeShown'] == true;
     s.lang = GxLang.values.asNameMap()[j['lang']] ?? GxLang.en;

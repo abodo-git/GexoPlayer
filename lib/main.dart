@@ -7,10 +7,13 @@ import 'package:media_kit/media_kit.dart';
 import 'core/audio_focus.dart';
 import 'core/audio_service_port.dart';
 import 'core/audio_session_focus.dart';
+import 'core/frame.dart';
 import 'core/launch_args.dart';
 import 'core/media_session.dart';
+import 'core/state_store.dart';
 import 'core/tray.dart';
 import 'core/tray_windows.dart';
+import 'core/window_windows.dart';
 import 'ui/player_page.dart';
 
 Future<void> main(List<String> args) async {
@@ -27,23 +30,38 @@ Future<void> main(List<String> args) async {
   if (Platform.isAndroid || Platform.isIOS) {
     focus = await AudioSessionFocus.start();
   }
-  // The tray icon: the window can be hidden to it, and the menu is the only
-  // way back. Windows only - the phone has a notification instead, and the
-  // Linux build has neither the tray host nor the GTK headers here.
+  // The tray icon and the frame: one window, and one close. Windows only - the
+  // phone has a notification instead of a tray, and the Linux build has
+  // neither the tray host nor the GTK headers here.
   GxTrayController? tray;
-  if (traySupportedOn(Platform.operatingSystem)) {
-    final icon = WindowsTrayIcon((a) => unawaited(tray?.handle(a)));
+  FramePort? frame;
+  GxFrameMode frameMode = GxFrameMode.native;
+  if (frameSupportedOn(Platform.operatingSystem)) {
     final window = WindowsWindow(() async => tray?.closeRequested());
+    final icon = WindowsTrayIcon((a) => unawaited(tray?.handle(a)));
     tray = GxTrayController(tray: icon, window: window);
-    // The close button is intercepted once the window exists, which is after
-    // the first frame rather than before runApp.
-    WidgetsBinding.instance.addPostFrameCallback((_) => unawaited(window.watch()));
+    // The frame goes on before the first frame is drawn: a window that opens
+    // with a title bar and then loses it is worse than either frame.
+    frameMode = await window.applyMode(
+      frameModeFor(
+        nativeRequested:
+            nativeTitleBarFlag(args) || await StateStore.savedNativeTitleBar(),
+        supported: true,
+      ),
+    );
+    frame = window;
+    // Intercepted before anything is drawn. Alt+F4 and the taskbar's Close are
+    // WM_CLOSE too, so they arrive at the same listener as the app's own
+    // button and make the same decision.
+    await window.watch();
   }
   runApp(
     GexoPlayerApp(
       session: session,
       focus: focus,
       tray: tray,
+      frame: frame,
+      frameMode: frameMode,
       launchFiles: audioFromArgs(args),
     ),
   );
@@ -53,12 +71,16 @@ class GexoPlayerApp extends StatelessWidget {
   final MediaSessionPort? session;
   final AudioFocusSource? focus;
   final GxTrayController? tray;
+  final FramePort? frame;
+  final GxFrameMode frameMode;
   final List<String> launchFiles;
   const GexoPlayerApp({
     super.key,
     this.session,
     this.focus,
     this.tray,
+    this.frame,
+    this.frameMode = GxFrameMode.native,
     this.launchFiles = const [],
   });
   @override
@@ -70,6 +92,8 @@ class GexoPlayerApp extends StatelessWidget {
       sessionPort: session,
       audioFocus: focus,
       tray: tray,
+      frame: frame,
+      frameMode: frameMode,
       launchFiles: launchFiles,
     ),
   );

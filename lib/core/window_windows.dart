@@ -1,0 +1,145 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
+import 'package:window_manager/window_manager.dart';
+
+import 'frame.dart';
+import 'tray.dart';
+
+/// The app's own window, built on window_manager's 0.5.x singleton API.
+///
+/// Two jobs that are really one: the close button's decision (hide to the tray
+/// rather than quit) and the frame the window wears. Both are here because
+/// they are the same window and the same close, and because with no title bar
+/// the app's own close button is the only close there is.
+class WindowsWindow with WindowListener implements WindowPort, FramePort {
+  final Future<void> Function() onCloseRequested;
+
+  final ValueNotifier<bool> _max = ValueNotifier(false);
+
+  bool _watching = false;
+  bool _quitting = false;
+  bool _resizable = true;
+
+  /// Tracked here rather than read back from the window: isVisible() is async
+  /// and the tray menu is drawn from a synchronous getter, so a local flag is
+  /// what keeps the label and the window in step.
+  bool _visible = true;
+
+  WindowsWindow(this.onCloseRequested);
+
+  /// Take the window over: intercept the close button, and follow the window's
+  /// own maximised state. Called once, before the first frame.
+  Future<void> watch() async {
+    if (_watching) return;
+    await windowManager.ensureInitialized();
+    // With this set the close button asks instead of closing, and the answer
+    // is [onWindowClose] below. It is also what makes Alt+F4 and the taskbar's
+    // Close go through the same path as the app's own button: they are all
+    // WM_CLOSE, and this is where WM_CLOSE stops.
+    await windowManager.setPreventClose(true);
+    windowManager.addListener(this);
+    _resizable = await windowManager.isResizable();
+    _max.value = await windowManager.isMaximized();
+    _watching = true;
+  }
+
+  // --- FramePort -----------------------------------------------------------
+
+  @override
+  ValueListenable<bool> get maximized => _max;
+
+  @override
+  bool get resizable => _resizable;
+
+  @override
+  Future<void> startDragging() => windowManager.startDragging();
+
+  @override
+  Future<void> minimize() => windowManager.minimize();
+
+  @override
+  Future<void> toggleMaximize() async {
+    if (await windowManager.isMaximized()) {
+      await windowManager.unmaximize();
+    } else {
+      await windowManager.maximize();
+    }
+    _max.value = await windowManager.isMaximized();
+  }
+
+  @override
+  Future<void> close() => onCloseRequested();
+
+  @override
+  Future<GxFrameMode> applyMode(GxFrameMode mode) async {
+    try {
+      await windowManager.ensureInitialized();
+      if (mode == GxFrameMode.custom) {
+        // TitleBarStyle.hidden keeps the frame Windows resizes and snaps with,
+        // and drops only the caption: that is the whole reason for this style
+        // rather than setAsFrameless(), which takes the resize border with it.
+        await windowManager.setTitleBarStyle(
+          TitleBarStyle.hidden,
+          windowButtonVisibility: false,
+        );
+      } else {
+        await windowManager.setTitleBarStyle(TitleBarStyle.normal);
+      }
+      _max.value = await windowManager.isMaximized();
+      return mode;
+    } catch (e) {
+      // A window with no caption and no working window manager is a window
+      // with no way out, so a refusal falls back to the bar Windows draws.
+      debugPrint('FRAME fell back to the native title bar: $e');
+      try {
+        await windowManager.setTitleBarStyle(TitleBarStyle.normal);
+      } catch (_) {}
+      return GxFrameMode.native;
+    }
+  }
+
+  // --- Window events -------------------------------------------------------
+
+  @override
+  void onWindowClose() {
+    if (_quitting) return; // on the way out: let it close
+    unawaited(onCloseRequested());
+  }
+
+  @override
+  void onWindowMaximize() => _max.value = true;
+
+  @override
+  void onWindowUnmaximize() => _max.value = false;
+
+  @override
+  void onWindowRestore() => _max.value = false;
+
+  // --- WindowPort ----------------------------------------------------------
+
+  @override
+  bool get visible => _visible;
+
+  @override
+  Future<void> hide() async {
+    await windowManager.hide();
+    _visible = false;
+  }
+
+  @override
+  Future<void> show() async {
+    await windowManager.show();
+    await windowManager.focus();
+    _visible = true;
+  }
+
+  @override
+  Future<void> quit() async {
+    _quitting = true;
+    // The close button is prevented above, so the window has to be told it may
+    // go this time rather than simply asked to close again.
+    await windowManager.setPreventClose(false);
+    await windowManager.destroy();
+  }
+}

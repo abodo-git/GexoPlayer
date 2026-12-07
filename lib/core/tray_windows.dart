@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:tray_manager/tray_manager.dart';
-import 'package:window_manager/window_manager.dart';
 
 import 'tray.dart';
 
@@ -80,66 +79,5 @@ class WindowsTrayIcon with TrayListener implements TrayIconPort {
     }
     _byId.clear();
     await trayManager.destroy();
-  }
-}
-
-/// The app's own window, built on window_manager's 0.5.x singleton API.
-///
-/// Closing the window is intercepted here rather than left to the platform:
-/// with the tray on, the close button hides, and only the tray menu's Quit or
-/// the same request with [quitting] set lets the window go.
-class WindowsWindow with WindowListener implements WindowPort {
-  final Future<void> Function() onCloseRequested;
-
-  bool _watching = false;
-  bool _quitting = false;
-
-  /// Tracked here rather than read back from the window: isVisible() is async
-  /// and the menu is drawn from a synchronous getter, so a local flag is what
-  /// keeps the label and the window in step.
-  bool _visible = true;
-
-  WindowsWindow(this.onCloseRequested);
-
-  /// Intercept the close button. Called once, after the first frame.
-  Future<void> watch() async {
-    if (_watching) return;
-    await windowManager.ensureInitialized();
-    // With this set the close button asks instead of closing, and the answer
-    // is [onWindowClose] below.
-    await windowManager.setPreventClose(true);
-    windowManager.addListener(this);
-    _watching = true;
-  }
-
-  @override
-  void onWindowClose() {
-    if (_quitting) return; // on the way out: let it close
-    unawaited(onCloseRequested());
-  }
-
-  @override
-  bool get visible => _visible;
-
-  @override
-  Future<void> hide() async {
-    await windowManager.hide();
-    _visible = false;
-  }
-
-  @override
-  Future<void> show() async {
-    await windowManager.show();
-    await windowManager.focus();
-    _visible = true;
-  }
-
-  @override
-  Future<void> quit() async {
-    _quitting = true;
-    // The close button is prevented above, so the window has to be told it may
-    // go this time rather than simply asked to close again.
-    await windowManager.setPreventClose(false);
-    await windowManager.destroy();
   }
 }

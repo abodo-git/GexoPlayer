@@ -14,6 +14,7 @@ import 'package:flutter/services.dart';
 import 'package:path/path.dart' as p;
 
 import '../core/audio_engine.dart';
+import '../core/frame.dart';
 import '../core/audio_focus.dart';
 import '../core/backend.dart';
 import '../core/library.dart';
@@ -37,6 +38,7 @@ import '../core/state_store.dart';
 import '../core/track.dart';
 import '../core/tray.dart';
 import 'eq_sheet.dart';
+import 'caption_bar.dart';
 import 'seek_slider.dart';
 import 'theme.dart';
 import '../core/text_fold.dart';
@@ -73,6 +75,13 @@ class PlayerPage extends StatefulWidget {
   /// page then behaves exactly as it did before.
   final GxTrayController? tray;
 
+  /// The window, when the app draws its own title bar. Null on every platform
+  /// that keeps the native one, and the page then draws no caption at all.
+  final FramePort? frame;
+
+  /// The frame the window came up with, which the settings can change later.
+  final GxFrameMode frameMode;
+
   /// Files passed on the command line / "Open with": play them now.
   final List<String> launchFiles;
   const PlayerPage({
@@ -88,6 +97,8 @@ class PlayerPage extends StatefulWidget {
     this.audioFocus,
     this.notificationPermission,
     this.tray,
+    this.frame,
+    this.frameMode = GxFrameMode.native,
     this.launchFiles = const [],
   });
   /// A test can take the confirm away, so the case that proves cancelling
@@ -392,6 +403,10 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
   int? accentColor;
   bool mini = false;
   bool showRemaining = false;
+
+  /// The frame on the window now, and the saved choice behind it.
+  late GxFrameMode _frameMode = widget.frameMode;
+  bool _nativeTitleBar = false;
   bool _restored = false;
 
   Timer? _saveTimer;
@@ -471,6 +486,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
       mini = s.mini;
       GxL10n.lang = s.lang;
       showRemaining = s.showRemaining;
+      _nativeTitleBar = s.nativeTitleBar;
       _notifNoticeShown = s.notifNoticeShown;
       _playlistId = s.playlistId;
       await engine.restore(s, resumeAt: Duration(milliseconds: s.positionMs));
@@ -729,6 +745,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
       ..lang = GxL10n.lang
       ..meter = engine.meter
       ..showRemaining = showRemaining
+      ..nativeTitleBar = _nativeTitleBar
       ..notifNoticeShown = _notifNoticeShown
       ..playlistId = _playlistId;
     engine.noteProgress();
@@ -1117,6 +1134,20 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
 
   // --- Appearance ------------------------------------------------------------
 
+  /// Switch frames without a restart.
+  ///
+  /// The window manager reports which frame it actually put on, so a refusal
+  /// shows as the native bar rather than as a caption bar drawn over a window
+  /// that still has its own.
+  Future<void> _setNativeTitleBar(bool native) async {
+    final f = widget.frame;
+    if (f == null) return;
+    final mode = await f.applyMode(
+      native ? GxFrameMode.native : GxFrameMode.custom,
+    );
+    if (mounted) setState(() => _frameMode = mode);
+  }
+
   void _settings() {
     showGxSheet<void>(
       context: context,
@@ -1240,6 +1271,31 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
                         value: showRemaining,
                         onChanged: (v) => apply(() => showRemaining = v),
                       ),
+                      // Only where the app draws its own bar, which is where
+                      // the choice exists at all.
+                      if (widget.frame != null)
+                        SwitchListTile(
+                          key: const ValueKey('native-title-bar'),
+                          contentPadding: EdgeInsets.zero,
+                          title: Text(
+                            tr('System title bar'),
+                            style: TextStyle(color: palette.text),
+                          ),
+                          subtitle: Text(
+                            tr(
+                              "Use the Windows title bar instead of the app's own",
+                            ),
+                            style: TextStyle(
+                              color: palette.text.withValues(alpha: 0.6),
+                              fontSize: 11,
+                            ),
+                          ),
+                          value: _nativeTitleBar,
+                          onChanged: (v) => apply(() {
+                            _nativeTitleBar = v;
+                            unawaited(_setNativeTitleBar(v));
+                          }),
+                        ),
                     ],
                   ),
                 ),
@@ -2847,6 +2903,13 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
                     return Column(
                       children: [
                         if (_loadFailed) _loadBanner(),
+                        // The app's own title bar, on the window that has no
+                        // native one. It is above the header rather than part
+                        // of it so that the drag strip is chrome, and a press
+                        // on the header's own controls is not a drag.
+                        if (widget.frame != null &&
+                            _frameMode == GxFrameMode.custom)
+                          GxCaptionBar(port: widget.frame!, palette: palette),
                         _header(),
                         Expanded(
                           child: wide
