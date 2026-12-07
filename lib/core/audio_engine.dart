@@ -317,10 +317,21 @@ class AudioEngine {
 
   bool _meter = false;
   bool get meter => _meter;
-  Future<void> setMeter(bool on) async {
+  /// Turn the meter on if the engine can honour it, and refuse out loud if it
+  /// cannot. A setting that can stop the player from playing has to fail
+  /// loudly and leave playback alone.
+  Future<bool> setMeter(bool on) async {
+    final was = _meter;
     _meter = on;
-    await backend.setLevelMeter(on);
+    final ok = await backend.setLevelMeter(on);
+    if (!ok) {
+      _meter = was;
+      unawaited(GxAppLog.write(
+        'level meter refused: this audio engine has no filter to measure with',
+      ));
+    }
     onChanged();
+    return ok;
   }
 
   Future<double?> level() => backend.level();

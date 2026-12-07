@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:media_kit/media_kit.dart';
 
+import 'app_log.dart';
+
 /// The only thing the engine needs from an audio library. Lets tests and
 /// UI screenshots run without native libmpv.
 abstract class AudioBackend {
@@ -32,7 +34,10 @@ abstract class AudioBackend {
 
   /// Turn the loudness probe on or off. Off by default so the normal audio
   /// path is untouched.
-  Future<void> setLevelMeter(bool on);
+  /// Returns false when the engine refused: a meter that cannot measure must
+  /// not be able to break playback, so a chain the player cannot honour is
+  /// rolled back and reported rather than left in place.
+  Future<bool> setLevelMeter(bool on);
 
   /// Current output peak level, 0..1 (from dB, -60 dB or lower is 0), or
   /// null when the meter is off or the backend cannot measure it.
@@ -56,9 +61,23 @@ double? gxDbToLevel(String? raw) {
 }
 
 class MediaKitBackend implements AudioBackend {
-  final Player _p = Player();
+  /// mpv asked for its own log, at warn and above. Our summary lines say a
+  /// filter failed; mpv's line says which filter and why, which is the half
+  /// that was missing when a file would not play and the log could not say why.
+  final Player _p = Player(
+    configuration: const PlayerConfiguration(logLevel: MPVLogLevel.warn),
+  );
 
   MediaKitBackend() {
+    // mpv's own messages go to the log file as they arrive. The player's
+    // error stream only carries the short form.
+    unawaited(() async {
+      try {
+        await for (final m in _p.stream.log) {
+          unawaited(GxAppLog.write('MPV ${m.level} ${m.prefix}: ${m.text}'));
+        }
+      } catch (_) {}
+    }());
     final platform = _p.platform;
     if (platform is NativePlayer) {
       unawaited(() async {
@@ -95,16 +114,44 @@ class MediaKitBackend implements AudioBackend {
   String _eqChain = '';
   bool _meter = false;
 
-  Future<void> _applyChain() async {
+  /// Push the filter chain, and report whether the player took it.
+  ///
+  /// mpv drops a filter it does not have, so reading `af` back is the only
+  /// honest answer to "did this take": a chain containing a filter this build
+  /// was not compiled with leaves `af` empty, and the file then fails to play.
+  /// That is how a settings switch turned into a player that would not play.
+  Future<bool> _applyChain() async {
     final platform = _p.platform;
-    if (platform is! NativePlayer) return;
+    if (platform is! NativePlayer) return true;
     final parts = [
       if (_eqChain.isNotEmpty) _eqChain,
       if (_meter) '@gxlvl:lavfi=[astats=metadata=1:reset=1:length=0.05]',
     ];
+    final wanted = parts.join(',');
+    // Both halves of a failure belong in the log: what we asked for, and what
+    // the player did with it. Without the first, a filter error is a mystery.
+    unawaited(GxAppLog.write('AF set: "$wanted"'));
     try {
-      await platform.setProperty('af', parts.join(','));
-    } catch (_) {}
+      await platform.setProperty('af', wanted);
+    } catch (e) {
+      unawaited(GxAppLog.write('AF set threw: $e'));
+      return wanted.isEmpty;
+    }
+    if (wanted.isEmpty) return true;
+    try {
+      final got = await platform.getProperty('af');
+      unawaited(GxAppLog.write('AF read back: "$got"'));
+      if (got.trim() != wanted.trim()) {
+        unawaited(GxAppLog.write(
+          'AF NOT taken: asked "$wanted", player holds "$got"',
+        ));
+      }
+      if (_meter && !got.contains('gxlvl')) return false;
+      if (_eqChain.isNotEmpty && !got.contains('equalizer')) return false;
+      return true;
+    } catch (_) {
+      return false;
+    }
   }
 
   @override
@@ -114,10 +161,16 @@ class MediaKitBackend implements AudioBackend {
   }
 
   @override
-  Future<void> setLevelMeter(bool on) async {
-    if (_meter == on) return;
+  Future<bool> setLevelMeter(bool on) async {
+    if (_meter == on) return true;
+    final was = _meter;
     _meter = on;
+    if (await _applyChain()) return true;
+    // Put the chain back to what the player can honour, and let the caller say
+    // no. The track that is playing is left alone either way.
+    _meter = was;
     await _applyChain();
+    return false;
   }
 
   @override
@@ -251,8 +304,15 @@ class FakeBackend implements AudioBackend {
   Future<void> setFilter(String af) async => filter = af;
   bool meterOn = false;
   double? nextLevel;
+  /// Whether this fake's player can honour the meter chain. A test sets it to
+  /// false to reproduce a build without the filter.
+  bool meterAvailable = true;
   @override
-  Future<void> setLevelMeter(bool on) async => meterOn = on;
+  Future<bool> setLevelMeter(bool on) async {
+    if (on && !meterAvailable) return false;
+    meterOn = on;
+    return true;
+  }
   @override
   Future<double?> level() async => meterOn ? nextLevel : null;
   @override
