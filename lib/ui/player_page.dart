@@ -2976,6 +2976,23 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
             focusNode: _rootFocus,
             autofocus: true,
             child: Scaffold(
+              // The transport is the Scaffold's own bottom bar, not the last
+              // child of the body. A snackbar is laid out by the Scaffold at
+              // the bottom edge of the body, so a transport inside the body is
+              // covered by every toast the app raises - he photographed one
+              // sitting on the play button. As the bottom bar, the Scaffold
+              // lays it out below the snackbar and nothing can land on it.
+              bottomNavigationBar: SafeArea(
+                top: false,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    _seekCluster(),
+                    if (!mini && !keyboardOpen && !_queueUnreadable) _toolsRow(),
+                    _transport(pl),
+                  ],
+                ),
+              ),
               body: SafeArea(
                 child: Builder(
                   builder: (context) {
@@ -2996,9 +3013,6 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
                         else
                           Expanded(child: _playlistView(pl)),
                         if (!mini && _selecting) _selectionBar(),
-                        _seekCluster(),
-                        if (!mini && !typing) _toolsRow(),
-                        _transport(pl),
                       ],
                     );
                     final page = Column(
