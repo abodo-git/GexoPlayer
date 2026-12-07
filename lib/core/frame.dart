@@ -76,6 +76,10 @@ abstract class FramePort {
   /// and not only a different arrangement of the same rectangle.
   Future<void> setSize(Size size);
 
+  /// The smallest the window may be dragged. Each mode has its own floor, and
+  /// a floor nothing applies is a promise the window manager never hears.
+  Future<void> setMinimumSize(Size floor);
+
   Future<void> minimize();
   Future<void> toggleMaximize();
 
@@ -111,6 +115,10 @@ class FakeFramePort implements FramePort {
   @override
   Future<void> setSize(Size size) async =>
       calls.add('size:${size.width.round()}x${size.height.round()}');
+
+  @override
+  Future<void> setMinimumSize(Size floor) async =>
+      calls.add('floor:${floor.width.round()}x${floor.height.round()}');
 
   @override
   Future<void> minimize() async => calls.add('minimize');

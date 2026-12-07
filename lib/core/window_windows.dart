@@ -61,8 +61,18 @@ class WindowsWindow with WindowListener implements WindowPort, FramePort {
     // A maximised window ignores a size change, and a mode switch on a
     // maximised window should still land the shape he asked for.
     if (await windowManager.isMaximized()) await windowManager.unmaximize();
-    await windowManager.setMinimumSize(const Size(0, 0));
     await windowManager.setSize(size);
+  }
+
+  @override
+  Future<void> setMinimumSize(Size floor) async {
+    try {
+      await windowManager.setMinimumSize(floor);
+    } catch (e) {
+      // A window manager that will not take a floor leaves a window that can
+      // be dragged too small, which is where it already was.
+      debugPrint('FLOOR not taken: $e');
+    }
   }
 
   @override

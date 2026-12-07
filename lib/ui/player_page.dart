@@ -509,6 +509,8 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
       themeMode = s.theme;
       accentColor = s.accent;
       _mode = s.mini ? GxWindowMode.mini : GxWindowMode.full;
+      unawaited(widget.frame?.setMinimumSize(_mode.minimumSize) ??
+          Future<void>.value());
       GxL10n.lang = s.lang;
       showRemaining = s.showRemaining;
       _nativeTitleBar = s.nativeTitleBar;
@@ -3124,8 +3126,13 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
               // control never wraps without saying so.
               final mode = _mode.next;
               setState(() => _mode = mode);
-              unawaited(widget.frame?.setSize(mode.defaultSize) ??
-                  Future<void>.value());
+              // The floor comes down before the window does: going from full
+              // to mini means shrinking below full's floor, and a minimum set
+              // after the resize would refuse it.
+              unawaited(() async {
+                await widget.frame?.setMinimumSize(mode.minimumSize);
+                await widget.frame?.setSize(mode.defaultSize);
+              }());
               _persistSoon();
             },
           ),
