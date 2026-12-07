@@ -81,12 +81,14 @@ jobs:
           n_err=$(printf '%s\n' "$out" | grep -c 'error •')
           n_warn=$(printf '%s\n' "$out" | grep -c 'warning •')
           n_info=$(printf '%s\n' "$out" | grep -c 'info •')
-          n_total=$(printf '%s\n' "$out" | grep -oE '^[0-9]+ issues? found' | grep -oE '^[0-9]+')
+          # The count the gate acts on is the one it read off the issue list,
+          # never the summary line: that line can be stale, and a gate input
+          # that can be stale is worse than one that is slow.
+          n_any=$(printf '%s\n' "$out" | grep -c ' • ')
           echo "analyze on $ver"
           echo "  errors:   $n_err (must be 0)"
           echo "  warnings: $n_warn (must be 0)"
           echo "  infos:    $n_info (budget $INFO_BUDGET)"
-          echo "  issues reported in the summary line: ${n_total:-unreadable}"
           if [ "$n_err" -ne 0 ] || [ "$n_warn" -ne 0 ]; then
             echo "::error::flutter analyze reported $n_err errors and $n_warn warnings; the info budget covers infos only"
             exit 1
@@ -95,8 +97,8 @@ jobs:
             echo "::error::flutter analyze exited $status with no errors or warnings it could count"
             exit "$status"
           fi
-          if [ -z "$n_total" ] || [ "$n_total" -ne $((n_err + n_warn + n_info)) ]; then
-            echo "::error::the severity counts do not add up to the summary line: the budget is unmeasured, not met"
+          if [ "$n_any" -ne $((n_err + n_warn + n_info)) ]; then
+            echo "::error::$n_any issue lines were printed but only $((n_err + n_warn + n_info)) carry a severity this gate reads: the budget is unmeasured, not met"
             exit 1
           fi
           if [ "$n_info" -eq 0 ]; then
