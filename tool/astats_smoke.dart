@@ -156,11 +156,23 @@ void main(List<String> args) {
   ];
   final found = <String, double>{};
   final buf = calloc<Double>();
+
+  // A core property first, one that needs no filter at all. If the process dies
+  // here, the problem is the dll or the way it is driven, not astats; if it
+  // survives this and dies on the filter metadata, astats is implicated. Every
+  // call is named before it is made so a crash says which one it was.
+  print('asking duration (no filter involved)');
+  final durationRc =
+      getProperty(ctx, 'duration'.toNativeUtf8(), mpvFormatDouble, buf);
+  print('duration rc=$durationRc value=${buf.value}');
   final deadline = DateTime.now().add(const Duration(seconds: 25));
+  var ticks = 0;
   while (DateTime.now().isBefore(deadline)) {
     waitEvent(ctx, 0.25);
+    if (ticks++ == 0) print('wait_event: ok');
     for (final name in names) {
       if (found.containsKey(name)) continue;
+      if (ticks == 1) print('asking $name');
       final r = getProperty(ctx, name.toNativeUtf8(), mpvFormatDouble, buf);
       if (r >= 0) {
         found[name] = buf.value;
