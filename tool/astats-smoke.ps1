@@ -83,9 +83,13 @@ $rc = [Mpv]::mpv_command($ctx, $argv)
 if ($rc -lt 0) { throw "loadfile failed: $rc" }
 Write-Host 'loadfile: ok'
 
+# The key carries the filter's own prefix: mpv strips only "lavfi." and keeps
+# "astats.", so the path is af-metadata/<label>/lavfi.astats.<key>. Verified
+# against a real astats chain: the first two forms below return (error) and the
+# third returns a number, which is why this is written down here.
 $names = @(
-  'af-metadata/astats/Overall/RMS_level',
-  'af-metadata/astats/Overall/Peak_level'
+  'af-metadata/astats/lavfi.astats.Overall.RMS_level',
+  'af-metadata/astats/lavfi.astats.Overall.Peak_level'
 )
 $found = @{}
 $deadline = (Get-Date).AddSeconds(20)
@@ -113,4 +117,13 @@ foreach ($k in $found.Keys) {
   if ([double]::TryParse($found[$k], [ref]$d)) { $numeric++ }
 }
 if ($numeric -eq 0) { throw "levels came back but none parse as a number: $($found | Out-String)" }
+# A number is not enough: a meter reading silence is a dead meter with a pulse.
+# The tone is written at 16000 of 32768, so RMS should land near -9 dBFS; the
+# band below only rejects silence and clipping, and the exact value is printed
+# for whoever tunes the meter.
+$rms = 0.0
+if ([double]::TryParse($found['af-metadata/astats/lavfi.astats.Overall.RMS_level'], [ref]$rms)) {
+  if ($rms -lt -60 -or $rms -gt 0) { throw "astats RMS is $rms dBFS for a tone at half scale - the level is not tracking the audio" }
+  Write-Host "astats RMS on a half-scale 440 Hz tone: $rms dBFS"
+}
 Write-Host "astats live: $numeric of $($found.Count) level properties returned numbers"
