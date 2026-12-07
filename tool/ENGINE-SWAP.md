@@ -39,6 +39,10 @@ Verified:
 - The DLL exports client API version 2.1, the version media_kit binds to, read
   from `include/mpv/client.h` in the same archive.
 
+Corroborated across two mirrors: the same md5 was returned by a download from
+the project page and by one from master.dl.sourceforge.net, and the file begins
+with the 7z magic bytes.
+
 Not verified, and this is the gap: no independent upstream hash record was
 found. The SourceForge file page and its stats page do not publish an md5
 through any path I could reach (the file URL redirects to the binary itself).
