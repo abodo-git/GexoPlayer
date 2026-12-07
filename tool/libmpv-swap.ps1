@@ -41,7 +41,16 @@ Write-Host "archive md5 ok: $got"
 $extract = Join-Path $work 'x'
 if (Test-Path $extract) { Remove-Item -Recurse -Force $extract }
 New-Item -ItemType Directory -Force -Path $extract | Out-Null
-& 7z x -y "-o$extract" $archivePath | Out-Null
+# 7-Zip is on the windows-latest image, but a step that depends on PATH is a
+# step that fails on a different image, so the install location is the fallback.
+$sevenZip = (Get-Command 7z -ErrorAction SilentlyContinue).Source
+if (-not $sevenZip) {
+  $candidate = Join-Path $env:ProgramFiles '7-Zip\7z.exe'
+  if (Test-Path $candidate) { $sevenZip = $candidate }
+}
+if (-not $sevenZip) { throw 'no 7z on this runner and none in Program Files - cannot unpack the archive' }
+Write-Host "using $sevenZip"
+& $sevenZip x -y "-o$extract" $archivePath | Out-Null
 if ($LASTEXITCODE -ne 0) { throw "7z failed with $LASTEXITCODE" }
 
 $newDll = Join-Path $extract 'libmpv-2.dll'
