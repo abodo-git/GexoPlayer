@@ -487,14 +487,23 @@ Future<T?> showGxDialog<T>({
 /// the system gesture bar occupies exactly that strip, so an action button there
 /// competes with the home indicator for the same taps. This lifts the content
 /// clear of the inset.
+/// `persist: false` is not decoration. Since this SDK a snackbar with an action
+/// persists by default (`persist = persist ?? action != null`), which means it
+/// never leaves the screen and has no close control: the tag-reset toast sat
+/// over the transport controls until it was tapped. An undo is worth waiting
+/// for, not worth living with.
+///
+/// Eight seconds rather than four: four is not long enough to notice a message,
+/// read it and reach the action, so the undo was effectively unreachable.
 SnackBar gxActionSnackBar(
   BuildContext context, {
   required Widget content,
   required SnackBarAction action,
-  Duration duration = const Duration(seconds: 4),
+  Duration duration = const Duration(seconds: 8),
 }) => SnackBar(
   content: content,
   action: action,
+  persist: false,
   duration: duration,
   padding: EdgeInsetsDirectional.fromSTEB(
     16,
