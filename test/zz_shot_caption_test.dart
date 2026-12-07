@@ -44,4 +44,38 @@ void main() {
     await tester.pumpAndSettle();
     await savePng(tester, key, '/tmp/shots/caption_desktop.png');
   });
+
+  testWidgets('shot: the same toolbar at 360', (tester) async {
+    await loadTestFonts();
+    tester.view.physicalSize = const Size(360, 700);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    final key = GlobalKey();
+    await tester.pumpWidget(
+      RepaintBoundary(
+        key: key,
+        child: MaterialApp(
+          debugShowCheckedModeBanner: false,
+          home: PlayerPage(
+            backend: FakeBackend(),
+            persist: false,
+            frame: FakeFramePort(),
+            frameMode: GxFrameMode.custom,
+            initialTracks: [
+              GxTrack('/m/0.mp3', 'Track 1')
+                ..artist = 'Gexo Quartet'
+                ..duration = const Duration(minutes: 3, seconds: 20)
+                ..metaLoaded = true,
+            ],
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.runAsync(
+      () => Future.delayed(const Duration(milliseconds: 300)),
+    );
+    await tester.pumpAndSettle();
+    await savePng(tester, key, '/tmp/shots/caption_360.png');
+  });
 }

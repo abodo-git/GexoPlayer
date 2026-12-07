@@ -277,8 +277,6 @@ const _ar = <String, String>{
   'Pause': 'إيقاف مؤقت',
   'Quit': 'خروج',
   'Minimise': 'تصغير',
-  'Maximise': 'تكبير',
-  'Restore': 'استعادة',
   'System title bar': 'شريط عنوان النظام',
   "Use the Windows title bar instead of the app's own":
       'استخدم شريط عنوان ويندوز بدلًا من شريط التطبيق',
