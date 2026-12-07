@@ -278,6 +278,9 @@ const _ar = <String, String>{
   'Quit': 'خروج',
   'Minimise': 'تصغير',
   'System title bar': 'شريط عنوان النظام',
+  'Could not play this track': 'تعذّر تشغيل هذه المقطوعة',
+  'Evens out the volume between tracks or albums. It changes nothing in your files.':
+      'يوحّد مستوى الصوت بين المقطوعات أو الألبومات. لا يغيّر شيئًا في ملفاتك.',
   "Use the Windows title bar instead of the app's own":
       'استخدم شريط عنوان ويندوز بدلًا من شريط التطبيق',
   'Show window': 'إظهار النافذة',
