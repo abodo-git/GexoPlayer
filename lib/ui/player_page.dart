@@ -44,6 +44,7 @@ import 'seek_slider.dart';
 import 'theme.dart';
 import '../core/text_fold.dart';
 import '../core/hit_list.dart';
+import 'focus_ring.dart';
 
 /// A playlist row's path folded once, keyed by the path, for a row the library
 /// no longer has. Rows the library knows are matched on the entry's own folded
@@ -2912,7 +2913,9 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
       textDirection: GxL10n.rtl ? TextDirection.rtl : TextDirection.ltr,
       child: Theme(
         data: palette.material(),
-        child: CallbackShortcuts(
+        child: GxFocusRing(
+          palette: palette,
+          child: CallbackShortcuts(
           bindings: _shortcuts(),
           child: Focus(
             focusNode: _rootFocus,
@@ -2985,6 +2988,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
               ),
             ),
           ),
+        ),
         ),
       ),
     );

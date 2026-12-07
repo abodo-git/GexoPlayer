@@ -89,6 +89,41 @@ class GxPalette {
     return ensureContrast(onPanel, windowBg);
   }
 
+  /// The colour of the keyboard focus ring.
+  ///
+  /// Opaque and pushed until it clears 3:1 on both surfaces a control sits on,
+  /// the threshold this app already holds a meaningful graphic to (quietTone:
+  /// 4.5:1 for text, 3:1 for a graphic). The ring is drawn by GxFocusRing, not
+  /// by Material's focus tint, which measured 1.28-1.40:1 here.
+  Color get focusRing =>
+      ensureContrast(ensureContrast(accent, panelBg, min: 3.0), windowBg,
+          min: 3.0);
+
+  /// The tint a keyboard-focused control is drawn with.
+  ///
+  /// Material's default is a 12% overlay of the text colour. Measured off the
+  /// pixels on this palette that is 1.32:1 against the bar it sits on - a
+  /// third of the 3:1 this app already asks of a meaningful graphic (see
+  /// quietTone), so a keyboard user could not see where the focus was. This
+  /// keeps the same shape, a tint over the control rather than a solid fill,
+  /// and pushes the alpha until the tint clears 3:1 on every surface a control
+  /// sits on: the panel and the window.
+  Color get focusTint {
+    for (var a = 0.16; a <= 1.0; a += 0.02) {
+      final tone = accent.withValues(alpha: a);
+      if (surfacesForFocus.every(
+        (s) => contrastRatio(Color.alphaBlend(tone, s), s) >= 3.0,
+      )) {
+        return tone;
+      }
+    }
+    return accent;
+  }
+
+  /// The surfaces a focusable control is drawn on, in this app: rows and
+  /// buttons on the panel, controls directly on the window.
+  List<Color> get surfacesForFocus => [panelBg, windowBg];
+
   /// Readable tone for destructive actions: delete, clear, remove.
   ///
   /// Never the saturated error red as text on a dark surface (that lands
@@ -178,6 +213,8 @@ class GxPalette {
 
   ThemeData _material() => ThemeData(
     useMaterial3: true,
+    // Keyboard focus has to be visible: the default tint measures 1.32:1 here.
+    focusColor: focusTint,
     brightness: light ? Brightness.light : Brightness.dark,
     scaffoldBackgroundColor: windowBg,
     colorScheme: (light ? ColorScheme.light : ColorScheme.dark)(

@@ -49,6 +49,46 @@ void main() {
       expect(missing, isEmpty);
     });
 
+    test('is not a path claim when it is a bare runtime file name', () {
+      // The queue is a file the app writes beside the user's data. A comment
+      // naming it is precise documentation, not a promise about the tree, and
+      // the first version of this test punished the precision instead of the
+      // vagueness that replaced it.
+      final missing = missingRefs(
+        {
+          'lib/example.dart':
+              '// writeAtomic writes gexoplayer_queue.json.tmp and renames it\n'
+              '// over the queue.\n'
+              'void main() {}\n',
+        },
+        (p) => false,
+        const [],
+      );
+      expect(missing, isEmpty);
+    });
+
+    test('is allowed when the line says it is a runtime file', () {
+      final missing = missingRefs(
+        {
+          'docs/notes.md': 'It is written to build/GexoPlayer.exe, a runtime '
+              'file the build makes.\n',
+        },
+        (p) => false,
+        const [],
+      );
+      expect(missing, isEmpty);
+    });
+
+    test('still catches a bare source file that is not in the tree', () {
+      final missing = missingRefs(
+        {'lib/example.dart': '// window_mode_test.dart covers the floors.\n'},
+        (p) => false,
+        const [],
+      );
+      expect(missing, hasLength(1),
+          reason: 'a bare test name is still a claim about the tree');
+    });
+
     test('is ignored outside a comment', () {
       final missing = missingRefs(
         {'lib/example.dart': "const s = 'test/not_a_comment_test.dart';\n"},
@@ -183,9 +223,21 @@ List<String> missingRefs(
         r'\b(gone|removed|deleted|no longer|used to)\b',
         caseSensitive: false,
       ).hasMatch(line);
+      // A file the app writes at runtime, named on purpose: allowed, and it
+      // has to say so, because the tree cannot hold it.
+      final saysRuntime = RegExp(
+        r'\bruntime file\b',
+        caseSensitive: false,
+      ).hasMatch(line);
       for (final m in _ref.allMatches(line)) {
         final raw = m.group(0)!;
-        if (saysGone) continue;
+        if (saysGone || saysRuntime) continue;
+        // A bare file name is not a claim about where a file lives: it is what
+        // a queue, a log or a download is called, and the app writes those
+        // beside the user's data, not in the tree. Only a path with a
+        // directory, or source the tree should hold, is a claim this checks.
+        final bare = !raw.contains('/');
+        if (bare && !raw.endsWith('.dart') && !raw.endsWith('.md')) continue;
         if (!_resolves(raw, exists, known)) {
           out.add('$raw  ($source:${i + 1})');
         }
