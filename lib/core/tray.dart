@@ -78,10 +78,15 @@ abstract class WindowPort {
 /// Hiding rather than quitting is the point of a tray icon - a player that
 /// exits when the window closes cannot be kept running for the music. The way
 /// out is the menu's Quit, which is why it is always on the menu.
+/// What closing the window means, in one place.
+///
+/// Closing quits. The dash and the tray menu's show/hide line are what hide,
+/// and the tray menu's Quit is the same quit as the X rather than a second kind
+/// of exit. If that ever has to change - closing hiding instead - it changes
+/// here and nowhere else.
 enum GxCloseAction { hide, quit }
 
-GxCloseAction closeActionFor({required bool quitting}) =>
-    quitting ? GxCloseAction.quit : GxCloseAction.hide;
+const GxCloseAction gxCloseAction = GxCloseAction.quit;
 
 /// Binds the tray icon and the window to the player.
 ///
@@ -123,6 +128,10 @@ class GxTrayController {
     );
   }
 
+  /// Called before the app goes away: stop the music and save, so a quit from
+  /// the tray or the X leaves nothing playing and nothing unsaved.
+  Future<void> Function()? beforeQuit;
+
   Future<void> handle(GxTrayAction action) async {
     final e = _engine;
     switch (action) {
@@ -142,7 +151,7 @@ class GxTrayController {
         // No refresh after this one: the process is on its way out, and asking
         // a window that no longer exists to redraw a menu is how a quit turns
         // into an exception on the way out.
-        await window.quit();
+        await quit();
         return;
     }
     await refresh();
@@ -152,14 +161,35 @@ class GxTrayController {
   /// hide/show line.
   Future<void> iconClicked() => handle(GxTrayAction.showHide);
 
-  /// The window's close button, and the window's own close request.
-  Future<void> closeRequested({bool quitting = false}) async {
-    if (closeActionFor(quitting: quitting) == GxCloseAction.quit) {
-      await window.quit();
-      return;
+  /// Close the app. The X, Alt+F4, the taskbar's Close and the tray menu's
+  /// Quit all arrive here.
+  ///
+  /// The icon comes down before the window goes: a tray icon whose process
+  /// exits without removing it is the ghost next to the clock that outlives the
+  /// app, and it is the classic failure of this feature.
+  Future<void> quit() async {
+    try {
+      await beforeQuit?.call();
+    } catch (_) {
+      // Nothing on the way out may stop the exit itself.
     }
+    await tray.dispose();
+    await window.quit();
+  }
+
+  /// Hide to the tray: the toolbar's dash, and the tray menu's hide line.
+  Future<void> hideToTray() async {
     await window.hide();
     await refresh();
+  }
+
+  /// The window's own close request, which is a quit.
+  Future<void> closeRequested() async {
+    if (gxCloseAction == GxCloseAction.quit) {
+      await quit();
+      return;
+    }
+    await hideToTray();
   }
 
   Future<void> dispose() async {

@@ -417,6 +417,9 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
   @override
   void initState() {
     super.initState();
+    // A quit from the X or the tray stops the music before the window goes.
+    widget.tray?.beforeQuit = _beforeQuit;
+    super.initState();
     unawaited(_loadTagEdits());
     engine.position.listen((d) {
       _posN.value = d;
@@ -1133,6 +1136,13 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
   }
 
   // --- Appearance ------------------------------------------------------------
+
+  /// What a quit has to do before the window goes: stop the music, and save
+  /// what there is to save.
+  Future<void> _beforeQuit() async {
+    if (engine.playing) await engine.toggle();
+    _persistSoon();
+  }
 
   /// Switch frames without a restart.
   ///
@@ -2999,7 +3009,8 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
         _iconControl /* the mini toggle */ +
         (showSearch ? _iconControl : 0.0) +
         2 * _menuControl +
-        (compact ? 0.0 : 2 * _iconControl);
+        (compact ? 0.0 : 2 * _iconControl) +
+        (widget.frame == null ? 0.0 : 2 * _iconControl);
     if (chrome() > avail) showSearch = false;
     if (chrome() > avail) showMark = false;
     final space = avail - chrome();
@@ -3275,6 +3286,27 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
               ),
             ],
           ),
+          // The window's own controls, at the trailing edge where a Windows
+          // hand looks for them: the dash hides to the tray, the X closes the
+          // app. Both only exist when the app draws its own frame - with the
+          // system title bar these would be a second set of the same buttons.
+          if (widget.frame != null) ...[
+            _WindowButton(
+              key: const ValueKey('window-minimize'),
+              button: GxWindowButton.minimize,
+              palette: palette,
+              onTap: () {
+                final t = widget.tray;
+                if (t != null) unawaited(t.hideToTray());
+              },
+            ),
+            _WindowButton(
+              key: const ValueKey('window-close'),
+              button: GxWindowButton.close,
+              palette: palette,
+              onTap: () => unawaited(widget.frame!.close()),
+            ),
+          ],
         ],
       ),
     );
@@ -4365,4 +4397,72 @@ class _GxChipBar extends SliverPersistentHeaderDelegate {
       oldDelegate.background != background ||
       oldDelegate.border != border ||
       oldDelegate.child != child;
+}
+
+/// One of the window's two toolbar buttons.
+///
+/// Close is red and stays red: it is the only control in the row that ends the
+/// app, and it should not look like the others. Both fill on hover, which is
+/// what makes a small icon read as a button at all.
+class _WindowButton extends StatefulWidget {
+  final GxWindowButton button;
+  final GxPalette palette;
+  final VoidCallback onTap;
+
+  const _WindowButton({
+    super.key,
+    required this.button,
+    required this.palette,
+    required this.onTap,
+  });
+
+  @override
+  State<_WindowButton> createState() => _WindowButtonState();
+}
+
+class _WindowButtonState extends State<_WindowButton> {
+  bool _hover = false;
+
+  static const double _size = 32;
+  static const Color _closeRed = Color(0xFFE5484D);
+
+  bool get _isClose => widget.button == GxWindowButton.close;
+
+  @override
+  Widget build(BuildContext context) {
+    final base = _isClose ? _closeRed : widget.palette.text;
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 2),
+      child: Tooltip(
+        message: windowButtonTooltip(widget.button),
+        waitDuration: const Duration(milliseconds: 500),
+        child: MouseRegion(
+          cursor: SystemMouseCursors.basic,
+          onEnter: (_) => setState(() => _hover = true),
+          onExit: (_) => setState(() => _hover = false),
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: widget.onTap,
+            child: Container(
+              width: _size,
+              height: _size,
+              decoration: BoxDecoration(
+                color: _hover
+                    ? (_isClose
+                          ? _closeRed
+                          : widget.palette.text.withValues(alpha: 0.10))
+                    : Colors.transparent,
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Icon(
+                _isClose ? Icons.close : Icons.remove,
+                size: 16,
+                color: _hover && _isClose ? Colors.white : base,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }

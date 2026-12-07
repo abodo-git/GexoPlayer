@@ -1,5 +1,7 @@
 import 'package:flutter/foundation.dart';
 
+import 'strings.dart';
+
 /// Which title bar the window has: the one Windows draws, or the app's own.
 enum GxFrameMode { native, custom }
 
@@ -28,6 +30,23 @@ GxFrameMode frameModeFor({
   required bool nativeRequested,
   required bool supported,
 }) => (!supported || nativeRequested) ? GxFrameMode.native : GxFrameMode.custom;
+
+/// The window's two buttons, in the toolbar: minimise to the tray, and close.
+///
+/// No maximise button and no double click: maximise and restore come from the
+/// snap gestures, which the native move loop already provides.
+enum GxWindowButton { minimize, close }
+
+/// The buttons to draw, in the order he asked for them: the dash, then the X.
+List<GxWindowButton> gxWindowButtons() => [
+  GxWindowButton.minimize,
+  GxWindowButton.close,
+];
+
+String windowButtonTooltip(GxWindowButton button) => switch (button) {
+  GxWindowButton.minimize => tr('Minimise'),
+  GxWindowButton.close => tr('Close'),
+};
 
 /// The window as the app's own frame needs it.
 ///

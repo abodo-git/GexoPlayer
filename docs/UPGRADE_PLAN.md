@@ -41,3 +41,43 @@ Tag editor ships as app-side overrides (v0.14.0; does not write into files). Not
 Unverified on real devices: audio behaviour (gapless, ReplayGain, loop, EQ), notification and headset controls, Arabic font rendering, icon on launchers.
 
 - **Decision: now-playing cover vs lyrics vs title.** The cover is min(0.8 x shortest side, height - 281 - 114), floor 80. Three lyric lines is the target with a one-line title; two lines (76px) is the floor at 320x568 with a two-line title. When a title needs a second line the lyrics band gives, not the cover or the controls, so the screen does not become a function of track metadata. Do not "fix" a short lyrics band by shrinking the cover further.
+
+## Why tray_manager and window_manager are pinned to 0.5.x (not 0.9.x / 0.7.x)
+
+Written down because an old pin with no reason beside it reads as neglect, and
+the next person either leaves it forever or upgrades it blind.
+
+- **The pin.** `tray_manager: ^0.5.0` (0.5.3) and `window_manager: ^0.5.0`
+  (0.5.2). The current lines are 0.9.x and 0.7.x.
+- **Why.** From 0.9.0 tray_manager (and its window_manager peer) compile a
+  native core through Dart build hooks (`cnativeapi`, `nativeapi`,
+  `nativeapi_flutter`, `native_toolchain_c`) on every `flutter test` run. That
+  build runs pkg-config and needs the **GTK3, X11 and Xi development headers**
+  on whatever machine runs the tests. Without them no test runs at all - the
+  failure is at the native-assets step, before a single test loads, and the
+  error is `No package 'gtk+-3.0'` / `No package 'x11'` / `No package 'xi'`.
+  A test suite that cannot run is worse than an older API line.
+- **What 0.5.x costs.** Nothing at install time and nothing on Windows: the
+  plugins are ordinary Flutter plugins compiled by the normal plugin
+  registration, with no system packages beyond what the Windows runner already
+  needs. On Linux the generated plugin registrant now lists them, so a Linux
+  desktop build would need GTK and AppIndicator dev headers (CI does not build
+  Linux). The 0.5.x API is the one the newer line marks deprecated, so this is
+  an intentional hold, not a version we forgot to bump.
+- **What upgrading means.** Not a version bump. The whole of
+  `lib/core/tray_windows.dart` is written against the 0.5.x singleton API
+  (`trayManager`, `TrayListener`, `Menu`/`MenuItem` from `menu_base`), and
+  `lib/core/window_windows.dart` against `windowManager` with `WindowListener`.
+  0.9.x replaces these with `TrayIcon.create()` / `Window` objects, listeners
+  that return ids, and `ImageAsset.fromAsset`. Plan a rewrite of those two files
+  plus the CI test job gaining the three `-dev` packages above, in that order:
+  add the headers to CI first, then move the code, then drop the pin.
+- **What is not affected.** The rules - which menu a state produces, what each
+  line does, what the close button decides, which frame to wear - live in
+  `lib/core/tray.dart` and `lib/core/frame.dart` with no plugin imports, and are
+  tested as plain Dart. The rewrite touches the port implementations only.
+- **Android.** Neither package declares an Android platform (both are
+  linux/macos/windows only), and nothing calls them there: the tray and frame
+  code is guarded by `traySupportedOn` / `frameSupportedOn`, which are
+  Windows-only. So the phone build gains two unused Dart dependencies and no
+  plugin, permission or manifest change.

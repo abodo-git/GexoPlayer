@@ -212,33 +212,83 @@ void main() {
     });
   });
 
-  group('the close button', () {
-    test('hides instead of quitting', () async {
+  group('closing and hiding', () {
+    test('the close button quits', () async {
       final window = FakeWindowPort();
       final tray = FakeTrayIcon();
       final c = GxTrayController(tray: tray, window: window);
       await c.start();
 
       await c.closeRequested();
-      expect(window.hides, 1);
-      expect(window.quits, 0,
-          reason: 'a player that exits when the window closes cannot keep '
-              'playing, which is the reason the tray exists');
-      expect(window.visible, isFalse);
-    });
-
-    test('quits when the app is on its way out', () async {
-      final window = FakeWindowPort();
-      final c = GxTrayController(tray: FakeTrayIcon(), window: window);
-      await c.start();
-      await c.closeRequested(quitting: true);
       expect(window.quits, 1);
       expect(window.hides, 0);
     });
 
-    test('the rule is one function, so it reads the same everywhere', () {
-      expect(closeActionFor(quitting: false), GxCloseAction.hide);
-      expect(closeActionFor(quitting: true), GxCloseAction.quit);
+    test('the dash hides to the tray and leaves the app running', () async {
+      final window = FakeWindowPort();
+      final tray = FakeTrayIcon();
+      final c = GxTrayController(tray: tray, window: window);
+      await c.start();
+
+      await c.hideToTray();
+      expect(window.hides, 1);
+      expect(window.quits, 0,
+          reason: 'minimise is the tray, and the music keeps playing');
+      expect(window.visible, isFalse);
+    });
+
+    test('quitting takes the tray icon down before the window goes', () async {
+      final window = FakeWindowPort();
+      final tray = FakeTrayIcon();
+      final c = GxTrayController(tray: tray, window: window);
+      await c.start();
+
+      await c.quit();
+      // A tray icon whose process exits without removing it is the ghost next
+      // to the clock that outlives the app.
+      expect(tray.disposed, isTrue);
+      expect(window.quits, 1);
+    });
+
+    test('the menu quit and the close button are the same quit', () async {
+      final a = FakeWindowPort();
+      final b = FakeWindowPort();
+      final trayA = FakeTrayIcon();
+      final trayB = FakeTrayIcon();
+      final viaMenu = GxTrayController(tray: trayA, window: a);
+      final viaClose = GxTrayController(tray: trayB, window: b);
+      await viaMenu.start();
+      await viaClose.start();
+
+      await viaMenu.handle(GxTrayAction.quit);
+      await viaClose.closeRequested();
+
+      expect(a.quits, 1);
+      expect(b.quits, 1);
+      expect(trayA.disposed, isTrue);
+      expect(trayB.disposed, isTrue);
+    });
+
+    test('what a quit has to do first runs, and cannot block the exit',
+        () async {
+      final window = FakeWindowPort();
+      final tray = FakeTrayIcon();
+      final c = GxTrayController(tray: tray, window: window);
+      var stopped = false;
+      c.beforeQuit = () async {
+        stopped = true;
+        throw StateError('a failing save must not keep the app alive');
+      };
+      await c.start();
+      await c.quit();
+
+      expect(stopped, isTrue);
+      expect(window.quits, 1);
+      expect(tray.disposed, isTrue);
+    });
+
+    test('the close rule is one constant, so it reads the same everywhere', () {
+      expect(gxCloseAction, GxCloseAction.quit);
     });
   });
 

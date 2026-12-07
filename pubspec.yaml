@@ -45,6 +45,10 @@ dependencies:
   audio_service: ^0.18.19
   audio_session: ^0.2.4
   audio_service_win: ^0.1.0
+  # Pinned to the 0.5.x line on purpose: 0.9.x/0.7.x build a native core at
+  # test time and need GTK3/X11/Xi headers on the test machine. Read
+  # docs/UPGRADE_PLAN.md ("Why tray_manager and window_manager are pinned to
+  # 0.5.x") before bumping either one - moving is a rewrite, not a bump.
   tray_manager: ^0.5.0
   window_manager: ^0.5.0
 
