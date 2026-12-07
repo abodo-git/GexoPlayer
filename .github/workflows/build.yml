@@ -146,9 +146,14 @@ jobs:
       # dll that does not load or a filter that is not compiled in fails the job
       # here instead of arriving on his machine as a build to try.
       - name: Swap in the full libmpv (libavfilter present)
+        # The swap is an experiment, not the shipped engine. Every other branch
+        # builds the engine it ships, unchanged, so a branch that is not testing
+        # the swap cannot be held red by it.
+        if: github.ref_name == 'feat/engine-swap'
         shell: pwsh
         run: pwsh -File tool/libmpv-swap.ps1
       - name: Smoke test - play a tone through astats and read the level back
+        if: github.ref_name == 'feat/engine-swap'
         shell: pwsh
         run: pwsh -File tool/astats-smoke.ps1
       - name: Package zip

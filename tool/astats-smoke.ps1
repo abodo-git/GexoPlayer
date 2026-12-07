@@ -43,7 +43,7 @@ public static class Mpv {
   [DllImport(D, CallingConvention = CallingConvention.Cdecl)] public static extern int mpv_set_property_string(IntPtr c, string n, string v);
   [DllImport(D, CallingConvention = CallingConvention.Cdecl)] public static extern int mpv_initialize(IntPtr c);
   [DllImport(D, CallingConvention = CallingConvention.Cdecl)] public static extern int mpv_command(IntPtr c, IntPtr[] a);
-  [DllImport(D, CallingConvention = CallingConvention.Cdecl)] public static extern IntPtr mpv_get_property_string(IntPtr c, string n);
+  [DllImport(D, CallingConvention = CallingConvention.Cdecl)] public static extern int mpv_get_property(IntPtr c, string n, int format, ref double data);
   [DllImport(D, CallingConvention = CallingConvention.Cdecl)] public static extern void mpv_free(IntPtr p);
   [DllImport(D, CallingConvention = CallingConvention.Cdecl)] public static extern IntPtr mpv_wait_event(IntPtr c, double t);
   [DllImport(D, CallingConvention = CallingConvention.Cdecl)] public static extern IntPtr mpv_error_string(int code);
@@ -62,7 +62,8 @@ foreach ($pair in @(
     @('audio-display', 'no'),
     @('af', 'astats=metadata=1:reset=1'),
     @('terminal', 'no'),
-    @('msg-level', 'all=error')
+    @('msg-level', 'all=error'),
+    @('config', 'no')
   )) {
   $rc = [Mpv]::mpv_set_option_string($ctx, $pair[0], $pair[1])
   if ($rc -lt 0) { throw "set_option $($pair[0])=$($pair[1]) failed: $rc" }
@@ -112,11 +113,14 @@ while ((Get-Date) -lt $deadline) {
   [void][Mpv]::mpv_wait_event($ctx, 0.25)
   foreach ($n in $names) {
     if ($found.ContainsKey($n)) { continue }
-    $p = [Mpv]::mpv_get_property_string($ctx, $n)
-    if ($p -ne [IntPtr]::Zero) {
-      $s = [System.Runtime.InteropServices.Marshal]::PtrToStringAnsi($p)
-      [Mpv]::mpv_free($p)
-      if ($s -and $s.Trim() -ne '') { $found[$n] = $s.Trim(); Write-Host "$n = $s" }
+    # MPV_FORMAT_DOUBLE is 5. The value is asked for as a number, so no string
+    # comes back across the boundary: the string form died with an access
+    # violation before it returned anything, twice, on two different runners.
+    $d = 0.0
+    $rc = [Mpv]::mpv_get_property($ctx, $n, 5, [ref]$d)
+    if ($rc -ge 0) {
+      $found[$n] = $d.ToString([System.Globalization.CultureInfo]::InvariantCulture)
+      Write-Host "$n = $d"
     }
   }
   if ($found.Count -eq $names.Count) { break }
