@@ -2,9 +2,23 @@
 
 A fast, Winamp-inspired music player. One Flutter/Dart codebase for **Windows** and **Android** (Linux builds for development). Audio is played by libmpv through [media_kit](https://pub.dev/packages/media_kit): gapless-capable, wide format support.
 
-## Status (v0.26)
+## Status (v0.40)
 - Wide windows (1000 px and up) use a two-pane layout: large cover on the left, playlist and controls on the right
-- Now-playing screen (tap the player card): large cover, accent colour taken from the cover art, synced lyrics from a .lrc file next to the track (tap a line to seek)
+- Now-playing screen (tap the player card): large cover, accent colour taken from the cover art, synced lyrics from a .lrc file next to the track (tap a line to seek), an up-next sheet, and the same seek control as the player
+- Named playlists are objects: create, rename, duplicate, delete, export; an editor reorders, retags, filters, removes missing and duplicate tracks, and every removal is undoable
+- Arabic is complete and right to left throughout, checked from 280 to 1280 px in both languages
+- A library file that cannot be read is kept, never overwritten, and session edits go to a recovery file
+
+### v0.27 - v0.40
+One release covering 22 version increments and 200 commits, published as v0.40.0.
+- Playlists: named playlists with their own M3U export, an editor that reorders, retags, filters, and removes missing and duplicate tracks, smart lists built from play counts, add-to-playlist from any library row or selection, and one batched undo per removal
+- Queue and now playing: an up-next sheet with "Playing 3 of 12", one seek control shared by both screens with a drag preview, cover art in queue rows, and Play next from the library
+- Library: search across titles, artists, albums and genres that handles Arabic, removing tracks with the consequence stated and an undo, long-press multi-select
+- Keyboard: move and delete in the playlist editor, a cheat sheet from "?" or the menu, and hints only when a hardware keyboard is attached
+- Arabic and layout: every label translated with a test that fails on a gap, right-to-left modals and library page, Latin names inside Arabic text read in their own direction, layouts measured at 280, 320, 360, 999, 1000 and 1280 px in both languages
+- Data safety: an unreadable library file is moved aside and kept, session edits go to a recovery file, state is flushed when the app leaves the foreground, and a vanished folder removes nothing until a listing fails
+- Android: notification permission asked at the first start of playback, Stop in the notification ends the session, a call pauses the music and gives it back, the sleep timer fades over its last five seconds
+- Consistency: destructive actions get their own tone and a trash icon, contrast checked across themes, empty states offer their fix, toasts no longer land behind sheets
 
 ### v0.26
 - The now-playing screen has favorite and add-to-playlist buttons, so a track can be filed without leaving it
@@ -86,6 +100,7 @@ A fast, Winamp-inspired music player. One Flutter/Dart codebase for **Windows** 
 ## Known limitations
 - Very narrow windows are not laid out for: at 200 px wide the app bar title is painted at 2.76 px and the page is cramped (measured 2026-12-06 in `frames/load_banner_frames_test.dart`, which prints the smallest painted type size for every frame). The narrowest phone is about 320 px, where the smallest type is 11 px.
 - The "copy the file name" button on the load-failure banner is verified at the platform channel (the test reads back what the app hands `Clipboard.setData`) and has not been exercised on a real device. The Android clipboard is the same API a desktop build uses, so a device check is still owed.
+- The Android notification permission and the media-session controls (Stop ending the session, a call pausing and returning the music) are covered by tests and by CI, not by a phone in hand; a device pass is owed.
 
 ## Build
 ```
