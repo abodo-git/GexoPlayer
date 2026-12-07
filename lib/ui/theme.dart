@@ -89,9 +89,6 @@ class GxPalette {
     return ensureContrast(onPanel, windowBg);
   }
 
-  /// Readable variant against the window background.
-  Color get accentTextOnWindow => accentText;
-
   /// Readable tone for destructive actions: delete, clear, remove.
   ///
   /// Never the saturated error red as text on a dark surface (that lands

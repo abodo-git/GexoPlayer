@@ -39,12 +39,6 @@ GxFrameMode frameModeFor({
 /// snap gestures, which the native move loop already provides.
 enum GxWindowButton { minimize, close }
 
-/// The buttons to draw, in the order he asked for them: the dash, then the X.
-List<GxWindowButton> gxWindowButtons() => [
-  GxWindowButton.minimize,
-  GxWindowButton.close,
-];
-
 String windowButtonTooltip(GxWindowButton button) => switch (button) {
   GxWindowButton.minimize => tr('Minimise'),
   GxWindowButton.close => tr('Close'),
@@ -105,9 +99,6 @@ class FakeFramePort implements FramePort {
 
   @override
   ValueListenable<bool> get maximized => _max;
-
-  /// The window being maximised by something other than the button.
-  void setMaximized(bool v) => _max.value = v;
 
   @override
   Future<void> startDragging() async => calls.add('drag');

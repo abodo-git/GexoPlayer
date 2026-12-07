@@ -90,12 +90,6 @@ class GxSeekSliderState extends State<GxSeekSlider> {
   Duration? _held;
   Timer? _holdTimer;
 
-  @visibleForTesting
-  Duration? get scrubTarget => _scrub;
-
-  @visibleForTesting
-  bool get holding => _held != null;
-
   @override
   void didUpdateWidget(covariant GxSeekSlider oldWidget) {
     super.didUpdateWidget(oldWidget);

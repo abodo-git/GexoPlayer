@@ -71,6 +71,39 @@ void main() {
     });
   });
 
+  group('the toolbar buttons', () {
+    testWidgets('the dash is drawn before the X', (tester) async {
+      GxL10n.lang = GxLang.en;
+      tester.view.physicalSize = const Size(1200, 800);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      await tester.pumpWidget(
+        MaterialApp(
+          debugShowCheckedModeBanner: false,
+          home: PlayerPage(
+            backend: FakeBackend(),
+            persist: false,
+            initialTracks: demoTracks(),
+            frame: FakeFramePort(),
+          ),
+        ),
+      );
+      await tester.pump();
+      final dash = tester.getRect(
+        find.byKey(const ValueKey('window-minimize')),
+      );
+      final x = tester.getRect(find.byKey(const ValueKey('window-close')));
+      // In English the row reads left to right, so the dash sits first.
+      expect(
+        dash.center.dx,
+        lessThan(x.center.dx),
+        reason: 'the X reads before the dash',
+      );
+      expect(dash.center.dy, closeTo(x.center.dy, 1),
+          reason: 'the two buttons are not on one line');
+    });
+  });
+
   group('the layout at each floor', () {
     for (final mode in GxWindowMode.values) {
       for (final ar in [true, false]) {
