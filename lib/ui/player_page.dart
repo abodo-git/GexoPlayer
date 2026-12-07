@@ -38,7 +38,7 @@ import '../core/state_store.dart';
 import '../core/track.dart';
 import '../core/tray.dart';
 import 'eq_sheet.dart';
-import 'caption_bar.dart';
+import 'drag_area.dart';
 import 'seek_slider.dart';
 import 'theme.dart';
 import '../core/text_fold.dart';
@@ -2900,16 +2900,9 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
                         _transport(pl),
                       ],
                     );
-                    return Column(
+                    final page = Column(
                       children: [
                         if (_loadFailed) _loadBanner(),
-                        // The app's own title bar, on the window that has no
-                        // native one. It is above the header rather than part
-                        // of it so that the drag strip is chrome, and a press
-                        // on the header's own controls is not a drag.
-                        if (widget.frame != null &&
-                            _frameMode == GxFrameMode.custom)
-                          GxCaptionBar(port: widget.frame!, palette: palette),
                         _header(),
                         Expanded(
                           child: wide
@@ -2923,6 +2916,12 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
                         ),
                       ],
                     );
+                    // The background drags the window: the layer sits behind
+                    // the page, so every control keeps its own presses and an
+                    // empty patch of background moves the window.
+                    return widget.frame != null && _frameMode == GxFrameMode.custom
+                        ? GxDragArea(port: widget.frame!, child: page)
+                        : page;
                   },
                 ),
               ),

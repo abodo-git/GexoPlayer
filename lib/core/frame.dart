@@ -1,7 +1,5 @@
 import 'package:flutter/foundation.dart';
 
-import 'strings.dart';
-
 /// Which title bar the window has: the one Windows draws, or the app's own.
 enum GxFrameMode { native, custom }
 
@@ -31,33 +29,7 @@ GxFrameMode frameModeFor({
   required bool supported,
 }) => (!supported || nativeRequested) ? GxFrameMode.native : GxFrameMode.custom;
 
-/// The caption bar's height at 100% scaling. Windows' own is 32.
-const double gxCaptionHeight = 32;
-
-/// The caption buttons, and what they do.
-enum GxCaptionButton { minimize, maximizeRestore, close }
-
-/// The buttons to draw, in the order Windows puts them: minimise, maximise or
-/// restore, close.
-///
-/// The middle one only exists when the window can actually be resized: a
-/// maximise button on a fixed-size window is a button that does nothing.
-List<GxCaptionButton> gxCaptionButtons({required bool resizable}) => [
-  GxCaptionButton.minimize,
-  if (resizable) GxCaptionButton.maximizeRestore,
-  GxCaptionButton.close,
-];
-
-/// What a caption button is called, which for the middle one depends on what
-/// it will do next.
-String captionTooltip(GxCaptionButton button, {required bool maximized}) =>
-    switch (button) {
-      GxCaptionButton.minimize => tr('Minimise'),
-      GxCaptionButton.maximizeRestore => tr(maximized ? 'Restore' : 'Maximise'),
-      GxCaptionButton.close => tr('Close'),
-    };
-
-/// The window as the caption bar needs it.
+/// The window as the app's own frame needs it.
 ///
 /// Implemented with window_manager on Windows and by [FakeFramePort] in tests.
 /// Nothing here decides anything: the rules about which buttons exist and what
