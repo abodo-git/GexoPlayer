@@ -339,6 +339,23 @@ class GxLibrary {
     return false;
   }
 
+  /// Record a length the app has read from the file itself.
+  ///
+  /// The index is the only thing that knows a file's length without opening it,
+  /// and it was only ever filled by a scan. A track whose tags were read at
+  /// playback time knew its own length and told nobody, so every reader of the
+  /// index - the playlist editor's total, the album lengths - disagreed with
+  /// the player about the same file. Returns true when something changed, so a
+  /// caller can decide whether to save.
+  bool noteDuration(String path, int? ms) {
+    if (ms == null || ms <= 0) return false;
+    final e = entries[path];
+    if (e == null) return false;
+    if (e.durationMs == ms) return false;
+    e.durationMs = ms;
+    return true;
+  }
+
   void played(String path) {
     recent.remove(path);
     recent.insert(0, path);

@@ -467,6 +467,15 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
       library.played(t.path);
       _libChanged();
     };
+    // A length read from a file goes into the index as well. The index is what
+    // the playlist editor, the album lengths and every list outside the player
+    // read, and only a scan ever wrote to it - so the player knew 56:46:16 and
+    // the editor for the same queue showed 0:00.
+    engine.onDurationLearned = (t) {
+      if (library.noteDuration(t.path, t.duration?.inMilliseconds)) {
+        _libChanged();
+      }
+    };
     WidgetsBinding.instance.addObserver(this);
     if (widget.persist) {
       _libLoad = _libStore.load();
@@ -1868,13 +1877,23 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
                         ),
                         subtitle: Text(
                           () {
-                            int ms(Iterable<int> idx) => idx.fold<int>(
-                              0,
-                              (a, i) =>
-                                  a +
-                                  (library.entries[p.paths[i]]?.durationMs ??
-                                      0),
-                            );
+                            // The index first, then the live queue: a length
+                            // the player has read but not yet saved still
+                            // counts, so the editor cannot disagree with the
+                            // header about the same list.
+                            final liveMs = <String, int>{
+                              for (final t in engine.playlist.tracks)
+                                if (t.duration != null)
+                                  t.path: t.duration!.inMilliseconds,
+                            };
+                            int ms(Iterable<int> idx) =>
+                                idx.fold<int>(0, (a, i) {
+                                  final path = p.paths[i];
+                                  return a +
+                                      (library.entries[path]?.durationMs ??
+                                          liveMs[path] ??
+                                          0);
+                                });
                             final total = ms(
                               Iterable<int>.generate(p.paths.length),
                             );

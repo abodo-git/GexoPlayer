@@ -25,6 +25,11 @@ class AudioEngine {
 
   /// Called when a track actually starts (history, scrobbling).
   void Function(GxTrack)? onTrackStarted;
+
+  /// Called when a track's length is read from its file, so the library index
+  /// can learn it: the index is what every list and total outside the player
+  /// reads, and until now only a scan ever wrote to it.
+  void Function(GxTrack)? onDurationLearned;
   late final GxSleepTimer sleep;
 
   double _volume = 0.8;
@@ -194,7 +199,9 @@ class AudioEngine {
   }
 
   Future<void> _loadMeta(GxTrack t) async {
+    final had = t.duration;
     await GxMetadata.load(t);
+    if (had == null && t.duration != null) onDurationLearned?.call(t);
     onChanged();
   }
 
@@ -206,7 +213,9 @@ class AudioEngine {
     var n = 0;
     for (final t in List<GxTrack>.of(playlist.tracks)) {
       if (t.metaLoaded) continue;
+      final had = t.duration;
       await GxMetadata.load(t, cover: false);
+      if (had == null && t.duration != null) onDurationLearned?.call(t);
       if (++n % 10 == 0) onChanged();
     }
     onChanged();
