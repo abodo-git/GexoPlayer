@@ -126,4 +126,60 @@ void main() {
       reason: 'Shift-Tab is not the mirror of Tab',
     );
   });
+
+  testWidgets('Tab wraps from the last stop back to the first', (tester) async {
+    tester.view.physicalSize = const Size(1100, 760);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: PlayerPage(
+          backend: FakeBackend(),
+          persist: false,
+          initialTracks: demoTracks(
+            cover: File('test/fixtures/cover.png').readAsBytesSync(),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    Rect focusedRect() {
+      final ro = FocusManager.instance.primaryFocus!.context!
+          .findRenderObject()! as RenderBox;
+      return ro.localToGlobal(Offset.zero) & ro.size;
+    }
+
+    Future<void> step() async {
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pump(const Duration(milliseconds: 50));
+      await tester.pump(const Duration(milliseconds: 120));
+    }
+
+    await step();
+    final first = focusedRect();
+    final seen = <Rect>[first];
+    var wrapped = false;
+    for (var i = 0; i < 60; i++) {
+      await step();
+      final r = focusedRect();
+      if (r == first) {
+        wrapped = true;
+        break;
+      }
+      expect(
+        seen,
+        isNot(contains(r)),
+        reason: 'Tab reached $r twice before it wrapped, so the same control is '
+            'in the order more than once',
+      );
+      seen.add(r);
+    }
+    expect(wrapped, isTrue, reason: 'Tab stopped dead on the last stop');
+    expect(
+      seen.length,
+      greaterThan(8),
+      reason: 'only ${seen.length} stops, so the walk never reached the bottom',
+    );
+  });
 }
