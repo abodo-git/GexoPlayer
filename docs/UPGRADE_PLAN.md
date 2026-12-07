@@ -22,6 +22,7 @@ Working loop for every chunk: implement -> unit tests -> widget tests with real 
 - AudioEngine tested with FakeBackend: auto-advance, queue, restore without autoplay, volume/mute/speed/preamp wiring, sleep timer.
 - Widget tests drive the real PlayerPage with FakeBackend (taps, keyboard, search, menus).
 - Screenshots: `SHOTS_DIR=/tmp/shots flutter test test/player_ui_test.dart` writes PNGs for phone and desktop in both themes; they are reviewed by eye each chunk (docs/screenshots).
+- Before every push, `tool/gates.sh` runs the gates that watch a whole class rather than a change: the analyze budget (read from build.yml, so the two cannot disagree), the l10n catalogue (an Arabic entry nothing can reach), a11y, the settings/l10n fallback, and the tray and frame rules. Twice in one night a push went out green locally and red in CI because the touched tests looked sufficient; the rule is a script now rather than a thing to remember.
 - CI runs analyze + tests on every push, builds APK/AAB/Windows zip on tags.
 - Needs a human/device: real audio output, EQ by ear, Android background playback, Windows media keys. Tracked as "Unverified".
 
