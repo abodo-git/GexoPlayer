@@ -68,4 +68,48 @@ void main() {
     // Dispose cleanly (timers cancelled).
     await tester.pumpWidget(const SizedBox());
   });
+
+  testWidgets('a meter the engine refuses stays off and says why', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(420, 820);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    // The engine we ship has no astats: it refuses the chain outright.
+    final fake = FakeBackend()..meterAvailable = false;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: PlayerPage(
+          backend: fake,
+          persist: false,
+          initialTracks: demoTracks(
+            cover: File('test/fixtures/cover.png').readAsBytesSync(),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.tap(find.byIcon(Icons.more_vert));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Settings'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('level-meter-switch')));
+    await tester.pumpAndSettle();
+
+    expect(fake.meterOn, false, reason: 'the engine refused, so nothing is on');
+    final sw = tester.widget<SwitchListTile>(
+      find.byKey(const ValueKey('level-meter-switch')),
+    );
+    expect(sw.value, false, reason: 'the switch must not read as on');
+    expect(
+      find.text('This audio engine cannot measure levels'),
+      findsOneWidget,
+      reason: 'a refusal the user cannot see is a silent failure',
+    );
+    // Playback is untouched by the refusal.
+    await fake.open('/x.mp3');
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(fake.isPlaying, isTrue);
+    await tester.pumpWidget(const SizedBox());
+  });
 }

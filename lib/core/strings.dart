@@ -350,6 +350,10 @@ const _ar = <String, String>{
   'Saved playlist "{}"': 'تم حفظ القائمة «{}»',
   'Stop after {} min': 'الإيقاف بعد {} دقيقة',
   'Level meter': 'مقياس المستوى',
+  // Shown when the engine has no filter to measure with: the switch stays off
+  // and this says why, instead of the player quietly refusing.
+  'This audio engine cannot measure levels':
+      'هذا المحرّك الصوتي لا يستطيع قياس المستويات',
   'Mute': 'كتم الصوت',
   // Equalizer preset names. These describe a sound, not a product.
   'Flat': 'مسطّح',

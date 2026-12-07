@@ -1349,8 +1349,25 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
                           ),
                         ),
                         value: engine.meter,
-                        onChanged: (v) =>
-                            apply(() => unawaited(engine.setMeter(v))),
+                        onChanged: (v) => apply(() {
+                          // The messenger is taken now, before the await, so no
+                          // BuildContext is used across the gap.
+                          final messenger = ScaffoldMessenger.maybeOf(context);
+                          unawaited(
+                            engine.setMeter(v).then((ok) {
+                              if (ok) return;
+                              // The engine refused and the switch has already
+                              // fallen back to off. Say why, out loud.
+                              messenger?.showSnackBar(
+                                SnackBar(
+                                  content: Text(
+                                    tr('This audio engine cannot measure levels'),
+                                  ),
+                                ),
+                              );
+                            }),
+                          );
+                        }),
                       ),
                       SwitchListTile(
                         key: const ValueKey('show-remaining'),
