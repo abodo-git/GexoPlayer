@@ -29,6 +29,11 @@ class _GxFocusRingState extends State<GxFocusRing> {
   final _key = GlobalKey();
   Rect? _ring;
 
+  /// Pointer presses seen, so a focus change caused by a tap can be told apart
+  /// from one caused by the keyboard or by the app moving focus itself.
+  int _pointerTicks = 0;
+  int _seenTicks = 0;
+
   @override
   void initState() {
     super.initState();
@@ -50,7 +55,12 @@ class _GxFocusRingState extends State<GxFocusRing> {
   void _measure() {
     if (!mounted) return;
     Rect? rect;
-    final keyboard =
+    // A ring for the keyboard, and for focus the app moves itself (a dialog
+    // closing and handing focus back). Not for a tap: the control the pointer
+    // just landed on does not need pointing at.
+    final tapped = _pointerTicks != _seenTicks;
+    _seenTicks = _pointerTicks;
+    final keyboard = !tapped ||
         FocusManager.instance.highlightMode == FocusHighlightMode.traditional;
     final node = FocusManager.instance.primaryFocus;
     final ro = node?.context?.findRenderObject();
@@ -71,9 +81,11 @@ class _GxFocusRingState extends State<GxFocusRing> {
   @override
   Widget build(BuildContext context) {
     final rect = _ring;
-    return Stack(
-      key: _key,
-      children: [
+    return Listener(
+      onPointerDown: (_) => _pointerTicks++,
+      child: Stack(
+        key: _key,
+        children: [
         widget.child,
         if (rect != null)
           Positioned.fromRect(
@@ -90,7 +102,8 @@ class _GxFocusRingState extends State<GxFocusRing> {
               ),
             ),
           ),
-      ],
+        ],
+      ),
     );
   }
 }

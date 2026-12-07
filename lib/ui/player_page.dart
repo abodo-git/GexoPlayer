@@ -2920,6 +2920,12 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
           child: Focus(
             focusNode: _rootFocus,
             autofocus: true,
+            // Holds the shortcuts, but is not a stop: a focus node the size of
+            // the window gives a keyboard user somewhere to land with nothing
+            // to act on and no ring to see. With it skipped, Tab wraps from the
+            // last control back to the first, which is what a single-window
+            // player should do.
+            skipTraversal: true,
             child: Scaffold(
               // The transport is the Scaffold's own bottom bar, not the last
               // child of the body. A snackbar is laid out by the Scaffold at

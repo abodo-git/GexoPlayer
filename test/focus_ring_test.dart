@@ -114,4 +114,39 @@ void main() {
     expect((ring.center - want.center).distance, lessThan(6),
         reason: 'the ring is at ${ring.center}, the focus is at ${want.center}');
   });
+
+  testWidgets('a tap does not draw the ring, the keyboard does', (tester) async {
+    tester.view.physicalSize = const Size(1100, 760);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: PlayerPage(
+          backend: FakeBackend(),
+          persist: false,
+          initialTheme: GxThemeMode.classic,
+          initialTracks: demoTracks(
+            cover: File('test/fixtures/cover.png').readAsBytesSync(),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final ringBox = find.byKey(const ValueKey('gx-focus-ring'));
+
+    await tester.tap(find.byIcon(Icons.search).first);
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(ringBox, findsNothing,
+        reason: 'a ring was drawn for a control the pointer just tapped');
+
+    // The same page, then the keyboard: now there has to be one, because the
+    // keyboard is how the focus moved.
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pump(const Duration(milliseconds: 50));
+    await tester.pump(const Duration(milliseconds: 200));
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(ringBox, findsOneWidget,
+        reason: 'the keyboard moved focus and no ring was drawn');
+  });
 }

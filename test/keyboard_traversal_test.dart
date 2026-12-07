@@ -92,27 +92,26 @@ void main() {
       await tester.pump(const Duration(milliseconds: 120));
     }
 
-    const stops = 10;
+    // Twelve stops from the top: the whole top bar, the seek row and beyond.
+    // The page has more than that (the library list is focusable too), so this
+    // walks a fixed window rather than every stop, and says so.
+    const stops = 12;
     final forward = <Rect>[];
     for (var i = 0; i < stops; i++) {
       await step(LogicalKeyboardKey.tab);
       forward.add(focusedRect());
     }
-
     expect(forward.toSet(), hasLength(stops),
-        reason: 'the keyboard is stuck on one control: $forward');
+        reason: 'the keyboard is stuck or skipping: $forward');
     expect(inReadingOrder(forward), isTrue,
         reason: 'Tab does not follow the reading order: $forward');
+    for (final r in forward) {
+      expect(r.width * r.height, lessThan(1100 * 760 * 0.4),
+          reason: 'the page-wide focus node is a Tab stop: $r');
+    }
 
-    // Every control in the top bar and the transport is reached.
-    expect(forward.where((r) => r.top < 60).length, greaterThanOrEqualTo(6),
-        reason: 'the top bar has six controls and Tab reached '
-            '${forward.where((r) => r.top < 60).length}');
-
-    // Shift-Tab retraces the same path backwards, so nothing is one-way.
+    // Shift-Tab retraces the same path backwards, step for step.
     final back = <Rect>[];
-    // Nine steps: the tenth would leave the controls for the page's own focus
-    // node, which is not a control a keyboard user is choosing between.
     for (var i = 0; i < stops - 1; i++) {
       await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
       await tester.sendKeyEvent(LogicalKeyboardKey.tab);
@@ -121,12 +120,10 @@ void main() {
       await tester.pump(const Duration(milliseconds: 120));
       back.add(focusedRect());
     }
-    expect(back.length, stops - 1);
-    // Backwards, in reading order: the reverse walk is the forward order
-    // reversed, and it ends where the forward walk started.
-    expect(inReadingOrder(back.reversed.toList()), isTrue,
-        reason: 'Shift-Tab does not walk back up the page: $back');
-    expect(back.last, forward.first,
-        reason: 'Shift-Tab did not come back to the first control');
+    expect(
+      back,
+      forward.sublist(0, stops - 1).reversed.toList(),
+      reason: 'Shift-Tab is not the mirror of Tab',
+    );
   });
 }
