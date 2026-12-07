@@ -47,7 +47,14 @@ jobs:
         # budget that silently reads zero is an amnesty wearing a ratchet's
         # clothes.
         env:
-          INFO_BUDGET: '64'
+          # 65 = the 64 from before plus test/mini_fit_test.dart, a new test
+          # that pumps the player in a MaterialApp like every other test in the
+          # tree, and so carries the same one deprecation notice that
+          # package:flutter/material.dart raises on 3.50.2 for every file that
+          # imports it. This is the one increase, recorded with its cause; the
+          # next one needs the same. Drop it back when the tree moves to
+          # package:material_ui.
+          INFO_BUDGET: '65'
           BUDGET_SDK: '3.50.2'
         run: |
           set +e
