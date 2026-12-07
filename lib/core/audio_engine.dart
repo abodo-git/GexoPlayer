@@ -7,6 +7,7 @@ import 'backend.dart';
 import 'equalizer.dart';
 import 'metadata.dart';
 import 'playlist.dart';
+import 'replay_gain.dart';
 import 'sleep_timer.dart';
 import 'state.dart';
 import 'track.dart';
@@ -113,12 +114,6 @@ class AudioEngine {
     _rg = s.replayGain;
     _meter = s.meter;
     if (_meter) await backend.setLevelMeter(true);
-    // The gain setting is written before the track is opened, so a restored
-    // session comes back with the same volume treatment it was saved with.
-    await backend.setOption(
-      'replaygain',
-      _rg == GxReplayGain.off ? 'no' : _rg.name,
-    );
     playlist.tracks
       ..clear()
       ..addAll(s.tracks.map(GxTrack.fromPath));
@@ -231,16 +226,8 @@ class AudioEngine {
     _lastPos = Duration.zero;
     _lastDur = Duration.zero;
     _playingPath = t.path;
-    // Restored on purpose: the switch is back in the interface so he can turn
-    // it on himself and let the log name the failure. This is the shape that
-    // broke v0.40.1 - the write goes on as the track opens - and it is kept
-    // exactly that way, because a reproduction that is not the original shape
-    // proves nothing.
-    await backend.setOption(
-      'replaygain',
-      _rg == GxReplayGain.off ? 'no' : _rg.name,
-    );
     await backend.open(t.path);
+    await _readReplayGain(t);
     final at = resume[t.path];
     if (at != null) {
       unawaited(
@@ -310,9 +297,11 @@ class AudioEngine {
 
   Future<void> setReplayGain(GxReplayGain m) async {
     _rg = m;
-    // Deliberately not written to the player here. The setting is applied when
-    // the next track opens (see _play), so switching it on cannot reload the
-    // file that is playing and cannot produce an error about it.
+    // Nothing is written to the player as a property any more: the gain is
+    // arithmetic on the volume, so the track that is playing can be levelled
+    // where it stands without a reload, a filter, or an error about either.
+    final t = playlist.current;
+    if (t != null) await _readReplayGain(t);
     onChanged();
   }
 
@@ -440,10 +429,36 @@ class AudioEngine {
   Future<void> _applyVolume() async {
     final out = _muted
         ? 0.0
-        : (_volume * 100 * _fade * eq.preampGain)
+        : (_volume * 100 * _fade * eq.preampGain * _rgFactor)
               .clamp(0.0, 130.0)
               .toDouble();
     await backend.setVolume(out);
+  }
+
+  /// The ReplayGain multiplier in force: 1.0 when it is off or the file has no
+  /// tags.
+  ///
+  /// mpv's own `replaygain` property builds an audio filter, and the libmpv we
+  /// ship has none: his log shows "Audio filter initialized failed!" and the
+  /// track never starts. The gain is a number in the tags and applying it is
+  /// multiplication, so it goes through the core volume property instead - no
+  /// filter, no missing dependency, and it works on any mpv build.
+  double _rgFactor = 1.0;
+
+  /// Read the gain tags mpv parsed for the track that just opened.
+  Future<void> _readReplayGain(GxTrack t) async {
+    if (_rg == GxReplayGain.off) {
+      _rgFactor = 1.0;
+      // Switching it off has to give the volume back, not only stop applying a
+      // gain: the factor is part of the volume, so it is re-applied either way.
+      await _applyVolume();
+      return;
+    }
+    final raw = await backend.property('metadata');
+    final tags = gxParseReplayGainMetadata(raw);
+    final db = gxReplayGainDb(tags, album: _rg == GxReplayGain.album);
+    _rgFactor = db == null ? 1.0 : gxGainFactor(db);
+    await _applyVolume();
   }
 
   /// Push the current EQ bands to the backend and re-apply volume (preamp).

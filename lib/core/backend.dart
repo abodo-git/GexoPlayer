@@ -23,6 +23,10 @@ abstract class AudioBackend {
   /// Raw backend option (mpv property name and value). Best effort.
   Future<void> setOption(String name, String value);
 
+  /// A raw backend property as text, or null when it cannot be read. Used for
+  /// `metadata`, which is where mpv hands back the tags it parsed.
+  Future<String?> property(String name);
+
   /// A-B loop; null clears an end. Both null clears the loop.
   Future<void> setAbLoop(Duration? a, Duration? b);
 
@@ -142,6 +146,19 @@ class MediaKitBackend implements AudioBackend {
   }
 
   @override
+  Future<String?> property(String name) async {
+    final platform = _p.platform;
+    if (platform is NativePlayer) {
+      try {
+        return await platform.getProperty(name);
+      } catch (_) {
+        return null;
+      }
+    }
+    return null;
+  }
+
+  @override
   Future<void> setAbLoop(Duration? a, Duration? b) async {
     String f(Duration? d) =>
         d == null ? 'no' : (d.inMilliseconds / 1000).toStringAsFixed(3);
@@ -175,6 +192,10 @@ class FakeBackend implements AudioBackend {
   int get seekCount => seeks.length;
   final List<String> openLog = [];
   final Map<String, String> options = {};
+
+  /// What [property] answers, so a test can hand the engine the tags mpv would
+  /// have read.
+  final Map<String, String> properties = {};
   Duration? loopA, loopB;
   final _err = StreamController<String>.broadcast();
   void emitError(String m) => _err.add(m);
@@ -221,6 +242,9 @@ class FakeBackend implements AudioBackend {
 
   @override
   Future<void> setVolume(double v) async => volume = v;
+
+  @override
+  Future<String?> property(String name) async => properties[name];
   @override
   Future<void> setSpeed(double s) async => speed = s;
   @override

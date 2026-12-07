@@ -1,7 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gexoplayer/core/audio_engine.dart';
 import 'package:gexoplayer/core/backend.dart';
-import 'package:gexoplayer/core/state.dart';
 import 'package:gexoplayer/core/track.dart';
 
 void main() {
@@ -19,27 +18,6 @@ void main() {
     expect(fake.options['prefetch-playlist'], 'yes');
   });
 
-  test('replaygain goes on as the track opens, never on the file playing',
-      () async {
-    await e.addTracks([GxTrack.fromPath(good)]);
-    fake.options.remove('replaygain');
-    // The switch is back so he can reproduce the v0.40.1 failure himself with
-    // the log watching. This is that shape on purpose: the write lands as the
-    // track opens, and switching alone does not touch the file that is playing.
-    await e.setReplayGain(GxReplayGain.album);
-    expect(fake.options.containsKey('replaygain'), isFalse,
-        reason: 'switching must not touch the track that is playing');
-    await e.playIndex(0);
-    expect(fake.options['replaygain'], 'album');
-    await e.setReplayGain(GxReplayGain.off);
-    await e.playIndex(0);
-    expect(fake.options['replaygain'], 'no');
-    // A restored session comes back with the same treatment it was saved with.
-    final s = GxPlayerState()..replayGain = GxReplayGain.track;
-    expect(GxPlayerState.fromJson(s.toJson()).replayGain, GxReplayGain.track);
-    await e.restore(s);
-    expect(fake.options['replaygain'], 'track');
-  });
 
   test(
     'A-B loop: set A, set B, clear; B before A is ignored; new track clears',
