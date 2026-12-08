@@ -6,6 +6,14 @@ on:
     tags: ['v*']
   pull_request:
   workflow_dispatch:
+    # لا شيء يُحزَّم من تلقاء نفسه، ولا بمجرد تشغيل يدوي: الحزمة تحتاج علماً
+    # صريحاً. التشغيل اليدوي بلا هذا العلم يشغّل البوابة فقط ويترك الحزم
+    # متخطاة، وهو الافتراضي لأن الطلب كان إيقاف البناء لا تسهيله.
+    inputs:
+      package:
+        description: 'Build the windows zip, the Inno installer and upload the artifacts'
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -146,7 +154,7 @@ jobs:
       # فهو ما يكشف عطلاً على أندرويد قبل أن يصل إلى هاتفه؛ ما يتوقف هو رفع
       # الحزمة، فلا توجد نسخة قابلة للتنزيل إلا بتشغيل يدوي.
       - uses: actions/upload-artifact@v4
-        if: github.event_name == 'workflow_dispatch'
+        if: github.event_name == 'workflow_dispatch' && inputs.package
         with:
           name: GexoPlayer-android
           path: |
@@ -185,11 +193,11 @@ jobs:
       # يعمل على كل دفع لأنه بوابة التحقق على ويندوز، وما يتوقف هو الملفات التي
       # تُسلَّم - الأرشيف والمثبِّت - فلا تظهر إلا عند تشغيل يدوي.
       - name: Package zip
-        if: github.event_name == 'workflow_dispatch'
+        if: github.event_name == 'workflow_dispatch' && inputs.package
         shell: pwsh
         run: Compress-Archive -Path build\windows\x64\runner\Release\* -DestinationPath GexoPlayer-windows-x64.zip
       - name: Build installer (Inno Setup)
-        if: github.event_name == 'workflow_dispatch'
+        if: github.event_name == 'workflow_dispatch' && inputs.package
         shell: pwsh
         run: |
           $v = (Select-String -Path pubspec.yaml -Pattern '^version:\s*([0-9.]+)').Matches[0].Groups[1].Value
@@ -201,14 +209,14 @@ jobs:
           $dll = Get-ChildItem -Path build\windows\x64\runner\Release -Recurse -Filter libmpv-2.dll | Select-Object -First 1
           Write-Host ("libmpv-2.dll  {0:N0} bytes" -f $dll.Length)
       - name: Report what the build weighs
-        if: github.event_name == 'workflow_dispatch'
+        if: github.event_name == 'workflow_dispatch' && inputs.package
         shell: pwsh
         run: |
           Get-ChildItem GexoPlayer-windows-x64.zip, dist\GexoPlayer-Setup-*.exe | ForEach-Object {
             Write-Host ("{0}  {1:N0} bytes  ({2:N1} MB)" -f $_.Name, $_.Length, ($_.Length / 1MB))
           }
       - uses: actions/upload-artifact@v4
-        if: github.event_name == 'workflow_dispatch'
+        if: github.event_name == 'workflow_dispatch' && inputs.package
         with:
           name: GexoPlayer-windows
           path: |
@@ -217,9 +225,9 @@ jobs:
 
   release:
     # نتيجة مباشرة للقاعدة: وسمٌ وحده لم يعد ينشر شيئاً، لأن ملفات الحزمة لا
-    # تُبنى إلا بتشغيل يدوي. الإصدار يحتاج تشغيلاً يدوياً على الوسم نفسه
-    # (ref = الوسم)، وإلا لوجد مهمة تنزيل بلا ملفات فتفشل.
-    if: startsWith(github.ref, 'refs/tags/v') && github.event_name == 'workflow_dispatch'
+    # تُبنى إلا بتشغيل يدوي مع علم الحزم. الإصدار يحتاج تشغيلاً يدوياً على
+    # الوسم نفسه (ref = الوسم) وعلم الحزم معه، وإلا لوجد مهمة تنزيل بلا ملفات.
+    if: startsWith(github.ref, 'refs/tags/v') && github.event_name == 'workflow_dispatch' && inputs.package
     needs: [android, windows]
     runs-on: ubuntu-latest
     steps:
