@@ -152,3 +152,20 @@ layout the numbers do not describe - not the thing that defines the order.
 
 So: do not widen this check's tolerance to make a two-column page pass. Give
 the sections their numbers and assert the numbers.
+
+## One stop with forwarded focus traps Shift-Tab
+
+The second attempt at the queue composite made the queue a single Tab stop and
+handed focus to a row inside it, with the row nodes marked `skipTraversal`. Tab
+in worked: the queue cost one step forward. Shift-Tab did not. Walking back
+from a row, the engine stepped between rows inside the queue instead of leaving
+it, so eleven Shift-Tabs never got above the queue and the mirror check had one
+stop to compare.
+
+`skipTraversal` keeps a node out of the traversal order; it does not stop that
+node being the focused one, and a focused node that the policy has excluded is
+where the two directions stop agreeing. If the queue is one stop, the focused
+node has to be the queue's own node in both directions, with the row cursor
+carried as state and the rows never taking focus at all - or the rows stay
+traversal nodes and the queue is not one stop. Those are the two honest shapes;
+the half of each that shipped into a failing test is not.
