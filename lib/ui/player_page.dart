@@ -3712,7 +3712,13 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
                 ),
               ),
             if (!_selecting)
-              PopupMenuButton<String>(
+              Semantics(
+                // A tooltip's label is not merged into the button's own
+                // semantics node, so without this the button is announced as a
+                // button with no name at all.
+                container: true,
+                label: tr('Track actions'),
+                child: PopupMenuButton<String>(
                 tooltip: tr('Track actions'),
                 icon: Icon(
                   Icons.more_horiz,
@@ -3790,6 +3796,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
                     ),
                   ),
                 ],
+                ),
               ),
           ],
         ),
