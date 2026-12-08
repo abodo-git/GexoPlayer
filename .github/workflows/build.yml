@@ -135,28 +135,32 @@ jobs:
 
   android:
     needs: test
-    # لا بناء بلا أمر: البناء هنا إصدارٌ كامل (apk و appbundle)، فلا يعمل
-    # تلقائياً ولا بمجرد تشغيل يدوي، بل بعلم الحزم وحده. البوابة - التحليل
-    # والاختبارات - تبقى في مهمة test وتعمل على كل دفع.
-    if: github.event_name == 'workflow_dispatch' && inputs.package
+    # لا بناء بلا أمر. العلَم على كل خطوة لا على المهمة: خطوة متخطاة تُرى في
+    # سجل التشغيل، أما مهمة متخطاة فلا تظهر فيه أصلاً - والدليل المطلوب هو أن
+    # خطوات البناء لم تعمل، لا أن المهمة غابت. الثمن ثوانٍ لمهمة بلا خطوة.
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        if: github.event_name == 'workflow_dispatch' && inputs.package
       - uses: actions/setup-java@v4
+        if: github.event_name == 'workflow_dispatch' && inputs.package
         with:
           distribution: temurin
           java-version: '17'
       - uses: subosito/flutter-action@v2
+        if: github.event_name == 'workflow_dispatch' && inputs.package
         with:
           # Pinned to the same version as the test job, for the same reason.
           flutter-version: '3.50.2'
           cache: true
       - run: flutter pub get
+        if: github.event_name == 'workflow_dispatch' && inputs.package
       - run: flutter build apk --release --split-per-abi
+        if: github.event_name == 'workflow_dispatch' && inputs.package
       - run: flutter build appbundle --release
-      # لا يُسلَّم ملف تنفيذي من تلقاء نفسه. البناء نفسه يظل يعمل على كل دفع،
-      # فهو ما يكشف عطلاً على أندرويد قبل أن يصل إلى هاتفه؛ ما يتوقف هو رفع
-      # الحزمة، فلا توجد نسخة قابلة للتنزيل إلا بتشغيل يدوي.
+        if: github.event_name == 'workflow_dispatch' && inputs.package
+      # ولا يُسلَّم ملف تنفيذي من تلقاء نفسه: الرفع يحتاج العلَم نفسه الذي
+      # يحتاجه البناء، فلا توجد نسخة قابلة للتنزيل بلا أمر.
       - uses: actions/upload-artifact@v4
         if: github.event_name == 'workflow_dispatch' && inputs.package
         with:
@@ -167,20 +171,23 @@ jobs:
 
   windows:
     needs: test
-    # نفس القاعدة: بناء ويندوز إصدارٌ كامل، فلا يبدأ من نفسه. ثمن ذلك أن عطلاً
-    # خاصاً بويندوز لا يظهر إلا عند تشغيل يدوي بعلم الحزم، وهذا مقبول لأنه
-    # الطلب: لا ملفات مبنية بلا أمر.
-    if: github.event_name == 'workflow_dispatch' && inputs.package
+    # نفس القاعدة، والعلَم على كل خطوة. ثمنها أن عطلاً خاصاً بويندوز لا يظهر
+    # إلا عند تشغيل يدوي بعلم الحزم، وهذا مقبول لأنه الطلب: لا ملفات مبنية بلا
+    # أمر، ولا بناء أصلاً.
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
+        if: github.event_name == 'workflow_dispatch' && inputs.package
       - uses: subosito/flutter-action@v2
+        if: github.event_name == 'workflow_dispatch' && inputs.package
         with:
           # Pinned to the same version as the test job, for the same reason.
           flutter-version: '3.50.2'
           cache: true
       - run: flutter pub get
+        if: github.event_name == 'workflow_dispatch' && inputs.package
       - run: flutter build windows --release
+        if: github.event_name == 'workflow_dispatch' && inputs.package
       # The engine swap lives in these two steps and in nothing else: the
       # packaged app is the only thing that changes, and reverting this branch
       # is deleting them. The smoke test runs before anything is packaged, so a
@@ -190,16 +197,15 @@ jobs:
         # The swap is an experiment, not the shipped engine. Every other branch
         # builds the engine it ships, unchanged, so a branch that is not testing
         # the swap cannot be held red by it.
-        if: github.ref_name == 'feat/engine-swap'
+        if: github.event_name == 'workflow_dispatch' && inputs.package && github.ref_name == 'feat/engine-swap'
         shell: pwsh
         run: pwsh -File tool/libmpv-swap.ps1
       - name: Smoke test - play a tone through astats and read the level back
-        if: github.ref_name == 'feat/engine-swap'
+        if: github.event_name == 'workflow_dispatch' && inputs.package && github.ref_name == 'feat/engine-swap'
         shell: pwsh
         run: pwsh -File tool/astats-smoke.ps1
-      # الحزمة لا تُبنى من تلقاء نفسها: طلب إيقافها. البناء فوق هذا السطر يظل
-      # يعمل على كل دفع لأنه بوابة التحقق على ويندوز، وما يتوقف هو الملفات التي
-      # تُسلَّم - الأرشيف والمثبِّت - فلا تظهر إلا عند تشغيل يدوي.
+      # الحزمة لا تُبنى من تلقاء نفسها: طلب إيقافها. الأرشيف والمثبِّت يحتاجان
+      # العلَم نفسه الذي يحتاجه البناء فوقهما، فلا يظهر شيء بلا أمر.
       - name: Package zip
         if: github.event_name == 'workflow_dispatch' && inputs.package
         shell: pwsh
@@ -212,6 +218,7 @@ jobs:
           choco install innosetup -y --no-progress
           & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" "/DAppVersion=$v" installer\gexoplayer.iss
       - name: Report the engine the build carries
+        if: github.event_name == 'workflow_dispatch' && inputs.package
         shell: pwsh
         run: |
           $dll = Get-ChildItem -Path build\windows\x64\runner\Release -Recurse -Filter libmpv-2.dll | Select-Object -First 1
