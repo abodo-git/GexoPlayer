@@ -27,9 +27,10 @@ jobs:
           cache: true
       - run: flutter pub get
       - name: Analyze (errors and warnings fatal; info notices ratcheted)
-        # 5 info-level notices on Flutter 3.50.2 stable, all of them
+        # 7 info-level notices on Flutter 3.50.2 stable, all of them
         # deprecated_member_use: two onReorder callbacks, two getDirectoryPath
-        # calls and one pipelineOwner. Infos are not fatal, because that is a state we
+        # calls, one renderView, one pipelineOwner and one containsSemantics.
+        # By area: lib 4, test 2, frames 1. Infos are not fatal, because that is a state we
         # have accepted, but the count is a budget that only ever goes down: a
         # ratchet, not an amnesty, so deprecations cannot drift to a hundred and
         # then break.
@@ -41,6 +42,15 @@ jobs:
         # unnecessary imports were dropped, and 63 -> 5 when the 82 files that
         # imported package:flutter/material.dart moved to package:material_ui,
         # the package the SDK's own deprecation names as its replacement.
+        #
+        # 5 -> 7 is the one rise this ratchet has had, and it is not a new
+        # notice. It is 31 blanket `// ignore_for_file: deprecated_member_use`
+        # lines removed from lib, test and frames. The 5 was measured through
+        # those ignores, and six files in frames kept importing the old package
+        # while the budget read nothing there: the count was honest about what
+        # it could see and blind to a directory, which is the same thing as
+        # wrong. A ratchet that cannot see a directory cannot prevent a
+        # regression in it.
         #
         # Measured, not assumed: this is the count CI printed on 3.50.2 (run
         # 47712563984, 72 at the time), and it is the same number the pinned
@@ -63,7 +73,7 @@ jobs:
           # material_ui deprecation, which is its own chunk. Two of headroom
           # used to sit here and the gate fired on three unnecessary escapes
           # in a test string instead of on anything worth reading.
-          INFO_BUDGET: '5'
+          INFO_BUDGET: '7'
           BUDGET_SDK: '3.50.2'
         run: |
           set +e

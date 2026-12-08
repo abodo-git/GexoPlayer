@@ -1,4 +1,3 @@
-// ignore_for_file: deprecated_member_use
 // Kept outside test/ so the main suite and its analyze budget are unaffected;
 // run by .github/workflows/frames.yml.
 import 'dart:io';
