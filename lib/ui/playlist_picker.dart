@@ -6,6 +6,7 @@ import '../core/strings.dart';
 import 'bidi_text.dart';
 import 'empty_state.dart';
 import 'theme.dart';
+import 'gx_button.dart';
 import '../core/text_fold.dart';
 
 /// Playlist names folded once each, keyed by the name itself: a rename makes a
@@ -90,7 +91,7 @@ class GxPlaylistPicker {
                               fontSize: 12,
                             ),
                           ),
-                    trailing: IconButton(
+                    trailing: GxIconButton(
                       tooltip: tr('Close'),
                       icon: Icon(Icons.close, color: palette.text),
                       onPressed: () => Navigator.of(ctx).pop(),

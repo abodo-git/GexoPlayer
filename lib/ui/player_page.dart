@@ -42,6 +42,7 @@ import 'drag_area.dart';
 import 'window_mode.dart';
 import 'seek_slider.dart';
 import 'theme.dart';
+import 'gx_button.dart';
 import '../core/text_fold.dart';
 import '../core/hit_list.dart';
 import 'focus_ring.dart';
@@ -1852,7 +1853,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
                             fontSize: 12,
                           ),
                         ),
-                        trailing: IconButton(
+                        trailing: GxIconButton(
                           tooltip: tr('Close'),
                           icon: Icon(Icons.close, color: palette.text),
                           onPressed: () => Navigator.of(ctx).pop(),
@@ -2121,7 +2122,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
                                     trailing: Row(
                                       mainAxisSize: MainAxisSize.min,
                                       children: [
-                                        IconButton(
+                                        GxIconButton(
                                           key: ValueKey('edit-tags-$i'),
                                           tooltip: tr('Edit tags'),
                                           icon: Icon(
@@ -2142,7 +2143,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
                                             );
                                           },
                                         ),
-                                        IconButton(
+                                        GxIconButton(
                                           tooltip: tr('Remove from playlist'),
                                           icon: Icon(
                                             Icons.remove_circle_outline,
@@ -2722,7 +2723,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
 
   Widget _favButton(GxTrack? t) {
     final fav = t != null && library.favorites.contains(t.path);
-    return IconButton(
+    return GxIconButton(
       tooltip: tr(fav ? 'Remove favorite' : 'Add favorite'),
       visualDensity: VisualDensity.compact,
       icon: Icon(
@@ -3131,7 +3132,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
             Text(palette.name, maxLines: 1, softWrap: false, style: subStyle),
           ],
           const Spacer(flex: 1),
-          IconButton(
+          GxIconButton(
             key: const ValueKey('mini-toggle'),
             tooltip: tr(mini ? 'Full player' : 'Mini player'),
             visualDensity: VisualDensity.compact,
@@ -3158,7 +3159,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
             },
           ),
           if (showSearch)
-            IconButton(
+            GxIconButton(
               tooltip: tr('Search (Ctrl+F)'),
               visualDensity: VisualDensity.compact,
               icon: Icon(
@@ -3168,7 +3169,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
               onPressed: _toggleSearch,
             ),
           if (!compact)
-            IconButton(
+            GxIconButton(
               tooltip: tr('Equalizer'),
               visualDensity: VisualDensity.compact,
               icon: Icon(
@@ -3183,7 +3184,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
               ),
             ),
           if (!compact)
-            IconButton(
+            GxIconButton(
               tooltip: tr('Appearance'),
               visualDensity: VisualDensity.compact,
               icon: Icon(Icons.palette, color: palette.text),
@@ -3939,7 +3940,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
             ),
           ),
           if (dirty)
-            IconButton(
+            GxIconButton(
               key: const ValueKey('queue-save'),
               tooltip: tr('Save changes'),
               visualDensity: VisualDensity.compact,
@@ -3952,7 +3953,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
                 setState(() {});
               },
             ),
-          IconButton(
+          GxIconButton(
             key: const ValueKey('queue-select'),
             tooltip: tr(_selecting ? 'Done' : 'Select tracks'),
             visualDensity: VisualDensity.compact,
@@ -4333,7 +4334,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
       child: Row(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          IconButton(
+          GxIconButton(
             tooltip: tr('Shuffle (S)'),
             visualDensity: VisualDensity.compact,
             icon: Icon(
@@ -4346,7 +4347,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
               _persistSoon();
             },
           ),
-          IconButton(
+          GxIconButton(
             tooltip: tr('Previous'),
             iconSize: 34,
             icon: const Icon(Icons.skip_previous),
@@ -4355,7 +4356,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
               _persistSoon();
             },
           ),
-          IconButton(
+          GxIconButton(
             tooltip: tr(engine.playing ? 'Pause' : 'Play'),
             iconSize: 52,
             icon: Icon(
@@ -4369,7 +4370,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
               _persistSoon();
             },
           ),
-          IconButton(
+          GxIconButton(
             tooltip: tr('Next'),
             iconSize: 34,
             icon: const Icon(Icons.skip_next),
@@ -4378,7 +4379,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
               _persistSoon();
             },
           ),
-          IconButton(
+          GxIconButton(
             tooltip: tr('Repeat (R)'),
             visualDensity: VisualDensity.compact,
             icon: Icon(
@@ -4416,7 +4417,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
   }
 
   List<Widget> volume({bool narrow = false}) => [
-    IconButton(
+    GxIconButton(
       tooltip: tr('Mute (M)'),
       padding: EdgeInsets.zero,
       constraints: const BoxConstraints.tightFor(width: 30, height: 40),

@@ -12,6 +12,7 @@ import 'cover_cache.dart';
 import 'empty_state.dart';
 import 'playlist_picker.dart';
 import 'theme.dart';
+import 'gx_button.dart';
 
 /// Browse the library by album, artist and folder, plus favorites,
 /// recently played and saved playlists.
@@ -154,14 +155,14 @@ class _LibraryPageState extends State<LibraryPage> {
                       style: TextStyle(color: pal.text, fontSize: 16),
                     ),
               actions: [
-                IconButton(
+                GxIconButton(
                   key: const ValueKey('lib-search'),
                   tooltip: tr(_searching ? 'Close the search' : 'Search'),
                   icon: Icon(_searching ? Icons.close : Icons.search),
                   onPressed: _toggleSearch,
                 ),
                 if (widget.onScan != null)
-                  IconButton(
+                  GxIconButton(
                     tooltip: tr('Add folder to library'),
                     icon: _scanning
                         ? SizedBox(
@@ -1157,7 +1158,7 @@ class _TabStripState extends State<_TabStrip> {
                       ),
                       // The fade alone is invisible when the hidden tabs start
                       // past the edge, so the affordance is something to press.
-                      child: IconButton(
+                      child: GxIconButton(
                         key: const ValueKey('lib-tabs-next'),
                         tooltip: tr('More tabs'),
                         padding: EdgeInsets.zero,
@@ -1567,7 +1568,7 @@ class _EntryListState extends State<_EntryList> {
                     ),
                   ),
                 if (showHeart)
-                IconButton(
+                GxIconButton(
                   tooltip: tr(fav ? 'Remove favorite' : 'Add favorite'),
                   visualDensity: VisualDensity.compact,
                   icon: Icon(

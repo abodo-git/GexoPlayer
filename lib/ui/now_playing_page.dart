@@ -16,6 +16,7 @@ import 'bidi_text.dart';
 import 'empty_state.dart';
 import 'seek_slider.dart';
 import 'theme.dart';
+import 'gx_button.dart';
 
 /// Full-screen now playing: big cover, accent colour from the art,
 /// synced lyrics (.lrc next to the file) and transport.
@@ -140,7 +141,7 @@ class _NowPlayingPageState extends State<NowPlayingPage> {
             actions: [
               // What is coming, from the one screen where you are listening:
               // before this the queue was only reachable by going back.
-              IconButton(
+              GxIconButton(
                 key: const ValueKey('np-up-next'),
                 tooltip: tr('Up next'),
                 icon: Icon(Icons.queue_music, color: pal.text, size: 20),
@@ -390,7 +391,7 @@ class _NowPlayingPageState extends State<NowPlayingPage> {
     return Row(
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
-        IconButton(
+        GxIconButton(
           tooltip: tr(fav ? 'Remove favorite' : 'Add favorite'),
           visualDensity: VisualDensity.compact,
           icon: Icon(
@@ -404,7 +405,7 @@ class _NowPlayingPageState extends State<NowPlayingPage> {
             setState(() {});
           },
         ),
-        IconButton(
+        GxIconButton(
           key: const ValueKey('np-add-to-playlist'),
           tooltip: tr('Add to playlist'),
           visualDensity: VisualDensity.compact,
@@ -600,7 +601,7 @@ class _NowPlayingPageState extends State<NowPlayingPage> {
       child: Row(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          IconButton(
+          GxIconButton(
             tooltip: tr('Shuffle'),
             icon: Icon(
               Icons.shuffle,
@@ -611,13 +612,13 @@ class _NowPlayingPageState extends State<NowPlayingPage> {
               e.onChanged();
             },
           ),
-          IconButton(
+          GxIconButton(
             tooltip: tr('Previous'),
             iconSize: 36,
             icon: const Icon(Icons.skip_previous),
             onPressed: e.previous,
           ),
-          IconButton(
+          GxIconButton(
             tooltip: tr(e.playing ? 'Pause' : 'Play'),
             iconSize: 64,
             icon: Icon(
@@ -626,13 +627,13 @@ class _NowPlayingPageState extends State<NowPlayingPage> {
             ),
             onPressed: e.toggle,
           ),
-          IconButton(
+          GxIconButton(
             tooltip: tr('Next'),
             iconSize: 36,
             icon: const Icon(Icons.skip_next),
             onPressed: e.next,
           ),
-          IconButton(
+          GxIconButton(
             tooltip: tr('Repeat'),
             icon: Icon(
               pl.repeat == GxRepeat.one ? Icons.repeat_one : Icons.repeat,

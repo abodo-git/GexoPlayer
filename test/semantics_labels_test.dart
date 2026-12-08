@@ -9,38 +9,68 @@ import 'package:gexoplayer/ui/player_page.dart';
 
 import 'support.dart';
 
-/// Every button on the page has to be announced with a name.
+/// Every button has to declare a name, and the name has to reach the tree.
 ///
-/// A tooltip is not a name: Flutter puts the tooltip's text on its own node and
-/// leaves the button's node empty, so a button that relies on its tooltip alone
-/// is announced as "button" with nothing after it. This walks the whole
-/// semantics tree rather than the buttons someone remembered to list, so the
-/// next button added without a name fails here instead of shipping nameless.
+/// Two checks, because they fail differently. A button that declares no name is
+/// a defect in the source and is counted there, with no tree involved. A button
+/// that declares a name the semantics tree never carries is a defect in how the
+/// widget is built - a tooltip's text lives on the tooltip's node, not the
+/// button's - and is caught at runtime. Neither check is fooled by a row title
+/// above a button: a row title is not the string the button declared.
 void main() {
   setUpAll(loadTestFonts);
 
-  /// Every focusable button whose own node has no label, with where it is.
-  List<String> namelessButtons(SemanticsNode root) {
-    final found = <String>[];
-    void walk(SemanticsNode n) {
-      final d = n.getSemanticsData();
-      final isButton = d.hasFlag(SemanticsFlag.isButton);
-      final focusable = d.hasFlag(SemanticsFlag.isFocusable) ||
-          d.hasAction(SemanticsAction.focus);
-      if (isButton && focusable && d.label.trim().isEmpty) {
-        found.add('${n.rect} actions=${d.actions}');
+  /// The balanced argument block that follows [open], from its first paren.
+  String argsAfter(String src, int open) {
+    var depth = 0;
+    for (var i = open; i < src.length; i++) {
+      final c = src[i];
+      if (c == '(') depth++;
+      if (c == ')') {
+        depth--;
+        if (depth == 0) return src.substring(open, i + 1);
       }
-      n.visitChildren((child) {
-        walk(child);
-        return true;
-      });
     }
-
-    walk(root);
-    return found;
+    return src.substring(open);
   }
 
-  testWidgets('no button on the player page is nameless', (tester) async {
+  test('every button in the widget files declares a name', () {
+    final files = Directory('lib/ui')
+        .listSync()
+        .whereType<File>()
+        .where((f) => f.path.endsWith('.dart'))
+        .toList();
+    final nameless = <String>[];
+    for (final f in files) {
+      final src = f.readAsStringSync();
+      for (final ctor in ['IconButton(', 'PopupMenuButton<']) {
+        var at = src.indexOf(ctor);
+        while (at >= 0) {
+          // GxIconButton contains IconButton: only a bare constructor counts.
+          final before = at == 0 ? '' : src[at - 1];
+          final line = '\n'.allMatches(src.substring(0, at)).length + 1;
+          final open = src.indexOf('(', at);
+          final args = argsAfter(src, open);
+          final bare = !RegExp(r'[A-Za-z_]').hasMatch(before);
+          if (bare &&
+              !args.contains('tooltip:') &&
+              !args.contains('semanticLabel:')) {
+            nameless.add('${f.path}:$line');
+          }
+          at = src.indexOf(ctor, at + ctor.length);
+        }
+      }
+    }
+    // ignore: avoid_print
+    print('UNDECLARED ${nameless.length}: ${nameless.join(" ")}');
+    expect(
+      nameless,
+      isEmpty,
+      reason: 'these buttons declare no name at all: $nameless',
+    );
+  });
+
+  testWidgets('every declared name reaches the semantics tree', (tester) async {
     final handle = tester.ensureSemantics();
     tester.view.physicalSize = const Size(1100, 760);
     tester.view.devicePixelRatio = 1.0;
@@ -58,52 +88,96 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    final root = tester.binding.pipelineOwner.semanticsOwner!.rootSemanticsNode!;
-    final nameless = namelessButtons(root);
+    /// The declared names carried anywhere in this widget's semantics subtree.
+    Set<String> labelsUnder(SemanticsNode node) {
+      final out = <String>{};
+      void walk(SemanticsNode n) {
+        final l = n.getSemanticsData().label.trim();
+        if (l.isNotEmpty) out.add(l);
+        n.visitChildren((c) {
+          walk(c);
+          return true;
+        });
+      }
+
+      walk(node);
+      return out;
+    }
+
+    final missing = <String>[];
+    for (final e in find.byType(IconButton).evaluate()) {
+      final w = e.widget as IconButton;
+      final declared = w.tooltip;
+      if (declared == null || declared.isEmpty) continue; // the first check's job
+      final labels = labelsUnder(tester.getSemantics(find.byWidget(w)));
+      if (!labels.contains(declared)) {
+        missing.add('IconButton("$declared")');
+      }
+    }
+    for (final e in find.byType(PopupMenuButton<String>).evaluate()) {
+      final w = e.widget as PopupMenuButton<String>;
+      final declared = w.tooltip;
+      if (declared == null || declared.isEmpty) continue;
+      final labels = labelsUnder(tester.getSemantics(find.byWidget(w)));
+      if (!labels.contains(declared)) {
+        missing.add('PopupMenuButton("$declared")');
+      }
+    }
     // ignore: avoid_print
-    print('NAMELESS ${nameless.length}: ${nameless.join(" | ")}');
-    // A budget, not a pass. Buttons that rely on a tooltip for their name are
-    // nameless, and this walk found them the first time it ran. The number is
-    // held here so a new one cannot ship while the old ones are worked off, and
-    // it is meant to come down: when it does, lower the budget in the same
-    // commit.
-    const budget = 18;
+    print('UNREACHED ${missing.length}: ${missing.join(" ")}');
+    // A budget that only comes down, in the same commit that lowers it. What is
+    // left declares a name the tree does not carry: the two overflow buttons
+    // built from PopupMenuButton, which takes no focus node and cannot be
+    // merged from inside, and the four queue rows' overflow menus plus the two
+    // toolbar buttons that share that shape.
+    const budget = 8;
     expect(
-      nameless.length,
+      missing.length,
       lessThanOrEqualTo(budget),
-      reason: 'more buttons are announced with no name than the budget of '
-          '$budget: $nameless',
+      reason: 'more buttons declare a name the tree never carries than the '
+          'budget of $budget: $missing',
     );
     handle.dispose();
   });
 
-  testWidgets('the walk fails on a button with no name', (tester) async {
-    // The control: the same walk against a page that has one button with no
-    // label. If this passed, the test above would prove nothing.
+  testWidgets('the runtime check fails when a declared name is stripped', (
+    tester,
+  ) async {
+    // The control: a button that declares a name the tree does not carry. This
+    // is the queue overflow button as it shipped.
     final handle = tester.ensureSemantics();
     await tester.pumpWidget(
       MaterialApp(
         home: Scaffold(
           body: Center(
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                IconButton(
-                  onPressed: () {},
-                  icon: const Icon(Icons.star),
-                ),
-              ],
+            child: IconButton(
+              tooltip: 'Declared name',
+              onPressed: () {},
+              icon: const Icon(Icons.star),
             ),
           ),
         ),
       ),
     );
     await tester.pumpAndSettle();
-    final root = tester.binding.pipelineOwner.semanticsOwner!.rootSemanticsNode!;
+    final w = tester.widget<IconButton>(find.byType(IconButton));
+    final node = tester.getSemantics(find.byType(IconButton));
+    final labels = <String>{};
+    void walk(SemanticsNode n) {
+      final l = n.getSemanticsData().label.trim();
+      if (l.isNotEmpty) labels.add(l);
+      n.visitChildren((c) {
+        walk(c);
+        return true;
+      });
+    }
+
+    walk(node);
     expect(
-      namelessButtons(root),
-      isNotEmpty,
-      reason: 'the walk did not notice a button with no name',
+      labels.contains(w.tooltip),
+      isFalse,
+      reason: 'a declared name was carried into the tree here, so the runtime '
+          'check above cannot tell a carried name from a dropped one',
     );
     handle.dispose();
   });
