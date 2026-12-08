@@ -27,8 +27,9 @@ jobs:
           cache: true
       - run: flutter pub get
       - name: Analyze (errors and warnings fatal; info notices ratcheted)
-        # 68 info-level notices on Flutter 3.50.2 stable, 64 of them
-        # deprecated_member_use. Infos are not fatal, because that is a state we
+        # 5 info-level notices on Flutter 3.50.2 stable, all of them
+        # deprecated_member_use: two onReorder callbacks, two getDirectoryPath
+        # calls and one pipelineOwner. Infos are not fatal, because that is a state we
         # have accepted, but the count is a budget that only ever goes down: a
         # ratchet, not an amnesty, so deprecations cannot drift to a hundred and
         # then break.
@@ -37,7 +38,9 @@ jobs:
         # later: a budget left above the count it guards is slack, and slack
         # quietly absorbs the next few notices until nobody remembers the
         # budget was the reason they were allowed. It went 72 -> 68 when four
-        # unnecessary imports were dropped.
+        # unnecessary imports were dropped, and 63 -> 5 when the 82 files that
+        # imported package:flutter/material.dart moved to package:material_ui,
+        # the package the SDK's own deprecation names as its replacement.
         #
         # Measured, not assumed: this is the count CI printed on 3.50.2 (run
         # 47712563984, 72 at the time), and it is the same number the pinned
@@ -60,7 +63,7 @@ jobs:
           # material_ui deprecation, which is its own chunk. Two of headroom
           # used to sit here and the gate fired on three unnecessary escapes
           # in a test string instead of on anything worth reading.
-          INFO_BUDGET: '63'
+          INFO_BUDGET: '5'
           BUDGET_SDK: '3.50.2'
         run: |
           set +e

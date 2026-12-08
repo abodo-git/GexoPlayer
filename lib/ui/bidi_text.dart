@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// True for the scripts that read right to left.
 bool _isRtl(int r) =>

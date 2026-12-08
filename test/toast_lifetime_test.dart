@@ -1,7 +1,7 @@
 // The Material library this app is built on is itself marked deprecated in
 // the newest SDK; the whole app still imports it, so the test does too.
 // ignore: deprecated_member_use
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gexoplayer/core/backend.dart';
 import 'package:gexoplayer/core/strings.dart';
