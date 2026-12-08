@@ -19,13 +19,19 @@ import 'support.dart';
 void main() {
   setUpAll(loadTestFonts);
 
-  /// Reading order: down the page, and across each row. Rows are told apart by
-  /// a vertical gap bigger than a line.
+  /// Reading order: down the page, and across each row.
+  ///
+  /// Two controls share a row when their boxes overlap vertically, not when
+  /// their tops match. Comparing tops got both cases wrong: a 48-tall menu
+  /// button and a 40-tall icon button in the same row sit 8 apart at the top,
+  /// which the old tolerance read as two rows going backwards, and two stacked
+  /// rows can share a top edge, which it read as one row going backwards. This
+  /// failed a correct order on main; the order was right and the check was not.
   bool inReadingOrder(List<Rect> rects) {
     for (var i = 1; i < rects.length; i++) {
       final a = rects[i - 1];
       final b = rects[i];
-      final sameRow = (a.top - b.top).abs() < 8;
+      final sameRow = a.top < b.bottom && b.top < a.bottom;
       if (sameRow) {
         if (b.left < a.left - 1) return false;
       } else if (b.top < a.top - 1) {
@@ -58,6 +64,34 @@ void main() {
         const Rect.fromLTWH(10, 10, 20, 20),
       ]),
       isFalse,
+    );
+    // The two shapes that made the real page fail while its order was correct.
+    // A short button and a tall menu button in one row, 8 apart at the top.
+    expect(
+      inReadingOrder([
+        const Rect.fromLTWH(952, 14, 40, 32),
+        const Rect.fromLTWH(992, 6, 48, 48),
+      ]),
+      isTrue,
+      reason: 'one row whose controls differ in height is not a backwards step',
+    );
+    // Two stacked rows that share a top edge: the first row's action button
+    // ends exactly where the next row starts.
+    expect(
+      inReadingOrder([
+        const Rect.fromLTWH(1019, 110, 40, 40),
+        const Rect.fromLTWH(393, 150, 694, 40),
+      ]),
+      isTrue,
+      reason: 'a row that starts where the last one ended is a step down',
+    );
+    expect(
+      inReadingOrder([
+        const Rect.fromLTWH(393, 150, 694, 40),
+        const Rect.fromLTWH(1019, 110, 40, 40),
+      ]),
+      isFalse,
+      reason: 'and reaching that row before the one above it still fails',
     );
   });
 
