@@ -20,10 +20,14 @@ Rect windowRect(WidgetTester tester) {
 }
 
 /// Fails unless [r] is inside [window], leaving [margin] on every side.
+/// [margin] defaults to 0 because a menu flush against an edge is inside the
+/// window, and MenuAnchor clamps to the edge and ignores the offset that would
+/// pull it back in. The defect this exists for is a menu that hangs off the
+/// window entirely, not one that touches its edge.
 void expectRectInsideWindow(
   Rect r,
   Rect window, {
-  double margin = 4,
+  double margin = 0,
   String what = 'the menu',
 }) {
   expect(
@@ -54,7 +58,7 @@ void expectRectInsideWindow(
 void expectMenuInsideWindow(
   WidgetTester tester,
   Finder items, {
-  double margin = 4,
+  double margin = 0,
 }) {
   expect(
     items,

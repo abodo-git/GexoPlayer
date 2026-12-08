@@ -144,11 +144,11 @@ void main() {
 
     testWidgets('FRAME menu with nothing saved at $label', (tester) async {
       final key = await open(tester, _lib(0), size);
-      final menu = tester.getRect(find.byType(PopupMenuItem<String>).first);
+      final menu = tester.getRect(find.byType(MenuItemButton).first);
       debugPrint(
         'INK menu-empty @$label: items='
-        '${find.byType(PopupMenuItem<String>).evaluate().length} '
-        'dividers=${find.byType(PopupMenuDivider).evaluate().length} '
+        '${find.byType(MenuItemButton).evaluate().length} '
+        'dividers=${find.byType(Divider).evaluate().length} '
         'firstTop=${menu.top.toStringAsFixed(1)} '
         'screenW=${size.width.toStringAsFixed(1)}',
       );
@@ -172,7 +172,7 @@ void main() {
       );
       // Right to left: the button sits at the end of the row, which is the
       // right edge, and the menu must not run off it.
-      final all = find.byType(PopupMenuItem<String>);
+      final all = find.byType(MenuItemButton);
       var maxRight = 0.0;
       var minLeft = size.width;
       for (var i = 0; i < all.evaluate().length; i++) {
@@ -226,7 +226,7 @@ void main() {
       final key = await open(tester, _lib(3), size);
       debugPrint(
         'INK menu-three @$label: items='
-        '${find.byType(PopupMenuItem<String>).evaluate().length}',
+        '${find.byType(MenuItemButton).evaluate().length}',
       );
       for (var i = 0; i < 3; i++) {
         item('plmenu-p$i @$label', tester, 'plmenu-p$i', size);

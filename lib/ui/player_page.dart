@@ -3195,128 +3195,40 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
           // second implementation of it - and the names under it are the saved
           // playlists, where choosing one replaces the queue through the same
           // keep-or-drop guard the sheet uses.
-          PopupMenuButton<String>(
-            key: const ValueKey('playlist-menu-button'),
-            tooltip: tr('Playlists'),
-            // Under the button, not centred on it. Flutter's default centres
-            // the menu on the button and clamps it to the screen margin, which
-            // for a top-bar button means the menu covers the header and starts
-            // 46px above the button's bottom edge - measured in
-            // frames/playlist_menu_frames_test, not guessed. A menu that hangs
-            // under the control that opened it reads as a menu; one that covers
-            // the row reads as a dialog.
-            position: PopupMenuPosition.under,
-            // A PopupMenuButton has no density knob: its tap target is padded
-            // out to Material's 48, not the 40 a compact IconButton takes
-            // beside it. header_layout_test measures both, because guessing
-            // this width in either direction moved the wordmark wrongly.
-            icon: Icon(Icons.queue_music, color: palette.text),
-            onSelected: (v) async {
-              if (v.startsWith('pl:')) {
-                final p = library.playlistById(v.substring(3));
-                if (p == null || p.id == _playlistId) return;
-                final go = await _keepOrDrop();
-                if (!go) return;
-                await _openPlaylist(p);
-                return;
-              }
-              switch (v) {
-                case 'library':
-                  await _playlistSheet();
-                case 'save':
-                  await _savePlaylist();
-                case 'import':
-                  await _importM3u();
-                case 'export':
-                  await _exportM3u();
-                case 'clear':
-                  // Ask first, then undo as well. Clearing empties the queue
-                  // the user is listening to, and the undo that follows lives
-                  // in a snackbar a thumb can miss - so the confirm is the
-                  // guard and the undo is the second chance, not one standing
-                  // in for the other.
-                  await _clearPlaylistConfirmed();
-              }
-            },
-            itemBuilder: (_) {
-              final list = library.playlistsByName();
-              return <PopupMenuEntry<String>>[
-                PopupMenuItem(
-                  key: const ValueKey('plmenu-library'),
-                  value: 'library',
-                  child: Row(
-                    children: [
-                      Icon(
-                        Icons.library_music,
-                        size: 18,
-                        color: palette.accentText,
-                      ),
-                      const SizedBox(width: 10),
-                      Text(tr('Playlist library')),
-                    ],
-                  ),
+          MenuAnchor(
+            // The window, not the menu: MenuAnchor does not clamp itself to the
+            // screen the way PopupMenuButton does, and in RTL a menu opened from
+            // a top-bar button hangs off the left edge - measured at x=-316 with
+            // a width of 580 in a 280-wide window. Held to the window's width
+            // here, and asserted by test/menu_clamp.dart.
+            style: MenuStyle(
+              // Both bounds, not just the maximum: a saved playlist's name can
+              // be longer than a narrow window, and a menu that sizes itself to
+              // its longest row hangs off the edge in RTL - measured at x=-316
+              // with a width of 580 in a 280-wide window.
+              minimumSize: WidgetStatePropertyAll(
+                Size(MediaQuery.sizeOf(context).width - 16, 0),
+              ),
+              maximumSize: WidgetStatePropertyAll(
+                Size(
+                  MediaQuery.sizeOf(context).width - 16,
+                  MediaQuery.sizeOf(context).height - 16,
                 ),
-                // No placeholder and no disabled row when nothing is saved:
-                // the menu is the four actions and nothing else, which is what
-                // a fresh install shows.
-                if (list.isNotEmpty) const PopupMenuDivider(),
-                for (final p in list)
-                  PopupMenuItem(
-                    key: ValueKey('plmenu-${p.id}'),
-                    value: 'pl:${p.id}',
-                    child: UserText(
-                      p.name,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        color: palette.text,
-                        fontWeight: p.id == _playlistId
-                            ? FontWeight.bold
-                            : FontWeight.normal,
-                      ),
-                    ),
-                  ),
-                if (list.isNotEmpty) const PopupMenuDivider(),
-                PopupMenuItem(
-                  key: const ValueKey('plmenu-save'),
-                  value: 'save',
-                  child: Text(tr('Save current playlist')),
-                ),
-                PopupMenuItem(
-                  key: const ValueKey('plmenu-import'),
-                  value: 'import',
-                  child: Text(tr('Import M3U playlist')),
-                ),
-                PopupMenuItem(
-                  key: const ValueKey('plmenu-export'),
-                  value: 'export',
-                  child: Text(tr('Export as M3U')),
-                ),
-                // Destructive, so it sits apart from the benign actions and
-                // asks first: a thumb reaching for Export must not land on
-                // this, and the undo snackbar that follows is not a substitute
-                // for a confirm on a menu item.
-                const PopupMenuDivider(),
-                PopupMenuItem(
-                  key: const ValueKey('plmenu-clear'),
-                  value: 'clear',
-                  child: Row(
-                    children: [
-                      Icon(
-                        Icons.delete_sweep_outlined,
-                        size: 18,
-                        color: palette.dangerText,
-                      ),
-                      const SizedBox(width: 10),
-                      Text(
-                        tr('Clear playlist'),
-                        style: TextStyle(color: palette.dangerText),
-                      ),
-                    ],
-                  ),
-                ),
-              ];
-            },
+              ),
+            ),
+            builder: (context, controller, child) => GxIconButton(
+              key: const ValueKey('playlist-menu-button'),
+              tooltip: tr('Playlists'),
+              // 48, not the 40 a compact icon button takes: the header layout
+              // is measured against this width and the wordmark moves with it.
+              constraints: const BoxConstraints.tightFor(width: 48, height: 48),
+              icon: Icon(Icons.queue_music, color: palette.text),
+              onPressed: () =>
+                  controller.isOpen ? controller.close() : controller.open(),
+            ),
+            menuChildren: _playlistMenuChildren(
+              MediaQuery.sizeOf(context).width - 16,
+            ),
           ),
           PopupMenuButton<String>(
             key: const ValueKey('more-menu-button'),
@@ -3603,6 +3515,120 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
         ),
       ),
     );
+  }
+
+  /// The playlists menu's actions, kept as one switch so the menu itself is
+  /// only a list of items.
+  Future<void> _playlistMenuAction(String v) async {
+              if (v.startsWith('pl:')) {
+                final p = library.playlistById(v.substring(3));
+                if (p == null || p.id == _playlistId) return;
+                final go = await _keepOrDrop();
+                if (!go) return;
+                await _openPlaylist(p);
+                return;
+              }
+              switch (v) {
+                case 'library':
+                  await _playlistSheet();
+                case 'save':
+                  await _savePlaylist();
+                case 'import':
+                  await _importM3u();
+                case 'export':
+                  await _exportM3u();
+                case 'clear':
+                  // Ask first, then undo as well. Clearing empties the queue
+                  // the user is listening to, and the undo that follows lives
+                  // in a snackbar a thumb can miss - so the confirm is the
+                  // guard and the undo is the second chance, not one standing
+                  // in for the other.
+                  await _clearPlaylistConfirmed();
+              }
+  }
+
+  List<Widget> _playlistMenuChildren(double maxWidth) {
+    final list = library.playlistsByName();
+    final items = <Widget>[
+      MenuItemButton(
+        key: const ValueKey('plmenu-library'),
+        onPressed: () => _playlistMenuAction('library'),
+        child: Row(
+          children: [
+            Icon(Icons.library_music, size: 18, color: palette.accentText),
+            const SizedBox(width: 10),
+            Text(tr('Playlist library')),
+          ],
+        ),
+      ),
+      // No placeholder and no disabled row when nothing is saved: the menu is
+      // the four actions and nothing else, which is what a fresh install shows.
+      if (list.isNotEmpty) const Divider(height: 1),
+      for (final p in list)
+        MenuItemButton(
+          key: ValueKey('plmenu-${p.id}'),
+          onPressed: () => _playlistMenuAction('pl:${p.id}'),
+          child: UserText(
+            p.name,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              color: palette.text,
+              fontWeight: p.id == _playlistId
+                  ? FontWeight.bold
+                  : FontWeight.normal,
+            ),
+          ),
+        ),
+      if (list.isNotEmpty) const Divider(height: 1),
+      MenuItemButton(
+        key: const ValueKey('plmenu-save'),
+        onPressed: () => _playlistMenuAction('save'),
+        child: Text(tr('Save current playlist')),
+      ),
+      MenuItemButton(
+        key: const ValueKey('plmenu-import'),
+        onPressed: () => _playlistMenuAction('import'),
+        child: Text(tr('Import M3U playlist')),
+      ),
+      MenuItemButton(
+        key: const ValueKey('plmenu-export'),
+        onPressed: () => _playlistMenuAction('export'),
+        child: Text(tr('Export as M3U')),
+      ),
+      // Destructive, so it sits apart from the benign actions and asks first: a
+      // thumb reaching for Export must not land on this, and the undo snackbar
+      // that follows is not a substitute for a confirm on a menu item.
+      const Divider(height: 1),
+      MenuItemButton(
+        key: const ValueKey('plmenu-clear'),
+        onPressed: () => _playlistMenuAction('clear'),
+        child: Row(
+          children: [
+            Icon(
+              Icons.delete_sweep_outlined,
+              size: 18,
+              color: palette.dangerText,
+            ),
+            const SizedBox(width: 10),
+            Text(
+              tr('Clear playlist'),
+              style: TextStyle(color: palette.dangerText),
+            ),
+          ],
+        ),
+      ),
+    ];
+    // Each row is held to the window's width: a saved playlist's name can be
+    // longer than a narrow window, and a menu that sizes itself to its longest
+    // row hangs off the edge in RTL.
+    return [
+      for (final w in items)
+        ConstrainedBox(
+          constraints: BoxConstraints(maxWidth: maxWidth),
+          child: w,
+        ),
+    ];
   }
 
   Widget _row(GxPlaylist pl, int i, {Key? key}) {
