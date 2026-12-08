@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gexoplayer/core/backend.dart';
+import 'package:gexoplayer/ui/gx_button.dart';
 import 'package:gexoplayer/ui/player_page.dart';
 
 import 'support.dart';
@@ -19,80 +20,29 @@ import 'support.dart';
 void main() {
   setUpAll(loadTestFonts);
 
-  /// Reading order: down the page, and across each row.
+  /// Reading order, read from the numbers the code declares rather than from
+  /// where the boxes landed.
   ///
-  /// Two controls share a row when their boxes overlap vertically, not when
-  /// their tops match. Comparing tops got both cases wrong: a 48-tall menu
-  /// button and a 40-tall icon button in the same row sit 8 apart at the top,
-  /// which the old tolerance read as two rows going backwards, and two stacked
-  /// rows can share a top edge, which it read as one row going backwards. This
-  /// failed a correct order on main; the order was right and the check was not.
-  bool inReadingOrder(List<Rect> rects) {
-    for (var i = 1; i < rects.length; i++) {
-      final a = rects[i - 1];
-      final b = rects[i];
-      final sameRow = a.top < b.bottom && b.top < a.bottom;
-      if (sameRow) {
-        if (b.left < a.left - 1) return false;
-      } else if (b.top < a.top - 1) {
-        return false;
-      }
+  /// The geometry this test used to compare - each stop below the last, or to
+  /// its right - is only true of one column, and this page is two at 1100 wide.
+  /// It held while the queue's rows were Tab stops because the walk never
+  /// reached the left pane's lower half; the moment the queue became one stop it
+  /// read "down the left column, then over to the right one" as a jump
+  /// backwards. The order is a list of numbers in FocusSlots now, so that is
+  /// what is asserted, and the boxes only say which stop the keyboard is on.
+  bool inSlotOrder(List<int> slots) {
+    for (var i = 1; i < slots.length; i++) {
+      if (slots[i] < slots[i - 1]) return false;
     }
     return true;
   }
 
   test('the order check rejects a swap', () {
-    // The control: two rects out of reading order have to fail the same check
-    // the traversal below relies on.
-    expect(
-      inReadingOrder([
-        const Rect.fromLTWH(10, 10, 20, 20),
-        const Rect.fromLTWH(60, 10, 20, 20),
-      ]),
-      isTrue,
-    );
-    expect(
-      inReadingOrder([
-        const Rect.fromLTWH(60, 10, 20, 20),
-        const Rect.fromLTWH(10, 10, 20, 20),
-      ]),
-      isFalse,
-    );
-    expect(
-      inReadingOrder([
-        const Rect.fromLTWH(10, 80, 20, 20),
-        const Rect.fromLTWH(10, 10, 20, 20),
-      ]),
-      isFalse,
-    );
-    // The two shapes that made the real page fail while its order was correct.
-    // A short button and a tall menu button in one row, 8 apart at the top.
-    expect(
-      inReadingOrder([
-        const Rect.fromLTWH(952, 14, 40, 32),
-        const Rect.fromLTWH(992, 6, 48, 48),
-      ]),
-      isTrue,
-      reason: 'one row whose controls differ in height is not a backwards step',
-    );
-    // Two stacked rows that share a top edge: the first row's action button
-    // ends exactly where the next row starts.
-    expect(
-      inReadingOrder([
-        const Rect.fromLTWH(1019, 110, 40, 40),
-        const Rect.fromLTWH(393, 150, 694, 40),
-      ]),
-      isTrue,
-      reason: 'a row that starts where the last one ended is a step down',
-    );
-    expect(
-      inReadingOrder([
-        const Rect.fromLTWH(393, 150, 694, 40),
-        const Rect.fromLTWH(1019, 110, 40, 40),
-      ]),
-      isFalse,
-      reason: 'and reaching that row before the one above it still fails',
-    );
+    // The control: numbers out of order have to fail the same check the walk
+    // below relies on.
+    expect(inSlotOrder([100, 110, 200, 300]), isTrue);
+    expect(inSlotOrder([100, 200, 110]), isFalse);
+    expect(inSlotOrder([300, 100]), isFalse);
   });
 
   testWidgets('Tab walks the controls in reading order and Shift-Tab returns', (
@@ -114,6 +64,31 @@ void main() {
     );
     await tester.pumpAndSettle();
 
+    // Where each numbered stop is drawn, by its slot. Only used to tell which
+    // stop the keyboard is on; the order comes from the numbers.
+    Finder byIcon(IconData icon) => find.byWidgetPredicate(
+          (w) => w is GxIconButton && w.icon is Icon && (w.icon as Icon).icon == icon,
+          description: 'the button drawn with $icon',
+        );
+    final numbered = <Rect, int>{
+      tester.getRect(find.byKey(const ValueKey('mini-toggle'))):
+          FocusSlots.topBarMiniToggle,
+      tester.getRect(byIcon(Icons.tune)): FocusSlots.topBarEqualizer,
+      tester.getRect(find.byKey(const ValueKey('playlist-menu-button'))):
+          FocusSlots.topBarPlaylists,
+      tester.getRect(find.byKey(const ValueKey('more-menu-button'))):
+          FocusSlots.topBarMore,
+      tester.getRect(find.byKey(const ValueKey('playlist-chip'))):
+          FocusSlots.queueChip,
+      tester.getRect(find.byKey(const ValueKey('queue-select'))):
+          FocusSlots.queueSelect,
+      tester.getRect(find.byKey(const ValueKey('queue-body'))):
+          FocusSlots.queueList,
+      tester.getRect(byIcon(Icons.skip_previous)):
+          FocusSlots.transportPrevious,
+      tester.getRect(byIcon(Icons.volume_up)): FocusSlots.transportMute,
+    };
+
     Rect focusedRect() {
       final ro = FocusManager.instance.primaryFocus!.context!
           .findRenderObject()! as RenderBox;
@@ -131,15 +106,30 @@ void main() {
     // walks a fixed window rather than every stop, and says so.
     const stops = 12;
     final forward = <Rect>[];
+    final seen = <int>[];
     for (var i = 0; i < stops; i++) {
       await step(LogicalKeyboardKey.tab);
-      forward.add(focusedRect());
+      final rect = focusedRect();
+      forward.add(rect);
+      final slot = numbered.entries
+          .where((e) => e.key.inflate(2).contains(rect.center))
+          .map((e) => e.value)
+          .firstOrNull;
+      if (slot != null && !seen.contains(slot)) seen.add(slot);
     }
     expect(forward.toSet(), hasLength(stops),
         reason: 'the keyboard is stuck or skipping: $forward');
-    expect(inReadingOrder(forward), isTrue,
-        reason: 'Tab does not follow the reading order: $forward');
+    expect(seen.length, greaterThan(4),
+        reason: 'the walk met too few numbered stops to say anything about the '
+            'order: $seen');
+    expect(inSlotOrder(seen), isTrue,
+        reason: 'Tab does not follow the declared order: visited $seen');
+    // The queue's stop is a list, and a list is allowed to be big. What this
+    // check is for is a focus node the size of the window, which is a stop with
+    // nothing to act on.
+    final queueRect = tester.getRect(find.byKey(const ValueKey('queue-body')));
     for (final r in forward) {
+      if (r == queueRect) continue;
       expect(r.width * r.height, lessThan(1100 * 760 * 0.4),
           reason: 'the page-wide focus node is a Tab stop: $r');
     }

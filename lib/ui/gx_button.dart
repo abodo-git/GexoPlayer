@@ -42,6 +42,15 @@ class FocusSlots {
   /// and not something each screen invents.
   static const int searchSortBase = 200;
   static const int queueBase = 300;
+
+  /// The queue: its header's controls, then the list itself, which is one Tab
+  /// stop. The rows and their overflow buttons are reached from inside that
+  /// stop with the arrow keys, so they carry no numbers - they are not in the
+  /// Tab order at all.
+  static const int queueChip = 300;
+  static const int queueSave = 310;
+  static const int queueSelect = 320;
+  static const int queueList = 330;
   static const int playerControlBase = 400;
   static const int transportBase = 500;
 
@@ -104,6 +113,7 @@ class GxIconButton extends IconButton {
     super.visualDensity,
     super.tooltip,
     super.onPressed,
+    super.focusNode,
     this.traversalOrder,
   });
 

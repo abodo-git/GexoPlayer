@@ -151,6 +151,16 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
   final TextEditingController _searchCtl = gxTextController();
   final FocusNode _searchFocus = FocusNode();
   final FocusNode _rootFocus = FocusNode();
+
+  /// The queue is one Tab stop, and its own node is the one that holds focus -
+  /// forwards and backwards. The rows never take focus: the cursor is an int.
+  /// Handing focus to a row was tried and it trapped Shift-Tab inside the list,
+  /// because a focused node the traversal policy has excluded is where the two
+  /// directions stop agreeing.
+  final FocusNode _queueFocus = FocusNode(debugLabel: 'gx-queue');
+  final Map<String, FocusNode> _rowTabNodes = {};
+  final Map<String, MenuController> _rowMenus = {};
+  int _queueAt = 0;
   bool _searching = false;
   String _query = '';
 
@@ -3760,6 +3770,61 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     }
   }
 
+  /// A node for a row that keeps it out of the Tab order and never holds
+  /// focus. ListTile and the overflow button want a node; the queue's own node
+  /// is the stop, so these exist only to be skipped.
+  FocusNode _rowTabNode(String path) => _rowTabNodes.putIfAbsent(
+    path,
+    () => FocusNode(debugLabel: 'gx-queue-row', skipTraversal: true),
+  );
+
+  /// The keys the queue answers while its node has focus. Down and up walk the
+  /// cursor, Enter plays it, the arrow that points at the trailing edge opens
+  /// that row's menu and the other arrow - or Escape - closes it.
+  KeyEventResult _queueKey(GxPlaylist pl, KeyEvent event) {
+    if (event is! KeyDownEvent || pl.tracks.isEmpty) {
+      return KeyEventResult.ignored;
+    }
+    final at = _queueAt.clamp(0, pl.tracks.length - 1);
+    final menu = _rowMenus[pl.tracks[at].path];
+    final into = GxL10n.rtl
+        ? LogicalKeyboardKey.arrowLeft
+        : LogicalKeyboardKey.arrowRight;
+    final out = GxL10n.rtl
+        ? LogicalKeyboardKey.arrowRight
+        : LogicalKeyboardKey.arrowLeft;
+    final key = event.logicalKey;
+    if (key == LogicalKeyboardKey.arrowDown) {
+      setState(() => _queueAt = (at + 1).clamp(0, pl.tracks.length - 1));
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.arrowUp) {
+      setState(() => _queueAt = (at - 1).clamp(0, pl.tracks.length - 1));
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.home) {
+      setState(() => _queueAt = 0);
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.end) {
+      setState(() => _queueAt = pl.tracks.length - 1);
+      return KeyEventResult.handled;
+    }
+    if (key == into) {
+      menu?.open();
+      return KeyEventResult.handled;
+    }
+    if (key == out || key == LogicalKeyboardKey.escape) {
+      menu?.close();
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.enter || key == LogicalKeyboardKey.space) {
+      unawaited(engine.playIndex(at).then((_) => _persistSoon()));
+      return KeyEventResult.handled;
+    }
+    return KeyEventResult.ignored;
+  }
+
   Widget _row(GxPlaylist pl, int i, {Key? key}) {
     final t = pl.tracks[i];
     final selected = i == pl.index;
@@ -3767,8 +3832,34 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     final fg = selected ? palette.playlistSelectedText : palette.playlistText;
     return KeyedSubtree(
       key: key,
-      child: ListTile(
-        tileColor: selected ? palette.playlistSelectedBg : null,
+      // The cursor is marked with an outline, not only a wash: the row under it
+      // may be the playing row, which already carries the solid highlight, and
+      // a cursor you cannot see on one row is not a cursor.
+      child: Container(
+        key: i == _queueAt ? const ValueKey('queue-cursor') : null,
+        decoration: i == _queueAt
+            ? BoxDecoration(
+                border: Border.all(
+                  color: palette.accent.withValues(
+                    alpha: _queueFocus.hasFocus ? 0.9 : 0.3,
+                  ),
+                ),
+              )
+            : null,
+        child: ListTile(
+        // Out of the Tab order and never focused: the queue's own node is the
+        // stop, and the row under the cursor is drawn from _queueAt.
+        focusNode: _rowTabNode(t.path),
+        tileColor: selected
+            ? palette.playlistSelectedBg
+            : i == _queueAt
+            // The cursor carries the full highlight while the queue has focus,
+            // and a quieter one after it leaves - a cursor that vanishes makes
+            // the person hunt for their place.
+            ? palette.accent.withValues(
+                alpha: _queueFocus.hasFocus ? 0.18 : 0.06,
+              )
+            : null,
         dense: true,
         visualDensity: VisualDensity.compact,
         leading: _selecting
@@ -3887,8 +3978,13 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
                 // which is the whole reason this is not a PopupMenuButton in a
                 // Semantics(container: true) any more: a container's name is
                 // not the button's name, and a screen reader said "button".
-                builder: (context, controller, child) => GxIconButton(
+                builder: (context, controller, child) {
+                  // Kept so the keyboard can open this row's menu from the
+                  // queue's own node: the button is not a Tab stop.
+                  _rowMenus[t.path] = controller;
+                  return GxIconButton(
                   key: ValueKey('track-actions-$i'),
+                  focusNode: _rowTabNode('menu:${t.path}'),
                   tooltip: tr('Track actions'),
                   visualDensity: VisualDensity.compact,
                   icon: Icon(
@@ -3898,7 +3994,8 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
                   ),
                   onPressed: () =>
                       controller.isOpen ? controller.close() : controller.open(),
-                ),
+                  );
+                },
                 menuChildren: _rowMenuChildren(
                   pl,
                   i,
@@ -3915,6 +4012,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
           }
           unawaited(engine.playIndex(i).then((_) => _persistSoon()));
         },
+        ),
       ),
     );
   }
@@ -3988,11 +4086,15 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     final dirty = _queueDirty;
     return Padding(
       padding: const EdgeInsets.fromLTRB(10, 2, 4, 0),
-      child: Row(
+      child: FocusTraversalGroup(
+        policy: OrderedTraversalPolicy(),
+        child: Row(
         children: [
           Flexible(
             flex: 5,
-            child: InkWell(
+            child: GxFocusSlot(
+              slot: FocusSlots.queueChip,
+              child: InkWell(
               key: const ValueKey('playlist-chip'),
               onTap: _playlistSheet,
               borderRadius: BorderRadius.circular(12),
@@ -4029,6 +4131,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
                   ],
                 ),
               ),
+              ),
             ),
           ),
           const SizedBox(width: 6),
@@ -4046,7 +4149,9 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
             ),
           ),
           if (dirty)
-            GxIconButton(
+            GxFocusSlot(
+              slot: FocusSlots.queueSave,
+              child: GxIconButton(
               key: const ValueKey('queue-save'),
               tooltip: tr('Save changes'),
               visualDensity: VisualDensity.compact,
@@ -4058,8 +4163,11 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
                 _saveCurrentQueue();
                 setState(() {});
               },
+              ),
             ),
-          GxIconButton(
+          GxFocusSlot(
+            slot: FocusSlots.queueSelect,
+            child: GxIconButton(
             key: const ValueKey('queue-select'),
             tooltip: tr(_selecting ? 'Done' : 'Select tracks'),
             visualDensity: VisualDensity.compact,
@@ -4077,8 +4185,10 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
                 _startSelect(null);
               }
             },
+            ),
           ),
         ],
+        ),
       ),
     );
   }
@@ -4137,7 +4247,18 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     final filtering = _query.trim().isNotEmpty;
     final playingHidden =
         filtering && pl.index != null && !matches.contains(pl.index);
-    return Container(
+    // One Tab stop for the whole queue. The queue's own node holds focus in
+    // both directions; the rows are drawn from the cursor and never take it.
+    return FocusTraversalGroup(
+      policy: OrderedTraversalPolicy(),
+      child: GxFocusSlot(
+        slot: FocusSlots.queueList,
+        child: Focus(
+          focusNode: _queueFocus,
+          onFocusChange: (_) => setState(() {}),
+          onKeyEvent: (node, event) => _queueKey(pl, event),
+          child: Container(
+      key: const ValueKey('queue-body'),
       margin: const EdgeInsets.fromLTRB(12, 6, 12, 6),
       clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
@@ -4285,6 +4406,9 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
                       _row(pl, i, key: ObjectKey(pl.tracks[i])),
                 ),
               ),
+      ),
+          ),
+        ),
       ),
     );
   }

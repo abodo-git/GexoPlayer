@@ -373,6 +373,109 @@ void main() {
         reason: 'Enter on the remaining-time label has to toggle it');
   });
 
+  testWidgets('the queue is one Tab stop and the arrows walk its rows', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1100, 760);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: PlayerPage(
+          backend: FakeBackend(),
+          persist: false,
+          initialTracks: demoTracks(
+            cover: File('test/fixtures/cover.png').readAsBytesSync(),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final queue = tester.getRect(find.byKey(const ValueKey('queue-body')));
+    Rect focused() {
+      final ro = FocusManager.instance.primaryFocus!.context!.findRenderObject()!
+          as RenderBox;
+      return ro.localToGlobal(Offset.zero) & ro.size;
+    }
+
+    // The page's root node is the size of the window and holds the focus until
+    // the first Tab, so "inside the queue" means a box no bigger than the queue
+    // that sits inside it - not merely a centre that lands in it.
+    bool inQueue() {
+      final r = focused();
+      return r.width <= queue.width + 1 &&
+          r.height <= queue.height + 1 &&
+          queue.contains(r.center);
+    }
+
+    Future<void> tabUntilQueue() async {
+      for (var i = 0; i < 20 && !inQueue(); i++) {
+        await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+        await tester.pump(const Duration(milliseconds: 40));
+      }
+    }
+
+    Future<void> shiftTab() async {
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+      await tester.pump(const Duration(milliseconds: 40));
+    }
+
+    await tabUntilQueue();
+    expect(inQueue(), isTrue, reason: 'the keyboard never reached the queue');
+
+    // One stop: the next Tab is outside the queue.
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pump(const Duration(milliseconds: 40));
+    expect(inQueue(), isFalse,
+        reason: 'the queue cost more than one Tab stop going forwards');
+
+    // And no trap going back, which is the direction that broke when focus was
+    // handed to a row: Shift-Tab has to get above the queue.
+    var above = false;
+    for (var i = 0; i < 12; i++) {
+      await shiftTab();
+      if (focused().top < queue.top - 1) {
+        above = true;
+        break;
+      }
+    }
+    expect(above, isTrue,
+        reason: 'Shift-Tab never got above the queue: the walk is trapped '
+            'inside it');
+
+    // Back in, and the arrows walk the rows. The cursor is drawn, not inferred:
+    // one row carries the outline, and Down moves it one row down.
+    await tabUntilQueue();
+    expect(inQueue(), isTrue, reason: 'the keyboard did not come back to the queue');
+    final cursor = find.byKey(const ValueKey('queue-cursor'));
+    expect(cursor, findsOneWidget,
+        reason: 'the queue has focus but no row is marked as the cursor');
+    final beforeTop = tester.getRect(cursor).top;
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await tester.pump(const Duration(milliseconds: 40));
+    expect(tester.getRect(cursor).top, greaterThan(beforeTop),
+        reason: 'Down did not move the cursor down a row');
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+    await tester.pump(const Duration(milliseconds: 40));
+    expect(tester.getRect(cursor).top, beforeTop,
+        reason: 'Up did not put the cursor back where it was');
+
+    // The trailing-edge arrow opens that row's menu, Escape closes it, and the
+    // queue still has the focus afterwards.
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+    await tester.pumpAndSettle();
+    expect(find.byType(MenuItemButton), findsWidgets,
+        reason: 'the trailing-edge arrow did not open the row menu');
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(find.byType(MenuItemButton), findsNothing,
+        reason: 'Escape did not close the row menu');
+    expect(inQueue(), isTrue, reason: 'the queue lost focus after the menu');
+  });
+
   testWidgets('the numbers, not the layout, decide the order', (tester) async {
     // The control: two buttons drawn in one order and numbered in the other.
     // A check that measured boxes would call this correct; the numbers have to
