@@ -1,0 +1,176 @@
+// ignore_for_file: deprecated_member_use
+import 'dart:io';
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:gexoplayer/core/backend.dart';
+import 'package:gexoplayer/ui/focus_slots.dart';
+import 'package:gexoplayer/ui/gx_button.dart';
+import 'package:gexoplayer/ui/player_page.dart';
+
+import 'support.dart';
+
+/// The keyboard's order through the top bar is a list of numbers the code
+/// declares, so the order is asserted directly instead of being inferred from
+/// where the boxes landed.
+///
+/// The two things this keeps apart: the numbers are the design's order, and the
+/// layout is what draws it. A control inserted between two others gets a number
+/// between theirs, and the test says so without re-measuring anything.
+void main() {
+  setUpAll(loadTestFonts);
+
+  test('the top bar slots are distinct and read in design order', () {
+    const order = <String, int>{
+      'mini toggle': FocusSlots.topBarMiniToggle,
+      'search': FocusSlots.topBarSearch,
+      'equalizer': FocusSlots.topBarEqualizer,
+      'appearance': FocusSlots.topBarAppearance,
+      'playlists': FocusSlots.topBarPlaylists,
+      'more': FocusSlots.topBarMore,
+    };
+    final numbers = order.values.toList();
+    expect(numbers.toSet(), hasLength(numbers.length),
+        reason: 'two controls share a slot: $order');
+    for (var i = 1; i < numbers.length; i++) {
+      expect(numbers[i], greaterThan(numbers[i - 1]),
+          reason: 'the top bar slots are out of design order: $order');
+    }
+    // The sections do not overlap, so a number from one can never sort into
+    // another: the top bar comes before search and sort, which comes before the
+    // queue, the player control and the transport.
+    expect(FocusSlots.topBarWindowClose, lessThan(FocusSlots.searchSortBase));
+    expect(FocusSlots.searchSortBase, lessThan(FocusSlots.queueBase));
+    expect(FocusSlots.queueBase, lessThan(FocusSlots.playerControlBase));
+    expect(FocusSlots.playerControlBase, lessThan(FocusSlots.transportBase));
+  });
+
+  testWidgets('Tab visits the top bar in the declared order', (tester) async {
+    tester.view.physicalSize = const Size(1100, 760);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: PlayerPage(
+          backend: FakeBackend(),
+          persist: false,
+          initialTracks: demoTracks(
+            cover: File('test/fixtures/cover.png').readAsBytesSync(),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // Where each top-bar control is drawn, by the slot it declares. The test
+    // reads the drawn boxes only to tell which control the keyboard is on; the
+    // order it checks against comes from the constants above.
+    Finder byIcon(IconData icon) => find.byWidgetPredicate(
+          (w) => w is GxIconButton && w.icon is Icon && (w.icon as Icon).icon == icon,
+          description: 'the button drawn with $icon',
+        );
+    final stops = <int, Finder>{
+      FocusSlots.topBarMiniToggle: find.byKey(const ValueKey('mini-toggle')),
+      FocusSlots.topBarSearch: byIcon(Icons.search),
+      FocusSlots.topBarEqualizer: byIcon(Icons.tune),
+      FocusSlots.topBarAppearance: byIcon(Icons.palette),
+      FocusSlots.topBarPlaylists: find.byKey(const ValueKey('playlist-menu-button')),
+      FocusSlots.topBarMore: find.byKey(const ValueKey('more-menu-button')),
+    };
+    final drawn = <Rect, int>{};
+    for (final e in stops.entries) {
+      drawn[tester.getRect(e.value)] = e.key;
+    }
+    expect(drawn, hasLength(stops.length),
+        reason: 'two top-bar controls are drawn in the same place: $drawn');
+
+    final seen = <int>[];
+    for (var i = 0; i < 8; i++) {
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pump(const Duration(milliseconds: 60));
+      final node = FocusManager.instance.primaryFocus;
+      final ro = node?.context?.findRenderObject();
+      if (ro is! RenderBox || !ro.hasSize) continue;
+      final rect = ro.localToGlobal(Offset.zero) & ro.size;
+      // The focused node is the button's inner focus box, which can be a
+      // little smaller than the button's own box, so the stop is matched by
+      // which drawn box contains the focus rather than by equal rects.
+      final slot = drawn.entries
+          .where((e) => e.key.inflate(1).contains(rect.center))
+          .map((e) => e.value)
+          .firstOrNull;
+      if (slot != null && !seen.contains(slot)) seen.add(slot);
+    }
+    final expected = stops.keys.toList()..sort();
+    expect(seen, expected,
+        reason: 'Tab did not walk the top bar in the order the slots declare: '
+            'visited $seen, declared $expected');
+  });
+
+  testWidgets('the numbers, not the layout, decide the order', (tester) async {
+    // The control: two buttons drawn in one order and numbered in the other.
+    // A check that measured boxes would call this correct; the numbers have to
+    // win, which is the whole point of declaring them.
+    Future<List<String>> walk(int firstSlot, int secondSlot) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: FocusTraversalGroup(
+              policy: OrderedTraversalPolicy(),
+              // A new tree per walk: a policy that sorted a previous set of
+              // numbers must not be what the second walk measures.
+              child: Column(
+                key: ValueKey('$firstSlot-$secondSlot'),
+                children: [
+                  GxFocusSlot(
+                    slot: firstSlot,
+                    child: TextButton(
+                      onPressed: () {},
+                      child: const Text('drawn first'),
+                    ),
+                  ),
+                  GxFocusSlot(
+                    slot: secondSlot,
+                    child: TextButton(
+                      onPressed: () {},
+                      child: const Text('drawn second'),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final firstRect = tester.getRect(find.text('drawn first'));
+      final visited = <String>[];
+      for (var i = 0; i < 2; i++) {
+        await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+        await tester.pump(const Duration(milliseconds: 60));
+        final ro = FocusManager.instance.primaryFocus?.context?.findRenderObject();
+        if (ro is! RenderBox) continue;
+        final rect = ro.localToGlobal(Offset.zero) & ro.size;
+        visited.add(rect.center.dy < firstRect.center.dy + 1 &&
+                rect.center.dy > firstRect.center.dy - 1
+            ? 'drawn first'
+            : 'drawn second');
+      }
+      return visited;
+    }
+
+    expect(
+      await walk(FocusSlots.topBarSearch, FocusSlots.topBarMiniToggle),
+      ['drawn second', 'drawn first'],
+      reason: 'the lower number has to be visited first even when it is drawn '
+          'second',
+    );
+    expect(
+      await walk(FocusSlots.topBarMiniToggle, FocusSlots.topBarSearch),
+      ['drawn first', 'drawn second'],
+      reason: 'and swapping the numbers swaps the order, so the numbers are '
+          'what the check is reading',
+    );
+  });
+}

@@ -19,13 +19,26 @@ class GxIconButton extends IconButton {
     super.visualDensity,
     super.tooltip,
     super.onPressed,
+    this.traversalOrder,
   });
+
+  /// Where this button sits in the keyboard's order, as a number the code
+  /// declares. Null leaves it to the widget tree's own order. See
+  /// lib/ui/focus_slots.dart.
+  final int? traversalOrder;
 
   @override
   Widget build(BuildContext context) {
     final button = super.build(context);
     final label = tooltip;
-    if (label == null || label.isEmpty) return button;
-    return MergeSemantics(child: Semantics(label: label, child: button));
+    final content = label == null || label.isEmpty
+        ? button
+        : MergeSemantics(child: Semantics(label: label, child: button));
+    final slot = traversalOrder;
+    if (slot == null) return content;
+    return FocusTraversalOrder(
+      order: NumericFocusOrder(slot.toDouble()),
+      child: content,
+    );
   }
 }

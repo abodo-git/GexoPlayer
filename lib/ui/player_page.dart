@@ -42,6 +42,7 @@ import 'drag_area.dart';
 import 'window_mode.dart';
 import 'seek_slider.dart';
 import 'theme.dart';
+import 'focus_slots.dart';
 import 'gx_button.dart';
 import '../core/text_fold.dart';
 import '../core/hit_list.dart';
@@ -3113,7 +3114,13 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
         color: palette.panelBg,
         border: Border(bottom: BorderSide(color: palette.border)),
       ),
-      child: Row(
+      // The top bar's stops in the order the row reads, not in the order the
+      // tree happens to hold them. The numbers are constants in
+      // lib/ui/focus_slots.dart, so test/focus_slots_test.dart asserts the
+      // order the code declares rather than measuring boxes.
+      child: FocusTraversalGroup(
+        policy: OrderedTraversalPolicy(),
+        child: Row(
         children: [
           if (showMark) ...[
             Icon(Icons.graphic_eq, color: palette.accentText, size: 20),
@@ -3134,6 +3141,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
           const Spacer(flex: 1),
           GxIconButton(
             key: const ValueKey('mini-toggle'),
+            traversalOrder: FocusSlots.topBarMiniToggle,
             tooltip: tr(mini ? 'Full player' : 'Mini player'),
             visualDensity: VisualDensity.compact,
             icon: Icon(
@@ -3161,6 +3169,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
           if (showSearch)
             GxIconButton(
               tooltip: tr('Search (Ctrl+F)'),
+              traversalOrder: FocusSlots.topBarSearch,
               visualDensity: VisualDensity.compact,
               icon: Icon(
                 Icons.search,
@@ -3171,6 +3180,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
           if (!compact)
             GxIconButton(
               tooltip: tr('Equalizer'),
+              traversalOrder: FocusSlots.topBarEqualizer,
               visualDensity: VisualDensity.compact,
               icon: Icon(
                 Icons.tune,
@@ -3186,6 +3196,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
           if (!compact)
             GxIconButton(
               tooltip: tr('Appearance'),
+              traversalOrder: FocusSlots.topBarAppearance,
               visualDensity: VisualDensity.compact,
               icon: Icon(Icons.palette, color: palette.text),
               onPressed: _appearance,
@@ -3218,6 +3229,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
             ),
             builder: (context, controller, child) => GxIconButton(
               key: const ValueKey('playlist-menu-button'),
+              traversalOrder: FocusSlots.topBarPlaylists,
               tooltip: tr('Playlists'),
               // 48, not the 40 a compact icon button takes: the header layout
               // is measured against this width and the wordmark moves with it.
@@ -3244,6 +3256,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
             ),
             builder: (context, controller, child) => GxIconButton(
               key: const ValueKey('more-menu-button'),
+              traversalOrder: FocusSlots.topBarMore,
               tooltip: tr('Menu'),
               // 48, the width the header layout was measured against.
               constraints: const BoxConstraints.tightFor(width: 48, height: 48),
@@ -3285,6 +3298,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
             ),
           ],
         ],
+        ),
       ),
     );
   }
