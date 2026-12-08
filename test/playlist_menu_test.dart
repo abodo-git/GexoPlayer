@@ -73,13 +73,13 @@ void main() {
     // One divider, and it is the one that separates Clear from the benign
     // actions. Nothing separates names from actions because there are no
     // names: a divider there would be a placeholder for rows that do not exist.
-    expect(find.byType(Divider), findsOneWidget);
+    expect(find.byType(PopupMenuDivider), findsOneWidget);
     for (var i = 0; i < 3; i++) {
       expect(find.byKey(ValueKey('plmenu-p$i')), findsNothing);
     }
     // Five: the library, save, import, export and clear. Clear is an action
     // like the others and it is separated by the divider, not omitted.
-    expect(find.byType(MenuItemButton), findsNWidgets(5));
+    expect(find.byType(PopupMenuItem<String>), findsNWidgets(5));
     expect(tester.takeException(), isNull);
   });
 

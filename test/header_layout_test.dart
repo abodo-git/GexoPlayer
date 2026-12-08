@@ -177,7 +177,7 @@ void main() {
     // An IconButton at VisualDensity.compact is 40; a PopupMenuButton pads its
     // tap target back out to 48.
     expect(widths['mini-toggle'], 40.0, reason: 'compact IconButton');
-    expect(widths['playlist-menu-button'], 48.0, reason: 'the playlists menu button');
+    expect(widths['playlist-menu-button'], 48.0, reason: 'PopupMenuButton');
     expect(widths['more-menu-button'], 48.0, reason: 'PopupMenuButton');
   });
 
