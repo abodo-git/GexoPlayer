@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gexoplayer/core/backend.dart';
@@ -89,8 +90,11 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byIcon(Icons.remove_circle_outline), findsOneWidget);
     expect(painted(tester, find.text('Remove')), modernPalette.dangerText);
-    // Close the row menu before opening the page menu.
-    await tester.tapAt(const Offset(200, 120));
+    // Close the row menu before opening the page menu. Escape, not a tap in
+    // the middle of the screen: the converted menu is held to the window's
+    // width, so a tap at (200, 120) lands on one of its own items and starts
+    // editing tags instead of dismissing anything.
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await tester.pumpAndSettle();
 
     // Clear playlist lives in the top playlist menu now, not the three-dot

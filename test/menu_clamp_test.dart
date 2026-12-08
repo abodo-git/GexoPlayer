@@ -66,10 +66,7 @@ void main() {
       expect(rowMenu, findsWidgets, reason: 'no queue row menu on screen');
       await tester.tap(rowMenu.first);
       await tester.pumpAndSettle();
-      expectMenuInsideWindow(
-        tester,
-        find.byType(PopupMenuItem<String>),
-      );
+      expectMenuInsideWindow(tester, find.byType(MenuItemButton));
     });
   }
 

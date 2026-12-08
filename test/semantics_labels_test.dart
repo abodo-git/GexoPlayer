@@ -125,13 +125,16 @@ void main() {
     }
     // ignore: avoid_print
     print('UNREACHED ${missing.length}: ${missing.join(" ")}');
-    // A budget that only comes down, in the same commit that lowers it. What is
-    // left declares a name the tree does not carry: the four queue rows'
-    // overflow menus, which wait for the queue to become a composite. The
-    // toolbar's three-dot menu used to be one of these; it is a GxIconButton
-    // now, which merges its label into the tree, so the budget came down with
-    // it from 6 to 4.
-    const budget = 4;
+    // A budget that only comes down, in the same commit that lowers it, and it
+    // is at zero. What each of the last four was, since a zero without the list
+    // is just a number: the four queue rows' overflow menus, PopupMenuButtons
+    // wrapped in Semantics(container: true) with the name on the container. A
+    // container's name is not the button's name, so a screen reader said
+    // "button" and stopped. Each row's overflow is a GxIconButton inside a
+    // MenuAnchor now, which merges the name into the button's own node. Before
+    // them, the toolbar's three-dot menu and the six after it came down the
+    // same way, 8 to 6 to 4 to here.
+    const budget = 0;
     expect(
       missing.length,
       lessThanOrEqualTo(budget),

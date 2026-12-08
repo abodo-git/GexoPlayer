@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gexoplayer/core/backend.dart';
 import 'package:gexoplayer/core/strings.dart';
+import 'package:gexoplayer/ui/gx_button.dart';
 import 'package:gexoplayer/ui/player_page.dart';
 
 import 'support.dart';
@@ -48,8 +49,11 @@ void main() {
     );
     await tester.pumpAndSettle();
 
+    // The overflow is a GxIconButton inside a MenuAnchor now, not a
+    // PopupMenuButton in a Semantics container: the name has to come from the
+    // button itself, which is what this test was always asking for.
     final button = find.byWidgetPredicate(
-      (w) => w is PopupMenuButton<String> && w.tooltip == tr('Track actions'),
+      (w) => w is GxIconButton && w.tooltip == tr('Track actions'),
     );
     expect(button, findsWidgets);
     expect(

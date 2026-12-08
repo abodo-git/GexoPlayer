@@ -3682,6 +3682,84 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     ];
   }
 
+  /// One queue row's actions, in the order the menu reads them.
+  ///
+  /// Each row is held to the window's width for the same reason the playlists
+  /// menu is: MenuAnchor does not clamp itself, and an Arabic item longer than
+  /// a narrow window would hang off the edge.
+  List<Widget> _rowMenuChildren(GxPlaylist pl, int i, double maxWidth) {
+    MenuItemButton item(
+      String value,
+      Widget child, {
+      bool enabled = true,
+      Widget? leadingIcon,
+    }) => MenuItemButton(
+      onPressed: enabled ? () => _rowMenuAction(pl, i, value) : null,
+      leadingIcon: leadingIcon,
+      child: child,
+    );
+    final items = <Widget>[
+      item('next', Text(tr('Play next'))),
+      item('edit', Text(tr('Edit tags'))),
+      item('select', Text(tr('Select tracks'))),
+      const Divider(height: 1),
+      item('up', Text(tr('Move up')), enabled: i > 0),
+      item('down', Text(tr('Move down')), enabled: i < pl.tracks.length - 1),
+      item('top', Text(tr('Move to top')), enabled: i > 0),
+      item(
+        'bottom',
+        Text(tr('Move to bottom')),
+        enabled: i < pl.tracks.length - 1,
+      ),
+      const Divider(height: 1),
+      // Destructive and iconic, as it was before the menu changed shape:
+      // destructive_ui_test asserts both, and a shape change is no reason to
+      // lose either.
+      item(
+        'remove',
+        Text(tr('Remove'), style: TextStyle(color: palette.dangerText)),
+        leadingIcon: Icon(
+          Icons.remove_circle_outline,
+          size: 18,
+          color: palette.dangerText,
+        ),
+      ),
+    ];
+    return [
+      for (final w in items)
+        ConstrainedBox(
+          constraints: BoxConstraints(maxWidth: maxWidth),
+          child: w,
+        ),
+    ];
+  }
+
+  /// What each row action does, kept as one switch so the menu is only a list.
+  void _rowMenuAction(GxPlaylist pl, int i, String v) {
+    switch (v) {
+      case 'next':
+        setState(() => pl.playNext(i));
+      case 'edit':
+        _editTags(i);
+      case 'select':
+        _startSelect(pl.tracks[i]);
+      case 'up':
+        if (pl.moveUp(i)) setState(() {});
+        _persistSoon();
+      case 'down':
+        if (pl.moveDown(i)) setState(() {});
+        _persistSoon();
+      case 'top':
+        if (pl.moveToTop(i)) setState(() {});
+        _persistSoon();
+      case 'bottom':
+        if (pl.moveToBottom(i)) setState(() {});
+        _persistSoon();
+      case 'remove':
+        _removeAt(i);
+    }
+  }
+
   Widget _row(GxPlaylist pl, int i, {Key? key}) {
     final t = pl.tracks[i];
     final selected = i == pl.index;
@@ -3790,90 +3868,41 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
                 ),
               ),
             if (!_selecting)
-              Semantics(
-                // A tooltip's label is not merged into the button's own
-                // semantics node, so without this the button is announced as a
-                // button with no name at all.
-                container: true,
-                label: tr('Track actions'),
-                child: PopupMenuButton<String>(
-                tooltip: tr('Track actions'),
-                icon: Icon(
-                  Icons.more_horiz,
-                  size: 18,
-                  color: palette.playlistText.withValues(alpha: 0.7),
-                ),
-                onSelected: (v) {
-                  switch (v) {
-                    case 'next':
-                      setState(() => pl.playNext(i));
-                    case 'remove':
-                      _removeAt(i);
-                    case 'edit':
-                      _editTags(i);
-                    case 'up':
-                      if (pl.moveUp(i)) setState(() {});
-                      _persistSoon();
-                    case 'down':
-                      if (pl.moveDown(i)) setState(() {});
-                      _persistSoon();
-                    case 'top':
-                      if (pl.moveToTop(i)) setState(() {});
-                      _persistSoon();
-                    case 'bottom':
-                      if (pl.moveToBottom(i)) setState(() {});
-                      _persistSoon();
-                    case 'select':
-                      _startSelect(t);
-                  }
-                },
-                itemBuilder: (_) => [
-                  PopupMenuItem(value: 'next', child: Text(tr('Play next'))),
-                  PopupMenuItem(value: 'edit', child: Text(tr('Edit tags'))),
-                  PopupMenuItem(
-                    value: 'select',
-                    child: Text(tr('Select tracks')),
+              MenuAnchor(
+                // The same clamp every converted menu carries: MenuAnchor does
+                // not hold itself to the window the way PopupMenuButton does,
+                // and a long Arabic item in a narrow window hung off the edge.
+                style: MenuStyle(
+                  minimumSize: WidgetStatePropertyAll(
+                    Size(MediaQuery.sizeOf(context).width - 16, 0),
                   ),
-                  const PopupMenuDivider(),
-                  PopupMenuItem(
-                    value: 'up',
-                    enabled: i > 0,
-                    child: Text(tr('Move up')),
-                  ),
-                  PopupMenuItem(
-                    value: 'down',
-                    enabled: i < pl.tracks.length - 1,
-                    child: Text(tr('Move down')),
-                  ),
-                  PopupMenuItem(
-                    value: 'top',
-                    enabled: i > 0,
-                    child: Text(tr('Move to top')),
-                  ),
-                  PopupMenuItem(
-                    value: 'bottom',
-                    enabled: i < pl.tracks.length - 1,
-                    child: Text(tr('Move to bottom')),
-                  ),
-                  const PopupMenuDivider(),
-                  PopupMenuItem(
-                    value: 'remove',
-                    child: Row(
-                      children: [
-                        Icon(
-                          Icons.remove_circle_outline,
-                          size: 18,
-                          color: palette.dangerText,
-                        ),
-                        const SizedBox(width: 10),
-                        Text(
-                          tr('Remove'),
-                          style: TextStyle(color: palette.dangerText),
-                        ),
-                      ],
+                  maximumSize: WidgetStatePropertyAll(
+                    Size(
+                      MediaQuery.sizeOf(context).width - 16,
+                      MediaQuery.sizeOf(context).height - 16,
                     ),
                   ),
-                ],
+                ),
+                // The name reaches the button's own node through GxIconButton,
+                // which is the whole reason this is not a PopupMenuButton in a
+                // Semantics(container: true) any more: a container's name is
+                // not the button's name, and a screen reader said "button".
+                builder: (context, controller, child) => GxIconButton(
+                  key: ValueKey('track-actions-$i'),
+                  tooltip: tr('Track actions'),
+                  visualDensity: VisualDensity.compact,
+                  icon: Icon(
+                    Icons.more_horiz,
+                    size: 18,
+                    color: palette.playlistText.withValues(alpha: 0.7),
+                  ),
+                  onPressed: () =>
+                      controller.isOpen ? controller.close() : controller.open(),
+                ),
+                menuChildren: _rowMenuChildren(
+                  pl,
+                  i,
+                  MediaQuery.sizeOf(context).width - 16,
                 ),
               ),
           ],
