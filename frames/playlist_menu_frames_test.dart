@@ -9,6 +9,7 @@ import 'package:gexoplayer/core/library.dart';
 import 'package:gexoplayer/core/strings.dart';
 import 'package:gexoplayer/ui/player_page.dart';
 
+import '../test/menu_clamp.dart';
 import '../test/support.dart';
 
 /// The playlist menu at the top of the player, in Arabic, at the two narrowest
@@ -74,6 +75,12 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('playlist-menu-button')));
     await tester.pumpAndSettle();
+    // The measurements below are prints; this is the gate. A menu that hangs
+    // off an edge fails here rather than in a log nobody reads.
+    expectMenuInsideWindow(
+      tester,
+      find.byKey(const ValueKey('plmenu-library')),
+    );
     return key;
   }
 
