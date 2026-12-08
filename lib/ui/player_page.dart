@@ -3230,76 +3230,31 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
               MediaQuery.sizeOf(context).width - 16,
             ),
           ),
-          PopupMenuButton<String>(
-            key: const ValueKey('more-menu-button'),
-            tooltip: tr('Menu'),
-            icon: Icon(Icons.more_vert, color: palette.text),
-            onSelected: (v) {
-              switch (v) {
-                case 'equalizer':
-                  GxEqSheet.show(
-                    context,
-                    engine: engine,
-                    palette: palette,
-                    onChanged: _persistSoon,
-                  );
-                case 'appearance':
-                  _appearance();
-                case 'settings':
-                  _settings();
-                case 'shortcuts':
-                  GxShortcutsSheet.show(context, palette);
-                case 'files':
-                  _addFiles();
-                case 'folder':
-                  _addFolder();
-                default:
-                  if (v.startsWith('sort:')) {
-                    final key = GxSort.values.byName(v.substring(5));
-                    setState(() => engine.playlist.sortBy(key));
-                    _persistSoon();
-                  }
-              }
-            },
-            itemBuilder: (_) => [
-              if (compact) ...[
-                PopupMenuItem(value: 'equalizer', child: Text(tr('Equalizer'))),
-                PopupMenuItem(
-                  value: 'appearance',
-                  child: Text(tr('Appearance')),
+          MenuAnchor(
+            style: MenuStyle(
+              minimumSize: WidgetStatePropertyAll(
+                Size(MediaQuery.sizeOf(context).width - 16, 0),
+              ),
+              maximumSize: WidgetStatePropertyAll(
+                Size(
+                  MediaQuery.sizeOf(context).width - 16,
+                  MediaQuery.sizeOf(context).height - 16,
                 ),
-                const PopupMenuDivider(),
-              ],
-              PopupMenuItem(value: 'settings', child: Text(tr('Settings'))),
-              PopupMenuItem(
-                value: 'shortcuts',
-                child: Text(tr('Keyboard shortcuts')),
               ),
-              PopupMenuDivider(),
-              PopupMenuItem(value: 'files', child: Text(tr('Add files'))),
-              PopupMenuItem(value: 'folder', child: Text(tr('Add folder'))),
-              PopupMenuDivider(),
-              PopupMenuItem(
-                value: 'sort:title',
-                child: Text(tr('Sort by title')),
-              ),
-              PopupMenuItem(
-                value: 'sort:artist',
-                child: Text(tr('Sort by artist')),
-              ),
-              PopupMenuItem(
-                value: 'sort:album',
-                child: Text(tr('Sort by album')),
-              ),
-              PopupMenuItem(
-                value: 'sort:fileName',
-                child: Text(tr('Sort by file name')),
-              ),
-              PopupMenuItem(
-                value: 'sort:duration',
-                child: Text(tr('Sort by length')),
-              ),
-            ],
+            ),
+            builder: (context, controller, child) => GxIconButton(
+              key: const ValueKey('more-menu-button'),
+              tooltip: tr('Menu'),
+              // 48, the width the header layout was measured against.
+              constraints: const BoxConstraints.tightFor(width: 48, height: 48),
+              icon: Icon(Icons.more_vert, color: palette.text),
+              onPressed: () =>
+                  controller.isOpen ? controller.close() : controller.open(),
+            ),
+            menuChildren: _moreMenuChildren(
+              MediaQuery.sizeOf(context).width - 16,
+              compact,
+            ),
           ),
           // The window's own controls, at the trailing edge where a Windows
           // hand looks for them: the dash hides to the tray, the X closes the
@@ -3515,6 +3470,70 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
         ),
       ),
     );
+  }
+
+  /// The three-dot menu's actions, kept as one switch so the menu itself is
+  /// only a list of items.
+  void _moreMenuAction(String v) {
+    switch (v) {
+      case 'equalizer':
+        GxEqSheet.show(
+          context,
+          engine: engine,
+          palette: palette,
+          onChanged: _persistSoon,
+        );
+      case 'appearance':
+        _appearance();
+      case 'settings':
+        _settings();
+      case 'shortcuts':
+        GxShortcutsSheet.show(context, palette);
+      case 'files':
+        _addFiles();
+      case 'folder':
+        _addFolder();
+      default:
+        if (v.startsWith('sort:')) {
+          final key = GxSort.values.byName(v.substring(5));
+          setState(() => engine.playlist.sortBy(key));
+          _persistSoon();
+        }
+    }
+  }
+
+  List<Widget> _moreMenuChildren(double maxWidth, bool compact) {
+    MenuItemButton item(String value, String label) => MenuItemButton(
+      onPressed: () => _moreMenuAction(value),
+      child: Text(tr(label)),
+    );
+    final items = <Widget>[
+      if (compact) ...[
+        item('equalizer', 'Equalizer'),
+        item('appearance', 'Appearance'),
+        const Divider(height: 1),
+      ],
+      item('settings', 'Settings'),
+      item('shortcuts', 'Keyboard shortcuts'),
+      const Divider(height: 1),
+      item('files', 'Add files'),
+      item('folder', 'Add folder'),
+      const Divider(height: 1),
+      item('sort:title', 'Sort by title'),
+      item('sort:artist', 'Sort by artist'),
+      item('sort:album', 'Sort by album'),
+      item('sort:fileName', 'Sort by file name'),
+      item('sort:duration', 'Sort by length'),
+    ];
+    // Each row held to the window's width: the same clamp the playlists menu
+    // needs, so a long translation cannot push the menu off the edge.
+    return [
+      for (final w in items)
+        ConstrainedBox(
+          constraints: BoxConstraints(maxWidth: maxWidth),
+          child: w,
+        ),
+    ];
   }
 
   /// The playlists menu's actions, kept as one switch so the menu itself is

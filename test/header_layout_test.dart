@@ -174,11 +174,12 @@ void main() {
         k: tester.getSize(find.byKey(ValueKey(k))).width,
     };
     debugPrint('HEADER control widths $widths');
-    // An IconButton at VisualDensity.compact is 40; a PopupMenuButton pads its
-    // tap target back out to 48.
+    // An IconButton at VisualDensity.compact is 40. The two menus are GxIconButton
+    // with a tight 48 constraint, because PopupMenuButton used to pad its tap
+    // target back out to 48 and the header's spacing depends on that number.
     expect(widths['mini-toggle'], 40.0, reason: 'compact IconButton');
     expect(widths['playlist-menu-button'], 48.0, reason: 'the playlists menu button');
-    expect(widths['more-menu-button'], 48.0, reason: 'PopupMenuButton');
+    expect(widths['more-menu-button'], 48.0, reason: 'the three-dot menu button');
   });
 
   testWidgets('at 200 wide the header gives up the search button, not the '

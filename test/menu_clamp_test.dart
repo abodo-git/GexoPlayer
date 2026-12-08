@@ -55,10 +55,7 @@ void main() {
       await pump(tester, size);
       await tester.tap(find.byKey(const ValueKey('more-menu-button')));
       await tester.pumpAndSettle();
-      expectMenuInsideWindow(
-        tester,
-        find.byType(PopupMenuItem<String>),
-      );
+      expectMenuInsideWindow(tester, find.byType(MenuItemButton));
     });
 
     testWidgets('a queue row menu stays inside the window at $label', (

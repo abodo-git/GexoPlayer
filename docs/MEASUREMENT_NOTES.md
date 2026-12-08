@@ -111,3 +111,22 @@ The same shape appeared twice more in one night: a toast test whose harness had
 no gesture bar to clear, and a meter whose plugin returned success over nothing.
 In each case the double was more generous than the system, and the pass meant
 nothing.
+
+## A red main is not always a bad commit
+
+Read the failing step and its log before reaching for a revert. On 2026-12-08 a
+push to main went red in the android job with "Repository Gradle Central Plugin
+Repository is disabled due to earlier error" and "Gradle threw an error while
+downloading artifacts from the network" - infrastructure, not code. The test and
+windows jobs on the same commit passed, and the tree was byte-identical to a
+commit that had built fine.
+
+Reverting there would have been a lie about what happened: it would have told
+everyone the change broke the build, and the next person would have looked for a
+bug in a commit that had none. The right move was to re-run the failed jobs and
+to leave the failing run in the record rather than erasing it.
+
+So: check the conclusion first, then the step, then the log. Revert when the log
+names something the commit did. Re-run when it names the runner, the network, a
+registry or a quota. When it names neither, say so and ask - do not pick the
+quieter of the two.
