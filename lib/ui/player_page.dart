@@ -42,7 +42,6 @@ import 'drag_area.dart';
 import 'window_mode.dart';
 import 'seek_slider.dart';
 import 'theme.dart';
-import 'focus_slots.dart';
 import 'gx_button.dart';
 import '../core/text_fold.dart';
 import '../core/hit_list.dart';

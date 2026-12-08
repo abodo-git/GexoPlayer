@@ -5,7 +5,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gexoplayer/core/backend.dart';
-import 'package:gexoplayer/ui/focus_slots.dart';
 import 'package:gexoplayer/ui/gx_button.dart';
 import 'package:gexoplayer/ui/player_page.dart';
 
