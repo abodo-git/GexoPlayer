@@ -4398,6 +4398,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
         children: [
           GxIconButton(
             tooltip: tr('Shuffle (S)'),
+            traversalOrder: FocusSlots.transportShuffle,
             visualDensity: VisualDensity.compact,
             icon: Icon(
               Icons.shuffle,
@@ -4411,6 +4412,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
           ),
           GxIconButton(
             tooltip: tr('Previous'),
+            traversalOrder: FocusSlots.transportPrevious,
             iconSize: 34,
             icon: const Icon(Icons.skip_previous),
             onPressed: () async {
@@ -4420,6 +4422,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
           ),
           GxIconButton(
             tooltip: tr(engine.playing ? 'Pause' : 'Play'),
+            traversalOrder: FocusSlots.transportPlayPause,
             iconSize: 52,
             icon: Icon(
               engine.playing
@@ -4434,6 +4437,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
           ),
           GxIconButton(
             tooltip: tr('Next'),
+            traversalOrder: FocusSlots.transportNext,
             iconSize: 34,
             icon: const Icon(Icons.skip_next),
             onPressed: () async {
@@ -4443,6 +4447,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
           ),
           GxIconButton(
             tooltip: tr('Repeat (R)'),
+            traversalOrder: FocusSlots.transportRepeat,
             visualDensity: VisualDensity.compact,
             icon: Icon(
               pl.repeat == GxRepeat.one ? Icons.repeat_one : Icons.repeat,
@@ -4466,21 +4471,28 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     );
     return Padding(
       padding: const EdgeInsets.fromLTRB(8, 2, 8, 8),
-      child: narrow
-          ? Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                buttons,
-                Row(children: [...volume(narrow: true)]),
-              ],
-            )
-          : buttons,
+      // The transport's stops in the order the row reads, from FocusSlots, so
+      // the narrow layout - which moves the volume under the buttons - keeps
+      // the same keyboard order as the wide one.
+      child: FocusTraversalGroup(
+        policy: OrderedTraversalPolicy(),
+        child: narrow
+            ? Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  buttons,
+                  Row(children: [...volume(narrow: true)]),
+                ],
+              )
+            : buttons,
+      ),
     );
   }
 
   List<Widget> volume({bool narrow = false}) => [
     GxIconButton(
       tooltip: tr('Mute (M)'),
+      traversalOrder: FocusSlots.transportMute,
       padding: EdgeInsets.zero,
       constraints: const BoxConstraints.tightFor(width: 30, height: 40),
       icon: Icon(
@@ -4501,14 +4513,19 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
   // the slider does not mirror with the reading direction.
   Widget _volumeSlider() => Directionality(
     textDirection: TextDirection.ltr,
-    child: Slider(
-      semanticFormatterCallback: (v) => '${tr('Volume')} ${(v * 100).round()}%',
-      value: engine.volume,
-      onChanged: (v) {
-        engine.setVolume(v);
-        setState(() {});
-        _persistSoon();
-      },
+    child: GxFocusSlot(
+      slot: FocusSlots.transportVolume,
+      child: Slider(
+        key: const ValueKey('volume-slider'),
+        semanticFormatterCallback: (v) =>
+            '${tr('Volume')} ${(v * 100).round()}%',
+        value: engine.volume,
+        onChanged: (v) {
+          engine.setVolume(v);
+          setState(() {});
+          _persistSoon();
+        },
+      ),
     ),
   );
 }

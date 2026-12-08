@@ -45,6 +45,27 @@ void main() {
     expect(FocusSlots.playerControlBase, lessThan(FocusSlots.transportBase));
   });
 
+  test('the transport slots read in the order the row does', () {
+    const order = <String, int>{
+      'shuffle': FocusSlots.transportShuffle,
+      'previous': FocusSlots.transportPrevious,
+      'play/pause': FocusSlots.transportPlayPause,
+      'next': FocusSlots.transportNext,
+      'repeat': FocusSlots.transportRepeat,
+      'mute': FocusSlots.transportMute,
+      'volume': FocusSlots.transportVolume,
+    };
+    final numbers = order.values.toList();
+    expect(numbers.toSet(), hasLength(numbers.length),
+        reason: 'two transport controls share a slot: $order');
+    for (var i = 1; i < numbers.length; i++) {
+      expect(numbers[i], greaterThan(numbers[i - 1]),
+          reason: 'the transport slots are out of order: $order');
+    }
+    expect(numbers.first, greaterThanOrEqualTo(FocusSlots.transportBase),
+        reason: 'the transport has to sort after the sections above it');
+  });
+
   testWidgets('Tab visits the top bar in the declared order', (tester) async {
     tester.view.physicalSize = const Size(1100, 760);
     tester.view.devicePixelRatio = 1.0;
@@ -104,6 +125,64 @@ void main() {
     final expected = stops.keys.toList()..sort();
     expect(seen, expected,
         reason: 'Tab did not walk the top bar in the order the slots declare: '
+            'visited $seen, declared $expected');
+  });
+
+  testWidgets('Tab visits the transport in the declared order', (tester) async {
+    tester.view.physicalSize = const Size(1100, 760);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: PlayerPage(
+          backend: FakeBackend(),
+          persist: false,
+          initialTracks: demoTracks(
+            cover: File('test/fixtures/cover.png').readAsBytesSync(),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    Finder byIcon(IconData icon) => find.byWidgetPredicate(
+          (w) => w is GxIconButton && w.icon is Icon && (w.icon as Icon).icon == icon,
+          description: 'the button drawn with $icon',
+        );
+    final stops = <int, Finder>{
+      FocusSlots.transportShuffle: byIcon(Icons.shuffle),
+      FocusSlots.transportPrevious: byIcon(Icons.skip_previous),
+      FocusSlots.transportPlayPause: byIcon(Icons.play_circle_fill),
+      FocusSlots.transportNext: byIcon(Icons.skip_next),
+      FocusSlots.transportRepeat: byIcon(Icons.repeat),
+      FocusSlots.transportMute: byIcon(Icons.volume_up),
+      FocusSlots.transportVolume: find.byKey(const ValueKey('volume-slider')),
+    };
+    final drawn = <Rect, int>{};
+    for (final e in stops.entries) {
+      drawn[tester.getRect(e.value)] = e.key;
+    }
+    expect(drawn, hasLength(stops.length),
+        reason: 'two transport controls are drawn in the same place: $drawn');
+
+    // Enough stops to reach the transport from the top of the page and see
+    // every one of its controls at least once.
+    final seen = <int>[];
+    for (var i = 0; i < 40; i++) {
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pump(const Duration(milliseconds: 30));
+      final ro = FocusManager.instance.primaryFocus?.context?.findRenderObject();
+      if (ro is! RenderBox || !ro.hasSize) continue;
+      final rect = ro.localToGlobal(Offset.zero) & ro.size;
+      final slot = drawn.entries
+          .where((e) => e.key.inflate(2).contains(rect.center))
+          .map((e) => e.value)
+          .firstOrNull;
+      if (slot != null && !seen.contains(slot)) seen.add(slot);
+    }
+    final expected = stops.keys.toList()..sort();
+    expect(seen, expected,
+        reason: 'Tab did not walk the transport in the order the slots declare: '
             'visited $seen, declared $expected');
   });
 

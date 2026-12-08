@@ -43,6 +43,17 @@ class FocusSlots {
   static const int queueBase = 300;
   static const int playerControlBase = 400;
   static const int transportBase = 500;
+
+  /// The transport, in the order the row reads: the two modes, then the three
+  /// ways through the queue, then the sound. The volume slider comes last
+  /// because it is the only control there that takes arrow keys itself.
+  static const int transportShuffle = 500;
+  static const int transportPrevious = 510;
+  static const int transportPlayPause = 520;
+  static const int transportNext = 530;
+  static const int transportRepeat = 540;
+  static const int transportMute = 550;
+  static const int transportVolume = 560;
 }
 
 /// Gives one control its place in the keyboard's order.
