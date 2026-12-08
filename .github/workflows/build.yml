@@ -135,6 +135,10 @@ jobs:
 
   android:
     needs: test
+    # لا بناء بلا أمر: البناء هنا إصدارٌ كامل (apk و appbundle)، فلا يعمل
+    # تلقائياً ولا بمجرد تشغيل يدوي، بل بعلم الحزم وحده. البوابة - التحليل
+    # والاختبارات - تبقى في مهمة test وتعمل على كل دفع.
+    if: github.event_name == 'workflow_dispatch' && inputs.package
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -163,6 +167,10 @@ jobs:
 
   windows:
     needs: test
+    # نفس القاعدة: بناء ويندوز إصدارٌ كامل، فلا يبدأ من نفسه. ثمن ذلك أن عطلاً
+    # خاصاً بويندوز لا يظهر إلا عند تشغيل يدوي بعلم الحزم، وهذا مقبول لأنه
+    # الطلب: لا ملفات مبنية بلا أمر.
+    if: github.event_name == 'workflow_dispatch' && inputs.package
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
