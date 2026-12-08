@@ -186,6 +186,88 @@ void main() {
             'visited $seen, declared $expected');
   });
 
+  testWidgets('the page visits its sections in the order the design reads', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1100, 760);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: PlayerPage(
+          backend: FakeBackend(),
+          persist: false,
+          initialTracks: demoTracks(
+            cover: File('test/fixtures/cover.png').readAsBytesSync(),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    Finder byIcon(IconData icon) => find.byWidgetPredicate(
+          (w) => w is GxIconButton && w.icon is Icon && (w.icon as Icon).icon == icon,
+          description: 'the button drawn with $icon',
+        );
+    // The search bar only exists while it is open, so open it the way a person
+    // does: the button in the top bar.
+    await tester.tap(byIcon(Icons.search));
+    await tester.pumpAndSettle();
+
+    final stops = <Rect, int>{
+      tester.getRect(find.byKey(const ValueKey('mini-toggle'))):
+          FocusSlots.topBarMiniToggle,
+      tester.getRect(byIcon(Icons.tune)): FocusSlots.topBarEqualizer,
+      tester.getRect(find.byKey(const ValueKey('playlist-menu-button'))):
+          FocusSlots.topBarPlaylists,
+      tester.getRect(find.byKey(const ValueKey('more-menu-button'))):
+          FocusSlots.topBarMore,
+      tester.getRect(find.byType(TextField)): FocusSlots.searchSortSearch,
+      tester.getRect(find.byKey(const ValueKey('seek-slider'))):
+          FocusSlots.playerControlSeek,
+      tester.getRect(byIcon(Icons.skip_previous)):
+          FocusSlots.transportPrevious,
+      tester.getRect(byIcon(Icons.skip_next)): FocusSlots.transportNext,
+      tester.getRect(byIcon(Icons.volume_up)): FocusSlots.transportMute,
+    };
+
+    final sections = <int>[];
+    for (var i = 0; i < 30; i++) {
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pump(const Duration(milliseconds: 30));
+      final ro = FocusManager.instance.primaryFocus?.context?.findRenderObject();
+      if (ro is! RenderBox || !ro.hasSize) continue;
+      final rect = ro.localToGlobal(Offset.zero) & ro.size;
+      final slot = stops.entries
+          .where((e) => e.key.inflate(2).contains(rect.center))
+          .map((e) => e.value)
+          .firstOrNull;
+      // A stop with no number yet - the queue rows - says nothing about the
+      // sections, so it is skipped rather than counted as out of order.
+      if (slot == null) continue;
+      final section = slot ~/ 100 * 100;
+      if (sections.isEmpty || sections.last != section) sections.add(section);
+    }
+    expect(sections, hasLength(greaterThan(2)),
+        reason: 'the walk did not reach enough sections to say anything: '
+            '$sections');
+    // Tab wraps from the last stop back to the first, so the walk is a circle:
+    // it is read from the top bar round, and then it has to climb the whole way.
+    final from = sections.indexOf(
+      sections.reduce((a, b) => a < b ? a : b),
+    );
+    final walk = [...sections.sublist(from), ...sections.sublist(0, from)];
+    for (var i = 1; i < walk.length; i++) {
+      expect(walk[i], greaterThan(walk[i - 1]),
+          reason: 'Tab went back up the page: the sections were visited '
+              '$walk from the top bar, and the design reads them top bar, '
+              'search, queue, player control, transport');
+    }
+    // The seek bar is not in this list: with nothing playing it is disabled and
+    // takes no focus, so the player-control section has no reachable stop yet.
+    expect(walk.first, FocusSlots.topBarMiniToggle ~/ 100 * 100);
+  });
+
   testWidgets('the numbers, not the layout, decide the order', (tester) async {
     // The control: two buttons drawn in one order and numbered in the other.
     // A check that measured boxes would call this correct; the numbers have to

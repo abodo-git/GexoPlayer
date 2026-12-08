@@ -44,6 +44,16 @@ class FocusSlots {
   static const int playerControlBase = 400;
   static const int transportBase = 500;
 
+  /// Search, and the sort that goes with it. The sort itself lives in the
+  /// three-dot menu, which already has a top-bar number; what is here is the
+  /// search field, which only exists while the search bar is open.
+  static const int searchSortSearch = 200;
+
+  /// The player control: the seek bar, which is the one thing in that cluster
+  /// the keyboard can reach. The remaining-time label next to it is a
+  /// GestureDetector with no focus node, so it is mouse-only for now.
+  static const int playerControlSeek = 400;
+
   /// The transport, in the order the row reads: the two modes, then the three
   /// ways through the queue, then the sound. The volume slider comes last
   /// because it is the only control there that takes arrow keys itself.

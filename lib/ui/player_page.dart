@@ -2851,21 +2851,30 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
   Widget _searchBar() {
     final n = engine.playlist.search(_query).length;
     return Padding(
-      padding: EdgeInsets.fromLTRB(12, 6, 12, 0),
-      child: TextField(
-        controller: _searchCtl,
-        focusNode: _searchFocus,
-        style: TextStyle(color: palette.text, fontSize: 14),
-        decoration: InputDecoration(
-          isDense: true,
-          prefixIcon: Icon(Icons.search, size: 18, color: palette.text),
-          suffixText: _query.isEmpty ? null : trFound(n),
-          hintText: tr('Search title, artist, album'),
-          border: OutlineInputBorder(
-            borderSide: BorderSide(color: palette.border),
+      padding: const EdgeInsets.fromLTRB(12, 6, 12, 0),
+      // Its own group so the number is what puts it here: the search bar sits
+      // between the top bar and the queue, and that is the order the design
+      // reads, not an accident of where the widget sits in the tree.
+      child: FocusTraversalGroup(
+        policy: OrderedTraversalPolicy(),
+        child: GxFocusSlot(
+          slot: FocusSlots.searchSortSearch,
+          child: TextField(
+            controller: _searchCtl,
+            focusNode: _searchFocus,
+            style: TextStyle(color: palette.text, fontSize: 14),
+            decoration: InputDecoration(
+              isDense: true,
+              prefixIcon: Icon(Icons.search, size: 18, color: palette.text),
+              suffixText: _query.isEmpty ? null : trFound(n),
+              hintText: tr('Search title, artist, album'),
+              border: OutlineInputBorder(
+                borderSide: BorderSide(color: palette.border),
+              ),
+            ),
+            onChanged: (v) => setState(() => _query = v),
           ),
         ),
-        onChanged: (v) => setState(() => _query = v),
       ),
     );
   }
@@ -4350,20 +4359,26 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
   Widget _seekCluster() {
     return Column(
       children: [
-        GxSeekSlider(
-          sliderKey: const ValueKey('seek-slider'),
-          position: pos,
-          duration: dur,
-          showRemaining: showRemaining,
-          onToggleRemaining: () {
-            setState(() => showRemaining = !showRemaining);
-            _persistSoon();
-          },
-          label: _lcd,
-          onSeek: (d) {
-            engine.seek(d);
-            _persistSoon();
-          },
+        FocusTraversalGroup(
+          policy: OrderedTraversalPolicy(),
+          child: GxFocusSlot(
+            slot: FocusSlots.playerControlSeek,
+            child: GxSeekSlider(
+              sliderKey: const ValueKey('seek-slider'),
+              position: pos,
+              duration: dur,
+              showRemaining: showRemaining,
+              onToggleRemaining: () {
+                setState(() => showRemaining = !showRemaining);
+                _persistSoon();
+              },
+              label: _lcd,
+              onSeek: (d) {
+                engine.seek(d);
+                _persistSoon();
+              },
+            ),
+          ),
         ),
       ],
     );
