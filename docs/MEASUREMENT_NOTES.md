@@ -130,3 +130,25 @@ So: check the conclusion first, then the step, then the log. Revert when the log
 names something the commit did. Re-run when it names the runner, the network, a
 registry or a quota. When it names neither, say so and ask - do not pick the
 quieter of the two.
+
+## A geometry walk is only valid for one column
+
+`test/keyboard_traversal_test.dart` asserts that Tab follows the eye: it takes
+the focused box at each stop and requires each one to be below the last, or to
+its right when they share a row. That is true of a single column, and this page
+is two columns at 1100 wide - a 380-wide library pane beside the queue.
+
+It held for years because the queue's rows were themselves Tab stops, so the
+walk never got as far as the second column's lower half. The moment the queue
+became one stop and the walk continued into the left pane, the check read a
+legitimate move - down the left column, then over to the right one - as a jump
+backwards, and failed a page whose keyboard order was correct.
+
+The lesson is the same one the slot numbers exist for: a measurement of where
+boxes landed can only answer a question about one layout. Once the order is
+declared as numbers (`FocusSlots`), the assertion that matters is that the
+numbers are visited in order, and the geometry walk is the thing that catches a
+layout the numbers do not describe - not the thing that defines the order.
+
+So: do not widen this check's tolerance to make a two-column page pass. Give
+the sections their numbers and assert the numbers.
