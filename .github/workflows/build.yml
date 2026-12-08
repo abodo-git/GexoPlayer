@@ -129,7 +129,11 @@ jobs:
       - run: flutter pub get
       - run: flutter build apk --release --split-per-abi
       - run: flutter build appbundle --release
+      # لا يُسلَّم ملف تنفيذي من تلقاء نفسه. البناء نفسه يظل يعمل على كل دفع،
+      # فهو ما يكشف عطلاً على أندرويد قبل أن يصل إلى هاتفه؛ ما يتوقف هو رفع
+      # الحزمة، فلا توجد نسخة قابلة للتنزيل إلا بتشغيل يدوي.
       - uses: actions/upload-artifact@v4
+        if: github.event_name == 'workflow_dispatch'
         with:
           name: GexoPlayer-android
           path: |
@@ -164,24 +168,34 @@ jobs:
         if: github.ref_name == 'feat/engine-swap'
         shell: pwsh
         run: pwsh -File tool/astats-smoke.ps1
+      # الحزمة لا تُبنى من تلقاء نفسها: طلب إيقافها. البناء فوق هذا السطر يظل
+      # يعمل على كل دفع لأنه بوابة التحقق على ويندوز، وما يتوقف هو الملفات التي
+      # تُسلَّم - الأرشيف والمثبِّت - فلا تظهر إلا عند تشغيل يدوي.
       - name: Package zip
+        if: github.event_name == 'workflow_dispatch'
         shell: pwsh
         run: Compress-Archive -Path build\windows\x64\runner\Release\* -DestinationPath GexoPlayer-windows-x64.zip
       - name: Build installer (Inno Setup)
+        if: github.event_name == 'workflow_dispatch'
         shell: pwsh
         run: |
           $v = (Select-String -Path pubspec.yaml -Pattern '^version:\s*([0-9.]+)').Matches[0].Groups[1].Value
           choco install innosetup -y --no-progress
           & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" "/DAppVersion=$v" installer\gexoplayer.iss
+      - name: Report the engine the build carries
+        shell: pwsh
+        run: |
+          $dll = Get-ChildItem -Path build\windows\x64\runner\Release -Recurse -Filter libmpv-2.dll | Select-Object -First 1
+          Write-Host ("libmpv-2.dll  {0:N0} bytes" -f $dll.Length)
       - name: Report what the build weighs
+        if: github.event_name == 'workflow_dispatch'
         shell: pwsh
         run: |
           Get-ChildItem GexoPlayer-windows-x64.zip, dist\GexoPlayer-Setup-*.exe | ForEach-Object {
             Write-Host ("{0}  {1:N0} bytes  ({2:N1} MB)" -f $_.Name, $_.Length, ($_.Length / 1MB))
           }
-          $dll = Get-ChildItem -Path build\windows\x64\runner\Release -Recurse -Filter libmpv-2.dll | Select-Object -First 1
-          Write-Host ("libmpv-2.dll  {0:N0} bytes" -f $dll.Length)
       - uses: actions/upload-artifact@v4
+        if: github.event_name == 'workflow_dispatch'
         with:
           name: GexoPlayer-windows
           path: |
@@ -189,7 +203,10 @@ jobs:
             dist/GexoPlayer-Setup-*.exe
 
   release:
-    if: startsWith(github.ref, 'refs/tags/v')
+    # نتيجة مباشرة للقاعدة: وسمٌ وحده لم يعد ينشر شيئاً، لأن ملفات الحزمة لا
+    # تُبنى إلا بتشغيل يدوي. الإصدار يحتاج تشغيلاً يدوياً على الوسم نفسه
+    # (ref = الوسم)، وإلا لوجد مهمة تنزيل بلا ملفات فتفشل.
+    if: startsWith(github.ref, 'refs/tags/v') && github.event_name == 'workflow_dispatch'
     needs: [android, windows]
     runs-on: ubuntu-latest
     steps:
