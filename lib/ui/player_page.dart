@@ -3835,8 +3835,14 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
       // The cursor is marked with an outline, not only a wash: the row under it
       // may be the playing row, which already carries the solid highlight, and
       // a cursor you cannot see on one row is not a cursor.
-      child: Container(
+      child: DecoratedBox(
         key: i == _queueAt ? const ValueKey('queue-cursor') : null,
+        // Foreground, so the outline paints over the row rather than insetting
+        // it. A Container's border pads its child by the border width, and that
+        // one pixel per row breaks the fixed pitch the reveal math is written
+        // against: the row under the cursor came out 41 tall against a declared
+        // 40, and the CI pitch test is what caught it.
+        position: DecorationPosition.foreground,
         decoration: i == _queueAt
             ? BoxDecoration(
                 border: Border.all(
@@ -3845,7 +3851,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
                   ),
                 ),
               )
-            : null,
+            : const BoxDecoration(),
         child: ListTile(
         // Out of the Tab order and never focused: the queue's own node is the
         // stop, and the row under the cursor is drawn from _queueAt.

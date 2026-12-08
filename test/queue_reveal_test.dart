@@ -71,6 +71,23 @@ void main() {
     expect(second.top - first.top, closeTo(40, 0.5));
   });
 
+  testWidgets('the cursor marking costs no layout, so the pitch holds', (
+    tester,
+  ) async {
+    await pumpPlayer(tester);
+    // Row one carries the cursor and row two does not. The marking has to be
+    // painted over the row, not inset into it: a border on a Container pads the
+    // row by the border width, and that pixel per row breaks the fixed pitch
+    // the reveal math is written against.
+    Rect row(String title) => tester.getRect(
+      find
+          .ancestor(of: queueRow(title), matching: find.byType(ListTile))
+          .first,
+    );
+    expect(row('Track 1').height, closeTo(row('Track 2').height, 0.01));
+    expect(row('Track 1').width, closeTo(row('Track 2').width, 0.01));
+  });
+
   testWidgets('a track change far down the queue brings its row into view', (
     tester,
   ) async {
