@@ -87,7 +87,7 @@ class GxIconButton extends IconButton {
 
   /// Where this button sits in the keyboard's order, as a number the code
   /// declares. Null leaves it to the widget tree's own order. See
-  /// lib/ui/focus_slots.dart.
+  /// the FocusSlots class above.
   final int? traversalOrder;
 
   @override

@@ -3115,7 +3115,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
       ),
       // The top bar's stops in the order the row reads, not in the order the
       // tree happens to hold them. The numbers are constants in
-      // lib/ui/focus_slots.dart, so test/focus_slots_test.dart asserts the
+      // FocusSlots in lib/ui/gx_button.dart, so test/focus_slots_test.dart asserts the
       // order the code declares rather than measuring boxes.
       child: FocusTraversalGroup(
         policy: OrderedTraversalPolicy(),
