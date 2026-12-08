@@ -3517,27 +3517,31 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
   }
 
   List<Widget> _moreMenuChildren(double maxWidth, bool compact) {
+    // The label arrives already translated: tr() is called at each call site
+    // with a literal, which is what the l10n scan can read and check against
+    // the Arabic catalogue. A tr(label) here translated a value nothing could
+    // verify, and the scan caught it.
     MenuItemButton item(String value, String label) => MenuItemButton(
       onPressed: () => _moreMenuAction(value),
-      child: Text(tr(label)),
+      child: Text(label),
     );
     final items = <Widget>[
       if (compact) ...[
-        item('equalizer', 'Equalizer'),
-        item('appearance', 'Appearance'),
+        item('equalizer', tr('Equalizer')),
+        item('appearance', tr('Appearance')),
         const Divider(height: 1),
       ],
-      item('settings', 'Settings'),
-      item('shortcuts', 'Keyboard shortcuts'),
+      item('settings', tr('Settings')),
+      item('shortcuts', tr('Keyboard shortcuts')),
       const Divider(height: 1),
-      item('files', 'Add files'),
-      item('folder', 'Add folder'),
+      item('files', tr('Add files')),
+      item('folder', tr('Add folder')),
       const Divider(height: 1),
-      item('sort:title', 'Sort by title'),
-      item('sort:artist', 'Sort by artist'),
-      item('sort:album', 'Sort by album'),
-      item('sort:fileName', 'Sort by file name'),
-      item('sort:duration', 'Sort by length'),
+      item('sort:title', tr('Sort by title')),
+      item('sort:artist', tr('Sort by artist')),
+      item('sort:album', tr('Sort by album')),
+      item('sort:fileName', tr('Sort by file name')),
+      item('sort:duration', tr('Sort by length')),
     ];
     // Each row held to the window's width: the same clamp the playlists menu
     // needs, so a long translation cannot push the menu off the edge.
