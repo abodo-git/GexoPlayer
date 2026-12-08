@@ -6,7 +6,9 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gexoplayer/core/backend.dart';
 import 'package:gexoplayer/ui/gx_button.dart';
+import 'package:gexoplayer/core/frame.dart';
 import 'package:gexoplayer/ui/player_page.dart';
+import 'package:gexoplayer/ui/seek_slider.dart';
 
 import 'support.dart';
 
@@ -266,6 +268,109 @@ void main() {
     // The seek bar is not in this list: with nothing playing it is disabled and
     // takes no focus, so the player-control section has no reachable stop yet.
     expect(walk.first, FocusSlots.topBarMiniToggle ~/ 100 * 100);
+  });
+
+  testWidgets('the controls that were mouse-only are Tab stops now', (
+    tester,
+  ) async {
+    // The remaining-time label and the window's two buttons shipped as bare
+    // GestureDetectors: no focus node, no key handling, no way in from a
+    // keyboard. They are Tab stops that answer Enter now, and this is the test
+    // that says so against the real page.
+    tester.view.physicalSize = const Size(1100, 760);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    final port = FakeFramePort();
+    await tester.pumpWidget(
+      MaterialApp(
+        home: PlayerPage(
+          backend: FakeBackend(),
+          persist: false,
+          frame: port,
+          frameMode: GxFrameMode.custom,
+          initialTracks: demoTracks(
+            cover: File('test/fixtures/cover.png').readAsBytesSync(),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final stops = <String, Rect>{
+      'remaining-time': tester.getRect(find.byKey(const ValueKey('remaining-toggle'))),
+      'window-minimize': tester.getRect(find.byKey(const ValueKey('window-minimize'))),
+      'window-close': tester.getRect(find.byKey(const ValueKey('window-close'))),
+    };
+    String? atFocusedStop() {
+      final ro = FocusManager.instance.primaryFocus?.context?.findRenderObject();
+      if (ro is! RenderBox || !ro.hasSize) return null;
+      final rect = ro.localToGlobal(Offset.zero) & ro.size;
+      for (final e in stops.entries) {
+        if (e.value.inflate(2).contains(rect.center)) return e.key;
+      }
+      return null;
+    }
+
+    final reached = <String>{};
+    for (var i = 0; i < 40; i++) {
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pump(const Duration(milliseconds: 30));
+      final stop = atFocusedStop();
+      if (stop != null) reached.add(stop);
+    }
+    expect(reached, containsAll(<String>['window-minimize', 'window-close']),
+        reason: 'a keyboard cannot reach the window buttons: $reached');
+    expect(reached, contains('remaining-time'),
+        reason: 'a keyboard cannot reach the remaining-time label: $reached');
+
+    // And Enter does what a press does: the close button closes.
+    for (var i = 0; i < 40 && atFocusedStop() != 'window-close'; i++) {
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pump(const Duration(milliseconds: 30));
+    }
+    expect(atFocusedStop(), 'window-close',
+        reason: 'the walk could not put focus on the close button again');
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pump();
+    expect(port.calls, contains('close'),
+        reason: 'Enter on the close button has to close the window: '
+            '${port.calls}');
+  });
+
+  testWidgets('the remaining-time label toggles on Enter', (tester) async {
+    var toggles = 0;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: GxSeekSlider(
+            sliderKey: const ValueKey('seek-slider'),
+            position: Duration.zero,
+            duration: const Duration(minutes: 3),
+            showRemaining: false,
+            onToggleRemaining: () => toggles++,
+            label: (text, preview) => Text(text),
+            onSeek: (_) {},
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final target = find.byKey(const ValueKey('remaining-toggle'));
+    final rect = tester.getRect(target);
+    for (var i = 0; i < 6; i++) {
+      final ro = FocusManager.instance.primaryFocus?.context?.findRenderObject();
+      if (ro is RenderBox &&
+          ro.hasSize &&
+          rect.inflate(2).contains((ro.localToGlobal(Offset.zero) & ro.size).center)) {
+        break;
+      }
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pump(const Duration(milliseconds: 30));
+    }
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pump();
+    expect(toggles, 1,
+        reason: 'Enter on the remaining-time label has to toggle it');
   });
 
   testWidgets('the numbers, not the layout, decide the order', (tester) async {

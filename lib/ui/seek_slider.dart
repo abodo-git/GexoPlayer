@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import 'gx_button.dart';
+
 import '../core/strings.dart';
 
 /// "3:20", "1:02:03", "-0:12". One formatter for every time readout, so the
@@ -202,8 +204,9 @@ class GxSeekSliderState extends State<GxSeekSlider> {
                 if (widget.onToggleRemaining == null)
                   widget.label(fmtTime(right), false)
                 else
-                  GestureDetector(
-                    onTap: widget.onToggleRemaining,
+                  GxTapTarget(
+                    key: const ValueKey('remaining-toggle'),
+                    onTap: widget.onToggleRemaining!,
                     child: widget.label(fmtTime(right), false),
                   ),
               ],

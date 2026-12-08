@@ -3289,20 +3289,26 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
             const SizedBox(width: 8),
             Container(width: 1, height: 20, color: palette.border),
             const SizedBox(width: 8),
-            _WindowButton(
+            GxFocusSlot(
+              slot: FocusSlots.topBarWindowMinimize,
+              child: _WindowButton(
               key: const ValueKey('window-minimize'),
               button: GxWindowButton.minimize,
               palette: palette,
-              onTap: () {
-                final t = widget.tray;
-                if (t != null) unawaited(t.hideToTray());
-              },
+                onTap: () {
+                  final t = widget.tray;
+                  if (t != null) unawaited(t.hideToTray());
+                },
+              ),
             ),
-            _WindowButton(
-              key: const ValueKey('window-close'),
-              button: GxWindowButton.close,
-              palette: palette,
-              onTap: () => unawaited(widget.frame!.close()),
+            GxFocusSlot(
+              slot: FocusSlots.topBarWindowClose,
+              child: _WindowButton(
+                key: const ValueKey('window-close'),
+                button: GxWindowButton.close,
+                palette: palette,
+                onTap: () => unawaited(widget.frame!.close()),
+              ),
             ),
           ],
         ],
@@ -4630,8 +4636,10 @@ class _WindowButtonState extends State<_WindowButton> {
           cursor: SystemMouseCursors.basic,
           onEnter: (_) => setState(() => _hover = true),
           onExit: (_) => setState(() => _hover = false),
-          child: GestureDetector(
-            behavior: HitTestBehavior.opaque,
+          // Focusable and Enter/Space-activatable: a window's own buttons were
+          // mouse-only, which is the wrong answer in a player whose whole
+          // keyboard story is the point.
+          child: GxTapTarget(
             onTap: widget.onTap,
             child: Container(
               width: _size,

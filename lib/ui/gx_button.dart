@@ -1,5 +1,6 @@
 // ignore_for_file: deprecated_member_use
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 /// The keyboard's route through the player, as numbers the code declares.
 ///
@@ -123,6 +124,40 @@ class GxIconButton extends IconButton {
     return FocusTraversalOrder(
       order: NumericFocusOrder(slot.toDouble()),
       child: content,
+    );
+  }
+}
+
+
+/// A control a keyboard can reach and use.
+///
+/// Three controls shipped as bare GestureDetectors - the remaining-time label
+/// and the window's minimize and close buttons - so a mouse was the only way to
+/// work them. A GestureDetector has no focus node and handles no keys; this
+/// adds both and leaves what the mouse does exactly as it was.
+class GxTapTarget extends StatelessWidget {
+  const GxTapTarget({super.key, required this.onTap, required this.child});
+
+  final VoidCallback onTap;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return Focus(
+      onKeyEvent: (node, event) {
+        if (event is KeyDownEvent &&
+            (event.logicalKey == LogicalKeyboardKey.enter ||
+                event.logicalKey == LogicalKeyboardKey.space)) {
+          onTap();
+          return KeyEventResult.handled;
+        }
+        return KeyEventResult.ignored;
+      },
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: child,
+      ),
     );
   }
 }
