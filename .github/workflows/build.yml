@@ -35,8 +35,8 @@ jobs:
           cache: true
       - run: flutter pub get
       - name: Analyze (errors and warnings fatal; info notices ratcheted)
-        # 1 info-level notice on Flutter 3.50.2 stable: pipelineOwner, in
-        # test/a11y_test.dart, which is deprecated_member_use. Infos are not fatal, because that is a state we
+        # 0 info-level notices on Flutter 3.50.2 stable. The budget is zero,
+        # and zero is now a measurement the gate can tell from a failed read. Infos are not fatal, because that is a state we
         # have accepted, but the count is a budget that only ever goes down: a
         # ratchet, not an amnesty, so deprecations cannot drift to a hundred and
         # then break.
@@ -59,8 +59,9 @@ jobs:
         # regression in it. It went 7 -> 5 when the two reorder callbacks moved
         # to onReorderItem, and 5 -> 3 when the two getDirectoryPath calls moved
         # to pickDirectory, with folderPathOf deciding which URIs convert, and
-        # 3 -> 2 when containsSemantics became isSemantics, and 2 -> 1 when the
-        # frames helper stopped assuming a single render view.
+        # 3 -> 2 when containsSemantics became isSemantics, 2 -> 1 when the
+        # frames helper stopped assuming a single render view, and 1 -> 0 when
+        # a11y_test read its tree from the page's own semantics node.
         #
         # Measured, not assumed: this is the count CI printed on 3.50.2 (run
         # 47712563984, 72 at the time), and it is the same number the pinned
@@ -83,7 +84,7 @@ jobs:
           # material_ui deprecation, which is its own chunk. Two of headroom
           # used to sit here and the gate fired on three unnecessary escapes
           # in a test string instead of on anything worth reading.
-          INFO_BUDGET: '1'
+          INFO_BUDGET: '0'
           BUDGET_SDK: '3.50.2'
         run: |
           set +e
@@ -125,8 +126,15 @@ jobs:
             exit 1
           fi
           if [ "$n_info" -eq 0 ]; then
-            echo "::error::no info notices could be read from the analyze output; the budget is unmeasured, not met"
-            exit 1
+            # Zero is a real measurement now, not a failed read: with nothing to
+            # report the analyzer prints "No issues found!". Zero notices
+            # without that line means the output could not be read, which is
+            # the case this guard exists for.
+            if ! printf '%s\n' "$out" | grep -q 'No issues found!'; then
+              echo "::error::no info notices could be read from the analyze output, and the analyzer never said it found no issues: the budget is unmeasured, not met"
+              exit 1
+            fi
+            echo "  the analyzer reported no issues at all: a budget of 0 is met"
           fi
           if [ "$n_info" -gt "$INFO_BUDGET" ]; then
             echo "::error::info-level notices rose from $INFO_BUDGET to $n_info"

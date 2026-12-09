@@ -47,10 +47,13 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    final tree = tester.binding.pipelineOwner.semanticsOwner!.rootSemanticsNode!
-        .toStringDeep();
+    // The tree is read from the page's own semantics node. The pipeline owner
+    // that holds it is not the root one - rootPipelineOwner.semanticsOwner is
+    // null in a widget test - which is why the accessor that assumed a single
+    // owner is deprecated.
+    final tree = tester.getSemantics(find.byType(PlayerPage)).toStringDeep();
     for (final label in ['Next', 'Previous', 'Mini player']) {
-      expect(tree, contains('"$label"'), reason: label);
+      expect(find.bySemanticsLabel(label), findsWidgets, reason: label);
     }
     // Equalizer and Appearance live in the overflow menu on narrow windows.
     expect(find.byIcon(Icons.more_vert), findsOneWidget);
