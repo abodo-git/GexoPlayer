@@ -35,9 +35,9 @@ jobs:
           cache: true
       - run: flutter pub get
       - name: Analyze (errors and warnings fatal; info notices ratcheted)
-        # 3 info-level notices on Flutter 3.50.2 stable, all of them
-        # deprecated_member_use: one renderView, one pipelineOwner and one
-        # containsSemantics. By area: test 2, frames 1. Infos are not fatal, because that is a state we
+        # 2 info-level notices on Flutter 3.50.2 stable, both
+        # deprecated_member_use: one renderView and one pipelineOwner. By area:
+        # test 1, frames 1. Infos are not fatal, because that is a state we
         # have accepted, but the count is a budget that only ever goes down: a
         # ratchet, not an amnesty, so deprecations cannot drift to a hundred and
         # then break.
@@ -59,7 +59,8 @@ jobs:
         # wrong. A ratchet that cannot see a directory cannot prevent a
         # regression in it. It went 7 -> 5 when the two reorder callbacks moved
         # to onReorderItem, and 5 -> 3 when the two getDirectoryPath calls moved
-        # to pickDirectory, with folderPathOf deciding which URIs convert.
+        # to pickDirectory, with folderPathOf deciding which URIs convert, and
+        # 3 -> 2 when containsSemantics became isSemantics.
         #
         # Measured, not assumed: this is the count CI printed on 3.50.2 (run
         # 47712563984, 72 at the time), and it is the same number the pinned
@@ -82,7 +83,7 @@ jobs:
           # material_ui deprecation, which is its own chunk. Two of headroom
           # used to sit here and the gate fired on three unnecessary escapes
           # in a test string instead of on anything worth reading.
-          INFO_BUDGET: '3'
+          INFO_BUDGET: '2'
           BUDGET_SDK: '3.50.2'
         run: |
           set +e

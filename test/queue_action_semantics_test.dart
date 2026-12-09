@@ -63,9 +63,12 @@ void main() {
     final inner = find
         .descendant(of: button.first, matching: find.byType(InkWell))
         .first;
+    // isSemantics in place of containsSemantics: the deprecated matcher also
+    // pinned every flag it was not given to its default value, so the two
+    // properties that matter for a button are the ones named here.
     expect(
       tester.getSemantics(inner),
-      containsSemantics(isButton: true, hasTapAction: true),
+      isSemantics(isButton: true, hasTapAction: true),
       reason: 'the overflow is not announced as a button',
     );
   });
