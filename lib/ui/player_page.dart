@@ -2075,9 +2075,11 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
                                 // Reordering a filtered list would move rows
                                 // the user cannot see, so a drag does nothing
                                 // until the filter is cleared.
-                                onReorder: (oldIndex, newIndex) {
+                                // onReorderItem hands over the index the item
+                                // ends at, already adjusted for its removal, so
+                                // there is no decrement to apply here.
+                                onReorderItem: (oldIndex, newIndex) {
                                   if (filtering) return;
-                                  if (newIndex > oldIndex) newIndex -= 1;
                                   final path = p.paths.removeAt(oldIndex);
                                   p.paths.insert(newIndex, path);
                                   reordered = true;
@@ -4401,9 +4403,11 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
                   scrollController: _queueScroll,
                   buildDefaultDragHandles: true,
                   itemCount: pl.tracks.length,
-                  onReorder: (oldIndex, newIndex) {
+                  // The same contract as above: onReorderItem reports the
+                  // final index, so the old "-1 when moving down" adjustment is
+                  // exactly what must not be here any more.
+                  onReorderItem: (oldIndex, newIndex) {
                     setState(() {
-                      if (newIndex > oldIndex) newIndex -= 1;
                       pl.move(oldIndex, newIndex);
                     });
                     _persistSoon();

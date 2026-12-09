@@ -169,3 +169,13 @@ node has to be the queue's own node in both directions, with the row cursor
 carried as state and the rows never taking focus at all - or the rows stay
 traversal nodes and the queue is not one stop. Those are the two honest shapes;
 the half of each that shipped into a failing test is not.
+
+## The reorder callback reports the final index, so the decrement is the bug
+
+`onReorder` reported an insertion point that needed `if (newIndex > oldIndex)
+newIndex -= 1` before the list could be updated. `onReorderItem` reports the
+index the row ends at, already adjusted for that row's removal, so migrating
+means deleting that line rather than keeping it. Keeping it moves every downward
+drag one row short and leaves upward drags correct, which is why the test that
+pins this drags both ways: `test/queue_reorder_test.dart` fails on the downward
+case alone when the decrement is put back, and passes both ways without it.
