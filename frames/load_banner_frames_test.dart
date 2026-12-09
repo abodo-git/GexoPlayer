@@ -68,7 +68,11 @@ double? minTypeSize(WidgetTester tester) {
     ro.visitChildren(visit);
   }
 
-  visit(tester.binding.renderView);
+  // Every view the binding manages, not "the" view: the accessor that assumed
+  // one is the deprecated one, and a second view would otherwise go unmeasured.
+  for (final view in tester.binding.renderViews) {
+    visit(view);
+  }
   return min;
 }
 
