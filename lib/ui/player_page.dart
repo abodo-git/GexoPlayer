@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import '../core/app_log.dart';
+import '../core/folder_pick.dart';
 import '../core/metadata.dart';
 import '../core/strings.dart';
 import '../core/tag_overrides.dart';
@@ -896,8 +897,17 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
 
   Future<void> _addFolder() async {
     final messenger = ScaffoldMessenger.of(context);
-    final dir = await FilePicker.getDirectoryPath();
-    if (dir == null) return;
+    final picked = await FilePicker.pickDirectory();
+    if (picked == null) return;
+    // A content:// folder has no path to walk, so it gets the same answer as a
+    // folder we cannot read rather than an exception out of toFilePath.
+    final dir = folderPathOf(picked);
+    if (dir == null) {
+      messenger.showSnackBar(
+        SnackBar(content: Text(tr('Could not scan that folder'))),
+      );
+      return;
+    }
     final found = <GxTrack>[];
     try {
       await for (final e in Directory(
@@ -1484,8 +1494,10 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
   // --- Library ---------------------------------------------------------------
 
   Future<String?> _scanFolder() async {
-    final dir = await FilePicker.getDirectoryPath();
-    if (dir == null) return null;
+    final picked = await FilePicker.pickDirectory();
+    if (picked == null) return null;
+    final dir = folderPathOf(picked);
+    if (dir == null) return tr('Could not scan that folder');
     try {
       final r = await library.scan(Directory(dir));
       if (r.error != null) {
