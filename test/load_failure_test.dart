@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:gexoplayer/core/app_log.dart';
 import 'package:gexoplayer/core/backend.dart';
 import 'package:gexoplayer/core/library.dart';
 import 'package:gexoplayer/core/state.dart';
@@ -161,6 +162,36 @@ void main() {
     expect(args['text'], store.asidePath,
         reason: 'the whole path, not the shortened label on screen');
     expect(find.text('Copied the file name'), findsOneWidget);
+  });
+
+  testWidgets('the log path is one tap away from the banner', (tester) async {
+    // Someone looking at "your saved data could not be read" has one thing to
+    // send us, and it is the log. The path is what the clipboard gets: the log
+    // itself can be a quarter of a megabyte.
+    final calls = <MethodCall>[];
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(SystemChannels.platform, (call) async {
+      if (call.method == 'Clipboard.setData') calls.add(call);
+      return null;
+    });
+    addTearDown(
+      () => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(SystemChannels.platform, null),
+    );
+    final log = File('${tmp.path}/gexoplayer.log');
+    GxAppLog.useForTesting(log);
+    addTearDown(() => GxAppLog.file = null);
+
+    await pump(tester, _UnreadableStore(stateFile));
+    expect(find.byKey(const ValueKey('load-copy-log')), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('load-copy-log')));
+    await tester.pumpAndSettle();
+
+    expect(calls, hasLength(1));
+    final args = calls.single.arguments as Map<Object?, Object?>;
+    expect(args['text'], log.path);
+    expect(find.text('Copied the log path'), findsOneWidget);
   });
 
   testWidgets('a restore that throws keeps the saved file and says so', (

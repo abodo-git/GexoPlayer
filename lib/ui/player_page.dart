@@ -844,6 +844,31 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     );
   }
 
+  /// Puts the log's path on the clipboard, which is what a person needs to
+  /// send it. Nothing about the file is read or shown: the path is the whole
+  /// answer, and the log can be large.
+  Future<void> _copyLogPath() async {
+    String path;
+    try {
+      path = (await GxAppLog.target()).path;
+    } catch (e) {
+      // write() is the log; it swallows its own failure.
+      unawaited(GxAppLog.write('LOG path unavailable: $e'));
+      if (!mounted) return;
+      ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+        SnackBar(
+          content: Text(tr('The log path is not available on this build')),
+        ),
+      );
+      return;
+    }
+    await Clipboard.setData(ClipboardData(text: path));
+    if (!mounted) return;
+    ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+      SnackBar(content: Text(tr('Copied the log path'))),
+    );
+  }
+
   Widget _loadBanner() {
     final aside = _asidePath;
     return Container(
@@ -925,6 +950,14 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
                 key: const ValueKey('load-start-fresh'),
                 onPressed: _startFresh,
                 child: Text(tr('Start fresh')),
+              ),
+              // The banner is where someone asks "what happened to my data",
+              // and the log is the only answer the app can give. The path is
+              // not something to retype from a screen, so it is copied.
+              TextButton(
+                key: const ValueKey('load-copy-log'),
+                onPressed: _copyLogPath,
+                child: Text(tr('Copy the log path')),
               ),
             ],
           ),

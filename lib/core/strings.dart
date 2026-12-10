@@ -183,6 +183,9 @@ const _ar = <String, String>{
   'Your saved data could not be read': 'تعذرت قراءة بياناتك المحفوظة',
   'The saved file was kept as': 'حُفظ الملف القديم باسم',
   'Copied the file name': 'نُسخ اسم الملف',
+  'Copy the log path': 'نسخ مسار السجل',
+  'Copied the log path': 'نُسخ مسار السجل',
+  'The log path is not available on this build': 'مسار السجل غير متاح في هذه النسخة',
   'The queue and the library start empty. The saved file that could not be read stays on disk.':
       'تبدأ قائمة الانتظار والمكتبة فارغتين. الملف المحفوظ الذي تعذرت قراءته يبقى على القرص.',
   'Clear playlist': 'مسح قائمة التشغيل',
