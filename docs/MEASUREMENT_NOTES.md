@@ -337,3 +337,31 @@ for a labelled filter's metadata. This machine has no audio output, so no run
 here has read a real level out of a real mpv. Until a device pass reads one, the
 meter is proven in its rules and unproven in its source - the same standing as
 the media session and the tray.
+
+### What is proven about the level source, and what is not
+
+The filter measures, and it discriminates. Two tones twenty decibels apart,
+through `astats` with `metadata=1:reset=1`, on this machine with ffmpeg:
+
+    loud  (-6 dB)  RMS level dB: -27.064210
+    quiet (-26 dB) RMS level dB: -47.064660
+
+Twenty decibels apart, which is the difference that was asked for. So the
+measurement is real and it moves with the audio, and a check that plays two known
+levels is a check that a constant reply cannot pass.
+
+Not proven here: mpv's own property path. This box has no mpv, no libmpv, and no
+root to install either, so nothing has read `af-metadata/<label>/Overall/RMS_level`
+out of a real mpv. The probe that would settle it, on a machine that has mpv:
+
+    mpv --no-video --ao=null \
+        --af=@gxlevel:lavfi=[astats=metadata=1:reset=1] \
+        --term-status-msg='${af-metadata/gxlevel/Overall/RMS_level}' <tone>
+
+`--ao=null` discards the samples but still runs the filter graph, so the property
+is produced without an audio device. Run it at two known levels and the readings
+must differ by the difference between them, and run it once without the filter in
+the chain: the property must be absent or unreadable there, so the "not playing"
+case is measured rather than assumed.
+
+Until that runs, the meter is proven in its rules and unproven in its source.
