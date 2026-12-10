@@ -11,6 +11,7 @@ import 'core/audio_session_focus.dart';
 import 'core/crash_log.dart';
 import 'core/frame.dart';
 import 'core/launch_args.dart';
+import 'core/launch_line.dart';
 import 'core/media_session.dart';
 import 'core/state_store.dart';
 import 'core/tray.dart';
@@ -26,11 +27,27 @@ Future<void> main(List<String> args) async {
   // at on a build with no console.
   installCrashLog();
   // One line per launch, so the log exists before anything goes wrong and a
-  // report can say which build and which platform it came from.
+  // report can say which platform it came from and where the log is.
+  //
+  // The path is resolved first: target() creates the folder, and the line that
+  // names it has to be in the file that folder holds. write() is the log; it
+  // swallows its own failure, and so does this - a run that cannot say where
+  // its log is still runs.
+  String logPath;
+  try {
+    logPath = (await GxAppLog.target()).path;
+  } catch (_) {
+    logPath = 'unknown';
+  }
   // write() is the log; it swallows its own failure.
   unawaited(
     GxAppLog.write(
-      'start ${Platform.operatingSystem} ${Platform.version} args=$args',
+      gxLaunchLine(
+        os: Platform.operatingSystem,
+        osVersion: Platform.version,
+        args: args,
+        logPath: logPath,
+      ),
     ),
   );
   MediaKit.ensureInitialized();

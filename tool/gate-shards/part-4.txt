@@ -22,3 +22,4 @@ test/up_next_test.dart
 test/widget_test.dart
 test/zz_shot_filter_test.dart
 test/zz_shot_test.dart
+test/launch_line_test.dart
