@@ -106,6 +106,46 @@ analyze_gate() {
 #
 # So: everything. If that gets slow, the answer is to make it faster or shard
 # it, not to run part of it and call it the gate.
+# The partition is a static list, and a static list of files is a promise that
+# someone re-derives it whenever the suite changes. That promise broke: a test
+# file added on the day the partition was built was measured by the plain suite
+# and invisible to the sharded gate, so the gate printed "measured 919, gates
+# passed" over a tree whose newest test had never run. The list is still static
+# (it is packed from real per-file times, which a glob cannot reproduce), but
+# the gap between the list and the tree is now a failure instead of a silence.
+coverage_gate() {
+  local gaps=() stale=() dup
+  local listed
+  listed=$(cat tool/gate-shards/part-*.txt 2>/dev/null | grep -v '^[[:space:]]*$' | sort)
+  local f
+  while IFS= read -r f; do
+    [ -n "$f" ] || continue
+    printf '%s\n' "$listed" | grep -qxF "$f" || gaps+=("$f")
+  done < <(ls test/*_test.dart | sort)
+  while IFS= read -r f; do
+    [ -n "$f" ] || continue
+    [ -f "$f" ] || stale+=("$f")
+  done < <(printf '%s\n' "$listed")
+  dup=$(printf '%s\n' "$listed" | uniq -d)
+  if [ ${#gaps[@]} -gt 0 ]; then
+    echo 'FAIL: test files in no shard - the partition is stale, so the gate would not measure them:'
+    printf '  %s\n' "${gaps[@]}"
+    echo 'Add each to a tool/gate-shards/part-N.txt (or rebuild the partition from fresh times).'
+    return 1
+  fi
+  if [ ${#stale[@]} -gt 0 ]; then
+    echo 'FAIL: the partition lists files that do not exist:'
+    printf '  %s\n' "${stale[@]}"
+    return 1
+  fi
+  if [ -n "$dup" ]; then
+    echo 'FAIL: files appear in more than one shard:'
+    printf '  %s\n' "$dup"
+    return 1
+  fi
+  return 0
+}
+
 run_shard() {
   local spec="$1"
   local n="${spec%%/*}" m="${spec##*/}"
@@ -114,6 +154,7 @@ run_shard() {
     return 2
   fi
   mkdir -p "$STATE"
+  coverage_gate || return 1
   mapfile -t all < <(ls test/*_test.dart | sort)
   local total=${#all[@]}
   local start=$(( (n - 1) * total / m ))
@@ -160,6 +201,9 @@ run_shard() {
 # 3. The closing line: counts from every shard of this tree, and a pass only
 #    when nothing is failed and nothing is not-run.
 aggregate() {
+  if ! coverage_gate; then
+    fail=1
+  fi
   say 'shards for this tree'
   local measured=0 failed=0 notrun=0 shards=0 files=0
   if [ ! -d "$STATE" ]; then

@@ -16,6 +16,7 @@ test/resume_test.dart
 test/seek_keys_test.dart
 test/settings_fit_test.dart
 test/skip_notice_test.dart
+test/state_roundtrip_test.dart
 test/state_split_test.dart
 test/tag_edit_test.dart
 test/up_next_sheet_layout_test.dart
