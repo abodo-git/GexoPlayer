@@ -4,8 +4,8 @@ name: Frame measurements
 # of build.yml so an unproven measurement cannot block a build artefact.
 #
 # It runs on main, and on any change under lib/ or test/, because the numbers
-# these tests assert (a 9px type floor, the 281px the lyrics screen spends
-# above and below itself, the row ink) are measurements of the code, not of the
+# these tests assert (a 9px type floor, the 303px the lyrics screen spends
+# above and below itself (281 plus the level strip), the row ink) are measurements of the code, not of the
 # frames directory. Until this was added the workflow only fired on a change
 # inside frames/, so it last measured 06b24bb and every commit after it went
 # unmeasured while the comments still pointed at it.

@@ -14,6 +14,7 @@ import '../core/playlist.dart';
 import '../core/track.dart';
 import 'bidi_text.dart';
 import 'empty_state.dart';
+import 'level_bars.dart';
 import 'seek_slider.dart';
 import 'theme.dart';
 import 'gx_button.dart';
@@ -211,6 +212,21 @@ class _NowPlayingPageState extends State<NowPlayingPage> {
               ),
             ),
           if (widget.library != null && t != null) _trackActions(t),
+          // The meter sits where the eye already is - under the title - and it
+          // is drawn at the size it is seen at: sixteen bars, sixteen pixels
+          // tall, no room for a shape that could pass for a spectrum.
+          if (t != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: GxLevelBars(
+                key: const ValueKey('np-level'),
+                level: e.level,
+                bars: 16,
+                height: 16,
+                gap: 3,
+                color: accentText.withValues(alpha: 0.55),
+              ),
+            ),
           _nextLine(e),
           const SizedBox(height: 8),
           Expanded(child: _lyricsView()),
@@ -434,8 +450,16 @@ class _NowPlayingPageState extends State<NowPlayingPage> {
   /// and three 38px lyric lines are 114. At 320x568 that leaves the cover 173
   /// and the band exactly 114; at 280x700 it leaves 305, the width term (224)
   /// is smaller, and that layout does not move.
+  ///
+  /// The level strip added a row, so the number that describes the rows above
+  /// and below the lyrics changed with it: 16px of bars and 6px of gap is 22,
+  /// and 281 + 22 = 303. The cover gives the 22, not the lyrics, because three
+  /// lines of a song is what this screen is for and a smaller cover is not a
+  /// broken layout. At 320x568 the cover goes from 173 to 151, still well above
+  /// the 80 floor, and the band keeps its 114. At 280x700 and at 393x852 the
+  /// width term is smaller, so neither moves.
   static const _lyricsRoom = 114.0;
-  static const _fixedRows = 281.0;
+  static const _fixedRows = 303.0;
 
   /// Never let the cover collapse on a very short screen.
   static const _minCover = 80.0;

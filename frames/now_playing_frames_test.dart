@@ -103,6 +103,36 @@ void main() {
         (w.tooltip == tr('Play') || w.tooltip == tr('Pause')),
   );
 
+  /// Every bar the same height, top and colour-weight, measured from the drawn
+  /// widgets rather than from the code's own numbers: a strip whose bars differ
+  /// is a spectrum, and a spectrum is a claim about a frequency that nothing
+  /// here can measure.
+  void levelStrip(String label, WidgetTester tester, Size size) {
+    final bars = find.byWidgetPredicate(
+      (w) => w.key is ValueKey<String> &&
+          (w.key! as ValueKey<String>).value.startsWith('level-bar-'),
+    );
+    if (bars.evaluate().isEmpty) {
+      debugPrint('INK level-strip @$label: absent');
+      return;
+    }
+    final rects = [for (var i = 0; i < bars.evaluate().length; i++) tester.getRect(bars.at(i))];
+    final heights = rects.map((r) => r.height.toStringAsFixed(2)).toSet();
+    final tops = rects.map((r) => r.top.toStringAsFixed(2)).toSet();
+    final strip = tester.getRect(find.byKey(const ValueKey('np-level')));
+    debugPrint(
+      'INK level-strip @$label: bars=${rects.length} '
+      'distinctHeights=${heights.length} distinctTops=${tops.length} '
+      'height=${heights.first} stripW=${strip.width.toStringAsFixed(1)} '
+      // Left to right, not first to last: the strip is mirrored in Arabic.
+      'inkW=${(rects.map((r) => r.right).reduce((a, b) => a > b ? a : b) - rects.map((r) => r.left).reduce((a, b) => a < b ? a : b)).toStringAsFixed(1)} '
+      'insideScreen=${strip.top >= 0 && strip.bottom <= size.height}',
+    );
+    expect(heights.length, 1, reason: 'a level meter has one shape: every bar the same height');
+    expect(tops.length, 1, reason: 'the bars rise and fall together, so they share a top');
+    expect(rects.length, 16, reason: 'the count the screen asks for');
+  }
+
   /// Where a finder sits, and whether the screen still contains it.
   void box(String label, WidgetTester tester, Finder f, Size size) {
     if (f.evaluate().isEmpty) {
@@ -225,6 +255,11 @@ void main() {
   }
 
   for (final entry in const <String, Size>{
+    // The narrow extremes are where the layout breaks, but they are not where
+    // anyone listens: 393x852 is a current phone, so the level strip is drawn
+    // and measured at the size it is actually seen at, not at a size that
+    // happened to be convenient.
+    '393x852': Size(393, 852),
     '320x568': Size(320, 568),
     '280x700': Size(280, 700),
   }.entries) {
@@ -242,6 +277,9 @@ void main() {
         find.text(tr('No lyrics found\n(add a .lrc file next to the track)')),
         size,
       );
+      box('level @$label', tester, find.byKey(const ValueKey('np-level')),
+          size);
+      levelStrip(label, tester, size);
       box('seek @$label', tester, find.byKey(const ValueKey('np-seek-slider')),
           size);
       box('transport-play @$label', tester, playPauseFinder(), size);

@@ -24,7 +24,10 @@ const _tagTitle = 'أغنية الصباح الباكر على الطريق ال
 
 /// The cover rule, restated here as the numbers it is built from, so the test
 /// fails if the page's copy of them drifts.
-const _fixedRows = 281.0;
+// 281 was the measured cost of everything above and below the lyrics before the
+// level strip existed; the strip is 16px of bars plus 6px of gap, and the cover
+// gives it rather than the lyrics band.
+const _fixedRows = 303.0;
 const _lyricsRoom = 114.0;
 const _floor = 80.0;
 
