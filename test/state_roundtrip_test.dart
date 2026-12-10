@@ -10,6 +10,7 @@
 // being skipped, so a setting added later cannot pass by being invisible.
 
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gexoplayer/core/playlist.dart';
@@ -70,7 +71,60 @@ GxPlayerState stateWithEveryFieldSet() {
   return s;
 }
 
+/// Every instance field declared on GxPlayerState, read from its own source.
+///
+/// The key check below runs from toJson outwards: it proves that what is
+/// written comes back. It cannot see a field that is never written at all, and
+/// that is the same defect from the other side - a setting the app holds and
+/// forgets on every restart. Dart has no reflection here, so the class's
+/// source is the list.
+List<String> declaredStateFields() {
+  final src = File('lib/core/state.dart').readAsStringSync();
+  final start = src.indexOf('class GxPlayerState {');
+  expect(start, greaterThan(-1), reason: 'GxPlayerState moved or was renamed');
+  final body = src.substring(start);
+  final end = body.indexOf(RegExp(r'^}', multiLine: true));
+  final cls = end == -1 ? body : body.substring(0, end);
+  final field = RegExp(
+    r'^  (?!static\b)(?:final\s+)?[A-Za-z_][\w<>, ?]*\s+(\w+)\s*(?:=|;)',
+    multiLine: true,
+  );
+  return [
+    for (final m in field.allMatches(cls)) m.group(1)!,
+  ];
+}
+
 void main() {
+  test('every declared state field is written to the saved state', () {
+    final fields = declaredStateFields();
+    expect(fields, isNotEmpty, reason: 'the field parser found nothing, so it '
+        'would pass for the wrong reason');
+    // The one field whose key is not its own name.
+    const aliases = <String, String>{'schemaVersion': 'version'};
+    final keys = stateWithEveryFieldSet().toJson().keys.toSet();
+    for (final f in fields) {
+      final key = aliases[f] ?? f;
+      expect(
+        keys.contains(key),
+        isTrue,
+        reason: 'GxPlayerState.$f is never written to the saved state, so it '
+            'is lost on every restart',
+      );
+    }
+    // And the other direction: a key that is not a field (a value written
+    // under a name nothing reads back) shows up here and nowhere else.
+    // 'version' is the static schema constant, not an instance field.
+    final expected = {
+      for (final f in fields) aliases[f] ?? f,
+      'version',
+    };
+    expect(
+      keys,
+      expected,
+      reason: 'the saved state and the class disagree about what is saved',
+    );
+  });
+
   test('the saved state contains exactly the keys the test checks', () {
     final written = stateWithEveryFieldSet().toJson();
     expect(

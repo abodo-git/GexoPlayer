@@ -113,6 +113,18 @@ analyze_gate() {
 # passed" over a tree whose newest test had never run. The list is still static
 # (it is packed from real per-file times, which a glob cannot reproduce), but
 # the gap between the list and the tree is now a failure instead of a silence.
+# The set of test files the runner would run, by the runner's own rule.
+#
+# `flutter test` with no arguments walks test/ recursively for files ending in
+# _test.dart (flutter_tools/lib/src/commands/test.dart: _findTests uses
+# listSync(recursive: true), and the command's own doc says so). A top-level
+# glob here would have been the same hole the coverage check was written to
+# close, one directory down: a nested test file in no shard, and a gate that
+# reads as total.
+test_files() {
+  find test -name '*_test.dart' -type f | sort
+}
+
 coverage_gate() {
   local gaps=() stale=() dup
   local listed
@@ -121,7 +133,7 @@ coverage_gate() {
   while IFS= read -r f; do
     [ -n "$f" ] || continue
     printf '%s\n' "$listed" | grep -qxF "$f" || gaps+=("$f")
-  done < <(ls test/*_test.dart | sort)
+  done < <(test_files)
   while IFS= read -r f; do
     [ -n "$f" ] || continue
     [ -f "$f" ] || stale+=("$f")
@@ -155,7 +167,7 @@ run_shard() {
   fi
   mkdir -p "$STATE"
   coverage_gate || return 1
-  mapfile -t all < <(ls test/*_test.dart | sort)
+  mapfile -t all < <(test_files)
   local total=${#all[@]}
   local start=$(( (n - 1) * total / m ))
   local end=$(( n * total / m ))
