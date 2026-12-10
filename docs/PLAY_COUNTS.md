@@ -45,7 +45,11 @@ seconds.
   most recent first, and replaying it moves it to the front instead of adding a
   second entry. It holds the last 50 distinct tracks.
 - **Most played** orders by count, highest first, ties broken by title so the
-  order is stable between renders.
+  order is stable between renders. It is a count and not a ratio: a ratio
+  measures how reliably a track is played rather than how often, and would put
+  a track played once out of one attempt above one played forty times out of
+  fifty. If reliability is ever wanted it is a different list with a different
+  name, not a different meaning for this one.
 - A track that is no longer in the library drops out of both lists, because both
   are resolved against the index; its count stays, so re-indexing the file
   brings its history back.

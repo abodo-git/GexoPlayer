@@ -492,3 +492,24 @@ device, and the meter's numbers have not been compared against what a person
 hears. The readings are RMS from the filter graph, which is what a level meter
 wants, and the -9 dB reading for a -6 dBFS tone is the filter's own scale (it
 reports the RMS of the sample window, not the peak).
+
+## A revision read off the data, and what it does not cover
+
+The missing-file count and the smart lists are both computed by walking the
+library, so both are cached against a revision. That revision is read off the
+data (how many entries, favourites and recent rows there are, which row is
+newest, the sum of the play counts) rather than bumped by the writers that
+change it, because a writer that forgets to bump hands back a stale answer and
+the list of writers is the thing that drifts.
+
+The price is a documented blind spot: a rename alone does not change the
+revision, so the alphabetical tiebreak in Most played and Favourites can be
+stale until the next play, scan or favourite change. The set of tracks is
+never wrong, only the order among equal play counts. Measured at forty
+thousand entries on this machine, cold versus cached: Favourites 13558us to
+about 30-70us, Most played 17628us to about 30us, Recently added 7621us to
+about 30us. Sorting once per revision is under a frame; sorting per build was
+not.
+
+The scale test prints those clocks and asserts the answers (list lengths, the
+newest title, the top count), never the clocks.

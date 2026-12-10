@@ -587,8 +587,50 @@ class GxLibrary {
     lastPlayed[path] = DateTime.now().millisecondsSinceEpoch;
   }
 
+  /// One revision value that changes whenever a smart list's contents would
+  /// change.
+  ///
+  /// It is read off the data rather than bumped by writers: a writer that
+  /// forgot to bump would hand back a stale list, and the list of writers is
+  /// exactly what drifts. It covers membership (how many entries, favourites
+  /// and recent rows there are, and which row is newest) and the play totals.
+  /// It does not cover a rename: retitling a track can leave the alphabetical
+  /// tiebreak order stale until the next play, scan or favourite change. That
+  /// is a sort order, never a wrong set of tracks, and it is the price of a
+  /// key that costs nothing to compute over forty thousand rows.
+  int _smartRevision() {
+    var playsTotal = 0;
+    for (final v in plays.values) {
+      playsTotal += v;
+    }
+    return Object.hash(
+      entries.length,
+      favorites.length,
+      recent.length,
+      recent.isEmpty ? '' : recent.first,
+      playsTotal,
+    );
+  }
+
+  final Map<GxSmart, (int, List<GxEntry>)> _smartCache = {};
+
   /// Entries for a smart list, in its natural order.
+  ///
+  /// Computed once per revision and reused: sorting forty thousand entries
+  /// costs more than a frame, and the list is asked for on every build of the
+  /// page that shows it. The result is read-only for the same reason
+  /// [GxPlaylist.paths] is - a caller that edited it would be editing the
+  /// cache.
   List<GxEntry> smart(GxSmart kind) {
+    final rev = _smartRevision();
+    final hit = _smartCache[kind];
+    if (hit != null && hit.$1 == rev) return hit.$2;
+    final out = UnmodifiableListView(_computeSmart(kind));
+    _smartCache[kind] = (rev, out);
+    return out;
+  }
+
+  List<GxEntry> _computeSmart(GxSmart kind) {
     switch (kind) {
       case GxSmart.favorites:
         final out = [
