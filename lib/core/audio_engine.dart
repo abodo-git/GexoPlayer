@@ -74,7 +74,13 @@ class AudioEngine {
     unawaited(this.backend.setOption('prefetch-playlist', 'yes'));
     this.backend.errors.listen((m) => unawaited(_onPlayError(m)));
     this.backend.completed.listen((done) {
-      if (done) _play(playlist.next(auto: true));
+      if (!done) return;
+      final next = playlist.next(auto: true);
+      // The queue running out is not a stop: nobody pressed anything and the
+      // track played to its end. Only the playlist knows the difference, so it
+      // decides, and the session is told which one happened.
+      _ended = next == null;
+      unawaited(_play(next));
     });
     this.backend.playingStream.listen((_) => onChanged());
     this.backend.position.listen((p) => _lastPos = p);
@@ -107,6 +113,14 @@ class AudioEngine {
   Stream<Duration> get position => backend.position;
   Stream<Duration> get duration => backend.duration;
   bool get playing => backend.isPlaying;
+
+  bool _ended = false;
+
+  /// True when the queue ran out on its own: a track played to its end and
+  /// there was nothing to advance to. False for a stop, a pause, or a new
+  /// track. From the outside both an end and a stop look like "not playing",
+  /// and only one of them is over.
+  bool get ended => _ended;
 
   /// Apply a saved [GxPlayerState] and cue the current track at [resumeAt]
   /// without autoplaying.
@@ -231,6 +245,7 @@ class AudioEngine {
       onChanged();
       return;
     }
+    _ended = false;
     if (checkFiles && !File(t.path).existsSync()) {
       t.missing = true;
       await _skip(forward);
@@ -389,6 +404,7 @@ class AudioEngine {
   Future<void> clearPlaylist() async {
     playlist.clear();
     clearLoop();
+    _ended = false;
     _playingPath = null;
     await backend.stop();
     onChanged();
@@ -401,8 +417,19 @@ class AudioEngine {
 
   Future<void> next() => _play(playlist.next());
   Future<void> previous() => _play(playlist.previous(), forward: false);
-  Future<void> toggle() => backend.playOrPause();
-  Future<void> seek(Duration d) => backend.seek(d);
+
+  /// Play or pause. Playing after the queue ended is the user asking for the
+  /// track again, so the session goes back to ready instead of staying
+  /// completed on a player that is now running.
+  Future<void> toggle() async {
+    await backend.playOrPause();
+    if (backend.isPlaying) _ended = false;
+  }
+
+  Future<void> seek(Duration d) async {
+    _ended = false;
+    await backend.seek(d);
+  }
 
   Future<void> setVolume(double v) async {
     _volume = v.clamp(0.0, 1.0).toDouble();

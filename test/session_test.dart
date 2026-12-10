@@ -5,6 +5,7 @@ import 'package:gexoplayer/core/audio_engine.dart';
 import 'package:gexoplayer/core/backend.dart';
 import 'package:gexoplayer/core/launch_args.dart';
 import 'package:gexoplayer/core/media_session.dart';
+import 'package:gexoplayer/core/playlist.dart';
 import 'package:gexoplayer/core/track.dart';
 import 'package:gexoplayer/ui/player_page.dart';
 
@@ -89,6 +90,58 @@ void main() {
     await port.commands.stop();
     expect(fake.isPlaying, isFalse);
     expect(fake.lastSeek, Duration.zero);
+  });
+
+  group('a queue that runs out', () {
+    Future<void> finishLastTrack() async {
+      await e.addTracks(two());
+      await e.next(); // cue the last track
+      await b.sync();
+      expect(port.last['track'], '/b.mp3');
+      fake.finishTrack();
+      await Future<void>.delayed(Duration.zero);
+      await b.sync();
+    }
+
+    test(
+      'publishes completed, keeping the last track on the session',
+      () async {
+        await finishLastTrack();
+        expect(port.last['completed'], true);
+        expect(port.last['playing'], false);
+        expect(port.last['track'], '/b.mp3');
+      },
+    );
+
+    test('play from the notification goes back to ready', () async {
+      await finishLastTrack();
+      await port.commands.play();
+      await b.sync();
+      expect(port.last['completed'], false);
+      expect(port.last['playing'], true);
+    });
+
+    test('a track that ends with another after it is not completed', () async {
+      await e.addTracks(two());
+      await b.sync();
+      fake.finishTrack();
+      await Future<void>.delayed(Duration.zero);
+      await b.sync();
+      expect(port.last['track'], '/b.mp3');
+      expect(port.last['completed'], false);
+    });
+
+    test('repeat-all at the end is a new round, not an end', () async {
+      await e.addTracks(two());
+      e.playlist.repeat = GxRepeat.all;
+      await e.next();
+      await b.sync();
+      fake.finishTrack();
+      await Future<void>.delayed(Duration.zero);
+      await b.sync();
+      expect(port.last['track'], '/a.mp3');
+      expect(port.last['completed'], false);
+    });
   });
 
   test('play when already playing does not toggle it off', () async {

@@ -17,6 +17,7 @@ PlaybackState sessionPlaybackState({
   required double speed,
   required bool canNext,
   required bool canPrevious,
+  required bool completed,
 }) {
   final controls = <MediaControl>[
     if (canPrevious) MediaControl.skipToPrevious,
@@ -32,12 +33,15 @@ PlaybackState sessionPlaybackState({
       MediaAction.seekBackward,
     },
     androidCompactActionIndices: compactIndicesFor(controls),
-    // idle until something is loaded, ready once a track is cued. There is no
-    // completed state here on purpose: publish() carries no completion signal
-    // and the engine auto-advances when a track ends, so reaching "ended"
-    // needs a new field on the port rather than a guess made from position.
+    // idle until something is loaded, ready once a track is cued, completed
+    // when the queue ran out. [completed] comes from the engine, which knows
+    // whether the last track ended or someone pressed stop: a state guessed
+    // from the position cannot tell those apart, and offering Play on a queue
+    // that is over is the lie that guess produces.
     processingState: hasTrack
-        ? AudioProcessingState.ready
+        ? (completed
+              ? AudioProcessingState.completed
+              : AudioProcessingState.ready)
         : AudioProcessingState.idle,
     playing: playing,
     updatePosition: position,

@@ -25,6 +25,7 @@ abstract class MediaSessionPort {
     required double speed,
     required bool canNext,
     required bool canPrevious,
+    required bool completed,
   });
   Future<void> dispose();
 }
@@ -43,6 +44,7 @@ class FakeSessionPort implements MediaSessionPort {
     required double speed,
     required bool canNext,
     required bool canPrevious,
+    required bool completed,
   }) async {
     published.add({
       'track': track?.path,
@@ -53,6 +55,7 @@ class FakeSessionPort implements MediaSessionPort {
       'speed': speed,
       'canNext': canNext,
       'canPrevious': canPrevious,
+      'completed': completed,
     });
   }
 
@@ -75,6 +78,7 @@ class GxSessionBinder {
   bool? _playing;
   double? _speed;
   bool? _canNext, _canPrev;
+  bool? _completed;
   Duration _pubPos = Duration.zero;
   DateTime _pubAt = DateTime.fromMillisecondsSinceEpoch(0);
 
@@ -115,6 +119,7 @@ class GxSessionBinder {
         engine.speed != _speed ||
         canNext != _canNext ||
         canPrev != _canPrev ||
+        engine.ended != _completed ||
         jumped;
     if (!changed) return;
     _track = t?.path;
@@ -122,6 +127,7 @@ class GxSessionBinder {
     _speed = engine.speed;
     _canNext = canNext;
     _canPrev = canPrev;
+    _completed = engine.ended;
     _pubPos = _pos;
     _pubAt = _now();
     await port.publish(
@@ -131,6 +137,7 @@ class GxSessionBinder {
       speed: engine.speed,
       canNext: canNext,
       canPrevious: canPrev,
+      completed: engine.ended,
     );
   }
 

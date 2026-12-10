@@ -193,6 +193,7 @@ void main() {
       speed: 1.0,
       canNext: true,
       canPrevious: true,
+      completed: false,
     );
     const screenName = <String, List<String>>{
       'skipToPrevious': ['Previous'],

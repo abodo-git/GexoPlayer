@@ -7,6 +7,7 @@ PlaybackState state({
   required bool playing,
   required bool canPrevious,
   required bool canNext,
+  bool completed = false,
 }) => sessionPlaybackState(
   hasTrack: hasTrack,
   playing: playing,
@@ -14,6 +15,7 @@ PlaybackState state({
   speed: 1.0,
   canNext: canNext,
   canPrevious: canPrevious,
+  completed: completed,
 );
 
 void main() {
@@ -76,6 +78,33 @@ void main() {
     expect(noPrevious.androidCompactActionIndices, [0, 1, 2]);
   });
 
+  test('a queue that ran out publishes completed, not ready', () {
+    // The notification used to offer Play for a queue that was over: the
+    // engine had stopped, the track was still cued, and every state the port
+    // could produce said "ready". This is the state that says otherwise.
+    final s = state(
+      hasTrack: true,
+      playing: false,
+      canPrevious: true,
+      canNext: true,
+      completed: true,
+    );
+    expect(s.processingState, AudioProcessingState.completed);
+    expect(s.playing, isFalse);
+    expect(s.controls, contains(MediaControl.play));
+  });
+
+  test('completed with nothing loaded is still idle', () {
+    final s = state(
+      hasTrack: false,
+      playing: false,
+      canPrevious: false,
+      canNext: false,
+      completed: true,
+    );
+    expect(s.processingState, AudioProcessingState.idle);
+  });
+
   test('the transport control is in the compact view in every combination', () {
     for (final hasTrack in [false, true]) {
       for (final playing in [false, true]) {
@@ -102,7 +131,8 @@ void main() {
                   '$label',
             );
             final transport = s.controls.indexWhere(
-              (c) => c.action == MediaAction.play || c.action == MediaAction.pause,
+              (c) =>
+                  c.action == MediaAction.play || c.action == MediaAction.pause,
             );
             expect(transport, isNonNegative, reason: label);
             expect(

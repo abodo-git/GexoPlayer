@@ -31,14 +31,14 @@ Working loop for every chunk: implement -> unit tests -> widget tests with real 
 Done: phases 1 to 4 and most of 5 and 6 (see above), plus themes, mini mode, settings, Arabic/RTL, app icon, genres, per-track resume.
 Tag editor ships as app-side overrides (v0.14.0; does not write into files). Not done: crossfade, visualizer (no PCM tap yet, so no honest FFT), Windows media keys/tray/single instance/installer, signed Android build, MSIX, SQLite index.
 
-- **Media session ended state** (not done, named so it is not lost): when a queue
-  finishes, the session port still publishes `ready`, so the notification offers
-  a play button for something that is over. `MediaSessionPort.publish()` carries
-  no completion signal and the engine advances as soon as a track completes, so
-  the port cannot know it ended: this needs a field on `publish()` (and on
-  `FakeSessionPort` and `GxSessionBinder`) before the port can publish
-  `AudioProcessingState.completed`. The notification is device-unverified either
-  way, so this is a small lie rather than a broken control.
+- **Media session ended state** (done): `publish()` carries `completed`, and
+  `sessionPlaybackState` publishes `AudioProcessingState.completed` instead of
+  `ready` when it is set. The value comes from `AudioEngine.ended`, which is
+  true only when a track finished and the playlist had nowhere to go - not when
+  someone pressed stop, and not at the end of a repeat-all round, where the
+  playlist wraps instead of returning null. Tested in `test/session_test.dart`
+  ("a queue that runs out"), where the port is the one the OS would get. What
+  the notification draws for that state is still device-unverified.
 Unverified on real devices: audio behaviour (gapless, ReplayGain, loop, EQ), notification and headset controls, Arabic font rendering, icon on launchers.
 
 - **Decision: now-playing cover vs lyrics vs title.** The cover is min(0.8 x shortest side, height - 281 - 114), floor 80. Three lyric lines is the target with a one-line title; two lines (76px) is the floor at 320x568 with a two-line title. When a title needs a second line the lyrics band gives, not the cover or the controls, so the screen does not become a function of track metadata. Do not "fix" a short lyrics band by shrinking the cover further.

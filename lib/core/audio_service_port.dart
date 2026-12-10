@@ -58,6 +58,7 @@ class AudioServicePort implements MediaSessionPort {
     required double speed,
     required bool canNext,
     required bool canPrevious,
+    required bool completed,
   }) async {
     try {
       _handler.mediaItem.add(
@@ -82,6 +83,7 @@ class AudioServicePort implements MediaSessionPort {
           speed: speed,
           canNext: canNext,
           canPrevious: canPrevious,
+          completed: completed,
         ),
       );
     } catch (_) {}
