@@ -167,6 +167,7 @@ const _ar = <String, String>{
   'Menu': 'القائمة',
   'Library is empty.': 'المكتبة فارغة.',
   'Nothing queued yet.': 'لا شيء في قائمة الانتظار بعد.',
+  'Nothing playing': 'لا شيء قيد التشغيل',
   'Scan a folder': 'فحص مجلد',
   'Add files': 'إضافة ملفات',
   'Add folder': 'إضافة مجلد',

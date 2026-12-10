@@ -181,7 +181,7 @@ class _NowPlayingPageState extends State<NowPlayingPage> {
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16),
             child: UserText(
-              t?.title ?? 'Nothing playing',
+              t?.title ?? tr('Nothing playing'),
               // Two lines on the narrowest phones. A title is either a tag or,
               // when there is none, the file name (GxTrack.fromPath strips the
               // extension), and at 320 a single line cut a long one at the
@@ -331,19 +331,33 @@ class _NowPlayingPageState extends State<NowPlayingPage> {
                 padding: const EdgeInsets.only(bottom: 12),
                 child: GxEmptyState(
                   palette: pal,
+                  // The sheet hugs its content, so the empty state must not
+                  // fill the height it is handed: with fill on, the text sat at
+                  // the top of a sheet-sized box and left a blank half below it.
+                  fill: false,
                   icon: Icons.queue_music,
-                  title: tr('Nothing queued after this track'),
-                  message: tr('Repeat the list and it starts again.'),
-                  action: FilledButton.tonalIcon(
-                    key: const ValueKey('np-repeat-all'),
-                    onPressed: () {
-                      pl.repeat = GxRepeat.all;
-                      e.onChanged();
-                      Navigator.of(ctx).pop();
-                    },
-                    icon: const Icon(Icons.repeat, size: 18),
-                    label: Text(tr('Repeat the list')),
-                  ),
+                  // Two different empties. With nothing playing at all there is
+                  // no track to have anything after, and nothing to repeat: an
+                  // empty queue that offers "repeat the list" is offering to
+                  // repeat nothing.
+                  title: pl.tracks.isEmpty
+                      ? tr('Nothing queued yet.')
+                      : tr('Nothing queued after this track'),
+                  message: pl.tracks.isEmpty
+                      ? tr('Add a folder of audio files to fill it.')
+                      : tr('Repeat the list and it starts again.'),
+                  action: pl.tracks.isEmpty
+                      ? null
+                      : FilledButton.tonalIcon(
+                          key: const ValueKey('np-repeat-all'),
+                          onPressed: () {
+                            pl.repeat = GxRepeat.all;
+                            e.onChanged();
+                            Navigator.of(ctx).pop();
+                          },
+                          icon: const Icon(Icons.repeat, size: 18),
+                          label: Text(tr('Repeat the list')),
+                        ),
                 ),
               )
             else
