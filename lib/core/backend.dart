@@ -208,6 +208,11 @@ class FakeBackend implements AudioBackend {
   /// What [property] answers, so a test can hand the engine the tags mpv would
   /// have read.
   final Map<String, String> properties = {};
+
+  /// Every property name the engine asked for, in order. A read of a property
+  /// nothing publishes returns null and looks exactly like silence, so the name
+  /// itself is worth asserting.
+  final List<String> propertyReads = [];
   Duration? loopA, loopB;
   final _err = StreamController<String>.broadcast();
   void emitError(String m) => _err.add(m);
@@ -260,7 +265,10 @@ class FakeBackend implements AudioBackend {
   }
 
   @override
-  Future<String?> property(String name) async => properties[name];
+  Future<String?> property(String name) async {
+    propertyReads.add(name);
+    return properties[name];
+  }
   @override
   Future<void> setSpeed(double s) async => speed = s;
   @override

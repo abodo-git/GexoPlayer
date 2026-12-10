@@ -112,6 +112,41 @@ void main() {
       expect(fake.filter, isNot(contains('astats')));
     });
 
+    test('the engine reads the property a real mpv publishes', () async {
+      // Proved by tool/level-source-probe.sh on a runner with mpv: a labelled
+      // astats filter answers on `<label>/lavfi.astats.Overall.RMS_level`, and
+      // on nothing under `<label>/Overall/RMS_level`. This asserts the exact
+      // name, because a wrong name reads null and a null reads as silence.
+      expect(
+        AudioEngine.levelProperty(),
+        'af-metadata/gxlevel/lavfi.astats.Overall.RMS_level',
+      );
+
+      await engine.addTracks([GxTrack('/a.mp3', 'A')]);
+      final sub = engine.level.listen((_) {});
+      // One poll interval, so the timer has actually asked for a reading.
+      await Future<void>.delayed(AudioEngine.levelPoll * 1.5);
+      expect(fake.propertyReads, contains(AudioEngine.levelProperty()));
+      expect(
+        fake.propertyReads,
+        isNot(contains('af-metadata/gxlevel/Overall/RMS_level')),
+        reason: 'the shape mpv does not publish must not come back',
+      );
+      await sub.cancel();
+    });
+
+    test('the label in the path is the label in the chain', () async {
+      await engine.addTracks([GxTrack('/a.mp3', 'A')]);
+      final sub = engine.level.listen((_) {});
+      await Future<void>.delayed(Duration.zero);
+      final chainLabel = RegExp(r'@([A-Za-z0-9_]+):lavfi').firstMatch(fake.filter)?.group(1);
+      final pathLabel =
+          AudioEngine.levelProperty().split('/')[1];
+      expect(chainLabel, isNotNull, reason: 'the measuring filter carries a label');
+      expect(pathLabel, chainLabel, reason: 'one name for the filter and its metadata');
+      await sub.cancel();
+    });
+
     test('the equaliser survives the meter coming and going', () async {
       await engine.addTracks([GxTrack('/a.mp3', 'A')]);
       engine.eq.enabled = true;

@@ -331,14 +331,11 @@ into the chain only then - one place builds the chain (`_afChain`), so the
 equaliser and the meter cannot each build their own and drop the other. Both of
 those are asserted against the fake backend's filter string.
 
-**Unverified, and stated as such:** the property path
-`af-metadata/<label>/Overall/RMS_level` is what mpv's documentation describes
-for a labelled filter's metadata. This machine has no audio output, so no run
-here has read a real level out of a real mpv. Until a device pass reads one, the
-meter is proven in its rules and unproven in its source - the same standing as
-the media session and the tray.
+**Verified against a real mpv**, on a runner, by
+`.github/workflows/level-source.yml` running `tool/level-source-probe.sh`. The
+first property path this code used was wrong, and the probe is what caught it.
 
-### What is proven about the level source, and what is not
+### The level source, measured
 
 The filter measures, and it discriminates. Two tones twenty decibels apart,
 through `astats` with `metadata=1:reset=1`, on this machine with ffmpeg:
@@ -350,18 +347,38 @@ Twenty decibels apart, which is the difference that was asked for. So the
 measurement is real and it moves with the audio, and a check that plays two known
 levels is a check that a constant reply cannot pass.
 
-Not proven here: mpv's own property path. This box has no mpv, no libmpv, and no
-root to install either, so nothing has read `af-metadata/<label>/Overall/RMS_level`
-out of a real mpv. The probe that would settle it, on a machine that has mpv:
+mpv's own property path, on a runner with mpv and no sound card (`--ao=null`
+discards the samples but still runs the filter graph):
 
-    mpv --no-video --ao=null \
-        --af=@gxlevel:lavfi=[astats=metadata=1:reset=1] \
-        --term-status-msg='${af-metadata/gxlevel/Overall/RMS_level}' <tone>
+    key in use: af-metadata/gxlevel/lavfi.astats.Overall.RMS_level
+    loud   -6 dB tone reads: -8.998121
+    quiet -26 dB tone reads: -29.001037
+    no filter in the chain:  <nothing>
+    measured gap: 20.00 dB (expected about 20)
+    level source verified
 
-`--ao=null` discards the samples but still runs the filter graph, so the property
-is produced without an audio device. Run it at two known levels and the readings
-must differ by the difference between them, and run it once without the filter in
-the chain: the property must be absent or unreadable there, so the "not playing"
-case is measured rather than assumed.
+Two things that run taught, both now in the code and the tests:
 
-Until that runs, the meter is proven in its rules and unproven in its source.
+- **The path is under `lavfi.astats`, not under the label.** The lavfi wrapper
+  prefixes the keys it publishes, so a labelled astats filter answers on
+  `af-metadata/gxlevel/lavfi.astats.Overall.RMS_level`. Reading
+  `af-metadata/gxlevel/Overall/RMS_level` - the shape mpv's documentation
+  describes for a filter's own metadata - returns nothing at all, and a meter
+  reading nothing is a meter that never moves. `AudioEngine.levelProperty()`
+  builds the name from the same label the chain carries, and
+  `test/audio_level_test.dart` asserts both the exact name and that the label in
+  the path equals the label in the filter string, so the two cannot drift apart
+  again.
+- **A probe needs a channel the log level cannot close.** The first two attempts
+  read the terminal status line, which never reaches a runner's log, and the
+  third printed through mpv's log at info level while the probe ran with
+  `--msg-level=all=no`. All three reported nothing for everything, including the
+  case that is supposed to be nothing. The script now writes to stdout directly,
+  and the probe prints the raw output of one run before it reports, so a silent
+  probe and a silent property look different in the log.
+
+What the probe does not prove: nothing here has played through a real audio
+device, and the meter's numbers have not been compared against what a person
+hears. The readings are RMS from the filter graph, which is what a level meter
+wants, and the -9 dB reading for a -6 dBFS tone is the filter's own scale (it
+reports the RMS of the sample window, not the peak).

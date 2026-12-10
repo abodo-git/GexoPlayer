@@ -154,6 +154,19 @@ class AudioEngine {
   /// by name rather than by position in the chain.
   static const levelFilterLabel = 'gxlevel';
 
+  /// The property a labelled astats filter publishes its RMS level on, proved
+  /// against a real mpv by `tool/level-source-probe.sh`: the lavfi wrapper
+  /// prefixes its own keys, so the level sits under `lavfi.astats`, not directly
+  /// under the label. Reading `af-metadata/gxlevel/Overall/RMS_level` - the
+  /// shape mpv's docs describe for a bare filter - returns nothing at all, and a
+  /// meter reading nothing is a meter that never moves.
+  static const levelPropertyKey = 'lavfi.astats.Overall.RMS_level';
+
+  /// The full property name, built from the same label the chain carries, so the
+  /// path and the filter cannot name different things.
+  static String levelProperty([String label = levelFilterLabel]) =>
+      'af-metadata/$label/$levelPropertyKey';
+
   /// Five readings a second is enough for a meter and cheap for mpv to answer.
   static const levelPoll = Duration(milliseconds: 200);
 
@@ -176,9 +189,7 @@ class AudioEngine {
       _levelCtl.add(meter.step(null));
       return;
     }
-    final raw = await backend.property(
-      'af-metadata/$levelFilterLabel/Overall/RMS_level',
-    );
+    final raw = await backend.property(levelProperty());
     _levelCtl.add(meter.step(parseDbfs(raw)));
   }
 

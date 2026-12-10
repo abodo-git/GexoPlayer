@@ -99,7 +99,7 @@ fail() {
   exit 1
 }
 
-[ -n "$loud" ] || fail "the property never read a number with the filter in the chain: af-metadata/gxlevel/Overall/RMS_level is not reachable, so the meter has no source"
+[ -n "$loud" ] || fail "the property never read a number with the filter in the chain, so the meter has no source; tried af-metadata/gxlevel/lavfi.astats.Overall.RMS_level and af-metadata/gxlevel/Overall/RMS_level"
 [ -n "$quiet" ] || fail "the quiet tone produced no reading"
 [ -z "$unfiltered" ] || fail "the property read $unfiltered with no filter in the chain, so a reading does not prove anything is measuring"
 

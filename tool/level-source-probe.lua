@@ -33,6 +33,10 @@ local function tick()
       dumped = true
     end
   end
+  -- Both shapes are tried so the probe reports which one a build answers to.
+  -- The lavfi one is the one this mpv publishes; the bare one is the shape the
+  -- documentation describes and is kept so a change shows up as a reading
+  -- moving between the two rather than as silence.
   for _, key in ipairs({
     'af-metadata/gxlevel/lavfi.astats.Overall.RMS_level',
     'af-metadata/gxlevel/Overall/RMS_level',
