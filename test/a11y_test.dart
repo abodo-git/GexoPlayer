@@ -51,6 +51,8 @@ void main() {
     // that holds it is not the root one - rootPipelineOwner.semanticsOwner is
     // null in a widget test - which is why the accessor that assumed a single
     // owner is deprecated.
+    // semantics: subtree root - the whole page's tree is printed, not one
+    // control's node.
     final tree = tester.getSemantics(find.byType(PlayerPage)).toStringDeep();
     for (final label in ['Next', 'Previous', 'Mini player']) {
       expect(find.bySemanticsLabel(label), findsWidgets, reason: label);

@@ -20,6 +20,8 @@ void main() {
   /// The nearest label at or above a node: where a tooltip or an explicit
   /// semantics container puts it.
   String? labelOf(WidgetTester tester, Finder f) {
+    // semantics: subtree root - this walks up from wherever the finder
+    // lands to the nearest label, which is the point of the helper.
     var node = tester.getSemantics(f);
     while (true) {
       if (node.label.isNotEmpty) return node.label;
@@ -67,6 +69,8 @@ void main() {
     // pinned every flag it was not given to its default value, so the two
     // properties that matter for a button are the ones named here.
     expect(
+      // semantics: subtree root - isSemantics reads the node's own flags,
+      // and this finder is the InkWell that carries them.
       tester.getSemantics(inner),
       isSemantics(isButton: true, hasTapAction: true),
       reason: 'the overflow is not announced as a button',

@@ -108,6 +108,8 @@ void main() {
       final w = e.widget as IconButton;
       final declared = w.tooltip;
       if (declared == null || declared.isEmpty) continue; // the first check's job
+      // semantics: subtree root - labelsUnder walks the children, so an
+      // ancestor node is the right starting point here.
       final labels = labelsUnder(tester.getSemantics(find.byWidget(w)));
       if (!labels.contains(declared)) {
         missing.add('IconButton("$declared")');
@@ -117,6 +119,7 @@ void main() {
       final w = e.widget as PopupMenuButton<String>;
       final declared = w.tooltip;
       if (declared == null || declared.isEmpty) continue;
+      // semantics: subtree root - same reason as the IconButton case.
       final labels = labelsUnder(tester.getSemantics(find.byWidget(w)));
       if (!labels.contains(declared)) {
         missing.add('PopupMenuButton("$declared")');
@@ -164,6 +167,7 @@ void main() {
     );
     await tester.pumpAndSettle();
     final w = tester.widget<IconButton>(find.byType(IconButton));
+    // semantics: subtree root - the labels are gathered from the subtree.
     final node = tester.getSemantics(find.byType(IconButton));
     final labels = <String>{};
     void walk(SemanticsNode n) {

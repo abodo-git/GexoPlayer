@@ -118,10 +118,17 @@ Future<void> pumpFresh(WidgetTester tester, Widget widget) async {
 /// the root's owner existed but the tree hung off the view's. Ask the view
 /// first and fall back, rather than assuming either.
 SemanticsOwner semanticsOwnerOf(WidgetTester tester) {
-  final owner = tester.binding.renderViews.first.owner?.semanticsOwner ??
-      tester.binding.rootPipelineOwner.semanticsOwner;
-  if (owner == null) {
-    throw StateError('no semantics tree: call tester.ensureSemantics() first');
+  final fromView = tester.binding.renderViews.first.owner?.semanticsOwner;
+  final fromRoot = tester.binding.rootPipelineOwner.semanticsOwner;
+  final owner = fromView ?? fromRoot;
+  // Both nulls are named: a fallback that silently becomes the normal path is
+  // how the third silent null in this corner would happen.
+  if (owner == null || owner.rootSemanticsNode == null) {
+    throw StateError(
+      'no semantics tree: view owner=${fromView ?? 'null'}, '
+      'root owner=${fromRoot ?? 'null'}. Call tester.ensureSemantics() before '
+      'pumping, and pump a frame after it.',
+    );
   }
   return owner;
 }
