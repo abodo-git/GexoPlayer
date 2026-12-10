@@ -161,19 +161,34 @@ test_files() {
 }
 
 coverage_gate() {
-  local gaps=() stale=() dup
-  local listed
-  listed=$(cat tool/gate-shards/part-*.txt 2>/dev/null | grep -v '^[[:space:]]*$' | sort)
-  local f
+  local dup_lines=()
+  # Membership is checked against an associative array built once, not with a
+  # pipeline per file.
+  #
+  # It was a pipeline per file: printf "$listed" | grep -qxF "$f". Under
+  # `set -o pipefail` that reports a gap whenever printf outlives grep -q and
+  # takes a SIGPIPE, which happens once the list is bigger than a pipe buffer.
+  # So the gate reported "test/zz_shot_dialogs_ar_test.dart is in no shard" on
+  # a tree where it was listed, intermittently, on identical bytes - the same
+  # flip-on-identical-bytes defect the analyze record was added to catch, found
+  # by that record's sibling: the loop below, run eight times in a row.
+  declare -A listed_set=()
+  local f line
+  while IFS= read -r line; do
+    [ -n "$line" ] || continue
+    if [ -n "${listed_set[$line]:-}" ]; then
+      dup_lines+=("$line")
+    fi
+    listed_set["$line"]=1
+  done < <(cat tool/gate-shards/part-*.txt 2>/dev/null | grep -v '^[[:space:]]*$')
+  local gaps=() stale=()
   while IFS= read -r f; do
     [ -n "$f" ] || continue
-    printf '%s\n' "$listed" | grep -qxF "$f" || gaps+=("$f")
+    [ -n "${listed_set[$f]:-}" ] || gaps+=("$f")
   done < <(test_files)
-  while IFS= read -r f; do
-    [ -n "$f" ] || continue
+  for f in "${!listed_set[@]}"; do
     [ -f "$f" ] || stale+=("$f")
-  done < <(printf '%s\n' "$listed")
-  dup=$(printf '%s\n' "$listed" | uniq -d)
+  done
   if [ ${#gaps[@]} -gt 0 ]; then
     echo 'FAIL: test files in no shard - the partition is stale, so the gate would not measure them:'
     printf '  %s\n' "${gaps[@]}"
@@ -185,9 +200,9 @@ coverage_gate() {
     printf '  %s\n' "${stale[@]}"
     return 1
   fi
-  if [ -n "$dup" ]; then
+  if [ ${#dup_lines[@]} -gt 0 ]; then
     echo 'FAIL: files appear in more than one shard:'
-    printf '  %s\n' "$dup"
+    printf '  %s\n' "${dup_lines[@]}"
     return 1
   fi
   return 0
