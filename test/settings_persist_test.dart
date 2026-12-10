@@ -7,6 +7,15 @@
 // on screen - a restore that never reaches the field, a snapshot that reads a
 // stale copy, a control whose change never marks the state dirty.
 //
+// What this file drives, each asserted on the screen after leaving and
+// returning to the sheet and again after a restart: the show-remaining switch
+// and the language chip.
+//
+// What it does not drive: the theme picker, the equalizer entry, and the other
+// switches. Those are covered only by key coverage in state_roundtrip_test.dart,
+// which proves a value is saved and read back - not that the screen shows it.
+// Do not read this file as claiming more than it proves.
+//
 // So this drives the real page: open the settings sheet, change a switch,
 // leave, come back, and then restart the page against the same store and read
 // the switch's own value off the rebuilt screen.
@@ -56,7 +65,11 @@ class _MemoryLibrary extends GxLibraryStore {
   Future<GxLibrary> load() async => GxLibrary();
 }
 
-Future<void> _pumpPage(WidgetTester tester, StateStore store) async {
+Future<void> _pumpPage(
+  WidgetTester tester,
+  StateStore store, {
+  bool tracks = true,
+}) async {
   tester.view.physicalSize = const Size(420, 820);
   tester.view.devicePixelRatio = 1.0;
   addTearDown(tester.view.resetPhysicalSize);
@@ -68,7 +81,7 @@ Future<void> _pumpPage(WidgetTester tester, StateStore store) async {
         persist: true,
         stateStore: store,
         libraryStore: _MemoryLibrary(),
-        initialTracks: demoTracks(),
+        initialTracks: tracks ? demoTracks() : null,
       ),
     ),
   );
@@ -99,6 +112,9 @@ Future<void> _closeSettings(WidgetTester tester) async {
 }
 
 void main() {
+  const emptyEn = 'Nothing queued yet.';
+  const emptyAr = 'لا شيء في قائمة الانتظار بعد.';
+
   setUpAll(loadTestFonts);
   tearDown(() => GxL10n.lang = GxLang.en);
 
@@ -147,6 +163,53 @@ void main() {
       isTrue,
       reason: 'a setting changed in the sheet has to be on screen after a '
           'restart, which is the only place the user can tell it survived',
+    );
+  });
+
+  testWidgets('the language chip changes the screen, and a restart restores it',
+      (tester) async {
+    // GxL10n.lang is a global the snapshot reads, so the chip can set the
+    // global and the save can follow while the screen keeps the old language.
+    // The assertion is therefore a string the screen renders, in both
+    // languages, never the global itself.
+    final store = _RecordingState();
+    await _pumpPage(tester, store, tracks: false);
+    expect(find.text(emptyEn), findsOneWidget);
+
+    await _openSettings(tester);
+    await tester.tap(find.byKey(const ValueKey('lang-ar')));
+    await tester.pumpAndSettle();
+    await _closeSettings(tester);
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text(emptyEn),
+      findsNothing,
+      reason: 'the screen kept the old language after the chip was tapped',
+    );
+    expect(find.text(emptyAr), findsOneWidget,
+        reason: 'the screen has to follow the chip, not just the global');
+
+    await tester.pump(const Duration(milliseconds: 700));
+    expect(store.state.lang, GxLang.ar,
+        reason: 'the language has to reach the store');
+
+    // A restart is a new process. Tear the old page down first: it writes a
+    // snapshot on dispose, and that snapshot takes the language from the
+    // global (GxL10n.lang) rather than from a page field, so resetting the
+    // global while the page is still alive would have the dying page save
+    // English over the user's choice. In a real restart the process is gone
+    // before the default is back; this reproduces that order.
+    await tester.pumpWidget(const SizedBox());
+    await tester.pumpAndSettle();
+    expect(store.state.lang, GxLang.ar,
+        reason: 'leaving the page must not clobber the saved language');
+    GxL10n.lang = GxLang.en;
+    await _pumpPage(tester, store, tracks: false);
+    expect(
+      find.text(emptyAr),
+      findsOneWidget,
+      reason: 'the saved language has to be on screen after a restart',
     );
   });
 }
