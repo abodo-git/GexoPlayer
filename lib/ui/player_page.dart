@@ -137,6 +137,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
       final t = widget.tray;
       if (t != null) unawaited(t.refresh());
       _reportPlaybackError();
+      _syncMissingMarks();
     },
   );
   GxSessionBinder? _binder;
@@ -1234,6 +1235,26 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
 
   /// A track that will not play stops the player and says so. It is not a
   /// missing file, so nothing about the queue is marked.
+  /// The queue's own marks, carried into the index.
+  ///
+  /// The row the engine marked and the count the library shows have to be the
+  /// same fact, or the two disagree until a rescan. This looks at the track
+  /// that just changed hands - not at the queue, which can be forty thousand
+  /// rows - and only writes when the flag actually changes.
+  final Set<String> _flagged = {};
+
+  void _syncMissingMarks() {
+    final tracks = [engine.playlist.current, engine.lastSkipped];
+    for (final t in tracks) {
+      if (t == null) continue;
+      final want = t.missing;
+      if (want == _flagged.contains(t.path)) continue;
+      want ? _flagged.add(t.path) : _flagged.remove(t.path);
+      library.noteMissing(t.path, missing: want);
+      _persistSoon();
+    }
+  }
+
   void _reportPlaybackError() {
     final err = engine.playbackError;
     if (err == null || err == _reportedError) return;

@@ -229,7 +229,12 @@ void main() {
 
   testWidgets('artists, favorites, recent and playlists tabs', (tester) async {
     final played = <List<GxTrack>>[];
-    await pumpLib(tester, demoLib(), played: played);
+    final lib = demoLib();
+    // The count comes from the index, not the disk, so the fixture says it the
+    // way the app learns it: the engine found these two files gone.
+    lib.noteMissing('/m/b/1.mp3');
+    lib.noteMissing('/m/b/2.mp3');
+    await pumpLib(tester, lib, played: played);
     await tester.tap(find.text('Genres'));
     await tester.pumpAndSettle();
     expect(find.textContaining('tracks'), findsWidgets);
@@ -247,8 +252,7 @@ void main() {
     await tester.tap(find.text('Playlists'));
     await tester.pumpAndSettle();
     expect(find.text('Night shift'), findsOneWidget);
-    // The demo paths are not on disk: the row keeps its count and says they
-    // are all missing.
+    // The row keeps its count and says they are all missing.
     final row = find.ancestor(
       of: find.text('Night shift'),
       matching: find.byType(ListTile),
@@ -296,6 +300,11 @@ void main() {
     tester,
   ) async {
     final lib = demoLib();
+    // 'Gone too' is a path the index never had; Night shift's two rows are
+    // indexed and flagged, which is how the app learns a file is gone. Both
+    // read as missing, from one source.
+    lib.noteMissing('/m/b/1.mp3');
+    lib.noteMissing('/m/b/2.mp3');
     lib.savePlaylist('Gone too', ['/m/zzz/1.mp3']);
     await pumpLib(tester, lib);
     // The tab strip scrolls at 420 wide, so bring the last tab into view.

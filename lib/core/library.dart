@@ -39,6 +39,12 @@ class GxEntry {
   int mtimeMs;
   int addedMs;
 
+  /// The file behind this row was not there when something last looked - the
+  /// engine failed to open it, or a scan found it gone. It is the same flag the
+  /// queue and the up-next sheet draw, kept here so the library can answer
+  /// "how many rows cannot play" without touching the disk while drawing.
+  bool missing = false;
+
   GxEntry(
     this.path,
     String title, {
@@ -181,6 +187,7 @@ class GxEntry {
     'dur': durationMs,
     'mtime': mtimeMs,
     'added': addedMs,
+    if (missing) 'miss': true,
   };
 
   static GxEntry? fromJson(Object? j) {
@@ -201,7 +208,7 @@ class GxEntry {
       durationMs: n(j['dur']),
       mtimeMs: n(j['mtime']) ?? 0,
       addedMs: n(j['added']) ?? 0,
-    );
+    )..missing = j['miss'] == true;
   }
 
   GxTrack toTrack() {
@@ -750,11 +757,31 @@ class GxLibrary {
 
   /// Paths in [p] that are not on disk. [exists] is injectable for tests.
   List<String> missingIn(GxSavedPlaylist p, {bool Function(String)? exists}) {
-    final check = exists ?? (path) => File(path).existsSync();
+    // The index, not the disk. A count computed by stat-ing every file on
+    // every render measures the machine while drawing a row: it stalls on a
+    // real library, and it reports on something other than the library - a
+    // file that is on disk but not indexed is not playable from here. A path
+    // the index does not have, or has flagged, is missing; the scan is what
+    // corrects the index when the disk and the index disagree.
+    final check =
+        exists ??
+        (path) {
+          final e = entries[path];
+          return e != null && !e.missing;
+        };
     return [
       for (final path in p.paths)
         if (!check(path)) path,
     ];
+  }
+
+  /// Record that a path's file is not there, or that it is back. Called by the
+  /// engine's side of the app when playback discovers the truth; a scan sets it
+  /// the other way by re-indexing the file.
+  void noteMissing(String path, {bool missing = true}) {
+    final e = entries[path];
+    if (e == null || e.missing == missing) return;
+    e.missing = missing;
   }
 
   /// Drop the paths that are no longer on disk. Returns how many went.
@@ -875,7 +902,9 @@ class GxLibrary {
             mtimeMs: todo[path]!,
             addedMs: old?.addedMs ?? addedAt[path] ?? now,
           );
-          entries[path] = e;
+          // Re-indexed means the file is on disk right now, so whatever the
+          // engine said about it before is no longer true.
+          entries[path] = e..missing = false;
           addedAt[path] = e.addedMs;
           old == null ? added++ : updated++;
         }

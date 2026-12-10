@@ -363,7 +363,12 @@ class AudioEngine {
     if (!_skipping) lastSkipped = null;
     if (checkFiles && !File(t.path).existsSync()) {
       t.missing = true;
-      await _skip(forward);
+      // The same path as a backend error, because it is the same news. With a
+      // plain skip the notice stayed dark on the build people run: this check
+      // catches the missing file before the backend ever sees it, so nothing
+      // reached the error stream that used to be the only way the screen heard
+      // about a skip.
+      await _skipMissing(t);
       return;
     }
     _skipStreak = 0;
