@@ -612,6 +612,35 @@ tells a reader which behaviour is missing, where `mpv error` tells them nothing.
 and no comment, with planted controls proving it can see one. It cannot check
 whether the line is useful or the comment true; that still needs a reader.
 
+## An aggregate cannot miss what it never counts
+
+An aggregate built by iterating over the records that exist can never detect a
+missing record. It answers "what did I find"; the question that matters is "was
+everything there". The two are the same number until one item is absent, and
+then the answer reads as a complete, smaller truth: no error, no gap, a total
+that is simply lower.
+
+The instance: the closing line in `tool/gates.sh` summed the shard records in
+`.gates/<tree>/`. A shard that had never run for that tree had no record, so the
+loop walked five files, printed `measured 784 tests, failed 0, not-run 0 (5
+shards, 109 files)` and then `gates passed`. `not-run` stayed 0 because nothing
+ever asked how many shards there should have been. The tree key had moved when
+the run was committed, which is exactly the case that line exists to catch.
+
+The rule: an aggregate over a set is compared against an enumeration of that set
+taken from somewhere else, and it fails with both numbers when they disagree.
+Here the shard files in `tool/gate-shards/` are the enumeration and the records
+are the finding, so the check now prints `0 of 6 shards have a record for this
+tree` and fails. The same shape appears wherever two lists are meant to match
+and only one is walked: a gate list against the run's list, a plant list against
+the rules it proves, a table of contents against the headings, an expected set
+of routes against the routes that answered. In each of them the check that
+works walks the enumeration and looks each item up in the findings, never the
+one that walks the findings and trusts them to be all of it.
+
+Corollary, for the same reason: a count that is printed is not a check. `5
+shards` was true and useless. `5 of 6` was the sentence that failed.
+
 ## The test passed on the code path next to the one it named
 
 Two failures with one shape, a week apart. A guard read `git log -1`, which is
