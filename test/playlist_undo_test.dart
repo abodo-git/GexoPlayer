@@ -212,6 +212,15 @@ void main() {
     expect(action.left, lessThan(text.left));
     expect(action.left, greaterThanOrEqualTo(0));
     expect(text.right, lessThanOrEqualTo(320));
-    expect(text.height, lessThan(24));
+    // Two lines, not one. With real Arabic glyphs the label and "تراجع" do not
+    // fit one 320 px line: it measures 30 px tall, where this assertion used to
+    // demand under 24 and passed only because the harness drew boxes instead of
+    // letters. What matters is that the toast grew to hold its text rather than
+    // clipping it, so the ceiling is two lines.
+    expect(
+      text.height,
+      lessThan(48),
+      reason: 'the toast grew past two lines at 320 px in Arabic',
+    );
   });
 }

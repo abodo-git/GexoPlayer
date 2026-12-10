@@ -82,6 +82,15 @@ flutter:
     - assets/tray_icon.ico
     - assets/tray_icon.png
 
+  # The Arabic face. The theme names this family as a fallback, so the app does
+  # not depend on the machine having an Arabic font - and the test harness
+  # loads the same file, which is what lets an Arabic screenshot be read
+  # instead of inspected for boxes. OFL, licence beside it.
+  fonts:
+    - family: NotoSansArabic
+      fonts:
+        - asset: assets/fonts/NotoSansArabic.ttf
+
   # To add assets to your application, add an assets section, like this:
   # assets:
   #   - images/a_dot_burr.jpeg

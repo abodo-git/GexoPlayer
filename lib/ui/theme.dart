@@ -213,6 +213,11 @@ class GxPalette {
 
   ThemeData _material() => ThemeData(
     useMaterial3: true,
+    // Arabic needs a face with Arabic glyphs. The platform font usually has
+    // one, but "usually" is how a screen full of boxes ships, so the app
+    // carries its own and names it here as the fallback: Latin keeps the
+    // system font's metrics and Arabic finds a glyph wherever it is drawn.
+    fontFamilyFallback: const ['NotoSansArabic'],
     // Keyboard focus has to be visible: the default tint measures 1.32:1 here.
     focusColor: focusTint,
     brightness: light ? Brightness.light : Brightness.dark,

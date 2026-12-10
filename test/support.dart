@@ -30,8 +30,14 @@ Future<void> loadTestFonts({bool arabic = false}) async {
   }
 
   const d = 'test/fonts';
-  // Arabic needs a face with Arabic glyphs; DejaVu also keeps Latin readable.
-  // (Test-only: the real build uses the system font.)
+  // Roboto has no Arabic glyphs, so a test that drew Arabic through it drew
+  // boxes - and a frames check that cannot read its own screenshot is not a
+  // check. The app's theme names NotoSansArabic as a font fallback (see
+  // GxTheme._material), so registering the same face here is enough for every
+  // test, Arabic or not. DejaVu was the old answer and it was wrong: it covers
+  // Hebrew, not Arabic, so every Arabic screenshot this suite produced was
+  // boxes. (Test only: the real build takes the font from pubspec.)
+  await load('NotoSansArabic', ['assets/fonts/NotoSansArabic.ttf']);
   if (arabic) {
     await load('Roboto', ['$d/DejaVuSans.ttf']);
   } else {
