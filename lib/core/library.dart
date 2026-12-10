@@ -734,7 +734,7 @@ class GxLibrary {
     var n = 0;
     for (final path in paths) {
       if (!p.paths.contains(path)) {
-        p.paths.add(path);
+        p.addPath(path);
         n++;
       }
     }
@@ -747,10 +747,7 @@ class GxLibrary {
     final p = playlistById(id);
     if (p == null) return false;
     // Copy first: callers pass the playlist's own list when reordering.
-    final next = List.of(paths);
-    p.paths
-      ..clear()
-      ..addAll(next);
+    p.setPaths(paths);
     p.updated = _now();
     return true;
   }
@@ -786,7 +783,7 @@ class GxLibrary {
     // (this counter, bumped by noteMissing and by a scan) and the playlist's
     // own length - because it is asked for once per row on every build.
     final hit = _missCache[p.id];
-    if (hit != null && hit.$1 == _flagVersion && hit.$2 == p.paths.length) {
+    if (hit != null && hit.$1 == _flagVersion && hit.$2 == p.rev) {
       return hit.$3;
     }
     var n = 0;
@@ -794,7 +791,7 @@ class GxLibrary {
       final e = entries[path];
       if (e == null || e.missing) n++;
     }
-    _missCache[p.id] = (_flagVersion, p.paths.length, n);
+    _missCache[p.id] = (_flagVersion, p.rev, n);
     return n;
   }
 
@@ -819,7 +816,7 @@ class GxLibrary {
     if (p == null) return 0;
     final gone = missingIn(p, exists: exists).toSet();
     if (gone.isEmpty) return 0;
-    p.paths.removeWhere(gone.contains);
+    p.removeWhere(gone.contains);
     p.updated = _now();
     return gone.length;
   }

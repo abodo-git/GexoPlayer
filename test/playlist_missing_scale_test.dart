@@ -77,4 +77,41 @@ void main() {
     expect(list.length, flagged);
     expect(list.first, paths.first);
   });
+
+  test('every way into a playlist invalidates the cached count', () {
+    // The cache is keyed on the playlist's own revision counter, and the
+    // mutators are the only way to change the rows - so this is not a list of
+    // known writers that a later feature can forget to join.
+    final lib = GxLibrary();
+    lib.entries['/a.mp3'] = GxEntry('/a.mp3', 'A');
+    lib.entries['/b.mp3'] = GxEntry('/b.mp3', 'B');
+    lib.noteMissing('/b.mp3');
+    final p = lib.createPlaylist('Mix', paths: ['/a.mp3'])!;
+    expect(lib.missingCountIn(p), 0);
+
+    p.addPath('/b.mp3');
+    expect(lib.missingCountIn(p), 1, reason: 'addPath');
+
+    p.addPath('/never-indexed.mp3');
+    expect(lib.missingCountIn(p), 2, reason: 'a path the index never had');
+
+    p.move(0, 2);
+    expect(lib.missingCountIn(p), 2, reason: 'reorder changes no membership');
+
+    p.removeWhere((path) => path == '/never-indexed.mp3');
+    expect(lib.missingCountIn(p), 1, reason: 'removeWhere');
+
+    p.setPaths(const ['/a.mp3', '/b.mp3', '/never-indexed.mp3']);
+    expect(lib.missingCountIn(p), 2, reason: 'setPaths');
+
+    p.removePathAt(0);
+    expect(lib.missingCountIn(p), 2, reason: 'removePathAt');
+
+    // And the flag itself, from the other side of the same fact.
+    lib.noteMissing('/a.mp3');
+    expect(lib.missingCountIn(p), 2, reason: 'noteMissing');
+
+    // Read-only to everyone else, so no future writer can bypass the counter.
+    expect(() => p.paths.add('/x.mp3'), throwsUnsupportedError);
+  });
 }

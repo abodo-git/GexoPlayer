@@ -60,8 +60,13 @@ widgets - in the queue list, the up-next sheet and the notice alike.
 
 ## A switch the harness flips is a path nobody runs
 
-The missing-file notice was built, drawn, inspected and accepted - and it never
-appeared on the build people run. The engine checks the file itself before
+The mechanism, first: **injecting a fake backend silently moves a test onto the
+harness path.** The app decides `checkFiles` from whether a backend was injected
+(`widget.backend == null`), so a test that hands in a fake is on the branch the
+user never runs, and nothing says so at the call site.
+
+The incident: the missing-file notice was built, drawn, inspected and accepted -
+and it never appeared on the build people run. The engine checks the file itself before
 handing it to the backend (`checkFiles`), that check is on in the app and off in
 the tests, and only the branch the tests took ever recorded the skip. Every
 piece was true; the assembled thing did nothing.
@@ -86,6 +91,16 @@ The audit as of this note:
 | `PlayerPage.persist` | on | off at 83 call sites, on at 4 | covered at the shipped value by `restore_index_test.dart`, `load_failure_test.dart`, `shot_queue_test.dart`; thin, not absent |
 | `NowPlayingPage.debugLyricsFade`, `PlayerPage.debugClearConfirm` | on | tests set them explicitly | fine by construction: the shipped value is the default and the exception is named at the call site |
 | `backend == null` (the wiring that sets `checkFiles`) | true in the app | false whenever a test injects a backend | **structural cause**: injecting a backend silently moves the test onto the harness path, so this is the one to keep in mind when adding a fake |
+
+## A clock is printed, never asserted
+
+A scale test that asserts a duration asserts the runner: it fails on a busy
+machine and passes on a fast one, and it says nothing about the code. So the
+timing is printed - `SCALE rows=40000 flagged=1000 cold=1514us cached=0.08us
+list=1624us` - and what is asserted is the answer (the count is the number of
+flagged rows, the list has that length). The printed line is read once, by a
+person, next to the number it has to beat; the assertion runs on every build and
+never goes red for the wrong reason.
 
 ## Read a run's status before its numbers
 
