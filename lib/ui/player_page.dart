@@ -250,6 +250,11 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
       'year': 'Year',
       'track': 'Track number',
     };
+    // The dialog stays open while the save is being decided: a change that
+    // did not reach the disk must not be presented as if it had.
+    String? saveError;
+    while (true) {
+    if (!mounted) return;
     final action = await showGxDialog<String>(
       context: context,
       palette: palette,
@@ -277,6 +282,18 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
                   fontSize: 11,
                 ),
               ),
+              if (saveError != null) ...[
+                const SizedBox(height: 8),
+                Text(
+                  tr('Could not save the tags'),
+                  key: const ValueKey('tag-save-error'),
+                  style: TextStyle(
+                    color: Colors.amber.shade700,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ],
             ],
           ),
           actions: [
@@ -355,7 +372,20 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
       return;
     }
     if (widget.persist) {
-      unawaited(GxTagOverrides.instance.save(await _tagsFile()));
+      final err = await GxTagOverrides.instance.save(await _tagsFile());
+      if (err != null) {
+        // Put the track back to what is actually stored, say so in the dialog
+        // the person is still in, and let them try again or cancel.
+        GxTagOverrides.instance.set(t.path, cur ?? const GxTagEdit());
+        GxTagOverrides.instance.applyTo(t);
+        library.applyEdit(t.path, GxTagOverrides.instance.of(t.path));
+        _libChanged();
+        saveError = err;
+        if (mounted) setState(() {});
+        continue;
+      }
+    }
+    break;
     }
     if (mounted) setState(() {});
   }

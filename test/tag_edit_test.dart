@@ -80,6 +80,47 @@ void main() {
     expect(t.title, 'Amber', reason: 'the clear reached the file');
   });
 
+  // A save that fails must say so. Before this, save swallowed the error and
+  // the person was told nothing: the title changed on screen and the edit was
+  // gone at the next start.
+  test('a save that cannot write reports the failure instead of hiding it',
+      () async {
+    final tmp = Directory.systemTemp.createTempSync('gxtags');
+    addTearDown(() => tmp.deleteSync(recursive: true));
+    // A directory where the file should be: the write cannot replace it.
+    final blocked = Directory('${tmp.path}/tags.json')..createSync();
+
+    final o = GxTagOverrides()..set('/m/a.mp3', const GxTagEdit(title: 'New'));
+    final err = await o.save(File(blocked.path));
+    expect(err, isNotNull, reason: 'the failure is reported');
+  });
+
+  test('an unreadable file is not the same answer as no file', () async {
+    final tmp = Directory.systemTemp.createTempSync('gxtags');
+    addTearDown(() => tmp.deleteSync(recursive: true));
+
+    final missing = await GxTagOverrides.load(File('${tmp.path}/none.json'));
+    expect(missing.unreadable, isFalse, reason: 'missing means no edits');
+    expect(missing.edits, isEmpty);
+
+    final bad = File('${tmp.path}/tags.json')..writeAsStringSync('{ not json');
+    final broken = await GxTagOverrides.load(bad);
+    expect(broken.unreadable, isTrue,
+        reason: 'a file that cannot be read is not "no edits"');
+  });
+
+  test('a save refuses to write over a file it could not read', () async {
+    final tmp = Directory.systemTemp.createTempSync('gxtags');
+    addTearDown(() => tmp.deleteSync(recursive: true));
+    final f = File('${tmp.path}/tags.json')..writeAsStringSync('{ not json');
+    final before = f.readAsStringSync();
+
+    final broken = await GxTagOverrides.load(f);
+    final err = await broken.save(f);
+    expect(err, isNotNull, reason: 'it says why it did not write');
+    expect(f.readAsStringSync(), before, reason: 'the file is untouched');
+  });
+
   test('library entry edits regroup artists and genres', () {
     final lib = GxLibrary();
     lib.entries['/1'] = GxEntry('/1', 'x', artist: 'A', genre: 'Pop');

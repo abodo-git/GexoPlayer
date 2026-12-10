@@ -141,6 +141,9 @@ const _ar = <String, String>{
   'Adding to "{}"': 'الإضافة إلى «{}»',
   'More tabs': 'مزيد من التبويبات',
   'Tags reset to the file': 'أُعيدت الوسوم إلى الملف',
+  'Could not save the tags': 'تعذّر حفظ الوسوم',
+  'the saved edits could not be read, so they were not overwritten':
+      'تعذّرت قراءة الوسوم المحفوظة، فلم تُستبدل',
   'Playlist reordered': 'أُعيد ترتيب قائمة التشغيل',
   'Find in this playlist': 'ابحث في قائمة التشغيل',
   'of': 'من',
