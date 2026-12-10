@@ -249,3 +249,33 @@ an entry changes.
 What would reopen the question: a library where `load` is measured in seconds
 rather than tenths, or a screen that needs to query by something other than the
 folded text. Neither is true today, and the measurement above is what says so.
+
+## The grouping cache is invalidated by the write, not by the caller
+
+The library screen asks `albums()`, `artists()`, `genres()` and `folders()` on
+every rebuild, and each call regrouped every entry: 253ms for fifty thousand
+tracks, on a screen that can rebuild while someone types. They are now computed
+once and kept until something changes.
+
+The thing that decides whether that is a cache or a bug is what invalidates it.
+A counter that one caller raises is a cache keyed on one code path's idea of
+"changed": the other paths write the same data and the grouping goes stale, so
+the screen shows an album under a name it no longer has and nothing reports a
+miss. So the invalidation is attached to the data instead:
+
+- `GxEntry`'s setters for the fields the groupings read (title, artist, album,
+  genre, track number, year, duration) call a change callback.
+- The library sets that callback on every entry it holds, and clears it on the
+  way out.
+- `GxLibrary.entries` is a `_GxEntryMap`, a `MapBase` that attaches the callback
+  and raises the revision on every insert, remove and clear. It is a type and not
+  a plain `Map` so there is no door left that puts an entry in without the
+  grouping knowing.
+
+`test/library_group_cache_test.dart` writes through each of those doors and asks
+the grouping afterwards: an entry's own setter, every field in turn, the edit
+path, a removal, its restore, and a scan that adds a file. With the invalidation
+removed, five of its six tests fail - which is the point of writing them.
+
+Measured after the change, same fifty thousand tracks:
+`group 253ms, group again 0ms`.

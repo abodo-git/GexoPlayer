@@ -90,6 +90,18 @@ void main() {
     final genres = loaded.genres();
     final groupMs = sw.elapsedMilliseconds;
 
+    // The second ask is a cache hit, and this is the number that matters on a
+    // screen that rebuilds while someone types. Printed on every run, so the
+    // day a library grows past what the cache can hide, the figure is already
+    // in the log.
+    sw
+      ..reset()
+      ..start();
+    loaded.albums();
+    loaded.artists();
+    loaded.genres();
+    final cachedMs = sw.elapsedMilliseconds;
+
     expect(albums.length, greaterThan(3000));
     expect(artists.length, 800);
     expect(genres.length, 30);
@@ -99,7 +111,8 @@ void main() {
       'SCALE $n tracks: json ${(json.length / 1048576).toStringAsFixed(1)} MB, '
       'encode ${encodeMs}ms, decode ${decodeMs}ms, '
       'save ${saveMs}ms, load ${loadMs}ms, '
-      'group ${groupMs}ms (${albums.length} albums, ${artists.length} artists)',
+      'group ${groupMs}ms (${albums.length} albums, ${artists.length} artists), '
+      'group again ${cachedMs}ms',
     );
   }, timeout: const Timeout(Duration(minutes: 2)));
 }

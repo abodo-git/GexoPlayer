@@ -1,3 +1,4 @@
+import 'dart:collection';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:isolate';
@@ -35,7 +36,6 @@ const gxAudioExts = {
 /// One indexed file. Cover art is not stored (loaded on demand).
 class GxEntry {
   final String path;
-  int? trackNumber, year, durationMs;
   int mtimeMs;
   int addedMs;
 
@@ -45,12 +45,15 @@ class GxEntry {
     String? artist,
     String? album,
     String? genre,
-    this.trackNumber,
-    this.year,
-    this.durationMs,
+    int? trackNumber,
+    int? year,
+    int? durationMs,
     this.mtimeMs = 0,
     this.addedMs = 0,
   }) {
+    _trackNumber = trackNumber;
+    _year = year;
+    _durationMs = durationMs;
     // Assigned here rather than in an initialising formal: the fields are
     // private, and a named parameter cannot be.
     _title = title;
@@ -61,6 +64,38 @@ class GxEntry {
 
   late String _title;
   String? _artist, _album, _genre;
+  int? _trackNumber, _year, _durationMs;
+
+  /// Called whenever a field the computed groupings read is written.
+  ///
+  /// The library that owns this entry sets it, so the grouping is invalidated
+  /// by the write itself rather than by a caller remembering to announce it.
+  /// That is the whole point: a cache keyed on one caller's idea of "changed"
+  /// goes stale the moment another path writes an entry, and a stale grouping
+  /// is a wrong album list, not a slow one.
+  void Function()? _onChanged;
+
+  void attachChanges(void Function() notify) => _onChanged = notify;
+
+  void detachChanges() => _onChanged = null;
+
+  int? get trackNumber => _trackNumber;
+  set trackNumber(int? v) {
+    _trackNumber = v;
+    _onChanged?.call();
+  }
+
+  int? get year => _year;
+  set year(int? v) {
+    _year = v;
+    _onChanged?.call();
+  }
+
+  int? get durationMs => _durationMs;
+  set durationMs(int? v) {
+    _durationMs = v;
+    _onChanged?.call();
+  }
 
   /// The fields a search reads. Each one clears [searchText] when it is set,
   /// so a tag edit refolds that entry and only that entry: the search used to
@@ -69,24 +104,28 @@ class GxEntry {
   set title(String v) {
     _title = v;
     searchText = null;
+    _onChanged?.call();
   }
 
   String? get artist => _artist;
   set artist(String? v) {
     _artist = v;
     searchText = null;
+    _onChanged?.call();
   }
 
   String? get album => _album;
   set album(String? v) {
     _album = v;
     searchText = null;
+    _onChanged?.call();
   }
 
   String? get genre => _genre;
   set genre(String? v) {
     _genre = v;
     searchText = null;
+    _onChanged?.call();
   }
 
   /// Title, artist, album and genre folded once, for the search to look in.
@@ -205,6 +244,64 @@ class GxScanResult {
 /// Computed lists that need no saving of their own.
 enum GxSmart { favorites, recentlyPlayed, mostPlayed, recentlyAdded }
 
+/// The entry map, and the reason it is a type rather than a plain map.
+///
+/// Every write into it attaches the entry's change callback and raises the
+/// library's revision, so there is no door left that puts an entry in or takes
+/// one out without the groupings knowing. A plain `Map` would leave the
+/// grouping cache depending on callers to announce their writes, which is the
+/// shape that shows a renamed album under its old name: the write happened,
+/// the cache never heard about it.
+class _GxEntryMap extends MapBase<String, GxEntry> {
+  _GxEntryMap(this._onChange);
+
+  final Map<String, GxEntry> _inner = {};
+  final void Function() _onChange;
+
+  @override
+  GxEntry? operator [](Object? key) => _inner[key];
+
+  @override
+  void operator []=(String key, GxEntry value) {
+    _inner[key] = value;
+    value.attachChanges(_onChange);
+    _onChange();
+  }
+
+  @override
+  GxEntry? remove(Object? key) {
+    final e = _inner.remove(key);
+    if (e == null) return null;
+    e.detachChanges();
+    _onChange();
+    return e;
+  }
+
+  @override
+  void clear() {
+    for (final e in _inner.values) {
+      e.detachChanges();
+    }
+    _inner.clear();
+    _onChange();
+  }
+
+  @override
+  Iterable<String> get keys => _inner.keys;
+
+  @override
+  int get length => _inner.length;
+
+  @override
+  bool get isEmpty => _inner.isEmpty;
+
+  @override
+  bool get isNotEmpty => _inner.isNotEmpty;
+
+  @override
+  bool containsKey(Object? key) => _inner.containsKey(key);
+}
+
 /// The media library: indexed tracks plus favorites, history and playlists.
 /// Pure Dart (except [scan]); persisted as one JSON document.
 class GxLibrary {
@@ -213,7 +310,7 @@ class GxLibrary {
   static const variousArtists = 'Various artists';
   static const maxRecent = 50;
 
-  final Map<String, GxEntry> entries = {};
+  late final Map<String, GxEntry> entries = _GxEntryMap(_changed);
   final Set<String> favorites = {};
 
   /// Play counts and last-played times (ms), keyed by path. They drive the
@@ -232,9 +329,37 @@ class GxLibrary {
 
   // --- Grouping ------------------------------------------------------------
 
+  /// Bumped by every write that can change a grouping: a field written on an
+  /// entry (through [GxEntry]'s own setters, whoever writes it), an entry put
+  /// in, an entry taken out.
+  ///
+  /// It is not a counter a caller remembers to raise. The entry holds a
+  /// callback that the library sets when it takes the entry, and the map sets
+  /// it on the way in, so the write itself invalidates the grouping.
+  int _rev = 0;
+
+  /// How many times a grouping was actually computed. A count, not a clock:
+  /// tests read it to tell a cache hit from a miss.
+  int groupComputes = 0;
+
+  void _changed() => _rev++;
+
+  List<GxAlbum>? _albums;
+  int _albumsRev = -1;
+  List<GxArtist>? _artists;
+  int _artistsRev = -1;
+  List<GxGenre>? _genres;
+  int _genresRev = -1;
+  List<GxFolder>? _folders;
+  int _foldersRev = -1;
+
   /// Tracks sharing an album name form one album (compilations included);
   /// untagged albums are split by artist so they do not merge into one blob.
   List<GxAlbum> albums() {
+    if (_albums != null && _albumsRev == _rev) {
+      return UnmodifiableListView(_albums!);
+    }
+    groupComputes++;
     final m = <String, List<GxEntry>>{};
     for (final e in entries.values) {
       final key = e.album == null
@@ -254,10 +379,16 @@ class GxLibrary {
       );
     }
     out.sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
-    return out;
+    _albums = out;
+    _albumsRev = _rev;
+    return UnmodifiableListView(out);
   }
 
   List<GxArtist> artists() {
+    if (_artists != null && _artistsRev == _rev) {
+      return UnmodifiableListView(_artists!);
+    }
+    groupComputes++;
     final m = <String, List<GxEntry>>{};
     final names = <String, String>{};
     for (final e in entries.values) {
@@ -267,7 +398,9 @@ class GxLibrary {
     }
     final out = [for (final k in m.keys) GxArtist(names[k]!, _byTrack(m[k]!))];
     out.sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
-    return out;
+    _artists = out;
+    _artistsRev = _rev;
+    return UnmodifiableListView(out);
   }
 
   /// Tracks grouped by genre tag (case-insensitive). Untagged files are
@@ -287,6 +420,10 @@ class GxLibrary {
   }
 
   List<GxGenre> genres() {
+    if (_genres != null && _genresRev == _rev) {
+      return UnmodifiableListView(_genres!);
+    }
+    groupComputes++;
     final m = <String, List<GxEntry>>{};
     final names = <String, String>{};
     for (final e in entries.values) {
@@ -301,17 +438,25 @@ class GxLibrary {
       final c = b.tracks.length.compareTo(a.tracks.length);
       return c != 0 ? c : a.name.toLowerCase().compareTo(b.name.toLowerCase());
     });
-    return out;
+    _genres = out;
+    _genresRev = _rev;
+    return UnmodifiableListView(out);
   }
 
   List<GxFolder> folders() {
+    if (_folders != null && _foldersRev == _rev) {
+      return UnmodifiableListView(_folders!);
+    }
+    groupComputes++;
     final m = <String, List<GxEntry>>{};
     for (final e in entries.values) {
       m.putIfAbsent(p.dirname(e.path), () => []).add(e);
     }
     final out = [for (final k in m.keys) GxFolder(k, _byTrack(m[k]!))];
     out.sort((a, b) => a.path.compareTo(b.path));
-    return out;
+    _folders = out;
+    _foldersRev = _rev;
+    return UnmodifiableListView(out);
   }
 
   static List<GxEntry> _byTrack(List<GxEntry> l) {
