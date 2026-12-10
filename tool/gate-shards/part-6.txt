@@ -29,3 +29,4 @@ test/unawaited_report_test.dart
 test/comment_guarantees_test.dart
 test/observed_marker_test.dart
 test/catch_trace_test.dart
+test/crash_log_test.dart

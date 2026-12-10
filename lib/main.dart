@@ -8,6 +8,7 @@ import 'core/app_log.dart';
 import 'core/audio_focus.dart';
 import 'core/audio_service_port.dart';
 import 'core/audio_session_focus.dart';
+import 'core/crash_log.dart';
 import 'core/frame.dart';
 import 'core/launch_args.dart';
 import 'core/media_session.dart';
@@ -19,6 +20,10 @@ import 'ui/player_page.dart';
 
 Future<void> main(List<String> args) async {
   WidgetsFlutterBinding.ensureInitialized();
+  // Before anything else can throw: an error that escapes with no handler on it
+  // leaves nothing in the log, and the log is the only place a person can point
+  // at on a build with no console.
+  installCrashLog();
   // One line per launch, so the log exists before anything goes wrong and a
   // report can say which build and which platform it came from.
   // write() is the log; it swallows its own failure.
