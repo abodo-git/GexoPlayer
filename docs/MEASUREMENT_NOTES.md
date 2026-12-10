@@ -377,6 +377,18 @@ Two things that run taught, both now in the code and the tests:
   and the probe prints the raw output of one run before it reports, so a silent
   probe and a silent property look different in the log.
 
+### When the instrument is wrong and the code is right
+
+The first attempt at a full-scale frame of the level strip failed, and the
+failure was the engine working: the frame harness queued a track but never
+started playback, the engine reported the read as failed because nothing was
+playing, and the bars sat on their floor. The fix was to make the harness play,
+not to seed the meter's state. A flat meter in a frame is therefore two
+possibilities, and the order to check them is: is anything playing, then is the
+filter in the chain, then is the property name the one mpv publishes. The
+screenshot that settled it is the loud one; a resting frame cannot show a meter,
+because a resting meter is a line by construction.
+
 What the probe does not prove: nothing here has played through a real audio
 device, and the meter's numbers have not been compared against what a person
 hears. The readings are RMS from the filter graph, which is what a level meter
