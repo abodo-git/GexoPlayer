@@ -1,0 +1,6 @@
+test/layout_screens_test.dart
+test/settings_fade_test.dart
+test/smart_list_test.dart
+test/tray_test.dart
+test/zz_shot_caption_test.dart
+test/zz_shot_mini_ar_test.dart

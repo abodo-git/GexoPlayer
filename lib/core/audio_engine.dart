@@ -348,10 +348,13 @@ class AudioEngine {
   /// transition rather than a permanent mark.
   GxTrack? lastSkipped;
 
-  Future<void> _skipMissing(GxTrack t) async {
+  Future<void> _skipMissing(GxTrack t, {bool forward = true}) async {
     _skipping = true;
     try {
-      await _skip(true);
+      // The skip continues the direction the person asked for: pressing
+      // previous and landing on a file that is gone must carry on backwards,
+      // not turn round and play the track they were trying to leave.
+      await _skip(forward);
     } finally {
       _skipping = false;
     }
@@ -375,7 +378,7 @@ class AudioEngine {
       // catches the missing file before the backend ever sees it, so nothing
       // reached the error stream that used to be the only way the screen heard
       // about a skip.
-      await _skipMissing(t);
+      await _skipMissing(t, forward: forward);
       return;
     }
     _skipStreak = 0;

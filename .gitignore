@@ -50,3 +50,6 @@ build/
 .dart_tool/
 .flutter-plugins*
 *.iml
+
+# Gate shard state, keyed by tree; never committed
+.gates/
