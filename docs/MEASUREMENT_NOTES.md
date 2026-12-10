@@ -217,3 +217,35 @@ un-mirrored row would show: a row that did not mirror would leave the switch at
 the right in Arabic. A check on this has to assert the switch's edge relative to
 the label in both directions, because a check that asserts a fixed side passes
 on the day the direction is wrong.
+
+## Fifty thousand tracks do not need an index, and the grouping is the cost
+
+The plan carried "SQLite if 50k+ tracks is slow" for long enough that it read
+like a queued task. Measured instead, on this machine, through the real store
+(`test/library_store_scale_test.dart`, which prints a `SCALE` line and asserts
+only the round trip, never a clock):
+
+    SCALE 50000 tracks: json 10.3 MB, encode 347ms, decode 405ms,
+    save 473ms, load 296ms, group 230ms (4000 albums, 800 artists)
+
+Two runs on this machine, because one run is an anecdote: the second printed
+encode 325ms, decode 348ms, save 396ms, load 246ms, group 200ms. The figures
+below are the slower of the two, so the conclusion is stated against the worst
+run rather than the best.
+
+So a library of fifty thousand tracks is a 10.3 MB document that decodes in
+about four tenths of a second, and the whole save-and-load round trip is under
+a second. An index would buy back a fraction of a second on a start that also
+waits for the window, the engine and the first cover, and it would cost a
+migration of the file he actually has.
+
+The number that stands out is the last one: `albums()`, `artists()` and
+`genres()` are recomputed from every entry each time the library screen asks,
+230ms for this library. That is a per-call cost inside a screen that can rebuild
+while someone types, which is a different problem from start-up and has a much
+cheaper answer than a database: compute the grouping once and invalidate it when
+an entry changes.
+
+What would reopen the question: a library where `load` is measured in seconds
+rather than tenths, or a screen that needs to query by something other than the
+folded text. Neither is true today, and the measurement above is what says so.
