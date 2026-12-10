@@ -354,6 +354,16 @@ trace_gate() {
       '# Append-only'*) ;;
       *) echo "FAIL: $trace lost its append-only header"; rc=1 ;;
     esac
+    # The lines carry times, so they have to be non-decreasing. That catches a
+    # backdated line inserted by hand, which is the shape a tidy-up takes; it
+    # cannot catch a line deleted off the end, and no text file can. Same
+    # offset assumed, which is true here and is why this is one comparison.
+    local times
+    times=$(grep -v '^#' "$trace" | awk 'NF {print $1}')
+    if [ -n "$times" ] && ! printf '%s\n' "$times" | LC_ALL=C sort -c 2>/dev/null; then
+      echo "FAIL: $trace is out of order - a line was inserted, not appended"
+      rc=1
+    fi
   fi
   echo "override trace: $([ "$rc" = 0 ] && echo tracked || echo FAIL)"
   return "$rc"
