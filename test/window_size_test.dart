@@ -54,6 +54,17 @@ void main() {
       expect(restoreWindowSize(width: 800, height: double.infinity), isNull);
     });
 
+    test('a display bigger than the constant is not shrunk to it', () {
+      final s = restoreWindowSize(
+        width: 4200,
+        height: 2300,
+        display: const Size(5120, 2880),
+      );
+      expect(s, const Size(4200, 2300),
+          reason: 'the constant guards a file with no display to check it '
+              'against; on a 5K monitor it would be a silent shrink');
+    });
+
     test('with no display to ask, the ceiling still holds', () {
       final s = restoreWindowSize(width: 9000, height: 9000);
       expect(s, gxMaxWindow);

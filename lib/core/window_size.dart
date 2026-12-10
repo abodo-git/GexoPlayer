@@ -14,8 +14,11 @@ import 'atomic_file.dart';
 /// the queue toggle fit, and nothing is clipped.
 const Size gxMinWindow = Size(360, 480);
 
-/// The largest size a restore will take, whatever the display claims. A saved
-/// size comes from a file a person can edit, so it is a claim, not a fact.
+/// The largest size a restore will take when there is no display to ask. A
+/// saved size comes from a file a person can edit, so it is a claim, not a
+/// fact - but this constant is only the answer when nothing better is known.
+/// On a display that can be asked, the display is the bound: a 5K monitor must
+/// not have a window shrunk to a number chosen for a corrupted file.
 const Size gxMaxWindow = Size(3840, 2160);
 
 /// The size to open at, given what was saved and what the display can show.
@@ -35,12 +38,7 @@ Size? restoreWindowSize({
   if (width == null || height == null) return null;
   if (!width.isFinite || !height.isFinite) return null;
   if (width <= 0 || height <= 0) return null;
-  final top = display == null
-      ? ceiling
-      : Size(
-          math.min(ceiling.width, display.width),
-          math.min(ceiling.height, display.height),
-        );
+  final top = display ?? ceiling;
   // A display smaller than the floor would give clamp an empty range, and
   // clamp throws on one; the floor wins, and the window is what it is.
   final w = width.clamp(floor.width, math.max(floor.width, top.width)).toDouble();
