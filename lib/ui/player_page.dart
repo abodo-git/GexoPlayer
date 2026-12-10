@@ -825,6 +825,8 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
       textDirection: TextDirection.ltr,
       // The prefix takes whatever is left after the suffix, so the milliseconds
       // are never clipped and the row can never overflow.
+      // observed, not enforced: proving it for every duration and every row
+      // width needs the rendered rects at each, and the layout tests sample.
       child: Row(
         children: [
           Flexible(
@@ -2903,6 +2905,10 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
   /// route may close it later still, so this is idempotent rather than
   /// "whichever runs last wins": the batch is taken and cleared here, and a
   /// second call finds nothing to do.
+  ///
+  /// observed, not enforced: staging two closes of the same session needs the
+  /// route machinery the widget tests do not drive, so this rests on the
+  /// comment and on the state being cleared before the call returns.
   void _endEditSession() {
     final undoPaths = _undoPlaylist;
     final order = _undoOrder;

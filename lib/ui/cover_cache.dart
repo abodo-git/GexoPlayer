@@ -10,7 +10,8 @@ import '../core/metadata.dart';
 ///
 /// The album grid and the queue rows both read through this. A queue can hold
 /// hundreds of rows, and decoding full-size art per row per frame is how a list
-/// like this starts to stutter; so a read is started at most once per path, a
+/// like this starts to stutter; so a read is started at most once per path
+/// (test/comment_guarantees_test.dart), a
 /// missing cover is remembered as missing, and the cache drops its oldest
 /// entries rather than growing without limit.
 ///

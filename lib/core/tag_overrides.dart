@@ -6,7 +6,8 @@ import 'strings.dart';
 import 'track.dart';
 
 /// User edits to a track's tags. They are stored by Gexo Player and layered
-/// over what the file says; the audio file itself is never modified.
+/// over what the file says; the audio file itself is never modified, which
+/// test/comment_guarantees_test.dart checks byte for byte.
 class GxTagEdit {
   final String? title, artist, album, genre;
   final int? year, trackNumber;

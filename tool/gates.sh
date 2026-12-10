@@ -419,6 +419,13 @@ aggregate() {
     echo "FAIL: only ${measured} tests ran (floor ${FLOOR}) - the suite is not being run"
     exit 1
   fi
+  # A promise that lives only in a comment is allowed, but it has to say so and
+  # it has to say why nobody can check it. Printing the count every time is what
+  # stops that pile growing quietly into the thing nobody reads.
+  local observed
+  observed=$(grep -r 'observed, not enforced:' lib --include=*.dart 2>/dev/null | wc -l)
+  echo "observed-not-enforced comments: ${observed} (each carries why it cannot be checked)"
+
   unstable_note
   if [ -f "$STATE/unstable.txt" ]; then
     echo 'gates passed, with an unstable reading recorded - see the UNSTABLE line above'

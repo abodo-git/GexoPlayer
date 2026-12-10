@@ -27,7 +27,8 @@ abstract class AudioFocusSource {
 /// Two rules, and the difference between them is the whole point: an
 /// interruption is temporary and gives the sound back when it ends, and
 /// headphones coming out never do. A pause the user asked for is never undone
-/// here either - the player only resumes what the phone paused.
+/// here either - the player only resumes what the phone paused
+/// (test/audio_focus_test.dart).
 class GxAudioFocus {
   final AudioFocusSource source;
   final bool Function() isPlaying;

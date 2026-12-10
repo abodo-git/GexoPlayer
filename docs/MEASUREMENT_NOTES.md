@@ -628,3 +628,18 @@ plant - break the code the check claims to cover, and require the check to fail.
 A test whose plant still passes is not evidence about the code; it is evidence
 about the harness. Every guard added since is reported with its plant, and a
 guard whose plant is not possible is reported as observed rather than enforced.
+
+## I read the call site, not the file
+
+The same sentence as "a survey is not a glance", and it is the same mistake.
+Asked to count which subscriptions were cancelled, I read the shape of the call:
+`session.interruptionEventStream.listen(...)` with no `.cancel()` on the line
+looked uncancelled, so I reported two of them as leaking. They are collected in
+a `_subs` list and cancelled in that class's dispose, four lines further down the
+file. The error ran in the direction that flattered the work - a defect found is
+more satisfying to report than a defect absent - which is the direction that
+usually survives.
+
+The rule that comes out of it: a count is a claim about files, so it is made by
+reading the files. When a grep is the only way to see the shape, the grep gives
+the worklist and the file gives the answer.

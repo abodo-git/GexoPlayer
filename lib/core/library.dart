@@ -1070,7 +1070,8 @@ class GxLibrary {
   }
 }
 
-/// Loads and saves the library JSON. Best effort, never throws.
+/// Loads and saves the library JSON. Best effort, never throws - held by
+/// test/comment_guarantees_test.dart.
 /// What a library write did. See [GxLibraryStore.save].
 enum GxSaveResult {
   /// The bytes reached the disk.

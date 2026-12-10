@@ -18,6 +18,10 @@ class AudioServicePort implements MediaSessionPort {
   AudioServicePort._();
 
   /// Returns null when the platform session cannot start (never throws).
+  ///
+  /// observed, not enforced: the failure needs the platform session to refuse,
+  /// which no harness here can make it do - the plugin is absent under
+  /// `flutter test`.
   static Future<AudioServicePort?> init() async {
     try {
       final port = AudioServicePort._();
