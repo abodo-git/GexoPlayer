@@ -50,23 +50,32 @@ void main() {
   });
 
   test('every field the grouping reads invalidates it', () {
+    // Driven from GxEntry.groupingWriters, not from a list written here: a
+    // field added to a grouping and left out of that map is a field this test
+    // would otherwise never see, which is the same "someone has to remember"
+    // hole one level down from the map itself.
     final l = twoTracks();
     final e = l.entries['/m/a.mp3']!;
-    final writes = <String, void Function()>{
-      'title': () => e.title = 'A2',
-      'artist': () => e.artist = 'Y',
-      'album': () => e.album = 'Three',
-      'genre': () => e.genre = 'Rock',
-      'trackNumber': () => e.trackNumber = 4,
-      'year': () => e.year = 1999,
-      'durationMs': () => e.durationMs = 1000,
+    final values = <String, Object?>{
+      'title': 'A2',
+      'artist': 'Y',
+      'album': 'Three',
+      'genre': 'Rock',
+      'trackNumber': 4,
+      'year': 1999,
+      'durationMs': 1000,
     };
-    for (final entry in writes.entries) {
+    expect(
+      GxEntry.groupingWriters.keys.toSet(),
+      values.keys.toSet(),
+      reason: 'the list of grouping inputs and this test have drifted apart',
+    );
+    for (final entry in GxEntry.groupingWriters.entries) {
       l.albums();
       l.artists();
       l.genres();
       final before = l.groupComputes;
-      entry.value();
+      entry.value(e, values[entry.key]);
       l.albums();
       l.artists();
       l.genres();

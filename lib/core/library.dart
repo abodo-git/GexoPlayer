@@ -75,6 +75,24 @@ class GxEntry {
   /// is a wrong album list, not a slow one.
   void Function()? _onChanged;
 
+  /// Every field a computed grouping reads, with a way to write it.
+  ///
+  /// This is the one list. The cache tests drive themselves from it, so a field
+  /// that is added to a grouping and left out of here is a field nothing
+  /// asserts, and adding one means editing this map next to the setters that
+  /// have to notify. It is the same rule as the entry map: one place, so there
+  /// is nothing to remember twice.
+  static final Map<String, void Function(GxEntry e, Object? v)> groupingWriters =
+      {
+        'title': (e, v) => e.title = v! as String,
+        'artist': (e, v) => e.artist = v as String?,
+        'album': (e, v) => e.album = v as String?,
+        'genre': (e, v) => e.genre = v as String?,
+        'trackNumber': (e, v) => e.trackNumber = v as int?,
+        'year': (e, v) => e.year = v as int?,
+        'durationMs': (e, v) => e.durationMs = v as int?,
+      };
+
   void attachChanges(void Function() notify) => _onChanged = notify;
 
   void detachChanges() => _onChanged = null;
