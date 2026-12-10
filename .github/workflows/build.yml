@@ -145,26 +145,26 @@ jobs:
 
   android:
     needs: test
-    # لا بناء بلا أمر. العلَم على كل خطوة لا على المهمة: خطوة متخطاة تُرى في
-    # سجل التشغيل، أما مهمة متخطاة فلا تظهر فيه أصلاً - والدليل المطلوب هو أن
-    # خطوات البناء لم تعمل، لا أن المهمة غابت. الثمن ثوانٍ لمهمة بلا خطوة.
+    # التحقق من أن التطبيق يُبنى يعمل على كل دفعة، والحزمة تحتاج العلَم.
+    # السبب: هذا التطبيق أندرويدي أولاً، وكانت أول دفعة تُغيّر ما ينشره
+    # الإشعار لا يبني أندرويد إطلاقاً، فعطب Kotlin أو إضافة أو مورد كان
+    # ينتظر حتى الإصدار ليطهر. assembleDebug لا يرفع شيئاً: الرفع يحتاج العلَم
+    # نفسه الذي تحتاجه الحزمة، والخطوات المحزِّمة تبقى متخطاة على الدفعة.
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-        if: github.event_name == 'workflow_dispatch' && inputs.package
       - uses: actions/setup-java@v4
-        if: github.event_name == 'workflow_dispatch' && inputs.package
         with:
           distribution: temurin
           java-version: '17'
       - uses: subosito/flutter-action@v2
-        if: github.event_name == 'workflow_dispatch' && inputs.package
         with:
           # Pinned to the same version as the test job, for the same reason.
           flutter-version: '3.50.2'
           cache: true
       - run: flutter pub get
-        if: github.event_name == 'workflow_dispatch' && inputs.package
+      - name: Compile the Android app (debug; nothing uploaded)
+        run: flutter build apk --debug
       - run: flutter build apk --release --split-per-abi
         if: github.event_name == 'workflow_dispatch' && inputs.package
       - run: flutter build appbundle --release
@@ -181,21 +181,19 @@ jobs:
 
   windows:
     needs: test
-    # نفس القاعدة، والعلَم على كل خطوة. ثمنها أن عطلاً خاصاً بويندوز لا يظهر
-    # إلا عند تشغيل يدوي بعلم الحزم، وهذا مقبول لأنه الطلب: لا ملفات مبنية بلا
-    # أمر، ولا بناء أصلاً.
+    # نفس القاعدة: ترجمة ويندوز تعمل على كل دفعة حتى يظهر عطل القشرة المكتبية
+    # عند الدفعة، والحزمة والرفع يبقى كل منهما خلف العلَم.
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
-        if: github.event_name == 'workflow_dispatch' && inputs.package
       - uses: subosito/flutter-action@v2
-        if: github.event_name == 'workflow_dispatch' && inputs.package
         with:
           # Pinned to the same version as the test job, for the same reason.
           flutter-version: '3.50.2'
           cache: true
       - run: flutter pub get
-        if: github.event_name == 'workflow_dispatch' && inputs.package
+      - name: Compile the Windows app (debug; nothing uploaded)
+        run: flutter build windows --debug
       - run: flutter build windows --release
         if: github.event_name == 'workflow_dispatch' && inputs.package
       # The engine swap lives in these two steps and in nothing else: the
