@@ -19,6 +19,7 @@ import '../core/frame.dart';
 import '../core/audio_focus.dart';
 import '../core/backend.dart';
 import '../core/library.dart';
+import '../core/media_keys.dart';
 import '../core/media_session.dart';
 import '../core/notification_permission.dart';
 import 'bidi_text.dart';
@@ -139,6 +140,10 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     },
   );
   GxSessionBinder? _binder;
+
+  /// Media keys decide through the rules layer, so the in-app keys and any OS
+  /// adapter that ever lands answer a key the same way.
+  late final GxMediaKeyRouter _mediaKeys = GxMediaKeyRouter(engine);
   GxAudioFocus? _focus;
   late final GxNotificationAsk? _notifAsk = widget.notificationPermission ==
           null
@@ -2852,14 +2857,14 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     return {
       const SingleActivator(LogicalKeyboardKey.space): () =>
           guard(engine.toggle),
-      const SingleActivator(LogicalKeyboardKey.mediaPlayPause): engine.toggle,
+      const SingleActivator(LogicalKeyboardKey.mediaPlayPause): () =>
+          _mediaKeys.handle(MediaKey.playPause),
       const SingleActivator(LogicalKeyboardKey.mediaTrackNext): () =>
-          engine.next(),
+          _mediaKeys.handle(MediaKey.next),
       const SingleActivator(LogicalKeyboardKey.mediaTrackPrevious): () =>
-          engine.previous(),
-      const SingleActivator(LogicalKeyboardKey.mediaStop): () {
-        if (engine.playing) engine.toggle();
-      },
+          _mediaKeys.handle(MediaKey.previous),
+      const SingleActivator(LogicalKeyboardKey.mediaStop): () =>
+          _mediaKeys.handle(MediaKey.stop),
       const SingleActivator(LogicalKeyboardKey.arrowRight): () =>
           guard(() => seekBy(5)),
       const SingleActivator(LogicalKeyboardKey.arrowLeft): () =>
