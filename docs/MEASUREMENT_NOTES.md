@@ -27,8 +27,36 @@ the instrument rather than the code:
   and fails with the predicate it was given rather than handing back an empty
   node.
 
+- **`find.descendant` excludes the finder's own widget.** A check for "an icon
+  and its label sit together" searched for the label inside each row with
+  `find.descendant(of: row, ...)`, and the planted defect - a `Spacer` between
+  the two - came back clean. The search was inside the row it was asked about,
+  so a row whose only text was the row itself matched nothing and "nothing
+  wrong" looked like a pass. The guard now measures the row's own children and
+  is proven by planting the defect and watching it fail (`splits=1`).
+
 The rule: before believing a probe that reports nothing, prove the probe can
 report something. The cheapest proof is a case that must be non-empty.
+
+## A parenthesised marker is right only where the paragraph is right
+
+The missing-file marker is Arabic inside a line that usually also carries a
+Latin track name. Where it is drawn inside an RTL paragraph the engine mirrors
+the pair, so `(الملف غير موجود)` opens on the right and closes on the left,
+which is correct - verified in the frame, not from the type.
+
+That is a property of the surrounding paragraph, not of the string. Put the same
+literal in a title bar, a tooltip or any left-to-right context and the pair
+mirrors the other way with no warning. Where the marker must live outside an RTL
+paragraph, give it its own direction (`Text(..., textDirection: TextDirection.rtl)`,
+which is what `UserText` does for the name beside it) instead of trusting the
+ambient one.
+
+The second half of the same lesson: the strike belongs on the name, not on the
+sentence that reports it. One `Text` holding the name and the marker resolves
+their order itself and a single `lineThrough` runs through both, so the line
+that says "this was skipped" reads as cancelled. Name struck, marker plain, two
+widgets - in the queue list, the up-next sheet and the notice alike.
 
 ## Read a run's status before its numbers
 
