@@ -16,6 +16,32 @@ class GxM3u {
     return b.toString();
   }
 
+  /// The text of a playlist file, and whether it was valid UTF-8.
+  ///
+  /// A .m3u has no declared encoding - the format predates the question - and
+  /// the players of the Windows era wrote the system code page. So a library
+  /// with Arabic, Greek or Cyrillic names can produce a file that is not valid
+  /// UTF-8, and a strict read throws: the person saw "could not read that
+  /// playlist file" for a file that was perfectly fine, and nothing said the
+  /// encoding was the problem.
+  ///
+  /// UTF-8 is tried first because it is what this app writes and what m3u8
+  /// means. When the bytes are not UTF-8 they are read as latin-1, which cannot
+  /// fail and keeps every ASCII byte exact, so the paths that are ASCII still
+  /// work and the ones that are not come out wrong rather than vanishing. The
+  /// caller is told which happened, so the wrongness can be said out loud.
+  ///
+  /// What this does not do: guess a code page. Without a library there is no
+  /// way to tell cp1252 from cp1256 from cp1251 by looking, and a wrong guess
+  /// would be worse than the honest fallback.
+  static ({String text, bool utf8}) decodeBytes(List<int> bytes) {
+    try {
+      return (text: utf8.decode(bytes), utf8: true);
+    } on FormatException {
+      return (text: latin1.decode(bytes), utf8: false);
+    }
+  }
+
   /// Paths/URLs from [content]. Comment and header lines are skipped.
   /// Relative paths resolve against [baseDir] (the .m3u file's folder).
   static List<String> decode(String content, {String? baseDir}) {

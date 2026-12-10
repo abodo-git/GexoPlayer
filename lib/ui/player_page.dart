@@ -1144,8 +1144,17 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     final path = r.first.path;
     if (path == null) return;
     try {
-      final content = await File(path).readAsString();
-      final paths = GxM3u.decode(content, baseDir: p.dirname(path));
+      final bytes = await File(path).readAsBytes();
+      final read = GxM3u.decodeBytes(bytes);
+      if (!read.utf8) {
+        // Not a failure: the file was read, in the only way it can be without a
+        // code page to ask about. The line names the file so a wrong-looking
+        // name has an explanation somewhere.
+        // write() is the log; it swallows its own failure.
+        unawaited(GxAppLog.write('PLAYLIST $path is not UTF-8, read as latin-1, '
+            'non-ASCII names in it may be wrong'));
+      }
+      final paths = GxM3u.decode(read.text, baseDir: p.dirname(path));
       if (paths.isEmpty) {
         messenger.showSnackBar(
           SnackBar(content: Text(tr('That playlist file is empty'))),
