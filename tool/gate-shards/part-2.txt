@@ -4,6 +4,7 @@ test/engine_volume_test.dart
 test/header_layout_test.dart
 test/l10n_test.dart
 test/library_flush_test.dart
+test/library_save_notice_test.dart
 test/library_scale_test.dart
 test/m3u_test.dart
 test/mini_fit_test.dart

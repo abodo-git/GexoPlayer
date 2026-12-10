@@ -294,6 +294,7 @@ const _ar = <String, String>{
   'Accent colour': 'لون التمييز',
   'GexoPlayer ready': 'GexoPlayer جاهز',
   'Settings': 'الإعدادات',
+  'Your library could not be saved': 'تعذّر حفظ مكتبتك',
   'Language': 'اللغة',
   'Show remaining time': 'عرض الوقت المتبقي',
   'Track fade': 'تلاشي بين المقطوعات',

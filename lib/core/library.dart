@@ -1118,12 +1118,22 @@ class GxLibraryStore with GxWriteGate {
     } catch (_) {}
   }
 
-  Future<void> save(GxLibrary l) async {
-    if (!admitWrite('library')) return;
+  /// Writes the library and says whether it landed.
+  ///
+  /// This used to swallow every failure. A library that fails to write is not
+  /// recoverable next launch the way the state file is: playlists, tags and
+  /// ratings would revert with nothing said, which is the tag-save defect one
+  /// layer down. A refused write (the gate is holding) is not a failure - it is
+  /// a write that was not attempted - so it reports success and stays quiet.
+  Future<bool> save(GxLibrary l) async {
+    if (!admitWrite('library')) return true;
     try {
       final f = await _target();
       await writeAtomic(f, jsonEncode(l.toJson()));
-    } catch (_) {}
+      return true;
+    } catch (_) {
+      return false;
+    }
   }
 }
 

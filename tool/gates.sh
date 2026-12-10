@@ -90,10 +90,45 @@ analyze_gate() {
   if [ "$infos" -lt "$budget" ]; then
     echo "NOTE: infos are below the budget ($infos < $budget) - lower the number in build.yml in the same commit that removed them"
   fi
+  # The output is kept beside the record, always. A FAILED line with a blank
+  # reason is unreadable: on this tree the closing invocation once printed
+  # "GATES FAILED" with an empty analyze line and then passed twice on the same
+  # bytes, and there was nothing to look at afterwards to say why.
+  cp /tmp/gx-analyze.txt "$STATE/analyze.log" 2>/dev/null || true
   printf 'status=%s\nerrors=%s\nwarnings=%s\ninfos=%s\nbudget=%s\n' \
     "$([ "$rc" = 0 ] && echo pass || echo fail)" "$errs" "$warns" "$infos" "$budget" \
     > "$STATE/analyze.txt"
+  # Every reading is kept, so a pass cannot quietly overwrite a failure that
+  # happened on the same bytes.
+  printf '%s status=%s errors=%s warnings=%s infos=%s\n' \
+    "$(date -Is)" "$([ "$rc" = 0 ] && echo pass || echo fail)" \
+    "$errs" "$warns" "$infos" >> "$STATE/analyze-history.txt"
+  if [ "$rc" != 0 ] && [ -f "$STATE/analyze.log" ]; then
+    echo "analyze output: $STATE/analyze.log"
+    grep -E '^ *error •|^ *warning •|^ *info •' "$STATE/analyze.log" | head -5
+  fi
   return "$rc"
+}
+
+# A reading that disagreed with an earlier reading of the same tree is a fact
+# about the gate, not noise to be averaged away. It is recorded, and it is said
+# out loud on the closing line - but it is not retried into a clean green.
+unstable_note() {
+  local hist="$STATE/analyze-history.txt"
+  [ -f "$hist" ] || return 0
+  local fails passes
+  fails=$(grep -c 'status=fail' "$hist")
+  passes=$(grep -c 'status=pass' "$hist")
+  if [ "${fails:-0}" -gt 0 ] && [ "${passes:-0}" -gt 0 ]; then
+    {
+      echo "gate: analyze"
+      echo "readings on this tree: $passes pass, $fails fail"
+      cat "$hist"
+    } > "$STATE/unstable.txt"
+    echo "UNSTABLE: analyze both failed and passed on this tree ($passes pass, $fails fail)"
+    echo "  readings: $STATE/unstable.txt"
+  fi
+  return 0
 }
 
 # 2. One shard of the whole suite.
@@ -254,7 +289,12 @@ aggregate() {
     echo "FAIL: only ${measured} tests ran (floor ${FLOOR}) - the suite is not being run"
     exit 1
   fi
-  echo 'gates passed'
+  unstable_note
+  if [ -f "$STATE/unstable.txt" ]; then
+    echo 'gates passed, with an unstable reading recorded - see the UNSTABLE line above'
+  else
+    echo 'gates passed'
+  fi
 }
 
 if [ -n "$shard_arg" ]; then

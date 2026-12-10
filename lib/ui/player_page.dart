@@ -447,10 +447,30 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
   void _writeLibrary() {
     if (!_savesLibrary) return;
     if (_libStore.open) {
-      unawaited(_libStore.save(library));
+      unawaited(_saveLibrary());
     } else if (_loadFailed) {
       unawaited(_libStore.saveRecovery(library));
     }
+  }
+
+  /// Save the library and say so when it does not land.
+  ///
+  /// A library that fails to write loses playlists, tags and ratings at the
+  /// next launch, and the person has no way to tell it apart from the app
+  /// having kept them. The notice is shown once per failing streak rather than
+  /// on every debounce, because a notice that appears every second is the same
+  /// as no notice at all.
+  Future<void> _saveLibrary() async {
+    final ok = await _libStore.save(library);
+    if (ok) {
+      _libSaveNoticeShown = false;
+      return;
+    }
+    if (!mounted || _libSaveNoticeShown) return;
+    _libSaveNoticeShown = true;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(tr('Your library could not be saved'))),
+    );
   }
 
   void _writeSnapshot() {
@@ -481,7 +501,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
       const Duration(seconds: 1),
       () {
         _libDirty = false;
-        unawaited(_libStore.save(library));
+        unawaited(_saveLibrary());
       },
     );
   }
@@ -495,6 +515,10 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
   GxWindowMode _mode = GxWindowMode.full;
   bool get mini => _mode == GxWindowMode.mini;
   bool showRemaining = false;
+
+  /// A failed library save has been reported this streak, so the next debounce
+  /// does not say it again.
+  bool _libSaveNoticeShown = false;
 
   /// The language this page is showing.
   ///
