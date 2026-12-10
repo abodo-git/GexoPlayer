@@ -195,9 +195,34 @@ hook_gate() {
   else
     echo "NOTE: $bad is not in this clone, so the refusal case was not run"
   fi
+  # What is not a commit range has to pass without the escape hatch: a branch
+  # deletion, a tag, an up-to-date ref. A hatch that is needed for the ordinary
+  # cases is a hatch that becomes routine, and a routine hatch is no guard.
+  local z=0000000000000000000000000000000000000000
+  local case name line
+  for case in "deletion:refs/heads/gone $z refs/heads/gone $prev" \
+              "tag:refs/tags/v1 $head refs/tags/v1 $z" \
+              "up-to-date:refs/heads/main $head refs/heads/main $head"; do
+    name=${case%%:*}
+    line=${case#*:}
+    if ! printf '%s\n' "$line" | GX_ALLOW_CI=0 "$hook" origin >/dev/null 2>&1; then
+      echo "FAIL: pre-push refused an operation that pushes no commit ($name)"
+      rc=1
+    fi
+  done
+
+  # The escape hatch, and its trace: an override that leaves no record is how
+  # this guard dies quietly.
+  local trace="$STATE/allow-ci-check.log"
+  rm -f "$trace"
   if ! printf 'refs/heads/main %s refs/heads/main %s\n' "$head" "$prev" \
-      | GX_ALLOW_CI=1 "$hook" origin >/dev/null 2>&1; then
+      | GX_ALLOW_CI=1 GX_ALLOW_CI_REASON=gates-check GX_ALLOW_CI_LOG="$trace" \
+        "$hook" origin >/dev/null 2>&1; then
     echo 'FAIL: GX_ALLOW_CI=1 did not let the push through'
+    rc=1
+  fi
+  if ! grep -q 'allow-ci' "$trace" 2>/dev/null; then
+    echo 'FAIL: GX_ALLOW_CI=1 left no trace of the override'
     rc=1
   fi
   echo "pre-push hook: $([ "$rc" = 0 ] && echo pass || echo FAIL)"

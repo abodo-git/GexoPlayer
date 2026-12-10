@@ -8,34 +8,63 @@
 # and the run had to be cancelled a minute after it started.
 #
 # Every commit in the push is checked, not just HEAD. The first version read
-# `git log -1`, so pushing a branch whose tip said [skip ci] while an earlier
-# commit in the same push did not would have gone through - the guard was
-# narrower than the rule it claimed to enforce.
+# `git log -1`, which is the checked-out HEAD and not the commits being pushed,
+# so a branch whose tip said [skip ci] carried an earlier commit without it
+# straight through - the guard answered a question nobody asked.
+#
+# What is not a commit range passes untouched: a branch deletion has nothing to
+# push, a tag does not start Build & Package, and an up-to-date ref has an empty
+# range. Requiring the escape hatch for those would make the hatch routine, and
+# a routine hatch is no guard at all.
 #
 # Install: git config core.hooksPath tool/githooks
 # Override for a push that really should run CI: GX_ALLOW_CI=1 git push ...
+# Every override leaves a line in .gates/allow-ci.log: range, time, reason.
 set -u
 remote="${1:-origin}"
-if [ "${GX_ALLOW_CI:-0}" = 1 ]; then exit 0; fi
-
 zero=0000000000000000000000000000000000000000
+trace="${GX_ALLOW_CI_LOG:-.gates/allow-ci.log}"
+
+# The refs git passes on stdin, read once: the override trace needs them too,
+# and a hook that exits before reading them would leave git writing into a
+# closed pipe.
+refs=()
+while IFS= read -r line; do
+  [ -n "$line" ] && refs+=("$line")
+done
+
+if [ "${GX_ALLOW_CI:-0}" = 1 ]; then
+  mkdir -p "$(dirname "$trace")" 2>/dev/null || true
+  printf '%s allow-ci remote=%s reason=%s refs=%s\n' \
+    "$(date -Is)" "$remote" "${GX_ALLOW_CI_REASON:-none}" \
+    "${refs[*]:-none}" >> "$trace" 2>/dev/null || true
+  exit 0
+fi
+
 status=0
 
-while read -r _local_ref local_sha remote_ref remote_sha; do
+for line in "${refs[@]:-}"; do
+  read -r _local_ref local_sha remote_ref remote_sha <<< "$line"
   [ -n "${remote_ref:-}" ] || continue
   case "$remote_ref" in
     refs/heads/*) ;;
     *) continue ;;  # tags and notes do not start the workflow
   esac
 
+  # A branch deletion: local sha is all zeroes, nothing is being pushed.
+  if [ "$local_sha" = "$zero" ]; then
+    continue
+  fi
+
   if [ "$remote_sha" = "$zero" ] || [ -z "$remote_sha" ]; then
     # A new branch: everything not already on the remote is part of the push.
     mapfile -t commits < <(git rev-list "$local_sha" --not --remotes="$remote" 2>/dev/null)
-    [ ${#commits[@]} -gt 0 ] || commits=("$local_sha")
   else
     mapfile -t commits < <(git rev-list "$remote_sha..$local_sha" 2>/dev/null)
   fi
-  [ ${#commits[@]} -gt 0 ] || commits=("$local_sha")
+
+  # An empty range means the ref is already up to date: nothing to check.
+  [ ${#commits[@]} -gt 0 ] || continue
 
   for c in "${commits[@]}"; do
     msg=$(git log -1 --pretty=%B "$c" 2>/dev/null) || continue
@@ -46,7 +75,7 @@ while read -r _local_ref local_sha remote_ref remote_sha; do
     echo "pre-push: ${c:0:7} '$subject' does not say [skip ci]." >&2
     echo "  pushing to $remote_ref would start Build & Package, which packages." >&2
     echo "  amend it first:  git commit --amend -m \"\$(git log -1 --pretty=%B)\" -m \"[skip ci] reason\"" >&2
-    echo "  or ask for a run: GX_ALLOW_CI=1 git push $remote ..." >&2
+    echo "  or ask for a run: GX_ALLOW_CI=1 GX_ALLOW_CI_REASON='why' git push $remote ..." >&2
     status=1
     break
   done
