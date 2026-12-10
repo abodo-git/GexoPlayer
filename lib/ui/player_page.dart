@@ -3999,18 +3999,50 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
                   ],
                 ),
               ),
-        title: UserText(
-          t.missing ? '${t.display}  ${tr('(file missing)')}' : t.display,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: TextStyle(
-            fontFamily: 'monospace',
-            fontSize: 13,
-            decoration: t.missing ? TextDecoration.lineThrough : null,
-            color: t.missing ? Colors.redAccent : fg,
-            fontWeight: selected ? FontWeight.bold : FontWeight.normal,
-          ),
-        ),
+        // Two pieces, not one string. A Latin name and an Arabic marker in a
+        // single Text resolve their own order and one strike runs through both,
+        // so the row reads as cancelled rather than marked. The name is the
+        // dead thing; the words that say why are not.
+        title: t.missing
+            ? Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Flexible(
+                    child: UserText(
+                      t.display,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontFamily: 'monospace',
+                        fontSize: 13,
+                        decoration: TextDecoration.lineThrough,
+                        color: Colors.redAccent,
+                        fontWeight: selected
+                            ? FontWeight.bold
+                            : FontWeight.normal,
+                      ),
+                    ),
+                  ),
+                  Text(
+                    '  ${tr('(file missing)')}',
+                    style: const TextStyle(
+                      color: Colors.redAccent,
+                      fontSize: 12,
+                    ),
+                  ),
+                ],
+              )
+            : UserText(
+                t.display,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontFamily: 'monospace',
+                  fontSize: 13,
+                  color: fg,
+                  fontWeight: selected ? FontWeight.bold : FontWeight.normal,
+                ),
+              ),
         trailing: Row(
           mainAxisSize: MainAxisSize.min,
           children: [

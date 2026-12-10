@@ -8,6 +8,7 @@ import 'package:gexoplayer/core/lyrics.dart';
 import 'package:gexoplayer/core/strings.dart';
 import 'package:gexoplayer/core/track.dart';
 import 'package:gexoplayer/ui/now_playing_page.dart';
+import 'package:gexoplayer/ui/player_page.dart';
 import 'package:gexoplayer/ui/theme.dart';
 
 import 'support.dart';
@@ -252,5 +253,48 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.textContaining('.lrc'), findsOneWidget);
+  });
+
+  testWidgets('the queue list marks the name, not the whole line', (
+    tester,
+  ) async {
+    // Same line, built by the queue list instead of the sheet. The row is much
+    // wider, and width has nothing to do with it: one Text holding a Latin name
+    // and an Arabic marker resolves its own order and one strike runs through
+    // both.
+    GxL10n.lang = GxLang.ar;
+    tester.view.physicalSize = const Size(1100, 760);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(() => GxL10n.lang = GxLang.en);
+    final tracks = demoTracks(cover: cover);
+    tracks[1].missing = true;
+    await pumpFresh(
+      tester,
+      MaterialApp(
+        debugShowCheckedModeBanner: false,
+        home: PlayerPage(
+          backend: FakeBackend(),
+          persist: false,
+          initialTracks: tracks,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final name = find.text('Alpha Trio - Amber');
+    expect(name, findsOneWidget);
+    expect(
+      tester.widget<Text>(name).style?.decoration,
+      TextDecoration.lineThrough,
+      reason: 'the name is the dead thing in the row',
+    );
+    final mark = find.textContaining(tr('(file missing)'));
+    expect(mark, findsOneWidget);
+    expect(
+      tester.widget<Text>(mark).style?.decoration,
+      isNull,
+      reason: 'the words that say why are not cancelled with it',
+    );
   });
 }
