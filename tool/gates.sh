@@ -322,11 +322,86 @@ run_shard() {
   nfail=$(grep -cE '^  /.*: .*$' "/tmp/gx-shard-${n}.txt")
   printf 'status=%s\nfiles=%s\ntests=%s\nfailed=%s\nfinished=%s\n' \
     "$st" "${#mine[@]}" "${ran:-0}" "${nfail:-0}" "$(date -Is)" > "$record"
+  # The record is the latest reading, because that is what a person looks at
+  # first. The history is every reading, append-only, because a record rewritten
+  # from fail to pass looks exactly like one that never failed - and the run
+  # that failed is the evidence that the fix was needed. A later pass adds a
+  # resolution beside the red line; it never replaces it.
+  printf '%s status=%s files=%s tests=%s failed=%s\n' \
+    "$(date -Is)" "$st" "${#mine[@]}" "${ran:-0}" "${nfail:-0}" \
+    >> "$STATE/shard-${n}-of-${m}-history.txt"
   if [ "$st" = fail ]; then
     grep -m20 -E 'Failing tests:|^  /' "/tmp/gx-shard-${n}.txt"
     echo "FAIL: shard ${n}/${m} did not pass"
   fi
   echo "shard ${n}/${m}: ${st}, ${ran:-0} tests"
+}
+
+# A shard that failed and then passed on the same bytes is a fact about the
+# gate, not noise. It is printed on the closing line, with the red line itself,
+# and it is not retried into a clean green: the point is that the failure stays
+# visible after the fix, in the same place as the pass.
+shard_history_note() {
+  local want="$1" n h rec st last fails passes rc=0 seen=0
+  for n in $(seq 1 "$want"); do
+    h="$STATE/shard-${n}-of-${want}-history.txt"
+    [ -f "$h" ] || continue
+    fails=$(grep -c 'status=fail' "$h")
+    passes=$(grep -c 'status=pass' "$h")
+    if [ "${fails:-0}" -gt 0 ] && [ "${passes:-0}" -gt 0 ]; then
+      seen=1
+      echo "UNSTABLE: shard ${n}/${want} both failed and passed on this tree ($passes pass, $fails fail)"
+      echo "  readings: $h"
+      grep 'status=fail' "$h" | tail -n 2 | sed 's/^/  red: /'
+    fi
+    # The history has to agree with the record it explains. If they disagree,
+    # one of the two was edited by hand, and a hand-edited record is the shape
+    # this whole file exists to make visible.
+    rec="$STATE/shard-${n}-of-${want}.txt"
+    if [ -f "$rec" ]; then
+      st=$(grep -m1 '^status=' "$rec" | cut -d= -f2)
+      last=$(tail -n 1 "$h" | sed -n 's/.*status=\([a-z]*\).*/\1/p')
+      if [ -n "$last" ] && [ "$last" != "$st" ]; then
+        echo "FAIL: shard ${n}/${want} record says $st but its history ends at $last"
+        rc=1
+      fi
+    fi
+  done
+  [ "$seen" = 0 ] || printf 'seen\n' > "$STATE/unstable-shards.txt"
+  return "$rc"
+}
+
+# The history is a guard, so it gets the same treatment as the hook and the
+# analyze record: a planted failure followed by a pass has to come out as
+# unstable with both lines still there, and a record that disagrees with its
+# history has to fail. Without this, the note is a function nobody has seen work.
+history_gate() {
+  local saved="$STATE" tmp rc=0 out
+  tmp=$(mktemp -d)
+  STATE="$tmp"
+  printf '%s status=fail files=3 tests=40 failed=2\n' "$(date -Is)" \
+    > "$tmp/shard-1-of-1-history.txt"
+  printf '%s status=pass files=3 tests=42 failed=0\n' "$(date -Is)" \
+    >> "$tmp/shard-1-of-1-history.txt"
+  printf 'status=pass\n' > "$tmp/shard-1-of-1.txt"
+  out=$(shard_history_note 1)
+  case "$out" in
+    *UNSTABLE*) ;;
+    *) echo 'FAIL: a shard that failed then passed was not reported as unstable'; rc=1 ;;
+  esac
+  grep -q 'status=fail' "$tmp/shard-1-of-1-history.txt" || {
+    echo 'FAIL: the red reading did not survive the later pass'; rc=1; }
+  grep -q 'status=pass' "$tmp/shard-1-of-1-history.txt" || {
+    echo 'FAIL: the resolution was not recorded beside the red reading'; rc=1; }
+  printf 'status=fail\n' > "$tmp/shard-1-of-1.txt"
+  if shard_history_note 1 >/dev/null 2>&1; then
+    echo 'FAIL: a record disagreeing with its history was not caught'; rc=1
+  fi
+  STATE="$saved"
+  rm -rf "$tmp"
+  rm -f "$STATE/unstable-shards.txt"
+  echo "shard history: $([ "$rc" = 0 ] && echo pass || echo FAIL)"
+  return "$rc"
 }
 
 # The override trace has to travel with the repository. A record of every use
@@ -381,6 +456,9 @@ aggregate() {
   if ! trace_gate; then
     fail=1
   fi
+  if ! history_gate; then
+    fail=1
+  fi
   say 'shards for this tree'
   local measured=0 failed=0 notrun=0 shards=0 files=0
   if [ ! -d "$STATE" ]; then
@@ -388,6 +466,10 @@ aggregate() {
   fi
   for rec in "$STATE"/shard-*.txt; do
     [ -e "$rec" ] || continue
+    # The append-only histories live beside the records and end in .txt too, so
+    # the first version of this loop counted each one as a shard and printed
+    # "not-run" six times over its own evidence.
+    case "$rec" in *-history.txt) continue ;; esac
     shards=$((shards + 1))
     local st tests nf f
     st=$(grep -m1 '^status=' "$rec" | cut -d= -f2)
@@ -405,11 +487,20 @@ aggregate() {
   # a hole. The loop above only sees the records that exist, so on its own it
   # prints "5 shards" and "not-run 0" and passes - which happened here, when a
   # shard had run against the uncommitted tree and the commit moved the key.
-  local want
+  local want n missing=()
   want=$(ls tool/gate-shards/part-*.txt 2>/dev/null | wc -l)
-  if [ "$shards" -lt "$want" ]; then
+  # By name, not by count. Counting the records that exist answers "how many did
+  # I find" when the question is "was every shard there": a shard that ran twice
+  # and one that never ran give the same count as a complete set.
+  for n in $(seq 1 "$want"); do
+    [ -f "$STATE/shard-${n}-of-${want}.txt" ] || missing+=("$n")
+  done
+  if [ ${#missing[@]} -gt 0 ]; then
     fail=1
-    echo "FAIL: ${shards} of ${want} shards have a record for this tree - a shard that never ran is not a pass"
+    echo "FAIL: no record for shard(s) ${missing[*]} of ${want} on this tree - a shard that never ran is not a pass"
+  fi
+  if ! shard_history_note "$want"; then
+    fail=1
   fi
   if [ -e "$STATE/analyze.txt" ]; then
     echo "analyze: $(grep -m1 '^status=' "$STATE/analyze.txt" | cut -d= -f2)"
@@ -443,7 +534,7 @@ aggregate() {
   echo "catches whose error carries nothing: ${carries} (each says why, at the catch)"
 
   unstable_note
-  if [ -f "$STATE/unstable.txt" ]; then
+  if [ -f "$STATE/unstable.txt" ] || [ -f "$STATE/unstable-shards.txt" ]; then
     echo 'gates passed, with an unstable reading recorded - see the UNSTABLE line above'
   else
     echo 'gates passed'
