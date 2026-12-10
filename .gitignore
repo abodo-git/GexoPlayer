@@ -51,5 +51,9 @@ build/
 .flutter-plugins*
 *.iml
 
-# Gate shard state, keyed by tree; never committed
-.gates/
+# Gate shard state, keyed by tree; never committed - except the override trace,
+# which is the record of every use of the escape hatch and has to travel with
+# the repository. See .gates/allow-ci.log's own header and trace_gate in
+# tool/gates.sh, which fails if this negation is ever taken out.
+.gates/*
+!.gates/allow-ci.log

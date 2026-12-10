@@ -329,6 +329,36 @@ run_shard() {
   echo "shard ${n}/${m}: ${st}, ${ran:-0} tests"
 }
 
+# The override trace has to travel with the repository. A record of every use
+# of the escape hatch that lives on one machine is not a record: a fresh clone
+# would show the hatch was never used, which is exactly what a lot of quiet use
+# looks like. So the file is tracked, and this fails if a later .gitignore edit
+# or a careless `git rm` takes it back out.
+trace_gate() {
+  local trace=.gates/allow-ci.log
+  local rc=0 first
+  if git check-ignore -q "$trace" 2>/dev/null; then
+    echo "FAIL: $trace is git-ignored, so the override trail does not travel"
+    rc=1
+  fi
+  if ! git ls-files --error-unmatch "$trace" >/dev/null 2>&1; then
+    echo "FAIL: $trace is not tracked, so a clone has no override trail"
+    rc=1
+  fi
+  if [ ! -f "$trace" ]; then
+    echo "FAIL: $trace is missing"
+    rc=1
+  else
+    first=$(head -n 1 "$trace")
+    case "$first" in
+      '# Append-only'*) ;;
+      *) echo "FAIL: $trace lost its append-only header"; rc=1 ;;
+    esac
+  fi
+  echo "override trace: $([ "$rc" = 0 ] && echo tracked || echo FAIL)"
+  return "$rc"
+}
+
 # 3. The closing line: counts from every shard of this tree, and a pass only
 #    when nothing is failed and nothing is not-run.
 aggregate() {
@@ -336,6 +366,9 @@ aggregate() {
     fail=1
   fi
   if ! hook_gate; then
+    fail=1
+  fi
+  if ! trace_gate; then
     fail=1
   fi
   say 'shards for this tree'

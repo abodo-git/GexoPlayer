@@ -20,6 +20,9 @@
 # Install: git config core.hooksPath tool/githooks
 # Override for a push that really should run CI: GX_ALLOW_CI=1 git push ...
 # Every override leaves a line in .gates/allow-ci.log: range, time, reason.
+# That file is tracked on purpose, so the trail travels with the repository,
+# and it is append-only - see its header. tool/gates.sh fails if it is ignored
+# or untracked again.
 set -u
 remote="${1:-origin}"
 zero=0000000000000000000000000000000000000000
