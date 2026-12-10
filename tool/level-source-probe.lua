@@ -5,6 +5,15 @@
 -- and mpv's status message never reaches the log, which made the first version
 -- of this probe report "nothing" for everything including the case that is
 -- supposed to be nothing. A script's print() always reaches the log.
+-- A script's print() goes through mpv's log at info level, and this probe runs
+-- with msg-level=all=no so that a two-second tone does not flood the log with
+-- hundreds of status lines. Writing to stdout directly is the one channel the
+-- log level cannot silence.
+local function out(s)
+  io.stdout:write(s, '\n')
+  io.stdout:flush()
+end
+
 local dumped = false
 
 local function tick()
@@ -15,12 +24,12 @@ local function tick()
       for label, kv in pairs(meta) do
         if type(kv) == 'table' then
           for k, v in pairs(kv) do
-            print('META\t' .. tostring(label) .. '\t' .. tostring(k) .. '\t' .. tostring(v))
+            out('META\t' .. tostring(label) .. '\t' .. tostring(k) .. '\t' .. tostring(v))
             any = true
           end
         end
       end
-      if not any then print('META\tnone') end
+      if not any then out('META\tnone') end
       dumped = true
     end
   end
@@ -29,7 +38,7 @@ local function tick()
     'af-metadata/gxlevel/Overall/RMS_level',
   }) do
     local v = mp.get_property(key)
-    if v ~= nil then print('LEVEL\t' .. key .. '\t' .. tostring(v)) end
+    if v ~= nil then out('LEVEL\t' .. key .. '\t' .. tostring(v)) end
   end
 end
 

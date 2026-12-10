@@ -44,10 +44,12 @@ PY
 # reads the property and prints it, because a terminal status message never
 # reaches a runner's log and a probe that reads a line nobody writes reports
 # "nothing" for everything - including the case that is supposed to be nothing.
+# The script writes to stdout rather than through mpv's log, which msg-level
+# silences; msg-level is left at error so that a missing mpv feature still shows.
 run_probe() {
   local file="$1"
   shift
-  mpv --no-video --ao=null --msg-level=all=no \
+  mpv --no-video --ao=null --msg-level=all=error \
       --script="$here/level-source-probe.lua" \
       --length=2 "$@" "$file" 2>&1 | tr -d '\r'
 }
