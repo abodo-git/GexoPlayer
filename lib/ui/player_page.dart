@@ -1147,12 +1147,12 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
       final bytes = await File(path).readAsBytes();
       final read = GxM3u.decodeBytes(bytes);
       if (!read.utf8) {
-        // Not a failure: the file was read, in the only way it can be without a
-        // code page to ask about. The line names the file so a wrong-looking
-        // name has an explanation somewhere.
+        // Not a failure: the file was read, in the reading its own letters
+        // pointed at. The line names the file and the reading, so a name that
+        // still looks wrong has an explanation somewhere.
         // write() is the log; it swallows its own failure.
-        unawaited(GxAppLog.write('PLAYLIST $path is not UTF-8, read as latin-1, '
-            'non-ASCII names in it may be wrong'));
+        unawaited(GxAppLog.write('PLAYLIST $path is not UTF-8, read as '
+            '${read.cp1256 ? 'cp1256' : 'latin-1'}'));
       }
       final paths = GxM3u.decode(read.text, baseDir: p.dirname(path));
       if (paths.isEmpty) {
