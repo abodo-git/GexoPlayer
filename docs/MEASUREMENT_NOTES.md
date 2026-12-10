@@ -305,3 +305,35 @@ grouping that pulls every field through `groupingWriters` - so a field that is
 not in the map cannot be read by a grouping at all, and the hole closes
 structurally. That is the known next step if the convention fails; it is written
 down here so the decision is already made when it is needed.
+
+## A visualizer can have a level and still not have a spectrum
+
+The plan has carried "visualizer" as one item. It is two, and only one of them is
+honest today.
+
+mpv does not hand out PCM samples through this backend, so an FFT would have to
+invent its input: whatever it drew would be a drawing, not a measurement of the
+audio. What mpv does hand back is `astats`, a libavfilter measurement filter, and
+that is available because the equaliser already runs a libavfilter chain - the
+same build, the same mechanism. `astats` reports an RMS level per frame, which is
+a real number about what is playing, and it is enough for a level meter.
+
+So `lib/core/audio_level.dart` is a level meter, and says so in its first line:
+dBFS in, a 0..1 bar out, a rise that is immediate because a missed transient is
+what a meter is for, and a fall that takes about a third of a second because a
+bar that drops between frames reads as broken. `test/audio_level_test.dart`
+holds the parser (a bare number, a keyed number, a number with a unit, and the
+non-numbers `inf`/`nan`/`null` which are a failed read and not silence), the
+mapping, the rise and fall, and that the same level always draws the same bars.
+
+The engine polls it only while something listens, and puts the measuring filter
+into the chain only then - one place builds the chain (`_afChain`), so the
+equaliser and the meter cannot each build their own and drop the other. Both of
+those are asserted against the fake backend's filter string.
+
+**Unverified, and stated as such:** the property path
+`af-metadata/<label>/Overall/RMS_level` is what mpv's documentation describes
+for a labelled filter's metadata. This machine has no audio output, so no run
+here has read a real level out of a real mpv. Until a device pass reads one, the
+meter is proven in its rules and unproven in its source - the same standing as
+the media session and the tray.

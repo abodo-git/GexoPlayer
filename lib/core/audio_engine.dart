@@ -3,6 +3,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'app_log.dart';
+import 'audio_level.dart';
 import 'backend.dart';
 import 'equalizer.dart';
 import 'metadata.dart';
@@ -128,6 +129,79 @@ class AudioEngine {
   /// track. From the outside both an end and a stop look like "not playing",
   /// and only one of them is over.
   bool get ended => _ended;
+  // --- Level ---------------------------------------------------------------
+
+  /// The audio level, 0..1, for a meter. Nothing is polled until something
+  /// listens, and the measuring filter is only in the chain while something
+  /// listens.
+  ///
+  /// Unverified against a real mpv: the property path below is what mpv's
+  /// documentation describes for a labelled filter's metadata, and this machine
+  /// has no audio output to check it with. See docs/MEASUREMENT_NOTES.md.
+  Stream<double> get level => _levelCtl.stream;
+
+  late final StreamController<double> _levelCtl =
+      StreamController<double>.broadcast(
+        onListen: _startLevel,
+        onCancel: _stopLevel,
+      );
+
+  final GxLevelMeter meter = GxLevelMeter();
+  Timer? _levelTimer;
+  bool _levelFilter = false;
+
+  /// The label the measuring filter carries, so its metadata can be read back
+  /// by name rather than by position in the chain.
+  static const levelFilterLabel = 'gxlevel';
+
+  /// Five readings a second is enough for a meter and cheap for mpv to answer.
+  static const levelPoll = Duration(milliseconds: 200);
+
+  void _startLevel() {
+    _levelTimer ??= Timer.periodic(levelPoll, (_) => unawaited(_pollLevel()));
+    unawaited(_setLevelFilter(true));
+  }
+
+  void _stopLevel() {
+    _levelTimer?.cancel();
+    _levelTimer = null;
+    meter.reset();
+    unawaited(_setLevelFilter(false));
+  }
+
+  Future<void> _pollLevel() async {
+    if (!playing) {
+      // Not playing is not silence: the bar falls on its own and the reading
+      // is recorded as failed, so a caller can tell the two apart.
+      _levelCtl.add(meter.step(null));
+      return;
+    }
+    final raw = await backend.property(
+      'af-metadata/$levelFilterLabel/Overall/RMS_level',
+    );
+    _levelCtl.add(meter.step(parseDbfs(raw)));
+  }
+
+  Future<void> _setLevelFilter(bool on) async {
+    if (_levelFilter == on) return;
+    _levelFilter = on;
+    // astats measures and passes the audio through untouched, and it is only in
+    // the chain while someone is drawing the level.
+    await backend.setFilter(_afChain());
+  }
+
+  /// The audio filter chain: the equaliser when it is on, then the measuring
+  /// filter when a meter is listening. One place, so the two cannot each build
+  /// a chain and drop the other.
+  String _afChain() {
+    final parts = <String>[
+      if (eq.toMpvFilter().isNotEmpty) eq.toMpvFilter(),
+      if (_levelFilter)
+        '@$levelFilterLabel:lavfi=[astats=metadata=1:reset=1]',
+    ];
+    return parts.join(',');
+  }
+
 
   /// Apply a saved [GxPlayerState] and cue the current track at [resumeAt]
   /// without autoplaying.
@@ -516,12 +590,14 @@ class AudioEngine {
 
   /// Push the current EQ bands to the backend and re-apply volume (preamp).
   Future<void> applyEq() async {
-    await backend.setFilter(eq.toMpvFilter());
+    await backend.setFilter(_afChain());
     await _applyVolume();
     onChanged();
   }
 
   Future<void> dispose() async {
+    _levelTimer?.cancel();
+    _levelTimer = null;
     sleep.cancel();
     await backend.dispose();
   }
