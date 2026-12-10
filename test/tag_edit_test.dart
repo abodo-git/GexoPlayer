@@ -171,16 +171,17 @@ void main() {
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.resetPhysicalSize);
     var fail = true;
-    PlayerPage.debugSaveTags = (file) async => fail ? 'disk full' : null;
-    addTearDown(() => PlayerPage.debugSaveTags = null);
 
     await tester.pumpWidget(
       MaterialApp(
         home: PlayerPage(
           backend: FakeBackend(),
           persist: false,
-          // An injected tags file is what makes the page take the write path.
+          // An injected tags file is what makes the page take the write path;
+          // the write itself is replaced, because real file IO started inside a
+          // widget test never completes on its fake clock.
           tagsFile: File('${Directory.systemTemp.path}/gx-tags-unused.json'),
+          saveTags: (file) async => fail ? 'disk full' : null,
           initialTracks: demoTracks(),
         ),
       ),
