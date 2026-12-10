@@ -12,6 +12,7 @@ test/player_ui_test.dart
 test/playlist_persistence_test.dart
 test/playlist_switch_test.dart
 test/queue_action_semantics_test.dart
+test/read_only_views_test.dart
 test/resume_test.dart
 test/seek_keys_test.dart
 test/settings_fit_test.dart

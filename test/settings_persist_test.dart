@@ -28,9 +28,9 @@
 // returning to the sheet and again after a restart: the show-remaining switch,
 // the language chip, the theme picker (asserted as pixels - the chosen theme's
 // own window colour on screen, the previous one gone), and the equalizer
-// (asserted as the slider values the screen draws).
+// (asserted as the slider values the screen draws, bands and preamp).
 //
-// What it does not drive: the other switches and the equalizer's preamp. Those are covered only by key coverage in state_roundtrip_test.dart,
+// What it does not drive: the other switches. Those are covered only by key coverage in state_roundtrip_test.dart,
 // which proves a value is saved and read back - not that the screen shows it.
 // Do not read this file as claiming more than it proves.
 //
@@ -127,6 +127,15 @@ Future<void> _openEq(WidgetTester tester) async {
   await tester.tap(find.text(tr('Equalizer')));
   await tester.pumpAndSettle();
 }
+
+/// The preamp gain as the screen draws it: the first slider in the sheet.
+double _drawnPreamp(WidgetTester tester) => tester
+    .widgetList<Slider>(find.descendant(
+      of: find.byType(BottomSheet),
+      matching: find.byType(Slider),
+    ))
+    .first
+    .value;
 
 /// The band gains as the screen draws them: the slider's own value, which is
 /// what sets the thumb position. Index 0 is the preamp, 1.. are the bands.
@@ -345,15 +354,43 @@ void main() {
     expect(_drawnBands(tester), rock,
         reason: 'the drawn bands have to follow the preset');
 
+    // The preamp is the same control with its own value, and it is the one the
+    // presets do not touch, so it is driven directly: drag the slider and hold
+    // the screen to whatever it drew, rather than to a number this test
+    // predicts. A slider drag landing on a guessed value would be a test of
+    // arithmetic, not of the control.
+    await tester.drag(
+      find.descendant(
+        of: find.byType(BottomSheet),
+        matching: find.byType(Slider),
+      ).first,
+      const Offset(0, -40),
+    );
+    await tester.pumpAndSettle();
+    final preamp = _drawnPreamp(tester);
+    expect(preamp, isNot(0.0), reason: 'the drag has to move the preamp');
+    expect(
+      find.descendant(
+        of: find.byType(BottomSheet),
+        matching: find.text(preamp.toStringAsFixed(0)),
+      ),
+      findsWidgets,
+      reason: 'the printed gain has to match the drawn value',
+    );
+
     await _closeSettings(tester);
     await _openEq(tester);
     expect(_drawnBands(tester), rock,
         reason: 'closing and reopening the sheet must not lose the bands');
+    expect(_drawnPreamp(tester), preamp,
+        reason: 'closing and reopening the sheet must not lose the preamp');
     await _closeSettings(tester);
 
     await tester.pump(const Duration(milliseconds: 700));
     expect(store.state.eq.bands, rock,
         reason: 'the bands have to reach the store');
+    expect(store.state.eq.preampDb, preamp,
+        reason: 'the preamp has to reach the store');
 
     // Restart. This is the direction that matters: the equalizer is saved and
     // the rebuilt page has to load it back into the engine the sheet reads.
@@ -363,6 +400,8 @@ void main() {
     await _openEq(tester);
     expect(_drawnBands(tester), rock,
         reason: 'the saved equalizer has to be drawn after a restart');
+    expect(_drawnPreamp(tester), preamp,
+        reason: 'the saved preamp has to be drawn after a restart');
   });
 
 }
