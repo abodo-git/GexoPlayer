@@ -130,7 +130,17 @@ class GxLyrics {
   /// entirely: an .lrc that exists and cannot be read is a fact about the
   /// library, so it goes to the log with the path before the null.
   static Future<GxLyrics?> forTrack(String audioPath) async {
-    final f = File(p.setExtension(audioPath, '.lrc'));
+    var f = File(p.setExtension(audioPath, '.lrc'));
+    if (!await f.exists()) {
+      // Windows does not distinguish the case of a file name, so .lrc and .LRC
+      // are one file there. Android and Linux do distinguish it, and lyric
+      // files arrive with either spelling, so a track whose lyrics are in
+      // song.LRC showed an empty band on those systems. One more stat is
+      // cheap; listing the directory on every track change to catch .Lrc as
+      // well would not be, and is not done.
+      final upper = File(p.setExtension(audioPath, '.LRC'));
+      if (await upper.exists()) f = upper;
+    }
     try {
       if (await f.exists()) {
         // Read as bytes, not as a string: an .lrc has no declared encoding, and
