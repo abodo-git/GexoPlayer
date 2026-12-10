@@ -24,3 +24,5 @@ test/zz_shot_ar_test.dart
 test/zz_shot_library_ar_test.dart
 test/zz_shot_upnext_test.dart
 test/silent_catch_test.dart
+test/unawaited_guard_test.dart
+test/unawaited_report_test.dart

@@ -49,6 +49,7 @@ class WindowsTrayIcon with TrayListener implements TrayIconPort {
       icon,
     );
     if (!File(resolved).existsSync()) {
+      // write() is the log; it swallows its own failure.
       unawaited(
         GxAppLog.write('TRAY icon missing at $resolved: the shell will draw an '
             'empty slot and report nothing'),

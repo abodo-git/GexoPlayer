@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import '../core/app_log.dart';
+import '../core/async_guard.dart';
 import '../core/folder_pick.dart';
 import '../core/metadata.dart';
 import '../core/strings.dart';
@@ -150,7 +151,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
       _tick.value++;
       _binder?.sync();
       final t = widget.tray;
-      if (t != null) unawaited(t.refresh());
+      if (t != null) gxUnawaited(t.refresh(), 'TRAY menu refresh');
       _reportPlaybackError();
       _syncMissingMarks();
     },
@@ -376,7 +377,12 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
                 _libChanged();
                 if (mounted) setState(() {});
                 if (widget.persist) {
-                  unawaited(_tagsFile().then(GxTagOverrides.instance.save));
+                  gxUnawaited(
+                    _tagsFile().then(GxTagOverrides.instance.save),
+                    'TAGS save',
+                    onFailed: (_) =>
+                        _notice(tr('Your tag edits could not be saved')),
+                  );
                 }
               },
             ),
@@ -447,9 +453,11 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
   void _writeLibrary() {
     if (!_savesLibrary) return;
     if (_libStore.open) {
-      unawaited(_saveLibrary());
+      // _saveLibrary shows the notice when a save fails.
+    unawaited(_saveLibrary());
     } else if (_loadFailed) {
-      unawaited(_libStore.saveRecovery(library));
+      // saveRecovery logs its own failure; the live file is the record.
+    unawaited(_libStore.saveRecovery(library));
     }
   }
 
@@ -460,6 +468,14 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
   /// having kept them. The notice is shown once per failing streak rather than
   /// on every debounce, because a notice that appears every second is the same
   /// as no notice at all.
+  /// One line on screen, in the same shape as the library save notice. Used
+  /// only where the person pressed something and it did not happen.
+  void _notice(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(message)));
+  }
+
   Future<void> _saveLibrary() async {
     final result = await _libStore.save(library);
     if (result == GxSaveResult.saved) {
@@ -480,9 +496,12 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
   void _writeSnapshot() {
     if (!widget.persist) return;
     if (_store.open) {
-      unawaited(_store.save(_snapshot()));
+      // Best effort by design: _writeState logs a failure, and the next
+    // write retries the same file.
+    unawaited(_store.save(_snapshot()));
     } else if (_loadFailed) {
-      unawaited(_store.saveRecovery(_snapshot()));
+      // saveRecovery logs its own failure; the live file is the record.
+    unawaited(_store.saveRecovery(_snapshot()));
     }
   }
 
@@ -505,7 +524,8 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
       const Duration(seconds: 1),
       () {
         _libDirty = false;
-        unawaited(_saveLibrary());
+        // _saveLibrary shows the notice when a save fails.
+    unawaited(_saveLibrary());
       },
     );
   }
@@ -557,7 +577,11 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     // A quit from the X or the tray stops the music before the window goes.
     widget.tray?.beforeQuit = _beforeQuit;
     super.initState();
-    unawaited(_loadTagEdits());
+    gxUnawaited(
+      _loadTagEdits(),
+      'TAGS load',
+      onFailed: (_) => _notice(tr('Your tag edits could not be loaded')),
+    );
     engine.position.listen((d) {
       _posN.value = d;
       if (mounted) setState(() => pos = d);
@@ -572,7 +596,9 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     final tray = widget.tray;
     if (tray != null) {
       tray.attach(engine);
-      unawaited(tray.start());
+      // Nothing to report: a tray icon that does not start leaves the window
+    // and its menu exactly as they were, and there is nobody to act on it.
+    unawaited(tray.start());
     }
     _playSub = engine.backend.playingStream.listen((playing) {
       if (playing) _askForNotifications();
@@ -633,13 +659,16 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
       themeMode = s.theme;
       accentColor = s.accent;
       _mode = s.mini ? GxWindowMode.mini : GxWindowMode.full;
-      unawaited(widget.frame?.setMinimumSize(_mode.minimumSize) ??
+      // Nothing to report: a floor the window did not take changes no state,
+    // and the next mode change sets it again.
+    unawaited(widget.frame?.setMinimumSize(_mode.minimumSize) ??
           Future<void>.value());
       _lang = s.lang;
       GxL10n.lang = _lang;
       showRemaining = s.showRemaining;
       fadeMs = s.fadeMs;
-      unawaited(engine.setTrackFade(Duration(milliseconds: s.fadeMs)));
+      gxUnawaited(engine.setTrackFade(Duration(milliseconds: s.fadeMs)),
+          'FADE setting');
       _nativeTitleBar = s.nativeTitleBar;
       _notifNoticeShown = s.notifNoticeShown;
       _playlistId = s.playlistId;
@@ -1119,7 +1148,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
   void _askForNotifications() {
     final ask = _notifAsk;
     if (ask == null || ask.asked) return;
-    unawaited(
+    gxUnawaited(
       ask.maybeAsk().then((refused) {
         if (!mounted || !refused || _notifNoticeShown) return;
         final messenger = ScaffoldMessenger.of(context);
@@ -1147,6 +1176,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
           if (widget.persist) _persistSoon();
         });
       }),
+      'NOTIF ask',
     );
   }
 
@@ -1187,7 +1217,8 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     final pl = engine.playlist;
     final old = List<GxTrack>.of(pl.tracks);
     final oldIndex = pl.index;
-    unawaited(engine.clearPlaylist().then((_) => _persistSoon()));
+    gxUnawaited(engine.clearPlaylist().then((_) => _persistSoon()),
+        'QUEUE clear');
     setState(() {});
     messenger.showSnackBar(
       gxActionSnackBar(
@@ -1213,7 +1244,8 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     final t = pl.tracks[i];
     final at = i;
     final messenger = ScaffoldMessenger.of(context);
-    unawaited(engine.removeTrack(i).then((_) => _persistSoon()));
+    gxUnawaited(engine.removeTrack(i).then((_) => _persistSoon()),
+        'QUEUE remove one');
     setState(() {});
     messenger.showSnackBar(
       gxActionSnackBar(
@@ -1269,7 +1301,8 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     if (idx.isEmpty) return;
     final messenger = ScaffoldMessenger.of(context);
     final n = idx.length;
-    unawaited(engine.removeTracks(idx).then((_) => _persistSoon()));
+    gxUnawaited(engine.removeTracks(idx).then((_) => _persistSoon()),
+        'QUEUE remove many');
     _exitSelect();
     messenger.showSnackBar(
       gxActionSnackBar(
@@ -1518,7 +1551,9 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
                           value: _nativeTitleBar,
                           onChanged: (v) => apply(() {
                             _nativeTitleBar = v;
-                            unawaited(_setNativeTitleBar(v));
+                            // Nothing to report: the frame keeps the style it had, and the setting
+    // is applied again on the next launch.
+    unawaited(_setNativeTitleBar(v));
                           }),
                         ),
                     ],
@@ -3492,7 +3527,9 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
               palette: palette,
                 onTap: () {
                   final t = widget.tray;
-                  if (t != null) unawaited(t.hideToTray());
+                  // Nothing to report: a hide the OS refused leaves the window visible,
+      // which is the state it was already in.
+      if (t != null) unawaited(t.hideToTray());
                 },
               ),
             ),
@@ -3502,7 +3539,8 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
                 key: const ValueKey('window-close'),
                 button: GxWindowButton.close,
                 palette: palette,
-                onTap: () => unawaited(widget.frame!.close()),
+                // Nothing to report: a close the frame refused leaves the window open.
+                  onTap: () => unawaited(widget.frame!.close()),
               ),
             ),
           ],
@@ -3542,11 +3580,12 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     if (t.cover != null) return t.cover;
     if (_coverCache.knows(t.path)) return _coverCache.peek(t.path);
     if (_artPending.add(t.path)) {
-      unawaited(
+      gxUnawaited(
         _coverCache.read(t.path).then((_) {
           _artPending.remove(t.path);
           if (mounted) setState(() {});
         }),
+        'ART read',
       );
     }
     return null;
@@ -4004,7 +4043,11 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
       return KeyEventResult.handled;
     }
     if (key == LogicalKeyboardKey.enter || key == LogicalKeyboardKey.space) {
-      unawaited(engine.playIndex(at).then((_) => _persistSoon()));
+      gxUnawaited(
+        engine.playIndex(at).then((_) => _persistSoon()),
+        'PLAY from the keyboard',
+        onFailed: (_) => _notice(tr('That track could not be played')),
+      );
       return KeyEventResult.handled;
     }
     return KeyEventResult.ignored;
@@ -4233,7 +4276,11 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
             _toggleSel(t);
             return;
           }
-          unawaited(engine.playIndex(i).then((_) => _persistSoon()));
+          gxUnawaited(
+            engine.playIndex(i).then((_) => _persistSoon()),
+            'PLAY from the queue',
+            onFailed: (_) => _notice(tr('That track could not be played')),
+          );
         },
         ),
       ),

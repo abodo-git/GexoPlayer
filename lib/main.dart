@@ -21,6 +21,7 @@ Future<void> main(List<String> args) async {
   WidgetsFlutterBinding.ensureInitialized();
   // One line per launch, so the log exists before anything goes wrong and a
   // report can say which build and which platform it came from.
+  // write() is the log; it swallows its own failure.
   unawaited(
     GxAppLog.write(
       'start ${Platform.operatingSystem} ${Platform.version} args=$args',
@@ -46,6 +47,8 @@ Future<void> main(List<String> args) async {
   GxFrameMode frameMode = GxFrameMode.native;
   if (frameSupportedOn(Platform.operatingSystem)) {
     final window = WindowsWindow(() async => tray?.closeRequested());
+    // Nothing to report: a tray click the controller did not take leaves
+    // the window and the menu as they were.
     final icon = WindowsTrayIcon((a) => unawaited(tray?.handle(a)));
     tray = GxTrayController(tray: icon, window: window);
     // The frame goes on before the first frame is drawn: a window that opens

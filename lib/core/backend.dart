@@ -59,17 +59,20 @@ class MediaKitBackend implements AudioBackend {
     unawaited(() async {
       try {
         await for (final m in _p.stream.log) {
+          // write() is the log; it swallows its own failure.
           unawaited(GxAppLog.write('MPV ${m.level} ${m.prefix}: ${m.text}'));
         }
       } catch (e) {
         // The player's own log stops here for the rest of the session. That is
         // exactly the evidence a playback bug would need, so losing it is said
         // out loud in the same log it would have gone to.
+        // write() is the log; it swallows its own failure.
         unawaited(GxAppLog.write('MPV log stream ended, mpv messages lost: $e'));
       }
     }());
     final platform = _p.platform;
     if (platform is NativePlayer) {
+      // The closure reports its own failure below; the call itself cannot throw.
       unawaited(() async {
         try {
           await platform.setProperty('volume-max', '130');
@@ -142,19 +145,23 @@ class MediaKitBackend implements AudioBackend {
     if (wanted.isEmpty && !_afApplied) return true;
     // Both halves of a failure belong in the log: what we asked for, and what
     // the player did with it. Without the first, a filter error is a mystery.
+    // write() is the log; it swallows its own failure.
     unawaited(GxAppLog.write('AF set: "$wanted"'));
     try {
       await platform.setProperty('af', wanted);
       _afApplied = wanted.isNotEmpty;
     } catch (e) {
-      unawaited(GxAppLog.write('AF set threw: $e'));
+      // write() is the log; it swallows its own failure.
+    unawaited(GxAppLog.write('AF set threw: $e'));
       return wanted.isEmpty;
     }
     if (wanted.isEmpty) return true;
     try {
       final got = await platform.getProperty('af');
+      // write() is the log; it swallows its own failure.
       unawaited(GxAppLog.write('AF read back: "$got"'));
       if (got.trim() != wanted.trim()) {
+        // write() is the log; it swallows its own failure.
         unawaited(
           GxAppLog.write('AF NOT taken: asked "$wanted", player holds "$got"'),
         );

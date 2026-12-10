@@ -3,6 +3,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'app_log.dart';
+import 'async_guard.dart';
 import 'audio_level.dart';
 import 'backend.dart';
 import 'equalizer.dart';
@@ -79,8 +80,10 @@ class AudioEngine {
     AudioBackend? backend,
     this.checkFiles = true,
   }) : backend = backend ?? MediaKitBackend() {
+    // setOption logs its own failure.
     unawaited(this.backend.setOption('gapless-audio', 'yes'));
     unawaited(this.backend.setOption('prefetch-playlist', 'yes'));
+    // _onPlayError writes the failure to the log and marks the track.
     this.backend.errors.listen((m) => unawaited(_onPlayError(m)));
     this.backend.completed.listen((done) {
       if (!done) return;
@@ -91,17 +94,21 @@ class AudioEngine {
       _ended = next == null;
       final finished = playlist.current;
       if (finished != null) onTrackCompleted?.call(finished);
+      // _play reports its own failure through the same path as a backend
+      // error, so the notice lands where a skip lands.
       unawaited(_play(next));
     });
     this.backend.playingStream.listen((_) => onChanged());
     this.backend.position.listen((p) {
       _lastPos = p;
-      if (_applyTrackGain(p)) unawaited(_applyVolume());
+      if (_applyTrackGain(p)) gxUnawaited(_applyVolume(), 'VOLUME after seek');
     });
     this.backend.duration.listen((d) {
       final firstLength = _lastDur == Duration.zero && d > Duration.zero;
       _lastDur = d;
-      if (_applyTrackGain(_lastPos)) unawaited(_applyVolume());
+      if (_applyTrackGain(_lastPos)) {
+        gxUnawaited(_applyVolume(), 'VOLUME after a length arrived');
+      }
       if (firstLength) {
         // The length arriving is the first evidence that the file has actually
         // been parsed.
@@ -114,7 +121,7 @@ class AudioEngine {
       fade: const Duration(seconds: 5),
       onFade: (f) {
         _fade = f;
-        unawaited(_applyVolume());
+        gxUnawaited(_applyVolume(), 'VOLUME sleep fade');
         onChanged();
       },
       onFire: () async {
@@ -178,15 +185,16 @@ class AudioEngine {
   static const levelPoll = Duration(milliseconds: 200);
 
   void _startLevel() {
-    _levelTimer ??= Timer.periodic(levelPoll, (_) => unawaited(_pollLevel()));
-    unawaited(_setLevelFilter(true));
+    _levelTimer ??=
+        Timer.periodic(levelPoll, (_) => gxUnawaited(_pollLevel(), 'LEVEL poll'));
+    gxUnawaited(_setLevelFilter(true), 'LEVEL filter on');
   }
 
   void _stopLevel() {
     _levelTimer?.cancel();
     _levelTimer = null;
     meter.reset();
-    unawaited(_setLevelFilter(false));
+    gxUnawaited(_setLevelFilter(false), 'LEVEL filter off');
   }
 
   Future<void> _pollLevel() async {
@@ -252,18 +260,20 @@ class AudioEngine {
       _playingPath = current.path;
       try {
         await backend.open(current.path, play: false);
-        unawaited(_loadMeta(current));
+        gxUnawaited(_loadMeta(current), 'TAGS read for the restored track');
         if (resumeAt > Duration.zero) {
+          // _seekWhenReady logs its own failure and checks the path again.
           unawaited(_seekWhenReady(current.path, resumeAt));
         }
       } catch (e) {
         // The queue came back but its track did not open: the person sees the
         // right list and nothing plays until they press play themselves.
+        // write() is the log; it swallows its own failure.
         unawaited(GxAppLog.write('RESTORE could not open ${current.path}, '
             'queue restored without playback: $e'));
       }
     }
-    unawaited(loadAllMetadata());
+    gxUnawaited(loadAllMetadata(), 'TAGS read for the queue');
     await backend.setSpeed(_speed);
     await applyEq();
     onChanged();
@@ -283,6 +293,7 @@ class AudioEngine {
       if (_playingPath != path) return;
       await backend.seek(at);
     } catch (e) {
+      // write() is the log; it swallows its own failure.
       unawaited(GxAppLog.write('RESTORE could not seek to $at on $path, '
           'the track starts at the beginning: $e'));
     }
@@ -299,7 +310,7 @@ class AudioEngine {
     }
     playlist.select(start.clamp(0, tracks.length - 1));
     await _play(playlist.current);
-    unawaited(loadAllMetadata());
+    gxUnawaited(loadAllMetadata(), 'TAGS read for the queue');
     onChanged();
   }
 
@@ -308,7 +319,7 @@ class AudioEngine {
     final first = playlist.tracks.isEmpty;
     playlist.add(list);
     if (first) await _play(playlist.current);
-    unawaited(loadAllMetadata());
+    gxUnawaited(loadAllMetadata(), 'TAGS read for the queue');
     onChanged();
   }
 
@@ -329,7 +340,7 @@ class AudioEngine {
       }
     }
     if (wasEmpty) await _play(playlist.current);
-    unawaited(loadAllMetadata());
+    gxUnawaited(loadAllMetadata(), 'TAGS read for the queue');
     onChanged();
   }
 
@@ -415,16 +426,16 @@ class AudioEngine {
     await backend.open(t.path);
     final at = resume[t.path];
     if (at != null) {
-      unawaited(
-        Future.delayed(
-          const Duration(milliseconds: 400),
-          () => backend.seek(Duration(milliseconds: at)),
-        ),
-      );
+      // The same rule as a restore: a seek waits for the backend to say the
+      // file can take one, because a seek that arrives early is dropped and the
+      // track then starts at the beginning.
+      unawaited(_seekWhenReady(t.path, Duration(milliseconds: at)));
     }
     onTrackStarted?.call(t);
-    if (!t.metaLoaded) unawaited(_loadMeta(t));
-    if (t.metaLoaded && t.cover == null) unawaited(_reloadCover(t));
+    if (!t.metaLoaded) gxUnawaited(_loadMeta(t), 'TAGS read for the new track');
+    if (t.metaLoaded && t.cover == null) {
+      gxUnawaited(_reloadCover(t), 'ART read for the new track');
+    }
     onChanged();
   }
 
@@ -454,6 +465,7 @@ class AudioEngine {
   Future<void> _onPlayError(String message) async {
     final t = playlist.current;
     if (t == null) return;
+    // write() is the log; it swallows its own failure.
     unawaited(GxAppLog.write('PLAYBACK error on ${t.path}: $message'));
     if (!File(t.path).existsSync()) {
       t.missing = true;
@@ -487,6 +499,7 @@ class AudioEngine {
   void clearLoop() {
     if (loopA == null && loopB == null) return;
     loopA = loopB = null;
+    // setAbLoop logs its own failure; the loop state is already cleared.
     unawaited(backend.setAbLoop(null, null));
   }
 

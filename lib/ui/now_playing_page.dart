@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../core/strings.dart';
 
+import '../core/async_guard.dart';
 import '../core/audio_engine.dart';
 import '../core/cover_color.dart';
 import '../core/lyrics.dart';
@@ -509,7 +510,19 @@ class _NowPlayingPageState extends State<NowPlayingPage> {
                           ? null
                           : () {
                               Navigator.of(ctx).pop();
-                              unawaited(e.playIndex(i));
+                              gxUnawaited(
+                                e.playIndex(i),
+                                'PLAY from the now playing sheet',
+                                onFailed: (_) {
+                                  if (!mounted) return;
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    SnackBar(
+                                      content: Text(
+                                          tr('That track could not be played')),
+                                    ),
+                                  );
+                                },
+                              );
                             },
                     );
                   },
