@@ -4000,7 +4000,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
                 ),
               ),
         title: UserText(
-          t.missing ? '${t.display}  (file missing)' : t.display,
+          t.missing ? '${t.display}  ${tr('(file missing)')}' : t.display,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
           style: TextStyle(

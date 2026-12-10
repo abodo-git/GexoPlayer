@@ -168,6 +168,8 @@ const _ar = <String, String>{
   'Library is empty.': 'المكتبة فارغة.',
   'Nothing queued yet.': 'لا شيء في قائمة الانتظار بعد.',
   'Nothing playing': 'لا شيء قيد التشغيل',
+  'Skipped': 'تم التخطي',
+  '(file missing)': '(الملف غير موجود)',
   'Scan a folder': 'فحص مجلد',
   'Add files': 'إضافة ملفات',
   'Add folder': 'إضافة مجلد',

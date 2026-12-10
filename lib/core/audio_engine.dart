@@ -331,6 +331,27 @@ class AudioEngine {
 
   int _skipStreak = 0;
 
+  /// Set while a skip is walking the queue, so the track it lands on does not
+  /// clear the notice about the one it passed over.
+  bool _skipping = false;
+
+  /// The last track a skip passed over because its file was not there. The
+  /// queue moved on; this is what lets the screen say which track it was.
+  /// Cleared when the next track is started, so it is a notice about the
+  /// transition rather than a permanent mark.
+  GxTrack? lastSkipped;
+
+  Future<void> _skipMissing(GxTrack t) async {
+    _skipping = true;
+    try {
+      await _skip(true);
+    } finally {
+      _skipping = false;
+    }
+    lastSkipped = t;
+    onChanged();
+  }
+
   Future<void> _play(GxTrack? t, {bool forward = true}) async {
     clearLoop();
     if (t == null) {
@@ -339,6 +360,7 @@ class AudioEngine {
       return;
     }
     _ended = false;
+    if (!_skipping) lastSkipped = null;
     if (checkFiles && !File(t.path).existsSync()) {
       t.missing = true;
       await _skip(forward);
@@ -400,7 +422,7 @@ class AudioEngine {
     unawaited(GxAppLog.write('PLAYBACK error on ${t.path}: $message'));
     if (!File(t.path).existsSync()) {
       t.missing = true;
-      await _skip(true);
+      await _skipMissing(t);
       return;
     }
     playbackError = message.trim().isEmpty ? 'Playback failed' : message;

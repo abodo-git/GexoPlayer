@@ -232,11 +232,54 @@ class _NowPlayingPageState extends State<NowPlayingPage> {
               ),
             ),
           _nextLine(e),
+          _skipNotice(e),
           const SizedBox(height: 8),
           Expanded(child: _lyricsView()),
           _seek(),
           _transport(e),
           const SizedBox(height: 10),
+        ],
+      ),
+    );
+  }
+
+  /// The track the queue walked past because its file was not there.
+  ///
+  /// The queue moving on is the right behaviour - a missing file should not
+  /// stop the music - but doing it silently is not: the screen looks exactly
+  /// like a normal one and nothing says a track was passed over. Same words and
+  /// the same red strike the queue list already uses for a missing file, so one
+  /// idea has one representation.
+  Widget _skipNotice(AudioEngine e) {
+    final skipped = e.lastSkipped;
+    if (skipped == null) return const SizedBox.shrink();
+    final name = '${skipped.display}  ${tr('(file missing)')}';
+    return Padding(
+      key: const ValueKey('np-skip-notice'),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Icon(Icons.error_outline, size: 13, color: Colors.redAccent),
+          const SizedBox(width: 4),
+          Flexible(
+            child: Text(
+              '${tr('Skipped')}: ',
+              style: const TextStyle(color: Colors.redAccent, fontSize: 11),
+            ),
+          ),
+          Flexible(
+            child: UserText(
+              name,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                color: Colors.redAccent,
+                fontSize: 11,
+                decoration: TextDecoration.lineThrough,
+              ),
+            ),
+          ),
         ],
       ),
     );
@@ -384,11 +427,21 @@ class _NowPlayingPageState extends State<NowPlayingPage> {
                           ),
                         ),
                       ),
+                      // A row that cannot play says so, in the styling the
+                      // queue list already uses, and it does not pretend to be
+                      // selectable.
                       title: UserText(
-                        t.title,
+                        t.missing
+                            ? '${t.display}  ${tr('(file missing)')}'
+                            : t.title,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: TextStyle(color: pal.text, fontSize: 13),
+                        style: TextStyle(
+                          color: t.missing ? Colors.redAccent : pal.text,
+                          fontSize: 13,
+                          decoration:
+                              t.missing ? TextDecoration.lineThrough : null,
+                        ),
                       ),
                       subtitle: t.artist == null
                           ? null
@@ -406,10 +459,13 @@ class _NowPlayingPageState extends State<NowPlayingPage> {
                           color: quiet,
                         ),
                       ),
-                      onTap: () {
-                        Navigator.of(ctx).pop();
-                        unawaited(e.playIndex(i));
-                      },
+                      enabled: !t.missing,
+                      onTap: t.missing
+                          ? null
+                          : () {
+                              Navigator.of(ctx).pop();
+                              unawaited(e.playIndex(i));
+                            },
                     );
                   },
                 ),
@@ -619,13 +675,25 @@ class _NowPlayingPageState extends State<NowPlayingPage> {
               position: pos,
               duration: dur,
               padding: const EdgeInsets.symmetric(horizontal: 16),
-              label: (text, preview) => Text(
-                text,
-                style: TextStyle(
-                  color: preview ? accentText : pal.text.withValues(alpha: 0.7),
-                  fontSize: 12,
-                ),
-              ),
+              // Unknown is not zero. Zero is a fact the engine reports and a
+              // track of zero length exists; a length that has not arrived yet
+              // is a different thing, and printing 0:00 / 0:00 for it reads as
+              // a measurement. With nothing loaded at all the zeros are true
+              // and they stay.
+              label: (text, preview) {
+                final unknown =
+                    dur <= Duration.zero &&
+                    widget.engine.playlist.current != null;
+                return Text(
+                  unknown ? '' : text,
+                  style: TextStyle(
+                    color: preview
+                        ? accentText
+                        : pal.text.withValues(alpha: 0.7),
+                    fontSize: 12,
+                  ),
+                );
+              },
               onSeek: widget.engine.seek,
             );
           },
