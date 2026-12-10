@@ -21,14 +21,56 @@ void main() {
   );
 
   group('what a key means', () {
-    test('nothing cued: every key is ignored', () {
+    test('nothing cued: transport keys are ignored, level keys are not', () {
       for (final k in MediaKey.values) {
+        if (k == MediaKey.mute ||
+            k == MediaKey.volumeUp ||
+            k == MediaKey.volumeDown) {
+          continue;
+        }
         expect(
           resolveMediaKey(k, const MediaKeyState()).intent,
           MediaKeyIntent.ignore,
           reason: '$k must do nothing when nothing is cued',
         );
       }
+      // Volume and mute are the player's level, not the track's, so they answer
+      // with nothing cued. A hardware key that works only sometimes is worse.
+      const idle = MediaKeyState(volume: 0.5);
+      expect(resolveMediaKey(MediaKey.mute, idle).intent, MediaKeyIntent.mute);
+      expect(
+        resolveMediaKey(MediaKey.volumeUp, idle).volumeBy,
+        mediaKeyVolumeStep,
+      );
+      expect(
+        resolveMediaKey(MediaKey.volumeDown, idle).volumeBy,
+        -mediaKeyVolumeStep,
+      );
+    });
+
+    test('the ends of the volume range do nothing rather than lie', () {
+      const full = MediaKeyState(hasTrack: true, volume: 1);
+      const empty = MediaKeyState(hasTrack: true, volume: 0);
+      expect(resolveMediaKey(MediaKey.volumeUp, full).intent, MediaKeyIntent.ignore);
+      expect(
+        resolveMediaKey(MediaKey.volumeDown, empty).intent,
+        MediaKeyIntent.ignore,
+      );
+      // The control: one step inside the end still moves.
+      expect(
+        resolveMediaKey(MediaKey.volumeUp, const MediaKeyState(volume: 0.9)).intent,
+        MediaKeyIntent.volume,
+      );
+    });
+
+    test('volume up while muted unmutes; volume down stays behind the mute', () {
+      const muted = MediaKeyState(hasTrack: true, volume: 0.4, muted: true);
+      final up = resolveMediaKey(MediaKey.volumeUp, muted);
+      expect(up.intent, MediaKeyIntent.volume);
+      expect(up.unmute, isTrue, reason: 'the key must not raise a muted level');
+      final down = resolveMediaKey(MediaKey.volumeDown, muted);
+      expect(down.intent, MediaKeyIntent.volume);
+      expect(down.unmute, isFalse);
     });
 
     test('play pauses nothing and never restarts a running track', () {
@@ -64,12 +106,10 @@ void main() {
     });
 
     test('volume keys carry the same step the arrow keys use', () {
+      const mid = MediaKeyState(hasTrack: true, playing: true, volume: 0.5);
+      expect(resolveMediaKey(MediaKey.volumeUp, mid).volumeBy, mediaKeyVolumeStep);
       expect(
-        resolveMediaKey(MediaKey.volumeUp, playing).volumeBy,
-        mediaKeyVolumeStep,
-      );
-      expect(
-        resolveMediaKey(MediaKey.volumeDown, playing).volumeBy,
+        resolveMediaKey(MediaKey.volumeDown, mid).volumeBy,
         -mediaKeyVolumeStep,
       );
     });
@@ -166,6 +206,16 @@ void main() {
       expect(engine.volume, closeTo(start - mediaKeyVolumeStep, 1e-9));
       await router.handle(MediaKey.volumeUp);
       expect(engine.volume, closeTo(start, 1e-9));
+    });
+
+    test('volume up while muted unmutes the engine and raises it', () async {
+      await engine.addTracks([GxTrack('/a.mp3', 'A')]);
+      await engine.toggleMute();
+      expect(engine.muted, isTrue, reason: 'the control: it is muted');
+      final before = engine.volume;
+      await router.handle(MediaKey.volumeUp);
+      expect(engine.muted, isFalse);
+      expect(engine.volume, closeTo(before + mediaKeyVolumeStep, 1e-9));
     });
 
     test('next is ignored on a one-track queue', () async {

@@ -40,6 +40,8 @@ class MediaKeyState {
     this.completed = false,
     this.canNext = false,
     this.canPrevious = false,
+    this.volume = 1,
+    this.muted = false,
   });
 
   /// Something is cued. False means the player has nothing to act on, and
@@ -54,18 +56,61 @@ class MediaKeyState {
 
   final bool canNext;
   final bool canPrevious;
+
+  /// The player's level, 0..1, and whether it is muted. Volume and mute are
+  /// player state rather than track state, which is why they are answered even
+  /// when nothing is cued.
+  final double volume;
+  final bool muted;
 }
 
 /// One decision: an intent, plus the amount when the intent needs one.
 class MediaKeyCommand {
-  const MediaKeyCommand(this.intent, {this.volumeBy = 0});
+  const MediaKeyCommand(this.intent, {this.volumeBy = 0, this.unmute = false});
 
   final MediaKeyIntent intent;
   final double volumeBy;
 
+  /// Volume up while muted is the user asking to hear it again, so the command
+  /// says so rather than leaving the unmute to a side effect of setting a
+  /// level above zero.
+  final bool unmute;
+
   @override
-  String toString() =>
-      volumeBy == 0 ? '$intent' : '$intent(${volumeBy.toStringAsFixed(2)})';
+  String toString() => [
+    '$intent',
+    if (volumeBy != 0) volumeBy.toStringAsFixed(2),
+    if (unmute) 'unmute',
+  ].join(' ');
+}
+
+/// What a volume key does, including the ends of the range.
+///
+/// At the ceiling volume up does nothing: a command that cannot move the level
+/// would still be reported to the OS as a change. At the floor volume down does
+/// nothing for the same reason. While muted, volume up unmutes and raises -
+/// otherwise the key appears to work while staying silent - and volume down
+/// lowers the level that is waiting behind the mute.
+MediaKeyCommand _volumeKey(bool up, MediaKeyState s) {
+  if (up) {
+    if (s.muted) {
+      return const MediaKeyCommand(
+        MediaKeyIntent.volume,
+        volumeBy: mediaKeyVolumeStep,
+        unmute: true,
+      );
+    }
+    if (s.volume >= 1) return const MediaKeyCommand(MediaKeyIntent.ignore);
+    return const MediaKeyCommand(
+      MediaKeyIntent.volume,
+      volumeBy: mediaKeyVolumeStep,
+    );
+  }
+  if (s.volume <= 0) return const MediaKeyCommand(MediaKeyIntent.ignore);
+  return const MediaKeyCommand(
+    MediaKeyIntent.volume,
+    volumeBy: -mediaKeyVolumeStep,
+  );
 }
 
 /// How far one volume key press moves the level. The same step the in-app
@@ -74,9 +119,23 @@ const mediaKeyVolumeStep = 0.05;
 
 /// Decide what a key means. Pure: no engine, no platform, no clock.
 MediaKeyCommand resolveMediaKey(MediaKey key, MediaKeyState s) {
-  // Nothing cued: every key is ignored. A player that answers Play with
-  // nothing is telling the OS it did something it did not do.
-  if (!s.hasTrack) return const MediaKeyCommand(MediaKeyIntent.ignore);
+  // Nothing cued: transport keys are ignored. A player that answers Play with
+  // nothing is telling the OS it did something it did not do. Volume and mute
+  // are not transport: they are the player's own level, so they are answered
+  // whether or not a track is cued - a hardware key that works only sometimes
+  // is worse than one that never does.
+  if (!s.hasTrack) {
+    switch (key) {
+      case MediaKey.mute:
+        return const MediaKeyCommand(MediaKeyIntent.mute);
+      case MediaKey.volumeUp:
+        return _volumeKey(true, s);
+      case MediaKey.volumeDown:
+        return _volumeKey(false, s);
+      default:
+        return const MediaKeyCommand(MediaKeyIntent.ignore);
+    }
+  }
 
   switch (key) {
     case MediaKey.play:
@@ -108,15 +167,9 @@ MediaKeyCommand resolveMediaKey(MediaKey key, MediaKeyState s) {
     case MediaKey.mute:
       return const MediaKeyCommand(MediaKeyIntent.mute);
     case MediaKey.volumeUp:
-      return const MediaKeyCommand(
-        MediaKeyIntent.volume,
-        volumeBy: mediaKeyVolumeStep,
-      );
+      return _volumeKey(true, s);
     case MediaKey.volumeDown:
-      return const MediaKeyCommand(
-        MediaKeyIntent.volume,
-        volumeBy: -mediaKeyVolumeStep,
-      );
+      return _volumeKey(false, s);
   }
 }
 
@@ -136,6 +189,8 @@ class GxMediaKeyRouter {
       completed: engine.ended,
       canNext: many,
       canPrevious: many,
+      volume: engine.volume,
+      muted: engine.muted,
     );
   }
 
@@ -163,6 +218,7 @@ class GxMediaKeyRouter {
       case MediaKeyIntent.mute:
         await engine.toggleMute();
       case MediaKeyIntent.volume:
+        if (cmd.unmute && engine.muted) await engine.toggleMute();
         await engine.setVolume(engine.volume + cmd.volumeBy);
       case MediaKeyIntent.ignore:
         break;
