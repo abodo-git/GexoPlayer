@@ -17,6 +17,7 @@
 #      measuring" case is measured rather than assumed.
 set -euo pipefail
 
+here="$(cd "$(dirname "$0")" && pwd)"
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
 
@@ -39,19 +40,16 @@ with wave.open(path, 'w') as w:
 PY
 }
 
-# Print what mpv reports for one property, with the last non-empty line taken.
-# The terminal status line is what carries a property expansion, so terminal
-# output stays on: --no-terminal or --really-quiet silences it, and a probe that
-# silences its own source reports "nothing" for everything.
-read_property() {
-  local file="$1" prop="$2"
-  shift 2
+# Run mpv over one file and collect what the probe script reports. The script
+# reads the property and prints it, because a terminal status message never
+# reaches a runner's log and a probe that reads a line nobody writes reports
+# "nothing" for everything - including the case that is supposed to be nothing.
+run_probe() {
+  local file="$1"
+  shift
   mpv --no-video --ao=null --msg-level=all=no \
-      --term-status-msg="\${$prop}" \
-      --length=2 "$@" "$file" 2>&1 |
-    tr -d '\r' |
-    grep -v '^$' |
-    tail -1
+      --script="$here/level-source-probe.lua" \
+      --length=2 "$@" "$file" 2>&1 | tr -d '\r'
 }
 
 # The largest number in a line, or nothing.
@@ -64,36 +62,28 @@ tone "$tmp/quiet.wav" -26
 
 af='@gxlevel:lavfi=[astats=metadata=1:reset=1]'
 
-# What mpv actually calls the keys. mpv surfaces a filter's frame metadata
-# under af-metadata/<label>/<key>, and ffmpeg's astats names its keys with the
-# lavfi prefix. Which shape arrives is exactly the thing this probe is for, so
-# the raw map is printed when nothing matches.
-raw="$(read_property "$tmp/loud.wav" 'af-metadata' --af="$af")" || raw=""
-echo "af-metadata as mpv reports it: ${raw:0:400}"
+echo "--- what the chain publishes ---"
+run_probe "$tmp/loud.wav" --af="$af" | grep -E '^META' | head -20 || true
 
-candidates=(
-  'af-metadata/gxlevel/lavfi.astats.Overall.RMS_level'
-  'af-metadata/gxlevel/Overall/RMS_level'
-  'af-metadata/gxlevel/lavfi.astats.Overall.Peak_level'
-  'af-metadata/gxlevel/Overall/Peak_level'
-)
+# The level key, whichever of the two shapes mpv answers to. Both are tried and
+# the one that produces numbers is the one the probe uses.
+pick_key() {
+  run_probe "$tmp/loud.wav" --af="$af" |
+    grep -E '^LEVEL' |
+    awk -F'\t' '{print $2"\t"$3}' |
+    sort -u |
+    head -1
+}
 
-prop=""
-for c in "${candidates[@]}"; do
-  probe="$(read_property "$tmp/loud.wav" "$c" --af="$af" | numbers_in)" || probe=""
-  echo "  $c -> ${probe:-<nothing>}"
-  if [ -n "$probe" ] && [ -z "$prop" ]; then
-    prop="$c"
-  fi
-done
-
-loud=""
+line="$(pick_key)"
+prop="$(printf '%s' "$line" | cut -f1)"
+loud="$(printf '%s' "$line" | cut -f2)"
 quiet=""
 unfiltered=""
 if [ -n "$prop" ]; then
-  loud="$(read_property "$tmp/loud.wav" "$prop" --af="$af" | numbers_in)" || loud=""
-  quiet="$(read_property "$tmp/quiet.wav" "$prop" --af="$af" | numbers_in)" || quiet=""
-  unfiltered="$(read_property "$tmp/loud.wav" "$prop" | numbers_in)" || unfiltered=""
+  quiet="$(run_probe "$tmp/quiet.wav" --af="$af" | grep -F "LEVEL	$prop" | awk -F'\t' '{print $3}' | sort -g | tail -1)" || quiet=""
+  unfiltered="$(run_probe "$tmp/loud.wav" | grep -F "LEVEL	$prop" | awk -F'\t' '{print $3}' | sort -g | tail -1)" || unfiltered=""
+  echo "key in use: $prop"
 fi
 
 echo "loud   -6 dB tone reads: ${loud:-<nothing>}"
