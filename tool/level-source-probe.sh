@@ -62,6 +62,8 @@ tone "$tmp/quiet.wav" -26
 
 af='@gxlevel:lavfi=[astats=metadata=1:reset=1]'
 
+echo "--- raw output of one run ---"
+run_probe "$tmp/loud.wav" --af="$af" 2>&1 | head -25 || true
 echo "--- what the chain publishes ---"
 run_probe "$tmp/loud.wav" --af="$af" | grep -E '^META' | head -20 || true
 
@@ -72,17 +74,17 @@ pick_key() {
     grep -E '^LEVEL' |
     awk -F'\t' '{print $2"\t"$3}' |
     sort -u |
-    head -1
+    head -1 || true
 }
 
-line="$(pick_key)"
+line="$(pick_key || true)"
 prop="$(printf '%s' "$line" | cut -f1)"
 loud="$(printf '%s' "$line" | cut -f2)"
 quiet=""
 unfiltered=""
 if [ -n "$prop" ]; then
-  quiet="$(run_probe "$tmp/quiet.wav" --af="$af" | grep -F "LEVEL	$prop" | awk -F'\t' '{print $3}' | sort -g | tail -1)" || quiet=""
-  unfiltered="$(run_probe "$tmp/loud.wav" | grep -F "LEVEL	$prop" | awk -F'\t' '{print $3}' | sort -g | tail -1)" || unfiltered=""
+  quiet="$(run_probe "$tmp/quiet.wav" --af="$af" | grep -F "LEVEL	$prop" | awk -F'\t' '{print $3}' | sort -g | tail -1 || true)" || quiet=""
+  unfiltered="$(run_probe "$tmp/loud.wav" | grep -F "LEVEL	$prop" | awk -F'\t' '{print $3}' | sort -g | tail -1 || true)" || unfiltered=""
   echo "key in use: $prop"
 fi
 
