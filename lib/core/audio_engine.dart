@@ -479,6 +479,14 @@ class AudioEngine {
     return true;
   }
 
+  /// Sets the level, 0..1.
+  ///
+  /// A level above zero lifts the mute: a slider dragged while muted is a
+  /// request to hear it, and a level nobody can hear is not what the caller
+  /// asked for. A level of zero leaves the mute as it was, since zero is not a
+  /// request to hear anything. The media key rules layer states its own
+  /// unmute rather than relying on this, so a key press means the same thing
+  /// even if this rule ever changes.
   Future<void> setVolume(double v) async {
     _volume = v.clamp(0.0, 1.0).toDouble();
     if (_muted && _volume > 0) _muted = false;
