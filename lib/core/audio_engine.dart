@@ -27,6 +27,11 @@ class AudioEngine {
   /// Called when a track actually starts (history, scrobbling).
   void Function(GxTrack)? onTrackStarted;
 
+  /// The track reached its end and the queue is about to move on. Called before
+  /// the next start, because a track that finished was listened to and the next
+  /// one is a different play.
+  void Function(GxTrack)? onTrackCompleted;
+
   /// Called when a track's length is read from its file, so the library index
   /// can learn it: the index is what every list and total outside the player
   /// reads, and until now only a scan ever wrote to it.
@@ -84,6 +89,8 @@ class AudioEngine {
       // track played to its end. Only the playlist knows the difference, so it
       // decides, and the session is told which one happened.
       _ended = next == null;
+      final finished = playlist.current;
+      if (finished != null) onTrackCompleted?.call(finished);
       unawaited(_play(next));
     });
     this.backend.playingStream.listen((_) => onChanged());

@@ -1,0 +1,85 @@
+import 'audio_engine.dart';
+import 'library.dart';
+
+/// What counts as a play, in code.
+///
+/// The definition lives in `docs/PLAY_COUNTS.md`; this class only decides when
+/// the rule has been met. It counts nothing itself - it answers "is this start
+/// now a play?", once per start, so the library records the number and the
+/// history in one place.
+class GxPlayCounter {
+  /// A play is 30 seconds in, or half the track, whichever comes first.
+  static const minSeconds = 30;
+
+  String? _path;
+
+  /// How far the current start has to get before it is a play.
+  Duration _threshold = const Duration(seconds: minSeconds);
+
+  /// The start already counted, so a resume does not count again.
+  bool _counted = false;
+
+  /// The track that just started. Nothing is counted yet: a play is not a
+  /// start.
+  void started(String path, {Duration? length}) {
+    _path = path;
+    _counted = false;
+    final half = length == null ? null : Duration(microseconds: length.inMicroseconds ~/ 2);
+    _threshold = half != null && half < const Duration(seconds: minSeconds)
+        ? half
+        : const Duration(seconds: minSeconds);
+  }
+
+  /// A position update. True exactly once per start, the first time the rule is
+  /// met.
+  bool tick(String path, Duration position) {
+    if (_counted || path != _path) return false;
+    if (position < _threshold) return false;
+    _counted = true;
+    return true;
+  }
+
+  /// The track reached its end. A track that finished was listened to, whatever
+  /// the threshold said.
+  bool finished(String path) {
+    if (_counted || path != _path) return false;
+    _counted = true;
+    return true;
+  }
+
+  /// The start that has already been counted, for tests and for the screens
+  /// that want to know without asking again.
+  bool get counted => _counted;
+
+  Duration get threshold => _threshold;
+}
+
+/// Wire the rule to an engine and a library.
+///
+/// This is the page's job, kept here so it can be tested without a widget: the
+/// page calls it once and does not repeat the rule anywhere else.
+void bindPlayCounting(
+  AudioEngine engine,
+  GxLibrary library,
+  GxPlayCounter counter, {
+  void Function()? onChanged,
+}) {
+  engine.onTrackStarted = (t) {
+    counter.started(t.path, length: t.duration);
+    onChanged?.call();
+  };
+  engine.onTrackCompleted = (t) {
+    if (counter.finished(t.path)) {
+      library.played(t.path);
+      onChanged?.call();
+    }
+  };
+  engine.position.listen((d) {
+    final t = engine.playlist.current;
+    if (t == null) return;
+    if (counter.tick(t.path, d)) {
+      library.played(t.path);
+      onChanged?.call();
+    }
+  });
+}

@@ -1,0 +1,146 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:gexoplayer/core/backend.dart';
+import 'package:gexoplayer/core/audio_engine.dart';
+import 'package:gexoplayer/core/library.dart';
+import 'package:gexoplayer/core/play_count.dart';
+
+import 'support.dart';
+
+/// The tests for `docs/PLAY_COUNTS.md`, written against the document.
+///
+/// Each group names the sentence it is proving, so a change of mind about what
+/// a play is starts in the document and lands here as a failing test rather
+/// than the other way round.
+void main() {
+  GxPlayCounter counter(String path, {Duration? length}) =>
+      GxPlayCounter()..started(path, length: length);
+
+  group('a play is 30 seconds in, or half the track', () {
+    test('29 seconds is not a play, 30 is', () {
+      final c = counter('/a.mp3', length: const Duration(minutes: 4));
+      expect(c.tick('/a.mp3', const Duration(seconds: 29)), isFalse);
+      expect(c.tick('/a.mp3', const Duration(seconds: 30)), isTrue);
+    });
+
+    test('a short track counts at half its length', () {
+      final c = counter('/short.mp3', length: const Duration(seconds: 20));
+      expect(c.threshold, const Duration(seconds: 10));
+      expect(c.tick('/short.mp3', const Duration(seconds: 9)), isFalse);
+      expect(c.tick('/short.mp3', const Duration(seconds: 10)), isTrue);
+    });
+
+    test('an unknown length counts at 30 seconds', () {
+      final c = counter('/unknown.mp3');
+      expect(c.threshold, const Duration(seconds: 30));
+      expect(c.tick('/unknown.mp3', const Duration(seconds: 29)), isFalse);
+      expect(c.tick('/unknown.mp3', const Duration(seconds: 30)), isTrue);
+    });
+
+    test('seeking past the threshold counts', () {
+      final c = counter('/a.mp3', length: const Duration(minutes: 4));
+      expect(c.tick('/a.mp3', const Duration(minutes: 2)), isTrue);
+    });
+  });
+
+  group('skipping does not count', () {
+    test('four seconds then next is nothing', () {
+      final c = counter('/a.mp3', length: const Duration(minutes: 4));
+      expect(c.tick('/a.mp3', const Duration(seconds: 4)), isFalse);
+      c.started('/b.mp3', length: const Duration(minutes: 4));
+      expect(c.counted, isFalse);
+      expect(c.tick('/b.mp3', const Duration(seconds: 3)), isFalse);
+    });
+  });
+
+  group('one start is one play', () {
+    test('pausing and resuming does not count twice', () {
+      final c = counter('/a.mp3', length: const Duration(minutes: 4));
+      expect(c.tick('/a.mp3', const Duration(seconds: 31)), isTrue);
+      expect(c.tick('/a.mp3', const Duration(seconds: 40)), isFalse);
+      expect(c.tick('/a.mp3', const Duration(minutes: 3)), isFalse);
+    });
+
+    test('starting the same track again counts again', () {
+      final c = counter('/a.mp3', length: const Duration(minutes: 4));
+      expect(c.tick('/a.mp3', const Duration(seconds: 31)), isTrue);
+      c.started('/a.mp3', length: const Duration(minutes: 4));
+      expect(c.counted, isFalse, reason: 'a second start is a second play');
+      expect(c.tick('/a.mp3', const Duration(seconds: 31)), isTrue);
+    });
+  });
+
+  group('finishing counts even if the threshold was never crossed', () {
+    test('a track that reached its end was listened to', () {
+      final c = counter('/a.mp3', length: const Duration(minutes: 4));
+      expect(c.tick('/a.mp3', const Duration(seconds: 2)), isFalse);
+      expect(c.finished('/a.mp3'), isTrue);
+    });
+
+    test('and it does not count twice after a threshold play', () {
+      final c = counter('/a.mp3', length: const Duration(minutes: 4));
+      expect(c.tick('/a.mp3', const Duration(seconds: 31)), isTrue);
+      expect(c.finished('/a.mp3'), isFalse);
+    });
+  });
+
+  group('nothing is counted by accident', () {
+    test('a position from another track does not count this one', () {
+      final c = counter('/a.mp3', length: const Duration(minutes: 4));
+      expect(c.tick('/b.mp3', const Duration(minutes: 3)), isFalse);
+      expect(c.counted, isFalse);
+    });
+
+    test('a fresh counter counts nothing until a start', () {
+      // A restored session is a queue, not a play.
+      final c = GxPlayCounter();
+      expect(c.tick('/a.mp3', const Duration(minutes: 2)), isFalse);
+      expect(c.counted, isFalse);
+    });
+  });
+  test('the wiring counts at the threshold, not at the start', () async {
+    // The document says a play is listening, not starting. This is the wiring
+    // the page uses, tested without a widget so the shipped path is the one
+    // under test.
+    final lib = GxLibrary();
+    final fake = FakeBackend();
+    final engine = AudioEngine(
+      backend: fake,
+      onChanged: () {},
+      checkFiles: false,
+    );
+    bindPlayCounting(engine, lib, GxPlayCounter());
+    final tracks = demoTracks();
+    engine.playlist.add(tracks);
+    await engine.playIndex(0);
+    final first = tracks.first.path;
+
+    fake.emitPosition(const Duration(seconds: 5));
+    await Future<void>.delayed(Duration.zero);
+    expect(lib.plays[first] ?? 0, 0, reason: 'five seconds is not a play');
+
+    fake.emitPosition(const Duration(seconds: 31));
+    await Future<void>.delayed(Duration.zero);
+    expect(lib.plays[first], 1, reason: 'thirty-one seconds is one play');
+
+    fake.emitPosition(const Duration(seconds: 90));
+    await Future<void>.delayed(Duration.zero);
+    expect(lib.plays[first], 1, reason: 'and it is still one play');
+  });
+
+  test('a restored queue counts nothing until a track starts', () async {
+    final lib = GxLibrary();
+    final fake = FakeBackend();
+    final engine = AudioEngine(
+      backend: fake,
+      onChanged: () {},
+      checkFiles: false,
+    );
+    bindPlayCounting(engine, lib, GxPlayCounter());
+    engine.playlist.add(demoTracks());
+    // The queue is loaded and the app has just opened: a position arrives from
+    // the restored session. That is not listening.
+    fake.emitPosition(const Duration(minutes: 2));
+    await Future<void>.delayed(Duration.zero);
+    expect(lib.plays, isEmpty);
+  });
+}

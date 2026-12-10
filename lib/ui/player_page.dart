@@ -15,6 +15,7 @@ import 'package:flutter/services.dart';
 import 'package:path/path.dart' as p;
 
 import '../core/audio_engine.dart';
+import '../core/play_count.dart';
 import '../core/frame.dart';
 import '../core/audio_focus.dart';
 import '../core/backend.dart';
@@ -497,10 +498,9 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
         resume: engine.toggle,
       )..attach();
     }
-    engine.onTrackStarted = (t) {
-      library.played(t.path);
-      _libChanged();
-    };
+    // A play is not a start: see docs/PLAY_COUNTS.md. The rule and the wiring
+    // live in play_count.dart so they can be tested without a widget.
+    bindPlayCounting(engine, library, _plays, onChanged: _libChanged);
     // A length read from a file goes into the index as well. The index is what
     // the playlist editor, the album lengths and every list outside the player
     // read, and only a scan ever wrote to it - so the player knew 56:46:16 and
@@ -1254,6 +1254,10 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
       _persistSoon();
     }
   }
+
+  /// The play counter for the track that is playing. One per page, because a
+  /// play belongs to the session, not to a widget rebuild.
+  final GxPlayCounter _plays = GxPlayCounter();
 
   void _reportPlaybackError() {
     final err = engine.playbackError;

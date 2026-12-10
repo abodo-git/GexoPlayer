@@ -842,9 +842,7 @@ class GxLibrary {
     }
     final dropped = p.paths.length - keep.length;
     if (dropped == 0) return 0;
-    p.paths
-      ..clear()
-      ..addAll(keep);
+    p.setPaths(keep);
     p.updated = _now();
     return dropped;
   }
