@@ -53,9 +53,9 @@ Unverified on real devices: audio behaviour (gapless, ReplayGain, loop, EQ), not
   reaching zero at the join, and that is the honest price of a fade without a
   second decoder. The volume is written per envelope step, not per position
   tick, and the test walks the same ramp at four times the tick rate to prove
-  the count does not follow the ticks. The row that turns it on is not in the
-  settings sheet yet: the engine and the saved state carry it, the row lands
-  next.
+  the count does not follow the ticks. The settings sheet has the row that
+  turns it on (Off, 2, 4, 6 or 8 seconds), saved with the rest of the player
+  state, so the choice survives a restart.
 
 - **Decision: now-playing cover vs lyrics vs title.** The cover is min(0.8 x shortest side, height - 281 - 114), floor 80. Three lyric lines is the target with a one-line title; two lines (76px) is the floor at 320x568 with a two-line title. When a title needs a second line the lyrics band gives, not the cover or the controls, so the screen does not become a function of track metadata. Do not "fix" a short lyrics band by shrinking the cover further.
 

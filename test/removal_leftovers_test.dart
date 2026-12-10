@@ -120,8 +120,15 @@ void main() {
       // The language row is the last thing before the switches now. If the
       // removal left its spacing or a header behind, the gap below that row
       // would be a hole instead of the one 14px step the column uses.
+      // The language row only: the sheet has a second chip row now (the
+      // track fade), so counting every ChoiceChip would count that one too
+      // and the assertion would stop being about languages.
       final chips = tester
-          .widgetList(find.byWidgetPredicate((w) => w is ChoiceChip))
+          .widgetList(
+            find.byWidgetPredicate(
+              (w) => w is ChoiceChip && w.key.toString().contains('lang-'),
+            ),
+          )
           .toList();
       expect(chips.length, GxLang.values.length);
       final lastChipBottom = tester

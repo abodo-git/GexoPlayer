@@ -438,6 +438,13 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
   bool get mini => _mode == GxWindowMode.mini;
   bool showRemaining = false;
 
+  /// The fade at each end of a track, in ms. Off unless someone chooses it.
+  int fadeMs = 0;
+
+  /// Off, and two to eight seconds: a fade longer than that turns a queue into
+  /// a series of swells, and shorter than two is not heard as a fade at all.
+  static const List<int> fadeChoices = [0, 2000, 4000, 6000, 8000];
+
   /// The frame on the window now, and the saved choice behind it.
   late GxFrameMode _frameMode = widget.frameMode;
   bool _nativeTitleBar = false;
@@ -535,6 +542,8 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
           Future<void>.value());
       GxL10n.lang = s.lang;
       showRemaining = s.showRemaining;
+      fadeMs = s.fadeMs;
+      unawaited(engine.setTrackFade(Duration(milliseconds: s.fadeMs)));
       _nativeTitleBar = s.nativeTitleBar;
       _notifNoticeShown = s.notifNoticeShown;
       _playlistId = s.playlistId;
@@ -816,6 +825,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
       ..mini = mini
       ..lang = GxL10n.lang
       ..showRemaining = showRemaining
+      ..fadeMs = fadeMs
       ..nativeTitleBar = _nativeTitleBar
       ..notifNoticeShown = _notifNoticeShown
       ..playlistId = _playlistId;
@@ -1320,6 +1330,48 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
                         ),
                         value: showRemaining,
                         onChanged: (v) => apply(() => showRemaining = v),
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        tr('Track fade'),
+                        style: TextStyle(color: palette.text),
+                      ),
+                      const SizedBox(height: 6),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 4,
+                        children: [
+                          for (final ms in fadeChoices)
+                            ChoiceChip(
+                              key: ValueKey('fade-$ms'),
+                              label: Text(
+                                ms == 0
+                                    ? tr('Off')
+                                    : tr('{} s').replaceFirst(
+                                        '{}',
+                                        '${ms ~/ 1000}',
+                                      ),
+                                style: TextStyle(color: palette.text),
+                              ),
+                              backgroundColor: palette.panelBg,
+                              selectedColor: palette.playlistSelectedBg,
+                              checkmarkColor: GxPalette.onColor(
+                                palette.playlistSelectedBg,
+                              ),
+                              selected: fadeMs == ms,
+                              onSelected: (_) => apply(() {
+                                fadeMs = ms;
+                                // The engine owns the envelope; the page only
+                                // says how long it is. Nothing downstream
+                                // re-derives it from the position.
+                                unawaited(
+                                  engine.setTrackFade(
+                                    Duration(milliseconds: ms),
+                                  ),
+                                );
+                              }),
+                            ),
+                        ],
                       ),
                       // Only where the app draws its own bar, which is where
                       // the choice exists at all.

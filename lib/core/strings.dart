@@ -290,6 +290,8 @@ const _ar = <String, String>{
   'Settings': 'الإعدادات',
   'Language': 'اللغة',
   'Show remaining time': 'عرض الوقت المتبقي',
+  'Track fade': 'تلاشي بين المقطوعات',
+  '{} s': '{} ث',
   'Playlist is empty': 'القائمة فارغة',
   'No files selected': 'لم يتم اختيار ملفات',
   'Sleep': 'نوم',
