@@ -40,6 +40,46 @@ void main() {
     expect(back.of('/a.mp3'), isNull);
   });
 
+  // A change that only lives in memory passes the first check and fails the
+  // second, so this drives the file: set an edit, save it the way the app
+  // saves it, load it back into a fresh instance the way the app loads it on
+  // the next start, and read the title off a track built from the entry.
+  test('a tag edit survives a save and a restart', () async {
+    final tmp = Directory.systemTemp.createTempSync('gxtags');
+    addTearDown(() => tmp.deleteSync(recursive: true));
+    final f = File('${tmp.path}/tags.json');
+
+    final before = GxTagOverrides()
+      ..set('/m/amber.flac', const GxTagEdit(title: 'Amber (live)', artist: 'A'));
+    await before.save(f);
+    expect(f.existsSync(), isTrue, reason: 'the save reached the disk');
+
+    final after = await GxTagOverrides.load(f);
+    final t = GxTrack.fromPath('/m/amber.flac')..title = 'Amber';
+    after.applyTo(t);
+    expect(t.title, 'Amber (live)');
+    expect(t.artist, 'A');
+  });
+
+  // The same, for the other direction: a clear has to reach the file too, or
+  // the next start brings the old value back.
+  test('a cleared edit stays cleared after a restart', () async {
+    final tmp = Directory.systemTemp.createTempSync('gxtags');
+    addTearDown(() => tmp.deleteSync(recursive: true));
+    final f = File('${tmp.path}/tags.json');
+
+    final o = GxTagOverrides()
+      ..set('/m/amber.flac', const GxTagEdit(title: 'Typo'));
+    await o.save(f);
+    o.clear('/m/amber.flac');
+    await o.save(f);
+
+    final after = await GxTagOverrides.load(f);
+    final t = GxTrack.fromPath('/m/amber.flac')..title = 'Amber';
+    after.applyTo(t);
+    expect(t.title, 'Amber', reason: 'the clear reached the file');
+  });
+
   test('library entry edits regroup artists and genres', () {
     final lib = GxLibrary();
     lib.entries['/1'] = GxEntry('/1', 'x', artist: 'A', genre: 'Pop');
