@@ -24,13 +24,30 @@ export PATH="${HOME}/flutter/bin:${PATH}"
 fail=0
 say() { printf '\n== %s\n' "$*"; }
 
-# The tree this run is about: the commit plus everything uncommitted. A shard
-# from a different tree is not evidence about this one.
+# The tree this run is about: the files, not the commit that names them.
+#
+# It hashes the content tree plus anything uncommitted, deliberately not the
+# commit id. Every push here ends with a [skip ci] amend, and keying on HEAD
+# made the gate's line belong to the commit before the amend - the line looked
+# clean while the pushed commit was, by the gate's own rule, unmeasured. A
+# message-only amend does not change a byte of what was tested, so it must not
+# throw the measurement away; a change to any file still does.
+# The key is derived from bytes and from nothing else:
+#   - the tracked content tree, so a commit that only rewrites its message is
+#     the same tree;
+#   - the diff against it, so any edit to a tracked file is a new tree;
+#   - every untracked file that is not ignored, by name and by content, so a
+#     test file that has been written but not added is measured and cannot slip
+#     past the key.
+# .gates/ itself is gitignored, which is what keeps the records out of the key
+# they produce - a key that hashed its own output would change every time it
+# was used.
 tree_key() {
   {
-    git rev-parse HEAD 2>/dev/null
-    git status --porcelain 2>/dev/null
+    git rev-parse HEAD^{tree} 2>/dev/null
     git diff HEAD 2>/dev/null
+    git ls-files -o --exclude-standard -z 2>/dev/null
+    git ls-files -o --exclude-standard -z 2>/dev/null | xargs -0 -r sha256sum 2>/dev/null
   } | sha256sum | cut -c1-16
 }
 TREE=$(tree_key)
