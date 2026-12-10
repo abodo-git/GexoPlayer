@@ -75,6 +75,7 @@ class GxWindowSizeStore {
       if (!await file.exists()) return null;
       final raw = jsonDecode(await file.readAsString());
       if (raw is! Map<String, dynamic>) {
+    // write() is the log; it swallows its own failure.
         unawaited(
           GxAppLog.write('WINDOW size file is not an object, opening at the '
               'default: ${file.path}'),
@@ -84,6 +85,7 @@ class GxWindowSizeStore {
       final w = raw['width'];
       final h = raw['height'];
       if (w is! num || h is! num) {
+    // write() is the log; it swallows its own failure.
         unawaited(
           GxAppLog.write('WINDOW size file has no usable size, opening at the '
               'default: ${file.path}'),
@@ -92,6 +94,7 @@ class GxWindowSizeStore {
       }
       return Size(w.toDouble(), h.toDouble());
     } catch (e) {
+    // write() is the log; it swallows its own failure.
       unawaited(
         GxAppLog.write('WINDOW size could not be read, opening at the default: '
             '$e'),
@@ -107,6 +110,7 @@ class GxWindowSizeStore {
         jsonEncode({'width': size.width, 'height': size.height}),
       );
     } catch (e) {
+    // write() is the log; it swallows its own failure.
       unawaited(
         GxAppLog.write('WINDOW size not saved, the next launch opens at the '
             'last size that landed: $e'),

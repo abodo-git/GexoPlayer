@@ -105,6 +105,7 @@ class WindowsWindow with WindowListener implements WindowPort, FramePort {
       _sizeWritten = s;
       await store.write(s);
     } catch (e) {
+      // write() is the log; it swallows its own failure.
       unawaited(GxAppLog.write('WINDOW size could not be read, not saved: $e'));
     }
   }
