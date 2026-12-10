@@ -15,6 +15,10 @@ import 'support.dart';
 /// safely - but the undo history used to close with it. One toast on the
 /// player restores the whole session's removals.
 void main() {
+  // The keyboard is global to the file: a test that fails with a key
+  // held down would otherwise press it for every test after it.
+  setUp(resetInputState);
+
   setUpAll(loadTestFonts);
   tearDown(() => GxL10n.lang = GxLang.en);
   final cover = File('test/fixtures/cover.png').readAsBytesSync();

@@ -161,3 +161,43 @@ SemanticsNode semanticsSaying(
   if (found.isEmpty) throw StateError('no semantics node for $what');
   return found.first;
 }
+
+/// Wait until [condition] holds, pumping frames between checks.
+///
+/// A widget test that acts and then asserts is asserting about the app, not
+/// about how many frames the machine managed to run. A pump count is a claim
+/// that the machine was fast enough; this is a claim that the app got there,
+/// with a bound so a real hang fails the test instead of running for ever.
+/// Pass [reason] as the thing you are waiting for - it is what the failure
+/// message says when it never happens.
+Future<void> waitFor(
+  WidgetTester tester,
+  bool Function() condition, {
+  String? reason,
+  Duration timeout = const Duration(seconds: 10),
+}) async {
+  final deadline = DateTime.now().add(timeout);
+  while (!condition()) {
+    if (DateTime.now().isAfter(deadline)) {
+      fail(
+        'waited ${timeout.inSeconds}s for ${reason ?? 'the condition'} and it '
+        'never held',
+      );
+    }
+    await tester.pump(const Duration(milliseconds: 16));
+  }
+  // One more frame so anything the last change scheduled has been built.
+  await tester.pump();
+}
+
+/// Put the keyboard and the focus back to a known state.
+///
+/// Both are global to the test file, not to the test: a test that presses a
+/// modifier and fails before releasing it leaves it pressed for every test
+/// after it, and a key message that arrives with no focused node throws inside
+/// the framework rather than in the app. Either one turns a single failure
+/// into a handful, which is how a flaky suite looks like a broken one.
+void resetInputState() {
+  HardwareKeyboard.instance.clearState();
+  FocusManager.instance.primaryFocus?.unfocus();
+}

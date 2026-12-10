@@ -14,10 +14,19 @@ import 'support.dart';
 // An edit to a playlist is saved on a 1 s debounce. Android can kill a
 // backgrounded app without running dispose, so what the debounce still holds
 // at that moment is lost. Leaving the app must write it out, now.
+bool _samePaths(List<String> a, List<String> b) {
+  if (a.length != b.length) return false;
+  for (var i = 0; i < a.length; i++) {
+    if (a[i] != b[i]) return false;
+  }
+  return true;
+}
+
 void main() {
   late Directory tmp;
   late File file;
   setUp(() {
+    resetInputState();
     tmp = Directory.systemTemp.createTempSync('gxflush');
     file = File('${tmp.path}/library.json');
   });
@@ -93,12 +102,19 @@ void main() {
         find.byKey(const ValueKey('edit-0-/demo/blue_hour.mp3')),
       );
       await tester.pumpAndSettle();
+      // Sent as separate down and up events rather than a press-and-release
+      // with the modifier held: the simulator can split that into messages the
+      // framework drops, and the failure then looks like a missing edit.
       await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
-      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.arrowDown);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.arrowDown);
       await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
-      await tester.pump();
       final moved = ['/demo/amber.flac', '/demo/blue_hour.mp3'];
-      expect(lib.playlistById('pl-a')!.paths, moved, reason: 'edit made');
+      await waitFor(
+        tester,
+        () => _samePaths(lib.playlistById('pl-a')!.paths, moved),
+        reason: 'the keyboard move to reach the playlist',
+      );
 
       // Instrument check: the debounce is still holding it, nothing on disk.
       expect(await savedOrder(tester), isNull, reason: 'debounce pending');

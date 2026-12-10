@@ -56,6 +56,10 @@ Future<void> openSheet(WidgetTester tester) async {
 }
 
 void main() {
+  // The keyboard is global to the file: a test that fails with a key
+  // held down would otherwise press it for every test after it.
+  setUp(resetInputState);
+
   testWidgets('keyboard moves and removes the selected track', (tester) async {
     // Widget tests default to the host platform; pin this one to a phone.
     debugDefaultTargetPlatformOverride = TargetPlatform.android;
@@ -76,14 +80,24 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('edit-0-/demo/blue_hour.mp3')));
     await tester.pumpAndSettle();
     await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
-    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.arrowDown);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.arrowDown);
     await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
-    await tester.pumpAndSettle();
+    await waitFor(
+      tester,
+      () => morning.paths.length == 2 &&
+          morning.paths.first.endsWith('amber.flac'),
+      reason: 'the ctrl+arrow move to reach the playlist',
+    );
     expect(morning.paths, ['/demo/amber.flac', '/demo/blue_hour.mp3']);
 
     // The moved row stays selected, so Delete takes it out.
     await tester.sendKeyEvent(LogicalKeyboardKey.delete);
-    await tester.pumpAndSettle();
+    await waitFor(
+      tester,
+      () => morning.paths.length == 1,
+      reason: 'Delete to take the selected row out',
+    );
     expect(morning.paths, ['/demo/amber.flac']);
   });
 
@@ -490,6 +504,19 @@ void main() {
     tester,
   ) async {
     final lib = await pump(tester);
+    // The index is the only thing that knows a file is gone: a scan marks the
+    // entry and the playlist reads the mark, so the fixture marks the two rows
+    // that are gone on this machine rather than hoping a stat notices.
+    // Both playlists name files that are gone on this machine, which is what
+    // the two flags on the two rows are about; Morning has two of them.
+    for (final path in [
+      '/demo/blue_hour.mp3',
+      '/demo/amber.flac',
+      '/demo/night_drive.mp3',
+    ]) {
+      lib.entries[path]!.missing = true;
+    }
+    await tester.pump();
     await openSheet(tester);
     expect(find.byIcon(Icons.error_outline), findsNWidgets(2));
 

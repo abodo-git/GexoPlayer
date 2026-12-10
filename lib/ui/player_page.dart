@@ -1860,8 +1860,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
             if (i == null) return;
             final j = i + delta;
             if (j < 0 || j >= p.paths.length) return;
-            final path = p.paths.removeAt(i);
-            p.paths.insert(j, path);
+            p.move(i, j);
             sel = j;
             save();
           }
@@ -1892,7 +1891,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
                   final i = sel;
                   if (i == null) return;
                   removed.add(MapEntry(i, p.paths[i]));
-                  p.paths.removeAt(i);
+                  p.removePathAt(i);
                   sel = i.clamp(0, p.paths.length - 1);
                   save();
                 },
@@ -1996,7 +1995,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
                               key: const ValueKey('edit-undo'),
                               onPressed: () {
                                 final e = removed.removeLast();
-                                p.paths.insert(
+                                p.insertPath(
                                   e.key.clamp(0, p.paths.length),
                                   e.value,
                                 );
@@ -2174,8 +2173,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
                                 // there is no decrement to apply here.
                                 onReorderItem: (oldIndex, newIndex) {
                                   if (filtering) return;
-                                  final path = p.paths.removeAt(oldIndex);
-                                  p.paths.insert(newIndex, path);
+                                  p.move(oldIndex, newIndex);
                                   reordered = true;
                                   save();
                                 },
@@ -2258,7 +2256,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
                                           ),
                                           onPressed: () {
                                             removed.add(MapEntry(i, path));
-                                            p.paths.removeAt(i);
+                                            p.removePathAt(i);
                                             save();
                                           },
                                         ),
@@ -2781,7 +2779,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
             final restore = batch.toList()
               ..sort((a, b) => a.key.compareTo(b.key));
             for (final e in restore) {
-              undoPaths.paths.insert(
+              undoPaths.insertPath(
                 e.key.clamp(0, undoPaths.paths.length),
                 e.value,
               );
@@ -2822,9 +2820,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
       next.add(path);
       left[path] = n - 1;
     }
-    p.paths
-      ..clear()
-      ..addAll(next);
+    p.setPaths(next);
   }
 
   Widget _favButton(GxTrack? t) {
