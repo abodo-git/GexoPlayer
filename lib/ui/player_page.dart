@@ -496,6 +496,16 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
   bool get mini => _mode == GxWindowMode.mini;
   bool showRemaining = false;
 
+  /// The language this page is showing.
+  ///
+  /// GxL10n.lang is process-wide and the widgets read it, but the saved state
+  /// is this page's, so the page keeps its own copy and writes the global from
+  /// it. The other direction - the snapshot reading the global - meant a
+  /// dispose that fired after anything else reset the global saved that value
+  /// instead of the one the user chose. Today nothing else writes it; that is a
+  /// property of the current callers, not of the code.
+  GxLang _lang = GxL10n.lang;
+
   /// The fade at each end of a track, in ms. Off unless someone chooses it.
   int fadeMs = 0;
 
@@ -597,7 +607,8 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
       _mode = s.mini ? GxWindowMode.mini : GxWindowMode.full;
       unawaited(widget.frame?.setMinimumSize(_mode.minimumSize) ??
           Future<void>.value());
-      GxL10n.lang = s.lang;
+      _lang = s.lang;
+      GxL10n.lang = _lang;
       showRemaining = s.showRemaining;
       fadeMs = s.fadeMs;
       unawaited(engine.setTrackFade(Duration(milliseconds: s.fadeMs)));
@@ -880,7 +891,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
       ..theme = themeMode
       ..accent = accentColor
       ..mini = mini
-      ..lang = GxL10n.lang
+      ..lang = _lang
       ..showRemaining = showRemaining
       ..fadeMs = fadeMs
       ..nativeTitleBar = _nativeTitleBar
@@ -1396,8 +1407,11 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
                               checkmarkColor: GxPalette.onColor(
                                 palette.playlistSelectedBg,
                               ),
-                              selected: GxL10n.lang == l,
-                              onSelected: (_) => apply(() => GxL10n.lang = l),
+                              selected: _lang == l,
+                              onSelected: (_) => apply(() {
+                                _lang = l;
+                                GxL10n.lang = _lang;
+                              }),
                             ),
                         ],
                       ),

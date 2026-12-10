@@ -194,17 +194,24 @@ void main() {
     expect(store.state.lang, GxLang.ar,
         reason: 'the language has to reach the store');
 
-    // A restart is a new process. Tear the old page down first: it writes a
-    // snapshot on dispose, and that snapshot takes the language from the
-    // global (GxL10n.lang) rather than from a page field, so resetting the
-    // global while the page is still alive would have the dying page save
-    // English over the user's choice. In a real restart the process is gone
-    // before the default is back; this reproduces that order.
+    // A restart is a new process, and this is the guard for the direction of
+    // the language value: the page writes its snapshot on dispose, so the
+    // snapshot has to read what the user chose from the page, never from the
+    // process-wide GxL10n.lang. Resetting the global to the default BEFORE the
+    // teardown is what proves it - a snapshot that reads the global saves
+    // English over the Arabic choice here, and the restart assertion below
+    // fails. Today the only writer of the global is this page, which is why
+    // the defect was invisible; the second writer is the one that would have
+    // found it in the wild.
+    GxL10n.lang = GxLang.en;
     await tester.pumpWidget(const SizedBox());
     await tester.pumpAndSettle();
-    expect(store.state.lang, GxLang.ar,
-        reason: 'leaving the page must not clobber the saved language');
-    GxL10n.lang = GxLang.en;
+    expect(
+      store.state.lang,
+      GxLang.ar,
+      reason: 'the page saved the ambient global instead of the language the '
+          'user chose',
+    );
     await _pumpPage(tester, store, tracks: false);
     expect(
       find.text(emptyAr),
