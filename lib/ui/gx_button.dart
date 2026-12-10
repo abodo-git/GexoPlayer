@@ -58,10 +58,14 @@ class FocusSlots {
   /// search field, which only exists while the search bar is open.
   static const int searchSortSearch = 200;
 
-  /// The player control: the seek bar, which is the one thing in that cluster
-  /// the keyboard can reach. The remaining-time label next to it is a
-  /// GestureDetector with no focus node, so it is mouse-only for now.
+  /// The player control: the seek bar, then the readout beside it that flips
+  /// between the elapsed total and the time left. That readout is a control - a
+  /// person chooses which number they want to see - so it has a stop of its own.
+  /// It used to have a Focus node and no number, which on this page means no
+  /// stop at all: OrderedTraversalPolicy sorts by the declared numbers, and a
+  /// focusable descendant without one is not in the order.
   static const int playerControlSeek = 400;
+  static const int playerControlRemaining = 410;
 
   /// The transport, in the order the row reads: the two modes, then the three
   /// ways through the queue, then the sound. The volume slider comes last
@@ -145,14 +149,23 @@ class GxIconButton extends IconButton {
 /// work them. A GestureDetector has no focus node and handles no keys; this
 /// adds both and leaves what the mouse does exactly as it was.
 class GxTapTarget extends StatelessWidget {
-  const GxTapTarget({super.key, required this.onTap, required this.child});
+  const GxTapTarget({
+    super.key,
+    required this.onTap,
+    required this.child,
+    this.slot,
+  });
 
   final VoidCallback onTap;
   final Widget child;
 
+  /// Where this control sits in the keyboard's order. Null leaves it out of the
+  /// order entirely, which is only right for a control that is not one.
+  final int? slot;
+
   @override
   Widget build(BuildContext context) {
-    return Focus(
+    final target = Focus(
       onKeyEvent: (node, event) {
         if (event is KeyDownEvent &&
             (event.logicalKey == LogicalKeyboardKey.enter ||
@@ -168,5 +181,7 @@ class GxTapTarget extends StatelessWidget {
         child: child,
       ),
     );
+    final slot = this.slot;
+    return slot == null ? target : GxFocusSlot(slot: slot, child: target);
   }
 }

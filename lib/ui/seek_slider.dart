@@ -206,6 +206,7 @@ class GxSeekSliderState extends State<GxSeekSlider> {
                 else
                   GxTapTarget(
                     key: const ValueKey('remaining-toggle'),
+                    slot: FocusSlots.playerControlRemaining,
                     onTap: widget.onToggleRemaining!,
                     child: widget.label(fmtTime(right), false),
                   ),

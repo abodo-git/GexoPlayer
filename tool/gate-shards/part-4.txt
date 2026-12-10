@@ -23,3 +23,4 @@ test/widget_test.dart
 test/zz_shot_filter_test.dart
 test/zz_shot_test.dart
 test/launch_line_test.dart
+test/seek_remaining_focus_test.dart

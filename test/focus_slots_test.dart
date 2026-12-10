@@ -44,6 +44,12 @@ void main() {
     expect(FocusSlots.searchSortBase, lessThan(FocusSlots.queueBase));
     expect(FocusSlots.queueBase, lessThan(FocusSlots.playerControlBase));
     expect(FocusSlots.playerControlBase, lessThan(FocusSlots.transportBase));
+    // The seek row's two controls, in the order the row reads: the bar, then
+    // the readout that flips between elapsed and remaining.
+    expect(FocusSlots.playerControlSeek,
+        lessThan(FocusSlots.playerControlRemaining));
+    expect(FocusSlots.playerControlRemaining,
+        lessThan(FocusSlots.transportBase));
   });
 
   test('the transport slots read in the order the row does', () {
