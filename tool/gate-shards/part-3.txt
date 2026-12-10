@@ -22,3 +22,4 @@ test/window_mode_test.dart
 test/zz_shot_filter_ar_test.dart
 test/zz_shot_seek_test.dart
 test/lyrics_read_failure_test.dart
+test/settings_log_path_test.dart

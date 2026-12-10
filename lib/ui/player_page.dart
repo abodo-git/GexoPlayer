@@ -1613,6 +1613,27 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     unawaited(_setNativeTitleBar(v));
                           }),
                         ),
+                      // The same action the load banner offers, here because a
+                      // player can misbehave without failing to load: no
+                      // notification, a track that will not play, a window that
+                      // opens the wrong shape. The log is what a person sends,
+                      // and this is where they would look for it.
+                      Padding(
+                        padding: const EdgeInsetsDirectional.only(top: 8),
+                        child: TextButton.icon(
+                          key: const ValueKey('settings-copy-log'),
+                          onPressed: _copyLogPath,
+                          icon: Icon(
+                            Icons.description_outlined,
+                            size: 18,
+                            color: palette.text.withValues(alpha: 0.8),
+                          ),
+                          label: Text(
+                            tr('Copy the log path'),
+                            style: TextStyle(color: palette.text),
+                          ),
+                        ),
+                      ),
                     ],
                   ),
                 ),
