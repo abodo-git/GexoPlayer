@@ -15,6 +15,7 @@ import 'core/media_session.dart';
 import 'core/state_store.dart';
 import 'core/tray.dart';
 import 'core/tray_windows.dart';
+import 'core/window_size.dart';
 import 'core/window_windows.dart';
 import 'ui/player_page.dart';
 
@@ -51,7 +52,8 @@ Future<void> main(List<String> args) async {
   FramePort? frame;
   GxFrameMode frameMode = GxFrameMode.native;
   if (frameSupportedOn(Platform.operatingSystem)) {
-    final window = WindowsWindow(() async => tray?.closeRequested());
+    final window = WindowsWindow(() async => tray?.closeRequested())
+      ..sizeStore = await GxWindowSizeStore.appDefault();
     // Nothing to report: a tray click the controller did not take leaves
     // the window and the menu as they were.
     final icon = WindowsTrayIcon((a) => unawaited(tray?.handle(a)));

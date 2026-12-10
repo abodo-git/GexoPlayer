@@ -2,10 +2,13 @@ import 'dart:async';
 import 'dart:ui' show Size;
 
 import 'package:flutter/foundation.dart';
+import 'package:screen_retriever/screen_retriever.dart';
 import 'package:window_manager/window_manager.dart';
 
+import 'app_log.dart';
 import 'frame.dart';
 import 'tray.dart';
+import 'window_size.dart';
 
 /// The app's own window, built on window_manager's 0.5.x singleton API.
 ///
@@ -21,6 +24,13 @@ class WindowsWindow with WindowListener implements WindowPort, FramePort {
   bool _watching = false;
   bool _quitting = false;
   bool _resizable = true;
+
+  /// Where the window size is kept, set by main. Null on a build with no window
+  /// of its own, and null means the size is neither restored nor saved.
+  GxWindowSizeStore? sizeStore;
+
+  /// The last size written, so a resize that does not change it is not a write.
+  Size? _sizeWritten;
 
   /// Tracked here rather than read back from the window: isVisible() is async
   /// and the tray menu is drawn from a synchronous getter, so a local flag is
@@ -43,6 +53,60 @@ class WindowsWindow with WindowListener implements WindowPort, FramePort {
     _resizable = await windowManager.isResizable();
     _max.value = await windowManager.isMaximized();
     _watching = true;
+    await _restoreSize();
+  }
+
+  /// Opens at the size the window was last left at.
+  ///
+  /// The size is clamped to this display before it is applied: a size saved on
+  /// a bigger monitor would otherwise open a window whose right edge is off the
+  /// screen, and the only way back is to know to resize it.
+  Future<void> _restoreSize() async {
+    final store = sizeStore;
+    if (store == null) return;
+    final saved = await store.read();
+    if (saved == null) return;
+    Size? display;
+    try {
+      display = (await screenRetriever.getPrimaryDisplay()).size;
+    } catch (e) {
+      // A display that cannot be asked is not a reason to skip the restore; the
+      // saved size is still held to the ceiling.
+      unawaited(GxAppLog.write('WINDOW display size unknown, the saved size is '
+          'held to the ceiling instead: $e'));
+    }
+    final sized = restoreWindowSize(
+      width: saved.width,
+      height: saved.height,
+      display: display,
+    );
+    if (sized == null) return;
+    await windowManager.setSize(sized);
+    _sizeWritten = sized;
+  }
+
+  /// A resize is the person saying how big they want it; it is saved as they
+  /// go, so closing the app any way at all keeps it.
+  @override
+  void onWindowResize() {
+    // write() is the log; it swallows its own failure.
+    unawaited(_saveSize());
+  }
+
+  Future<void> _saveSize() async {
+    final store = sizeStore;
+    if (store == null) return;
+    try {
+      // A maximized window is the screen's size, not a choice; restoring it
+      // would open maximized-shaped on a smaller screen.
+      if (await windowManager.isMaximized()) return;
+      final s = await windowManager.getSize();
+      if (_sizeWritten == s) return;
+      _sizeWritten = s;
+      await store.write(s);
+    } catch (e) {
+      unawaited(GxAppLog.write('WINDOW size could not be read, not saved: $e'));
+    }
   }
 
   // --- FramePort -----------------------------------------------------------
