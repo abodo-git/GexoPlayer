@@ -401,6 +401,16 @@ aggregate() {
       *) notrun=$((notrun + 1)); echo "$(basename "$rec"): not-run ($st)" ;;
     esac
   done
+  # A shard with no record for this tree is not a pass and not an absence: it is
+  # a hole. The loop above only sees the records that exist, so on its own it
+  # prints "5 shards" and "not-run 0" and passes - which happened here, when a
+  # shard had run against the uncommitted tree and the commit moved the key.
+  local want
+  want=$(ls tool/gate-shards/part-*.txt 2>/dev/null | wc -l)
+  if [ "$shards" -lt "$want" ]; then
+    fail=1
+    echo "FAIL: ${shards} of ${want} shards have a record for this tree - a shard that never ran is not a pass"
+  fi
   if [ -e "$STATE/analyze.txt" ]; then
     echo "analyze: $(grep -m1 '^status=' "$STATE/analyze.txt" | cut -d= -f2)"
     [ "$(grep -m1 '^status=' "$STATE/analyze.txt" | cut -d= -f2)" = pass ] || fail=1
