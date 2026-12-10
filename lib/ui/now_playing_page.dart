@@ -217,7 +217,11 @@ class _NowPlayingPageState extends State<NowPlayingPage> {
           // tall, no room for a shape that could pass for a spectrum.
           if (t != null)
             Padding(
-              padding: const EdgeInsets.only(top: 6),
+              // Equal space above and below, so the strip sits between the
+              // metadata and the queue instead of hugging the queue row: at 6
+              // above and 0 below it read as a divider belonging to the up-next
+              // line, and a divider is decoration where this is a measurement.
+              padding: const EdgeInsets.symmetric(vertical: 12),
               child: GxLevelBars(
                 key: const ValueKey('np-level'),
                 level: e.level,
@@ -452,14 +456,14 @@ class _NowPlayingPageState extends State<NowPlayingPage> {
   /// is smaller, and that layout does not move.
   ///
   /// The level strip added a row, so the number that describes the rows above
-  /// and below the lyrics changed with it: 16px of bars and 6px of gap is 22,
-  /// and 281 + 22 = 303. The cover gives the 22, not the lyrics, because three
+  /// and below the lyrics changed with it: 16px of bars and 12px of gap above
+  /// and below is 40, and 281 + 40 = 321. The cover gives the 22, not the lyrics, because three
   /// lines of a song is what this screen is for and a smaller cover is not a
-  /// broken layout. At 320x568 the cover goes from 173 to 151, still well above
+  /// broken layout. At 320x568 the cover goes from 173 to 133, still well above
   /// the 80 floor, and the band keeps its 114. At 280x700 and at 393x852 the
   /// width term is smaller, so neither moves.
   static const _lyricsRoom = 114.0;
-  static const _fixedRows = 303.0;
+  static const _fixedRows = 321.0;
 
   /// Never let the cover collapse on a very short screen.
   static const _minCover = 80.0;

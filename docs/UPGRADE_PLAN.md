@@ -57,7 +57,7 @@ Unverified on real devices: audio behaviour (gapless, ReplayGain, loop, EQ), not
   turns it on (Off, 2, 4, 6 or 8 seconds), saved with the rest of the player
   state, so the choice survives a restart.
 
-- **Decision: now-playing cover vs lyrics vs title.** The cover is min(0.8 x shortest side, height - 303 - 114), floor 80; 303 is 281 plus the 22px the level strip costs (16px of bars, 6px of gap), which the cover gives so the lyrics keep their three lines. Three lyric lines is the target with a one-line title; two lines (76px) is the floor at 320x568 with a two-line title. When a title needs a second line the lyrics band gives, not the cover or the controls, so the screen does not become a function of track metadata. Do not "fix" a short lyrics band by shrinking the cover further.
+- **Decision: now-playing cover vs lyrics vs title.** The cover is min(0.8 x shortest side, height - 321 - 114), floor 80; 321 is 281 plus the 40px the level strip costs (16px of bars, 12px of gap above and below), which the cover gives so the lyrics keep their three lines. Three lyric lines is the target with a one-line title; two lines (76px) is the floor at 320x568 with a two-line title. When a title needs a second line the lyrics band gives, not the cover or the controls, so the screen does not become a function of track metadata. Do not "fix" a short lyrics band by shrinking the cover further.
 
 ## Why tray_manager and window_manager are pinned to 0.5.x (not 0.9.x / 0.7.x)
 

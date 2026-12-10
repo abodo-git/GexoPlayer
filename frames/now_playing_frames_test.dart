@@ -51,13 +51,21 @@ void main() {
     String? title,
     bool untagged = false,
     bool untaggedMixed = false,
+    String? levelDb,
   }) async {
     GxL10n.lang = GxLang.ar;
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.resetPhysicalSize);
+    final backend = FakeBackend();
+    // A level, when a frame needs to show the meter moving: the engine polls
+    // this property and the bars draw what comes back, so seeding it exercises
+    // the same path the audio does.
+    if (levelDb != null) {
+      backend.properties[AudioEngine.levelProperty()] = levelDb;
+    }
     final engine = AudioEngine(
-      backend: FakeBackend(),
+      backend: backend,
       onChanged: () {},
       checkFiles: false,
     );
@@ -71,7 +79,13 @@ void main() {
       tracks.first.artist = 'جيكسو كوارتيت';
       tracks.first.album = 'ألبوم تجريبي طويل الاسم';
     }
-    engine.playlist.add(queue ? tracks : [tracks.first]);
+    if (levelDb != null) {
+      // A meter only reads while something is playing - that is the rule the
+      // engine keeps - so a loud frame needs playback started, not just a queue.
+      await engine.addTracks(queue ? tracks : [tracks.first]);
+    } else {
+      engine.playlist.add(queue ? tracks : [tracks.first]);
+    }
     final key = GlobalKey();
     await tester.pumpWidget(
       RepaintBoundary(
@@ -253,6 +267,42 @@ void main() {
       'xs=${[for (final n in onScreen) "$n:${(drawn[n] ?? -1).toStringAsFixed(1)}"].join(" ")}',
     );
   }
+
+  // The frame that answers whether the strip reads as a meter: at rest every
+  // bar is the 2px floor and a floor is a line, so the meter has to be seen at
+  // full scale before anyone can judge it.
+  testWidgets('FRAME the level strip at full scale on a phone', (tester) async {
+    const size = Size(393, 852);
+    final key = await open(
+      tester,
+      size,
+      queue: true,
+      lyrics: true,
+      levelDb: '-1',
+    );
+    final bars = find.byWidgetPredicate(
+      (w) => w.key is ValueKey<String> &&
+          (w.key! as ValueKey<String>).value.startsWith('level-bar-'),
+    );
+    final rects = [
+      for (var i = 0; i < bars.evaluate().length; i++) tester.getRect(bars.at(i)),
+    ];
+    debugPrint(
+      'INK level-loud @393x852: bars=${rects.length} '
+      'heights=${rects.map((r) => r.height.toStringAsFixed(1)).toSet().join(",")} '
+      'travel=${(rects.first.height - 2).toStringAsFixed(1)}px '
+      'stripH=${tester.getRect(find.byKey(const ValueKey('np-level'))).height.toStringAsFixed(1)}',
+    );
+    expect(
+      rects.map((r) => r.height.toStringAsFixed(1)).toSet().length,
+      1,
+      reason: 'a level meter at full scale is still one shape',
+    );
+    expect(rects.first.height, greaterThan(10), reason: 'a loud tone must move the bars');
+    if (dir.isNotEmpty) {
+      await savePng(tester, key, '$dir/np_loud_${size.width.toInt()}.png');
+    }
+  });
 
   for (final entry in const <String, Size>{
     // The narrow extremes are where the layout breaks, but they are not where
