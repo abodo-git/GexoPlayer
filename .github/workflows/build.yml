@@ -19,7 +19,41 @@ permissions:
   contents: write
 
 jobs:
+  # The guard is on the server, not only in the pre-push hook. A hook runs on
+  # the machine the push was made from, so any push that goes around it - an
+  # explicit URL, another clone, a button on the web - started this workflow
+  # anyway: that is how a real Build & Package run began on a revert whose
+  # message said nothing about CI, and had to be cancelled a minute later.
+  # So the workflow refuses to run itself. On a push it proceeds only when the
+  # pushed commit says [ci run]; a manual run proceeds, because a person had to
+  # press it. Every job below needs this one, so nothing here can start
+  # without it.
+  guard:
+    runs-on: ubuntu-latest
+    outputs:
+      proceed: ${{ steps.decide.outputs.proceed }}
+    steps:
+      - id: decide
+        env:
+          EVENT: ${{ github.event_name }}
+          MESSAGE: ${{ github.event.head_commit.message }}
+          TITLE: ${{ github.event.pull_request.title }}
+        run: |
+          if [ "$EVENT" = "workflow_dispatch" ]; then
+            echo "proceed=true" >> "$GITHUB_OUTPUT"
+            echo "manual run: a person asked for this"
+            exit 0
+          fi
+          if printf '%s\n%s' "$MESSAGE" "$TITLE" | grep -qF '[ci run]'; then
+            echo "proceed=true" >> "$GITHUB_OUTPUT"
+            echo "the commit or pull request says [ci run]: proceeding"
+            exit 0
+          fi
+          echo "proceed=false" >> "$GITHUB_OUTPUT"
+          echo "no [ci run] in the commit: nothing is built, tested or packaged"
   test:
+    needs: guard
+    if: needs.guard.outputs.proceed == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -144,7 +178,8 @@ jobs:
       - run: flutter test
 
   android:
-    needs: test
+    if: needs.guard.outputs.proceed == 'true'
+    needs: [guard, test]
     # لا بناء بلا أمر. العلَم على كل خطوة لا على المهمة: خطوة متخطاة تُرى في
     # سجل التشغيل، أما مهمة متخطاة فلا تظهر فيه أصلاً - والدليل المطلوب هو أن
     # خطوات البناء لم تعمل، لا أن المهمة غابت. الثمن ثوانٍ لمهمة بلا خطوة.
@@ -180,7 +215,8 @@ jobs:
             build/app/outputs/bundle/release/*.aab
 
   windows:
-    needs: test
+    if: needs.guard.outputs.proceed == 'true'
+    needs: [guard, test]
     # نفس القاعدة، والعلَم على كل خطوة. ثمنها أن عطلاً خاصاً بويندوز لا يظهر
     # إلا عند تشغيل يدوي بعلم الحزم، وهذا مقبول لأنه الطلب: لا ملفات مبنية بلا
     # أمر، ولا بناء أصلاً.
@@ -252,8 +288,8 @@ jobs:
     # نتيجة مباشرة للقاعدة: وسمٌ وحده لم يعد ينشر شيئاً، لأن ملفات الحزمة لا
     # تُبنى إلا بتشغيل يدوي مع علم الحزم. الإصدار يحتاج تشغيلاً يدوياً على
     # الوسم نفسه (ref = الوسم) وعلم الحزم معه، وإلا لوجد مهمة تنزيل بلا ملفات.
-    if: startsWith(github.ref, 'refs/tags/v') && github.event_name == 'workflow_dispatch' && inputs.package
-    needs: [android, windows]
+    if: startsWith(github.ref, 'refs/tags/v') && github.event_name == 'workflow_dispatch' && inputs.package && needs.guard.outputs.proceed == 'true'
+    needs: [guard, android, windows]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4

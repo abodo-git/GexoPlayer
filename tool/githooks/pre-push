@@ -17,6 +17,16 @@
 # range. Requiring the escape hatch for those would make the hatch routine, and
 # a routine hatch is no guard at all.
 #
+# This hook is a courtesy, not the guard. It runs on the machine the push was
+# made from, so every other route - an explicit URL, a second clone, a button on
+# the web - went straight past it and started a real Build & Package run on a
+# revert that said nothing about CI. The refusal now lives in the workflows
+# themselves: a push proceeds only when the pushed commit says [ci run], and
+# every job needs that decision (the guard job in .github/workflows/build.yml,
+# checked by test/workflow_guard_test.dart). Keep this hook because it stops the
+# mistake before it leaves the machine and costs nothing; do not read passing it
+# as the guard.
+#
 # Install: git config core.hooksPath tool/githooks
 # Override for a push that really should run CI: GX_ALLOW_CI=1 git push ...
 # Every override leaves a line in .gates/allow-ci.log: range, time, reason.

@@ -30,3 +30,4 @@ test/comment_guarantees_test.dart
 test/observed_marker_test.dart
 test/catch_trace_test.dart
 test/crash_log_test.dart
+test/workflow_guard_test.dart
