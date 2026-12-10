@@ -123,4 +123,48 @@ void main() {
       }
     });
   }
+
+  testWidgets('a missing track in the album list, Arabic', (tester) async {
+    // The last surface in the family: the library's own row. It is a control,
+    // so the mark and the tap have to agree - the row says it cannot play and
+    // does not open a player that then fails.
+    GxL10n.lang = GxLang.ar;
+    tester.view.physicalSize = const Size(420, 820);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    final lib = GxLibrary();
+    lib.entries['/m/a/1.mp3'] = GxEntry('/m/a/1.mp3', 'Blue Hour')
+      ..artist = 'Gexo Quartet'
+      ..album = 'Tone Poems';
+    lib.entries['/m/a/2.mp3'] = GxEntry('/m/a/2.mp3', 'Amber')
+      ..artist = 'Alpha Trio'
+      ..album = 'Tone Poems';
+    lib.noteMissing('/m/a/2.mp3');
+    final key = GlobalKey();
+    await tester.pumpWidget(
+      RepaintBoundary(
+        key: key,
+        child: MaterialApp(
+          debugShowCheckedModeBanner: false,
+          home: LibraryPage(
+            library: lib,
+            palette: modernPalette,
+            coverLoader: (_) async => null,
+            onChanged: () {},
+            onPlay: (t, s) async {},
+            onAdd: (t) async {},
+            onPlayNext: (t) async {},
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Tone Poems'));
+    await tester.pumpAndSettle();
+    debugPrint('LIBROW exception=${tester.takeException()}');
+    final dir = Platform.environment['SHOTS_DIR'];
+    if (dir != null) {
+      await savePng(tester, key, '$dir/library_missing_row_ar.png');
+    }
+  });
 }

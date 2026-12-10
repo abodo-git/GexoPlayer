@@ -4,10 +4,12 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gexoplayer/core/audio_engine.dart';
 import 'package:gexoplayer/core/backend.dart';
+import 'package:gexoplayer/core/library.dart';
 import 'package:gexoplayer/core/lyrics.dart';
 import 'package:gexoplayer/core/strings.dart';
 import 'package:gexoplayer/core/track.dart';
 import 'package:gexoplayer/ui/now_playing_page.dart';
+import 'package:gexoplayer/ui/library_page.dart';
 import 'package:gexoplayer/ui/player_page.dart';
 import 'package:gexoplayer/ui/theme.dart';
 
@@ -336,5 +338,73 @@ void main() {
     expect(find.byKey(const ValueKey('np-skip-notice')), findsOneWidget);
     expect(find.textContaining('Not There'), findsWidgets);
     expect(shipped.playlist.current?.path, real.path);
+  });
+
+  testWidgets('a library row that cannot play is marked and does not open', (
+    tester,
+  ) async {
+    // On this screen the row is a control, not only a label: a struck row that
+    // still opens a player which then fails is the same lie one step in. The
+    // mark and the tap have to agree, and "Remove missing" is the action that
+    // lives on this screen for exactly this row.
+    tester.view.physicalSize = const Size(420, 820);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    final lib = GxLibrary();
+    lib.entries['/m/a/1.mp3'] = GxEntry('/m/a/1.mp3', 'Blue Hour')
+      ..artist = 'Gexo Quartet'
+      ..album = 'Tone Poems';
+    lib.entries['/m/a/2.mp3'] = GxEntry('/m/a/2.mp3', 'Gone Track')
+      ..artist = 'Gexo Quartet'
+      ..album = 'Tone Poems';
+    lib.noteMissing('/m/a/2.mp3');
+    final played = <String>[];
+    await pumpFresh(
+      tester,
+      MaterialApp(
+        debugShowCheckedModeBanner: false,
+        home: LibraryPage(
+          library: lib,
+          palette: modernPalette,
+          coverLoader: (_) async => null,
+          onChanged: () {},
+          onPlay: (t, _) async => played.addAll(t.map((x) => x.path)),
+          onAdd: (_) async {},
+          onPlayNext: (_) async {},
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Tone Poems'));
+    await tester.pumpAndSettle();
+
+    final name = find.text('Gone Track');
+    expect(name, findsOneWidget);
+    expect(
+      tester.widget<Text>(name).style?.decoration,
+      TextDecoration.lineThrough,
+      reason: 'the name is the dead thing',
+    );
+    final mark = find.textContaining(tr('(file missing)'));
+    expect(mark, findsOneWidget);
+    expect(tester.widget<Text>(mark).style?.decoration, isNull);
+
+    final dead = tester.widget<ListTile>(
+      find.ancestor(of: name, matching: find.byType(ListTile)).first,
+    );
+    expect(dead.onTap, isNull, reason: 'a row that cannot play does not open');
+
+    // The planted control: the row that can play still does.
+    final live = tester.widget<ListTile>(
+      find
+          .ancestor(of: find.text('Blue Hour'), matching: find.byType(ListTile))
+          .first,
+    );
+    expect(live.onTap, isNotNull);
+    await tester.tap(find.text('Blue Hour'));
+    await tester.pumpAndSettle();
+    // The row plays the album from there, so the rest of the list follows; what
+    // matters is that the tap reached the row that can play.
+    expect(played.first, '/m/a/1.mp3');
   });
 }

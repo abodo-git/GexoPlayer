@@ -1539,12 +1539,40 @@ class _EntryListState extends State<_EntryList> {
               onChanged: (_) => _toggle(e.path),
             )
           : null,
-      title: UserText(
-        e.title,
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-        style: TextStyle(color: pal.text),
-      ),
+      // A row whose file is gone says so, in the words and the strike the
+      // queue and the up-next sheet already use, and it does not pretend to
+      // play. Two pieces, not one string: a Latin title and an Arabic marker in
+      // one Text resolve their own order and one strike runs through both.
+      title: e.missing
+          ? Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Flexible(
+                  child: UserText(
+                    e.title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      color: Colors.redAccent,
+                      decoration: TextDecoration.lineThrough,
+                    ),
+                  ),
+                ),
+                Text(
+                  '  ${tr('(file missing)')}',
+                  style: const TextStyle(
+                    color: Colors.redAccent,
+                    fontSize: 12,
+                  ),
+                ),
+              ],
+            )
+          : UserText(
+              e.title,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(color: pal.text),
+            ),
       subtitle: UserText(
         [
           if (e.artist != null) e.artist!,
@@ -1631,13 +1659,17 @@ class _EntryListState extends State<_EntryList> {
                 ),
               ],
             ),
-      onTap: () {
-        if (_selecting) {
-          _toggle(e.path);
-        } else {
-          widget.onPlay(i);
-        }
-      },
+      // Selecting is still allowed - a dead row is exactly what someone picks
+      // out to remove - but playing it is not.
+      onTap: e.missing && !_selecting
+          ? null
+          : () {
+              if (_selecting) {
+                _toggle(e.path);
+              } else {
+                widget.onPlay(i);
+              }
+            },
       onLongPress: () => _start(e.path),
     );
     });
