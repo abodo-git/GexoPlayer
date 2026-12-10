@@ -15,6 +15,7 @@ test/queue_action_semantics_test.dart
 test/resume_test.dart
 test/seek_keys_test.dart
 test/settings_fit_test.dart
+test/settings_persist_test.dart
 test/skip_notice_test.dart
 test/state_roundtrip_test.dart
 test/state_split_test.dart

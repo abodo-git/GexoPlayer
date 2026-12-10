@@ -4,6 +4,17 @@
 // state but never read back (or read under a different key): the setting
 // looks saved, the file holds it, and it silently reverts on restart.
 //
+// Two rules for whoever extends this file.
+//
+// An exemption list does not exist yet, deliberately. If a field ever needs
+// one, the exemption carries a reason and its own test - an assertion that the
+// field genuinely is not persisted, or that it is deliberately derived - so the
+// list cannot become the place fields go to be forgotten.
+//
+// The alias map accepts one thing only: one field written under one different
+// key (schemaVersion is saved as 'version'). No inference, no pattern, no entry
+// that covers more than a single field.
+//
 // The assertions are not a hand-written list. They enumerate the keys of
 // GxPlayerState.toJson() and require, for every key, that the value comes
 // back. A key the test does not know how to check fails the test rather than
