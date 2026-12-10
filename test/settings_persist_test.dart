@@ -8,11 +8,11 @@
 // stale copy, a control whose change never marks the state dirty.
 //
 // What this file drives, each asserted on the screen after leaving and
-// returning to the sheet and again after a restart: the show-remaining switch
-// and the language chip.
+// returning to the sheet and again after a restart: the show-remaining switch,
+// the language chip, and the theme picker (asserted as pixels - the chosen
+// theme's own window colour on screen, the previous one gone).
 //
-// What it does not drive: the theme picker, the equalizer entry, and the other
-// switches. Those are covered only by key coverage in state_roundtrip_test.dart,
+// What it does not drive: the equalizer entry and the other switches. Those are covered only by key coverage in state_roundtrip_test.dart,
 // which proves a value is saved and read back - not that the screen shows it.
 // Do not read this file as claiming more than it proves.
 //
@@ -20,13 +20,19 @@
 // leave, come back, and then restart the page against the same store and read
 // the switch's own value off the rebuilt screen.
 
+import 'dart:io';
+import 'dart:typed_data';
+import 'dart:ui' as ui;
+
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gexoplayer/core/backend.dart';
 import 'package:gexoplayer/core/library.dart';
 import 'package:gexoplayer/core/state.dart';
 import 'package:gexoplayer/core/state_store.dart';
 import 'package:gexoplayer/core/strings.dart';
+import 'package:gexoplayer/ui/theme.dart';
 import 'package:gexoplayer/ui/player_page.dart';
 
 import 'support.dart';
@@ -69,6 +75,7 @@ Future<void> _pumpPage(
   WidgetTester tester,
   StateStore store, {
   bool tracks = true,
+  GlobalKey? shotKey,
 }) async {
   tester.view.physicalSize = const Size(420, 820);
   tester.view.devicePixelRatio = 1.0;
@@ -76,17 +83,30 @@ Future<void> _pumpPage(
   await tester.pumpWidget(
     MaterialApp(
       debugShowCheckedModeBanner: false,
-      home: PlayerPage(
+      home: RepaintBoundary(
+        key: shotKey,
+        child: PlayerPage(
         backend: FakeBackend(),
         persist: true,
         stateStore: store,
         libraryStore: _MemoryLibrary(),
-        initialTracks: tracks ? demoTracks() : null,
+          initialTracks: tracks ? demoTracks() : null,
+          // Injected so the page never reaches the path_provider plugin: a
+          // missing file reads as no tag edits, which is what these tests want.
+          tagsFile: File('/tmp/gx-settings-persist-no-such-file.json'),
+        ),
       ),
     ),
   );
   await tester.pump();
   await tester.pump();
+}
+
+Future<void> _openAppearance(WidgetTester tester) async {
+  await tester.tap(find.byIcon(Icons.more_vert));
+  await tester.pumpAndSettle();
+  await tester.tap(find.text(tr('Appearance')));
+  await tester.pumpAndSettle();
 }
 
 Future<void> _openSettings(WidgetTester tester) async {
@@ -219,4 +239,74 @@ void main() {
       reason: 'the saved language has to be on screen after a restart',
     );
   });
+
+  testWidgets('the theme picker repaints the screen, and a restart keeps it',
+      (tester) async {
+    // A theme is pixels, so this asserts pixels. The page is wrapped in a
+    // RepaintBoundary and photographed before and after the picker is used:
+    // the new theme's own window colour has to appear, the old one has to go,
+    // and the shot has to have found the background at all - otherwise a
+    // green here would only mean the probe looked nowhere.
+    final shotKey = GlobalKey();
+    final store = _RecordingState();
+    await _pumpPage(tester, store, tracks: false, shotKey: shotKey);
+
+    final modern = paletteFor(GxThemeMode.modern).windowBg;
+    final ocean = paletteFor(GxThemeMode.ocean).windowBg;
+    expect(modern, isNot(ocean), reason: 'the two themes must differ, or this '
+        'test cannot tell them apart');
+
+    final before = await _shot(tester, shotKey);
+    expect(_count(before, modern), greaterThan(0),
+        reason: 'the probe found none of the modern window colour on screen, '
+            'so it is not measuring the theme');
+    expect(_count(before, ocean), 0);
+
+    await _openAppearance(tester);
+    await tester.tap(find.byKey(const ValueKey('theme-ocean')));
+    await tester.pumpAndSettle();
+    await _closeSettings(tester);
+    await tester.pumpAndSettle();
+
+    final after = await _shot(tester, shotKey);
+    expect(_count(after, ocean), greaterThan(0),
+        reason: 'the screen is not painted in the chosen theme');
+    expect(_count(after, modern), 0,
+        reason: 'the old theme is still on screen');
+
+    await tester.pump(const Duration(milliseconds: 700));
+    expect(store.state.theme, GxThemeMode.ocean,
+        reason: 'the theme has to reach the store');
+
+    await tester.pumpWidget(const SizedBox());
+    await tester.pumpAndSettle();
+    await _pumpPage(tester, store, tracks: false, shotKey: shotKey);
+    final restarted = await _shot(tester, shotKey);
+    expect(_count(restarted, ocean), greaterThan(0),
+        reason: 'the saved theme has to be on screen after a restart');
+  });
+}
+
+/// The page as pixels, one image pixel per logical pixel.
+Future<ByteData> _shot(WidgetTester tester, GlobalKey key) async {
+  late ByteData data;
+  await tester.runAsync(() async {
+    final b = key.currentContext!.findRenderObject()! as RenderRepaintBoundary;
+    final img = await b.toImage();
+    data = (await img.toByteData(format: ui.ImageByteFormat.rawRgba))!;
+  });
+  return data;
+}
+
+/// How many pixels are exactly this colour. Exact is right here: these are
+/// flat background fills, not antialiased edges.
+int _count(ByteData d, Color c) {
+  final r = (c.r * 255).round(), g = (c.g * 255).round(), b = (c.b * 255).round();
+  var n = 0;
+  for (var i = 0; i + 3 < d.lengthInBytes; i += 4) {
+    if (d.getUint8(i) == r && d.getUint8(i + 1) == g && d.getUint8(i + 2) == b) {
+      n++;
+    }
+  }
+  return n;
 }
