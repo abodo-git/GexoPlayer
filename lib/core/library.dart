@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:collection';
 import 'dart:convert';
 import 'dart:io';
@@ -6,6 +7,7 @@ import 'dart:isolate';
 import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
 
+import 'app_log.dart';
 import 'atomic_file.dart';
 import 'metadata.dart';
 import 'saved_playlist.dart';
@@ -1155,7 +1157,10 @@ class GxLibraryStore with GxWriteGate {
       final f = await _target();
       await writeAtomic(f, jsonEncode(l.toJson()));
       return GxSaveResult.saved;
-    } catch (_) {
+    } catch (e) {
+      // write() is the log; it swallows its own failure.
+      unawaited(GxAppLog.write('LIBRARY save failed, the file on disk is the '
+          'last one that landed: $e'));
       return GxSaveResult.failed;
     }
   }

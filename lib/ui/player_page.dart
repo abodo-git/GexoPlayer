@@ -1739,7 +1739,10 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
       }
       _libChanged();
       return trScanResult(r.added, r.updated, r.removed, r.failed);
-    } catch (_) {
+    } catch (e) {
+      // write() is the log; it swallows its own failure.
+      unawaited(GxAppLog.write('SCAN of "$dir" failed, that folder was not '
+          'scanned: $e'));
       return tr('Could not scan that folder');
     }
   }

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -5,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
+import 'app_log.dart';
 import 'atomic_file.dart';
 import 'state.dart';
 import 'write_gate.dart';
@@ -173,7 +175,10 @@ class StateStore with GxWriteGate {
       queueWrites++;
       _queue = List<String>.of(tracks);
       return true;
-    } catch (_) {
+    } catch (e) {
+      // write() is the log; it swallows its own failure.
+      unawaited(GxAppLog.write('QUEUE not saved, a restart restores the queue '
+          'from the last save that landed: $e'));
       return false;
     }
   }

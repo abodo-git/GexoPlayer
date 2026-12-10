@@ -27,6 +27,9 @@ class GxM3u {
         try {
           line = Uri.parse(line).toFilePath();
         } catch (_) {
+          // error carries nothing: a file:// line that will not parse as a path
+          // is not a path, and it is skipped by the same rule as a comment; the
+          // exception names an offset in a string the caller cannot repair.
           continue;
         }
       }

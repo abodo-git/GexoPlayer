@@ -61,7 +61,10 @@ class AudioServicePort implements MediaSessionPort {
         );
         f.writeAsBytesSync(bytes);
         return Uri.file(f.path);
-      } catch (_) {
+      } catch (e) {
+        // write() is the log; it swallows its own failure.
+        unawaited(GxAppLog.write('COVER for "${t.path}" could not be staged '
+            'for the notification, it shows no art this run: $e'));
         return null;
       }
     });

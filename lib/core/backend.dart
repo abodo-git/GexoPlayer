@@ -152,7 +152,7 @@ class MediaKitBackend implements AudioBackend {
       _afApplied = wanted.isNotEmpty;
     } catch (e) {
       // write() is the log; it swallows its own failure.
-    unawaited(GxAppLog.write('AF set threw: $e'));
+      unawaited(GxAppLog.write('AF set threw: $e'));
       return wanted.isEmpty;
     }
     if (wanted.isEmpty) return true;
@@ -168,7 +168,10 @@ class MediaKitBackend implements AudioBackend {
       }
       if (_eqChain.isNotEmpty && !got.contains('equalizer')) return false;
       return true;
-    } catch (_) {
+    } catch (e) {
+      // write() is the log; it swallows its own failure.
+      unawaited(GxAppLog.write('AF read back failed, so whether the player '
+          'took "$wanted" is unknown and it is treated as not taken: $e'));
       return false;
     }
   }
@@ -201,6 +204,9 @@ class MediaKitBackend implements AudioBackend {
       try {
         return await platform.getProperty(name);
       } catch (_) {
+        // error carries nothing: null is the documented answer for "mpv has no
+        // value here" and every caller treats a platform error as the same
+        // absence, so the two cannot be told apart by anyone downstream either.
         return null;
       }
     }

@@ -1,9 +1,11 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:isolate';
 import 'dart:typed_data';
 
 import 'package:audio_metadata_reader/audio_metadata_reader.dart';
 
+import 'app_log.dart';
 import 'tag_overrides.dart';
 import 'track.dart';
 
@@ -53,7 +55,13 @@ class GxMetadata {
         duration: m.duration,
         cover: art,
       );
-    } catch (_) {
+    } catch (e) {
+      // write() is the log; it swallows its own failure. Inside Isolate.run the
+      // log's path comes from a plugin channel a background isolate does not
+      // have, so the line lands only for the reads on the main isolate - which
+      // is the one the player takes when it loads a track.
+      unawaited(GxAppLog.write('TAGS unreadable for "$path", the track shows '
+          'its file name instead: $e'));
       return const GxTags();
     }
   }

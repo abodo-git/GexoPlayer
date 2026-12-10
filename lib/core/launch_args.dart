@@ -15,6 +15,9 @@ List<String> audioFromArgs(List<String> args, {bool Function(String)? exists}) {
       try {
         path = Uri.parse(a).toFilePath();
       } catch (_) {
+        // error carries nothing: an argument that will not parse as a file URI
+        // is not one of our paths, and it is dropped by the same rule that
+        // drops every non-audio argument; nobody can act on the parse error.
         continue;
       }
     }

@@ -1,6 +1,9 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
+
+import 'app_log.dart';
 
 /// Write [content] to [f] without ever leaving a half-written file: write a
 /// sibling temp file, then rename over the target.
@@ -23,7 +26,10 @@ Future<String?> moveAside(File f) async {
     await f.rename(dest);
     await _pruneAsides(f);
     return dest;
-  } catch (_) {
+  } catch (e) {
+    // write() is the log; it swallows its own failure.
+    unawaited(GxAppLog.write('ASIDE could not preserve "${f.path}", a later '
+        'save may overwrite it: $e'));
     return null;
   }
 }

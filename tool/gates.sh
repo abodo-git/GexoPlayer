@@ -425,6 +425,12 @@ aggregate() {
   local observed
   observed=$(grep -r 'observed, not enforced:' lib --include=*.dart 2>/dev/null | wc -l)
   echo "observed-not-enforced comments: ${observed} (each carries why it cannot be checked)"
+  # Same idea for the catches that throw the error away: the reason has to sit
+  # next to the catch rather than in a list somewhere else, and the count keeps
+  # the pile visible on every run instead of letting it grow quietly.
+  local carries
+  carries=$(grep -r 'error carries nothing:' lib --include=*.dart 2>/dev/null | wc -l)
+  echo "catches whose error carries nothing: ${carries} (each says why, at the catch)"
 
   unstable_note
   if [ -f "$STATE/unstable.txt" ]; then

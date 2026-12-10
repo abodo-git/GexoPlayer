@@ -65,6 +65,9 @@ Future<int?> accentFromImage(Uint8List bytes) async {
     if (data == null) return null;
     return accentFromPixels(data.buffer.asUint8List());
   } catch (_) {
+    // error carries nothing: the bytes are not an image the decoder can read,
+    // the caller already treats that as "no accent, use the default", and the
+    // decoder's message names nothing anyone can act on.
     return null;
   }
 }
