@@ -1,0 +1,29 @@
+#!/usr/bin/env bash
+# Refuse a push that would start a workflow when no run is wanted.
+#
+# The rule for this repo: nothing is built or packaged without the owner's
+# word, so a push carries [skip ci] unless someone deliberately asks for a run.
+# A rule you have to remember at the moment you are hurrying is a rule that
+# fails eventually - this one failed once already, and the run had to be
+# cancelled a minute after it started.
+#
+# Install: git config core.hooksPath tool/githooks
+# Override for a push that really should run CI: GX_ALLOW_CI=1 git push ...
+set -u
+remote="${1:-origin}"
+if [ "${GX_ALLOW_CI:-0}" = 1 ]; then exit 0; fi
+msg=$(git log -1 --pretty=%B)
+case "$msg" in
+  *"[skip ci]"*|*"[ci skip]"*) exit 0 ;;
+esac
+while read -r _local remote_ref _remote _sha; do
+  case "$remote_ref" in
+    refs/heads/main|refs/heads/fix/*|refs/heads/*)
+      echo "pre-push: the head commit does not say [skip ci]." >&2
+      echo "  pushing to $remote_ref would start Build & Package, which packages." >&2
+      echo "  amend it first:  git commit --amend -m \"\$(git log -1 --pretty=%B)\" -m \"[skip ci] reason\"" >&2
+      echo "  or ask for a run: GX_ALLOW_CI=1 git push $remote ..." >&2
+      exit 1 ;;
+  esac
+done
+exit 0
