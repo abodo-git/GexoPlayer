@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:audio_service/audio_service.dart';
 import 'package:flutter/foundation.dart';
 
+import 'app_log.dart';
 import 'media_session.dart';
 import 'session_controls.dart';
 import 'track.dart';
@@ -19,12 +20,20 @@ class AudioServicePort implements MediaSessionPort {
 
   /// Returns null when the platform session cannot start (never throws).
   ///
-  /// observed, not enforced: the failure needs the platform session to refuse,
-  /// which no harness here can make it do - the plugin is absent under
-  /// `flutter test`.
+  /// The session is the notification, the lock screen and the headset buttons,
+  /// and the player plays without it, so a failure here is a log line rather
+  /// than a notice. It used to be neither: the catch was empty and "no
+  /// notification" had no explanation anywhere.
+  ///
+  /// observed, not enforced: the plugin's AudioService.init is a static on its
+  /// own class, so the only way to make it refuse in a test is to add an
+  /// indirection inside this class for a fake to inject through - and an
+  /// indirection built so a fake can reach it is a fake of our own making, not
+  /// the platform's boundary. The promise rests on the catch below, and the log
+  /// line it writes is observed in the same way.
   static Future<AudioServicePort?> init() async {
+    final port = AudioServicePort._();
     try {
-      final port = AudioServicePort._();
       port._handler = await AudioService.init(
         builder: () => GxAudioHandler(port.commands),
         config: const AudioServiceConfig(
@@ -34,7 +43,10 @@ class AudioServicePort implements MediaSessionPort {
         ),
       );
       return port;
-    } catch (_) {
+    } catch (e) {
+      // write() is the log; it swallows its own failure.
+      unawaited(GxAppLog.write('SESSION could not start, no notification, lock '
+          'screen or headset buttons this run: $e'));
       return null;
     }
   }
