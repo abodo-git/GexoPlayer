@@ -74,6 +74,9 @@ void bindPlayCounting(
       onChanged?.call();
     }
   };
+  // Not cancelled, and this is the reason: the counter is wired once for the
+  // life of the app and the engine lives exactly as long. A page's subscription
+  // is the other case - see test/page_subscription_lifetime_test.dart.
   engine.position.listen((d) {
     final t = engine.playlist.current;
     if (t == null) return;

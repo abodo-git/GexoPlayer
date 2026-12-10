@@ -27,3 +27,4 @@ test/zz_shot_dialogs_ar_test.dart
 test/zz_shot_picker_ar_test.dart
 test/resume_readiness_test.dart
 test/tag_save_notice_test.dart
+test/page_subscription_lifetime_test.dart

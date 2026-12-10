@@ -168,6 +168,14 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
       : GxNotificationAsk(widget.notificationPermission!);
   bool _notifNoticeShown = false;
   StreamSubscription<bool>? _playSub;
+
+  /// The page's own two subscriptions to the engine. They are cancelled in
+  /// dispose, before the notifiers they write to: a position tick that lands
+  /// after the page is gone used to write a disposed ValueNotifier, which is an
+  /// assertion in debug and nothing at all in release - the shape of defect
+  /// that reaches a person as "sometimes it crashes when I close it".
+  StreamSubscription<Duration>? _posSub;
+  StreamSubscription<Duration>? _durSub;
   final ValueNotifier<int> _tick = ValueNotifier(0);
   final ValueNotifier<Duration> _posN = ValueNotifier(Duration.zero);
   final ValueNotifier<Duration> _durN = ValueNotifier(Duration.zero);
@@ -591,13 +599,15 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
       'TAGS load',
       onFailed: (_) => _notice(tr('Your tag edits could not be loaded')),
     );
-    engine.position.listen((d) {
+    _posSub = engine.position.listen((d) {
+      if (!mounted) return;
       _posN.value = d;
-      if (mounted) setState(() => pos = d);
+      setState(() => pos = d);
     });
-    engine.duration.listen((d) {
+    _durSub = engine.duration.listen((d) {
+      if (!mounted) return;
       _durN.value = d;
-      if (mounted) setState(() => dur = d);
+      setState(() => dur = d);
     });
     if (widget.sessionPort != null) {
       _binder = GxSessionBinder(engine, widget.sessionPort!);
@@ -929,6 +939,8 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     _binder?.dispose();
     _focus?.dispose();
     _playSub?.cancel();
+    _posSub?.cancel();
+    _durSub?.cancel();
     _tick.dispose();
     _posN.dispose();
     _durN.dispose();
@@ -1155,6 +1167,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
   /// on screen; a refusal gets one line saying what is missing, once, and the
   /// choice is his.
   void _askForNotifications() {
+    if (!mounted) return;
     final ask = _notifAsk;
     if (ask == null || ask.asked) return;
     gxUnawaited(

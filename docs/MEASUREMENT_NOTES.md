@@ -611,3 +611,20 @@ tells a reader which behaviour is missing, where `mpv error` tells them nothing.
 `test/silent_catch_test.dart` walks `lib/` and fails on a body with no statement
 and no comment, with planted controls proving it can see one. It cannot check
 whether the line is useful or the comment true; that still needs a reader.
+
+## The test passed on the code path next to the one it named
+
+Two failures with one shape, a week apart. A guard read `git log -1`, which is
+the checked-out commit and not the commits being pushed, so a branch whose tip
+said `[skip ci]` carried a commit without it straight through: green, and
+narrower than the rule it claimed to enforce. And a test for "the library store
+never throws" put a directory where the library file should be. `File.exists()`
+is false for a directory, so the store returned an empty library before it ever
+read, and the test passed with the promise deliberately broken.
+
+Both are the same mistake: the check ran somewhere adjacent to the thing it
+named, and neither the message nor the green said which. What catches it is a
+plant - break the code the check claims to cover, and require the check to fail.
+A test whose plant still passes is not evidence about the code; it is evidence
+about the harness. Every guard added since is reported with its plant, and a
+guard whose plant is not possible is reported as observed rather than enforced.

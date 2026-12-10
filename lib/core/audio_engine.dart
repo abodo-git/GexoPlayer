@@ -80,6 +80,10 @@ class AudioEngine {
     AudioBackend? backend,
     this.checkFiles = true,
   }) : backend = backend ?? MediaKitBackend() {
+    // The engine's subscriptions to its own backend are not cancelled: it owns
+    // that backend for the life of the app, and the two end together. This is a
+    // lifetime argument, not an oversight - a page's subscription is the other
+    // case and is cancelled in its dispose.
     // setOption logs its own failure.
     unawaited(this.backend.setOption('gapless-audio', 'yes'));
     unawaited(this.backend.setOption('prefetch-playlist', 'yes'));
