@@ -513,3 +513,22 @@ not.
 
 The scale test prints those clocks and asserts the answers (list lengths, the
 newest title, the top count), never the clocks.
+
+## What the funnel does not cover
+
+The funnel that made the playlist own its rows found three mutation sites it
+was not looking for, and the third one was in the UI: seven places in the
+track editor still wrote `p.paths` directly after the rows became a read-only
+view. Ctrl+arrow move, Delete, the drag reorder, the per-row remove button,
+both undos and the order restore all threw inside a key or drag handler, where
+the framework catches the exception, so the gesture did nothing at all.
+
+Two limits to carry forward:
+
+- The funnel test walks the playlist's own mutators. It does not walk the
+  callers of those mutators, so a caller left behind in the UI passes the test
+  while the app is broken. The next read-only view will do the same thing in a
+  different file; grep the callers, not just the type.
+- A thrown exception inside a key or drag handler is invisible to the person
+  using the app: no error, no change, no clue. The handlers must not be the
+  only place this class of failure can hide.
