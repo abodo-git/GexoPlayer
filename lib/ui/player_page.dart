@@ -376,10 +376,19 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
                 library.applyEdit(t.path, prev);
                 _libChanged();
                 if (mounted) setState(() {});
-                if (widget.persist) {
+                // The same seam the editor uses: an injected tags file is a
+                // request to exercise the write.
+                if (widget.persist || widget.tagsFile != null) {
                   gxUnawaited(
-                    _tagsFile().then(GxTagOverrides.instance.save),
-                    'TAGS save',
+                    _tagsFile().then((f) async {
+                      final save = widget.saveTags ?? GxTagOverrides.instance.save;
+                      final err = await save(f);
+                      // save() reports a failed write by returning the error
+                      // rather than throwing, so awaiting it and dropping the
+                      // value is how this undo lost edits with nothing said.
+                      if (err != null) throw StateError(err);
+                    }),
+                    'TAGS save (undo of a reset)',
                     onFailed: (_) =>
                         _notice(tr('Your tag edits could not be saved')),
                   );
