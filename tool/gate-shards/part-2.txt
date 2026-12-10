@@ -25,3 +25,4 @@ test/tag_edit_test.dart
 test/up_next_sheet_layout_test.dart
 test/zz_shot_dialogs_ar_test.dart
 test/zz_shot_picker_ar_test.dart
+test/resume_readiness_test.dart

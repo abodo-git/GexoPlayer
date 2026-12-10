@@ -254,11 +254,7 @@ class AudioEngine {
         await backend.open(current.path, play: false);
         unawaited(_loadMeta(current));
         if (resumeAt > Duration.zero) {
-          unawaited(
-            Future.delayed(const Duration(milliseconds: 400), () {
-              backend.seek(resumeAt);
-            }),
-          );
+          unawaited(_seekWhenReady(current.path, resumeAt));
         }
       } catch (e) {
         // The queue came back but its track did not open: the person sees the
@@ -271,6 +267,25 @@ class AudioEngine {
     await backend.setSpeed(_speed);
     await applyEq();
     onChanged();
+  }
+
+  /// Resume seeks only once the backend says the file can take one.
+  ///
+  /// This used to be a fixed 400ms delay: a guess at when mpv had finished
+  /// loading. On a slow open the seek arrived early and was dropped, so the
+  /// person's track started at the beginning and nothing said so; on a fast one
+  /// every open paid the wait anyway. The path is checked again after the wait
+  /// because a slow load can outlive the person changing track, and a seek that
+  /// lands on the next track would move a track they never asked about.
+  Future<void> _seekWhenReady(String path, Duration at) async {
+    try {
+      await backend.whenSeekable();
+      if (_playingPath != path) return;
+      await backend.seek(at);
+    } catch (e) {
+      unawaited(GxAppLog.write('RESTORE could not seek to $at on $path, '
+          'the track starts at the beginning: $e'));
+    }
   }
 
   /// Replace the playlist with [tracks] and start playing at [start].

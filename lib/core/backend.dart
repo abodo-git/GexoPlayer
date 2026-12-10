@@ -17,6 +17,14 @@ abstract class AudioBackend {
   Future<void> stop();
   Future<void> seek(Duration d);
 
+  /// Completes when the file just opened can take a seek.
+  ///
+  /// mpv drops a seek that arrives before it has loaded the file, and a dropped
+  /// seek is invisible: the track simply starts at the beginning. The engine
+  /// therefore waits on this rather than on a timer. The default says "now", so
+  /// a backend with no readiness signal is not made to wait for one.
+  Future<void> whenSeekable() async {}
+
   /// 0..130, 100 is unity.
   Future<void> setVolume(double v);
   Future<void> setSpeed(double s);
@@ -88,6 +96,21 @@ class MediaKitBackend implements AudioBackend {
   @override
   Future<void> open(String path, {bool play = true}) =>
       _p.open(Media(path), play: play);
+
+  /// The first non-zero duration is the moment mpv has the file loaded and can
+  /// take a seek. The bounded wait covers a file whose duration mpv never
+  /// learns: that one gets the seek as a best attempt instead of none at all.
+  @override
+  Future<void> whenSeekable() async {
+    if (_p.state.duration > Duration.zero) return;
+    try {
+      await _p.stream.duration
+          .firstWhere((d) => d > Duration.zero)
+          .timeout(const Duration(seconds: 3));
+    } on TimeoutException {
+      // Nothing to report: the caller's seek is the best attempt available.
+    }
+  }
   @override
   Future<void> playOrPause() => _p.playOrPause();
   @override
@@ -271,6 +294,16 @@ class FakeBackend implements AudioBackend {
   Future<void> seek(Duration d) async {
     lastSeek = d;
     seeks.add(d);
+  }
+
+  /// A test's handle on readiness: when set, [whenSeekable] waits for it. That
+  /// is how a slow open is planted - the seek must not happen until it opens.
+  Completer<void>? readyGate;
+
+  @override
+  Future<void> whenSeekable() async {
+    final gate = readyGate;
+    if (gate != null) await gate.future;
   }
 
   @override
