@@ -73,17 +73,17 @@ abstract class WindowPort {
   Future<void> quit();
 }
 
-/// What the close button does.
-///
-/// Hiding rather than quitting is the point of a tray icon - a player that
-/// exits when the window closes cannot be kept running for the music. The way
-/// out is the menu's Quit, which is why it is always on the menu.
 /// What closing the window means, in one place.
 ///
 /// Closing quits. The dash and the tray menu's show/hide line are what hide,
 /// and the tray menu's Quit is the same quit as the X rather than a second kind
 /// of exit. If that ever has to change - closing hiding instead - it changes
 /// here and nowhere else.
+///
+/// The first paragraph used to say the opposite, left over from before the
+/// close button was decided: it argued that hiding was the point of a tray
+/// icon. Two answers in one comment is worse than none, because the one a
+/// reader believes is whichever they read first.
 enum GxCloseAction { hide, quit }
 
 const GxCloseAction gxCloseAction = GxCloseAction.quit;
