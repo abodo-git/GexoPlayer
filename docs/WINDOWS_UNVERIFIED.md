@@ -1,8 +1,8 @@
 # The Windows half is never compiled
 
-`windows/runner/*.cpp`, `windows/CMakeLists.txt` and the Windows port files under
-`lib/core/*_windows.dart` are only built when someone dispatches the workflow by
-hand with the `package` flag. A push never compiles them. So a mistake in the
+The C++ under `windows/runner`, `windows/CMakeLists.txt`, and the Windows port
+files `lib/core/tray_windows.dart` and `lib/core/window_windows.dart` are only
+built when someone dispatches the workflow by hand with the `package` flag. A push never compiles them. So a mistake in the
 runner is not caught by any check: it lands on `main`, stays green, and reaches
 his machine as a build that will not build.
 
