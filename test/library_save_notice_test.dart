@@ -32,7 +32,18 @@ class _MemoryLibrary extends GxLibraryStore {
   Future<GxLibrary> load() async => GxLibrary();
 
   @override
-  Future<bool> save(GxLibrary l) async => true;
+  Future<GxSaveResult> save(GxLibrary l) async => GxSaveResult.saved;
+}
+
+/// The same, with the write refused by the gate - never attempted.
+class _RefusingLibrary extends GxLibraryStore {
+  _RefusingLibrary() : super(() async => throw StateError('unused in tests'));
+
+  @override
+  Future<GxLibrary> load() async => GxLibrary();
+
+  @override
+  Future<GxSaveResult> save(GxLibrary l) async => GxSaveResult.refused;
 }
 
 /// The same, with the write failing.
@@ -43,7 +54,7 @@ class _FailingLibrary extends GxLibraryStore {
   Future<GxLibrary> load() async => GxLibrary();
 
   @override
-  Future<bool> save(GxLibrary l) async => false;
+  Future<GxSaveResult> save(GxLibrary l) async => GxSaveResult.failed;
 }
 
 Future<void> _pump(WidgetTester tester, GxLibraryStore store) async {
@@ -94,7 +105,7 @@ void main() {
 
     final ok = GxLibraryStore(() async => File('${tmp.path}/library.json'));
     final lib = GxLibrary()..entries['/m/a.mp3'] = GxEntry('/m/a.mp3', 'A');
-    expect(await ok.save(lib), isTrue);
+    expect(await ok.save(lib), GxSaveResult.saved);
     expect(File('${tmp.path}/library.json').existsSync(), isTrue);
 
     // A directory where the file should be: the write cannot replace it.
@@ -102,9 +113,17 @@ void main() {
     final blocked = GxLibraryStore(() async => File(blockedDir.path));
     expect(
       await blocked.save(lib),
-      isFalse,
+      GxSaveResult.failed,
       reason: 'a write that cannot land has to be reported, not swallowed',
     );
+
+    // The third answer: the gate is holding, so nothing was attempted. That is
+    // not a failure - it is a write that never happened - and the caller can
+    // tell the two apart.
+    final held = GxLibraryStore(() async => File('${tmp.path}/held.json'))
+      ..hold('restoring');
+    expect(await held.save(lib), GxSaveResult.refused);
+    expect(File('${tmp.path}/held.json').existsSync(), isFalse);
   });
 
   testWidgets('a library save that fails says so on screen', (tester) async {
@@ -124,6 +143,18 @@ void main() {
       find.text('Your library could not be saved'),
       findsNothing,
       reason: 'a notice on every save is the same defect as no notice',
+    );
+  });
+
+  testWidgets('a refused write is not shown to the person', (tester) async {
+    // Routine while a load holds the gate, and the same answer as a write that
+    // landed as far as the screen is concerned.
+    await _pump(tester, _RefusingLibrary());
+    await _changeTheLibrary(tester);
+    expect(
+      find.text('Your library could not be saved'),
+      findsNothing,
+      reason: 'a write that was never attempted is not a failure to report',
     );
   });
 }

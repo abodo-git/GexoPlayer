@@ -1071,6 +1071,19 @@ class GxLibrary {
 }
 
 /// Loads and saves the library JSON. Best effort, never throws.
+/// What a library write did. See [GxLibraryStore.save].
+enum GxSaveResult {
+  /// The bytes reached the disk.
+  saved,
+
+  /// A write was attempted and did not land. The person has to be told.
+  failed,
+
+  /// The write gate is holding, so nothing was attempted. Not a failure, and
+  /// not something to show: routine during a load, a problem only if it stays.
+  refused,
+}
+
 class GxLibraryStore with GxWriteGate {
   final Future<File> Function() _target;
   GxLibraryStore(this._target);
@@ -1118,21 +1131,27 @@ class GxLibraryStore with GxWriteGate {
     } catch (_) {}
   }
 
-  /// Writes the library and says whether it landed.
+  /// Writes the library and says which of three things happened.
   ///
   /// This used to swallow every failure. A library that fails to write is not
   /// recoverable next launch the way the state file is: playlists, tags and
   /// ratings would revert with nothing said, which is the tag-save defect one
-  /// layer down. A refused write (the gate is holding) is not a failure - it is
-  /// a write that was not attempted - so it reports success and stays quiet.
-  Future<bool> save(GxLibrary l) async {
-    if (!admitWrite('library')) return true;
+  /// layer down.
+  ///
+  /// The three answers are kept apart on purpose. [GxSaveResult.saved] is the
+  /// write landing. [GxSaveResult.failed] is a write that was attempted and did
+  /// not land - the one the person has to be told about. [GxSaveResult.refused]
+  /// is a write the gate would not let through, so nothing was attempted:
+  /// routine during a load, a real problem if it persists, and in neither case
+  /// something to put on screen.
+  Future<GxSaveResult> save(GxLibrary l) async {
+    if (!admitWrite('library')) return GxSaveResult.refused;
     try {
       final f = await _target();
       await writeAtomic(f, jsonEncode(l.toJson()));
-      return true;
+      return GxSaveResult.saved;
     } catch (_) {
-      return false;
+      return GxSaveResult.failed;
     }
   }
 }

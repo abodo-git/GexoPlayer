@@ -461,11 +461,15 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
   /// on every debounce, because a notice that appears every second is the same
   /// as no notice at all.
   Future<void> _saveLibrary() async {
-    final ok = await _libStore.save(library);
-    if (ok) {
+    final result = await _libStore.save(library);
+    if (result == GxSaveResult.saved) {
       _libSaveNoticeShown = false;
       return;
     }
+    // A refused write was never attempted - routine while a load is holding
+    // the gate - so it is not something to put on screen. Only a write that
+    // tried and failed is.
+    if (result == GxSaveResult.refused) return;
     if (!mounted || _libSaveNoticeShown) return;
     _libSaveNoticeShown = true;
     ScaffoldMessenger.of(context).showSnackBar(

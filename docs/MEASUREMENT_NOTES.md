@@ -564,3 +564,34 @@ user's Arabic choice. The fix was a page-owned field; the guard is the test
 resetting the global before the teardown and requiring the store to still hold
 the user's choice. Any value written on dispose should be checked the same way:
 what it saves must be what the user chose, not what the process happens to say.
+
+## A pipeline per item is a flake waiting for the list to grow
+
+The coverage check in `tool/gates.sh` compared each test file against the
+partition with one pipeline per file:
+
+    printf '%s\n' "$listed" | grep -qxF "$f" || gaps+=("$f")
+
+Under `set -o pipefail` that reports a gap whenever `printf` outlives `grep -q`
+and takes a SIGPIPE, which starts as soon as the list is bigger than a pipe
+buffer. The gate then printed "test/zz_shot_dialogs_ar_test.dart is in no
+shard" on a tree where that file is listed, intermittently, on identical bytes.
+
+Rules that follow:
+
+- A membership test builds an array once and looks things up in it. No
+  subprocess per item, nothing to race, and it is faster.
+- Any check that spawns a reader per item - `| grep -q`, `| head -1`, `| read`
+  - is the same bug waiting for the input to grow. `pipefail` turns the reader
+  leaving early into a failure of the writer.
+- When a gate disagrees with itself on the same bytes, the gate is the suspect
+  until proven otherwise, and the way to prove it is to run it repeatedly and
+  keep the output of the run that failed. Eight runs in a row found this one;
+  the single failing run before it was reported against the wrong gate for two
+  rounds because its message had been cut off by a `tail`.
+
+That last point is the one worth carrying: the record was what found the cause.
+Adding `analyze.log` and `analyze-history.txt` to the gate was meant to explain
+a suspected analyzer flake, and instead showed the analyzer had passed three
+times and the failure was in the coverage check - a different gate, in the same
+script. Blaming the gate that printed the message cost two reports.
