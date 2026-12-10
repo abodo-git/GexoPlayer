@@ -161,6 +161,59 @@ void main() {
     expect(GxTagOverrides.instance.edits.length, 1);
   });
 
+  // The failure path, driven through the real page. The write is replaced
+  // because real file IO started in a widget test never completes on its fake
+  // clock; what this covers is what the screen does when the write fails, and
+  // the write itself is covered by the unit tests above.
+  testWidgets('a failed tag save keeps the dialog open and puts the row back, '
+      'and the next save still wins', (tester) async {
+    tester.view.physicalSize = const Size(420, 820);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    var fail = true;
+    PlayerPage.debugSaveTags = (file) async => fail ? 'disk full' : null;
+    addTearDown(() => PlayerPage.debugSaveTags = null);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: PlayerPage(
+          backend: FakeBackend(),
+          persist: false,
+          // An injected tags file is what makes the page take the write path.
+          tagsFile: File('${Directory.systemTemp.path}/gx-tags-unused.json'),
+          initialTracks: demoTracks(),
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.tap(find.byTooltip('Track actions').at(1));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Edit tags'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const ValueKey('tag-title')), 'First Try');
+    await tester.tap(find.byKey(const ValueKey('tag-save')));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const ValueKey('tag-save-error')), findsOneWidget,
+        reason: 'the failure is shown where the change was made');
+    expect(find.byKey(const ValueKey('tag-title')), findsOneWidget,
+        reason: 'the dialog stays open');
+    expect(GxTagOverrides.instance.edits.isEmpty, isTrue,
+        reason: 'the failed edit is not left in memory as if it had saved');
+
+    // The second attempt works, and the second value is the one that shows.
+    fail = false;
+    await tester.enterText(find.byKey(const ValueKey('tag-title')), 'Second Try');
+    await tester.tap(find.byKey(const ValueKey('tag-save')));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const ValueKey('tag-save-error')), findsNothing);
+    expect(find.byKey(const ValueKey('tag-title')), findsNothing,
+        reason: 'the dialog closed on a save that worked');
+    expect(find.textContaining('Second Try'), findsWidgets);
+    expect(find.textContaining('First Try'), findsNothing);
+  });
+
   testWidgets('reset to file tags can be undone whole', (tester) async {
     tester.view.physicalSize = const Size(420, 820);
     tester.view.devicePixelRatio = 1.0;

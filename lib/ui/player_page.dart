@@ -99,6 +99,13 @@ class PlayerPage extends StatefulWidget {
 
   /// Files passed on the command line / "Open with": play them now.
   final List<String> launchFiles;
+
+  /// Where the tag edits are stored. It is injectable because the page's own
+  /// path comes from the platform, and a path that cannot be written is the
+  /// only way to drive the failure the save has to survive - the dialog
+  /// staying open with the error and the row going back to what is stored is
+  /// the whole point of that code, and it is not reachable from a real path.
+  final File? tagsFile;
   const PlayerPage({
     super.key,
     this.backend,
@@ -115,6 +122,7 @@ class PlayerPage extends StatefulWidget {
     this.frame,
     this.frameMode = GxFrameMode.native,
     this.launchFiles = const [],
+    this.tagsFile,
   });
   /// A test can take the confirm away, so the case that proves cancelling
   /// leaves the queue intact has something to fail against. It sits on the
@@ -122,6 +130,15 @@ class PlayerPage extends StatefulWidget {
   /// and the state class is private.
   @visibleForTesting
   static bool debugClearConfirm = true;
+
+  /// The tag write, replaceable so the dialog's failure path can be driven.
+  ///
+  /// Real file IO started inside a widget test runs on the test's fake clock
+  /// and its future never completes there, so a page that writes a real file
+  /// cannot be made to fail from a widget test. The write itself is covered by
+  /// unit tests; this covers what the screen does when the write fails.
+  @visibleForTesting
+  static Future<String?> Function(File file)? debugSaveTags;
 
   @override
   State<PlayerPage> createState() => _PlayerPageState();
@@ -216,6 +233,8 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
   Future<GxLibrary>? _libLoad;
   Timer? _libSaveTimer;
   Future<File> _tagsFile() async {
+    final injected = widget.tagsFile;
+    if (injected != null) return injected;
     final dir = await getApplicationSupportDirectory();
     return File(p.join(dir.path, 'gexoplayer_tags.json'));
   }
@@ -371,8 +390,14 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     } else {
       return;
     }
-    if (widget.persist) {
-      final err = await GxTagOverrides.instance.save(await _tagsFile());
+    // An injected tags file is a request to exercise the write: the page's own
+    // path comes from the platform, so a test that wants the failure path has
+    // no other way in.
+    if (widget.persist || widget.tagsFile != null) {
+      final tags = await _tagsFile();
+      final err = PlayerPage.debugSaveTags != null
+          ? await PlayerPage.debugSaveTags!(tags)
+          : await GxTagOverrides.instance.save(tags);
       if (err != null) {
         // Put the track back to what is actually stored, say so in the dialog
         // the person is still in, and let them try again or cancel.
