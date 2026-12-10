@@ -179,3 +179,41 @@ means deleting that line rather than keeping it. Keeping it moves every downward
 drag one row short and leaves upward drags correct, which is why the test that
 pins this drags both ways: `test/queue_reorder_test.dart` fails on the downward
 case alone when the decrement is put back, and passes both ways without it.
+
+## An Arabic screenshot with boxes in it is a broken instrument
+
+The test engine draws text with a bundled fallback face (DejaVu) that has Hebrew
+but no Arabic. Any Arabic glyph the app's own fonts do not cover renders as a
+tofu box, so a screenshot full of boxes says nothing about the product: it says
+the harness never loaded the font the app ships. That is what happened to the
+first Arabic settings capture, and every frame check read after it was reading
+the instrument's failure.
+
+Two things make Arabic render in the engine, and both are needed:
+
+- The asset face has to be loaded by the harness (`loadTestFonts` in
+  `test/support.dart` loads `assets/fonts/NotoSansArabic.ttf`).
+- The theme has to name it as a fallback family. Two faces declared under one
+  family name do not fall back to each other in this engine, so a theme that
+  bundles Noto as the second face of the same family still draws boxes.
+
+Measured in a probe on this run: with no fallback family declared, the
+Arabic-Indic digits U+0660..U+0669 draw as boxes; with
+`fontFamilyFallback: ['NotoSansArabic']` the Arabic letters draw and the ASCII
+digits in the same paragraph keep their Latin shapes. So when a frame check
+disagrees with a screenshot, check the font path before believing the check.
+
+## The row's trailing control mirrors, and the check has to say so
+
+In English the settings switch sits at the row's trailing edge on the right; in
+Arabic the same row puts it at the left, with the label on the right. Measured
+on the fade row at 420 wide: English switch `Rect.fromLTRB(344, 676, 404, 716)`
+with the label at `16..328`, Arabic switch `Rect.fromLTRB(16, 676, 76, 716)`
+with the label at `92..404`. The switch is 60 wide in both, so nothing shrank or
+overlapped; the whole row flipped.
+
+That flip is the correct behaviour, and it is the opposite of what an
+un-mirrored row would show: a row that did not mirror would leave the switch at
+the right in Arabic. A check on this has to assert the switch's edge relative to
+the label in both directions, because a check that asserts a fixed side passes
+on the day the direction is wrong.
