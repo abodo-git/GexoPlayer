@@ -68,7 +68,12 @@ done
 analyze_gate() {
   say 'analyze budget'
   mkdir -p "$STATE"
-  budget=$(grep -oE "INFO_BUDGET: '[0-9]+'" .github/workflows/build.yml | head -1 | grep -oE '[0-9]+')
+  # grep -m1 rather than `| head -1`: under pipefail an early-exiting reader
+  # turns the writer's SIGPIPE into a failed pipeline, and this value decides
+  # whether the analyze gate runs at all. It did not reproduce in 200 runs -
+  # build.yml is small enough that grep finishes before head exits - so this is
+  # hardening against the file growing, not a fix for an observed failure.
+  budget=$(grep -m1 -oE "INFO_BUDGET: '[0-9]+'" .github/workflows/build.yml | grep -oE '[0-9]+')
   if [ -z "${budget}" ]; then
     echo 'FAIL: could not read INFO_BUDGET from .github/workflows/build.yml'
     return 1
@@ -105,7 +110,7 @@ analyze_gate() {
     "$errs" "$warns" "$infos" >> "$STATE/analyze-history.txt"
   if [ "$rc" != 0 ] && [ -f "$STATE/analyze.log" ]; then
     echo "analyze output: $STATE/analyze.log"
-    grep -E '^ *error •|^ *warning •|^ *info •' "$STATE/analyze.log" | head -5
+    grep -m5 -E '^ *error •|^ *warning •|^ *info •' "$STATE/analyze.log"
   fi
   return "$rc"
 }
@@ -158,6 +163,45 @@ unstable_note() {
 # reads as total.
 test_files() {
   find test -name '*_test.dart' -type f | sort
+}
+
+# The pre-push hook is a guard, so it gets the same treatment as the gate: it
+# is checked mechanically rather than trusted. Three cases, each one crafted on
+# stdin exactly as git would pass it.
+#
+# The case that matters is the middle one. The hook used to read `git log -1`,
+# which is the checked-out HEAD and not the commits being pushed, so a branch
+# whose tip said [skip ci] carried a commit without it straight through - a
+# guard narrower than the rule it claimed to enforce.
+hook_gate() {
+  local hook=tool/githooks/pre-push
+  [ -x "$hook" ] || { echo 'FAIL: pre-push hook is missing or not executable'; return 1; }
+  local rc=0
+  local head prev
+  head=$(git rev-parse HEAD)
+  prev=$(git rev-parse HEAD~1 2>/dev/null) || prev=$head
+  if ! printf 'refs/heads/main %s refs/heads/main %s\n' "$head" "$prev" \
+      | GX_ALLOW_CI=0 "$hook" origin >/dev/null 2>&1; then
+    echo 'FAIL: pre-push refused a push whose commits all say [skip ci]'
+    rc=1
+  fi
+  local bad=556185b
+  if git cat-file -e "$bad^{commit}" 2>/dev/null; then
+    if printf 'refs/heads/main %s refs/heads/main %s\n' "$bad" "$bad~1" \
+        | GX_ALLOW_CI=0 "$hook" origin >/dev/null 2>&1; then
+      echo 'FAIL: pre-push allowed a commit that does not say [skip ci]'
+      rc=1
+    fi
+  else
+    echo "NOTE: $bad is not in this clone, so the refusal case was not run"
+  fi
+  if ! printf 'refs/heads/main %s refs/heads/main %s\n' "$head" "$prev" \
+      | GX_ALLOW_CI=1 "$hook" origin >/dev/null 2>&1; then
+    echo 'FAIL: GX_ALLOW_CI=1 did not let the push through'
+    rc=1
+  fi
+  echo "pre-push hook: $([ "$rc" = 0 ] && echo pass || echo FAIL)"
+  return "$rc"
 }
 
 coverage_gate() {
@@ -254,7 +298,7 @@ run_shard() {
   printf 'status=%s\nfiles=%s\ntests=%s\nfailed=%s\nfinished=%s\n' \
     "$st" "${#mine[@]}" "${ran:-0}" "${nfail:-0}" "$(date -Is)" > "$record"
   if [ "$st" = fail ]; then
-    grep -E 'Failing tests:|^  /' "/tmp/gx-shard-${n}.txt" | head -20
+    grep -m20 -E 'Failing tests:|^  /' "/tmp/gx-shard-${n}.txt"
     echo "FAIL: shard ${n}/${m} did not pass"
   fi
   echo "shard ${n}/${m}: ${st}, ${ran:-0} tests"
@@ -264,6 +308,9 @@ run_shard() {
 #    when nothing is failed and nothing is not-run.
 aggregate() {
   if ! coverage_gate; then
+    fail=1
+  fi
+  if ! hook_gate; then
     fail=1
   fi
   say 'shards for this tree'

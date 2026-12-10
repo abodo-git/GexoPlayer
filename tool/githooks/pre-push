@@ -2,28 +2,55 @@
 # Refuse a push that would start a workflow when no run is wanted.
 #
 # The rule for this repo: nothing is built or packaged without the owner's
-# word, so a push carries [skip ci] unless someone deliberately asks for a run.
-# A rule you have to remember at the moment you are hurrying is a rule that
-# fails eventually - this one failed once already, and the run had to be
-# cancelled a minute after it started.
+# word, so every commit being pushed carries [skip ci] unless someone
+# deliberately asks for a run. A rule you have to remember at the moment you
+# are hurrying is a rule that fails eventually - this one failed once already,
+# and the run had to be cancelled a minute after it started.
+#
+# Every commit in the push is checked, not just HEAD. The first version read
+# `git log -1`, so pushing a branch whose tip said [skip ci] while an earlier
+# commit in the same push did not would have gone through - the guard was
+# narrower than the rule it claimed to enforce.
 #
 # Install: git config core.hooksPath tool/githooks
 # Override for a push that really should run CI: GX_ALLOW_CI=1 git push ...
 set -u
 remote="${1:-origin}"
 if [ "${GX_ALLOW_CI:-0}" = 1 ]; then exit 0; fi
-msg=$(git log -1 --pretty=%B)
-case "$msg" in
-  *"[skip ci]"*|*"[ci skip]"*) exit 0 ;;
-esac
-while read -r _local remote_ref _remote _sha; do
+
+zero=0000000000000000000000000000000000000000
+status=0
+
+while read -r _local_ref local_sha remote_ref remote_sha; do
+  [ -n "${remote_ref:-}" ] || continue
   case "$remote_ref" in
-    refs/heads/main|refs/heads/fix/*|refs/heads/*)
-      echo "pre-push: the head commit does not say [skip ci]." >&2
-      echo "  pushing to $remote_ref would start Build & Package, which packages." >&2
-      echo "  amend it first:  git commit --amend -m \"\$(git log -1 --pretty=%B)\" -m \"[skip ci] reason\"" >&2
-      echo "  or ask for a run: GX_ALLOW_CI=1 git push $remote ..." >&2
-      exit 1 ;;
+    refs/heads/*) ;;
+    *) continue ;;  # tags and notes do not start the workflow
   esac
+
+  if [ "$remote_sha" = "$zero" ] || [ -z "$remote_sha" ]; then
+    # A new branch: everything not already on the remote is part of the push.
+    mapfile -t commits < <(git rev-list "$local_sha" --not --remotes="$remote" 2>/dev/null)
+    [ ${#commits[@]} -gt 0 ] || commits=("$local_sha")
+  else
+    mapfile -t commits < <(git rev-list "$remote_sha..$local_sha" 2>/dev/null)
+  fi
+  [ ${#commits[@]} -gt 0 ] || commits=("$local_sha")
+
+  for c in "${commits[@]}"; do
+    msg=$(git log -1 --pretty=%B "$c" 2>/dev/null) || continue
+    case "$msg" in
+      *"[skip ci]"*|*"[ci skip]"*) continue ;;
+    esac
+    subject=$(git log -1 --pretty=%s "$c" 2>/dev/null)
+    echo "pre-push: ${c:0:7} '$subject' does not say [skip ci]." >&2
+    echo "  pushing to $remote_ref would start Build & Package, which packages." >&2
+    echo "  amend it first:  git commit --amend -m \"\$(git log -1 --pretty=%B)\" -m \"[skip ci] reason\"" >&2
+    echo "  or ask for a run: GX_ALLOW_CI=1 git push $remote ..." >&2
+    status=1
+    break
+  done
+  [ "$status" = 0 ] || break
 done
-exit 0
+
+exit "$status"
