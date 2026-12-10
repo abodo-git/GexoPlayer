@@ -31,6 +31,12 @@ class GxLyrics {
 
   static final _stamp = RegExp(r'\[(\d{1,3}):(\d{1,2})(?:[.:](\d{1,3}))?\]');
   static final _tag = RegExp(r'^\[([a-zA-Z]+):(.*)\]\s*$');
+  // Enhanced LRC carries a time for every word inside the line:
+  // <00:12.34>word<00:12.60>word. This player shows a line at once and has no
+  // use for word times, so the tags are removed from the text rather than shown
+  // as markup in the lyrics band. Only a tag shaped like a time is touched, so
+  // an ordinary "a < b" in a lyric survives.
+  static final _wordStamp = RegExp(r'<\d{1,3}:\d{1,2}(?:[.:]\d{1,3})?>');
 
   /// Parse LRC text. Supports several timestamps per line, [offset:ms],
   /// metadata tags, CRLF, and BOM. Text without timestamps becomes plain
@@ -59,7 +65,8 @@ class GxLyrics {
         plain.add(line);
         continue;
       }
-      final body = line.substring(stamps.last.end).trim();
+      final body =
+          line.substring(stamps.last.end).replaceAll(_wordStamp, '').trim();
       for (final m in stamps) {
         final min = int.parse(m.group(1)!);
         final sec = int.parse(m.group(2)!);
