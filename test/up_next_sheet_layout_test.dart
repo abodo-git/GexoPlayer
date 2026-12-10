@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:gexoplayer/core/audio_engine.dart';
 import 'package:gexoplayer/core/backend.dart';
 import 'package:gexoplayer/core/strings.dart';
+import 'package:gexoplayer/ui/empty_state.dart';
 import 'package:gexoplayer/ui/now_playing_page.dart';
 import 'package:gexoplayer/ui/theme.dart';
 
@@ -115,11 +116,49 @@ void main() {
         find.text(tr('Add a folder of audio files to fill it.')),
       );
       final below = sheet.bottom - message.bottom;
+      // The empty state's own box against the box its last line occupies: if
+      // the box is much taller than the text, something inside it is still
+      // filling the height it was handed and fill:false only moved the problem
+      // down a level.
+      final empty = tester.getRect(find.byType(GxEmptyState).last);
+      final title = tester.getRect(find.text(tr('Nothing queued yet.')));
       debugPrint(
         'INK up-next-sheet @${lang.name}: sheet=${sheet.height.toStringAsFixed(1)} '
         'handle=${(sheet.height - column.height).toStringAsFixed(1)} '
         'content=${column.height.toStringAsFixed(1)} '
         'belowLastLine=${below.toStringAsFixed(1)}',
+      );
+      debugPrint(
+        'INK up-next-empty @${lang.name}: box=${empty.top.toStringAsFixed(1)}'
+        '..${empty.bottom.toStringAsFixed(1)} h=${empty.height.toStringAsFixed(1)} '
+        'firstLine=${title.top.toStringAsFixed(1)} '
+        'aboveFirstLine=${(title.top - empty.top).toStringAsFixed(1)} '
+        'belowLastLine=${(empty.bottom - message.bottom).toStringAsFixed(1)} '
+        'textBlock=${(message.bottom - title.top).toStringAsFixed(1)}',
+      );
+      expect(
+        empty.bottom - message.bottom,
+        lessThanOrEqualTo(28),
+        reason: 'the empty state must end just under its own last line: its '
+            'vertical padding is 24',
+      );
+      // The box is exactly its content, with nothing filling extra height:
+      // 24 of padding, a 32px icon, a 12px gap, the two lines, 24 of padding.
+      expect(
+        title.top - empty.top,
+        closeTo(68, 1),
+        reason: '24 padding + 32 icon + 12 gap above the first line',
+      );
+      expect(
+        empty.height,
+        closeTo(
+          (title.top - empty.top) +
+              (message.bottom - title.top) +
+              (empty.bottom - message.bottom),
+          1,
+        ),
+        reason: 'the empty state box is its content, not the height it was '
+            'handed - the thing fill:false was supposed to guarantee',
       );
       expect(
         sheet.bottom,
