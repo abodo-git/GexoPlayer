@@ -48,6 +48,7 @@ void main() {
     String? levelDb,
     bool errorOnFirst = false,
     bool sheet = false,
+    bool missingAfter = false,
   }) async {
     GxL10n.lang = lang;
     tester.view.physicalSize = const Size(393, 852);
@@ -83,6 +84,11 @@ void main() {
         // than playOrPause(), which on a fresh fake turns playing ON.
         await fake.stop();
       }
+      if (missingAfter) {
+        // A track that is still in the queue but whose file is gone: the row
+        // is the state, so it has to be drawn, not only asserted in a test.
+        engine.playlist.tracks[1].missing = true;
+      }
       if (errorOnFirst) {
         // A file that is not there: the engine marks it missing and skips.
         engine.playlist.tracks.insert(
@@ -91,7 +97,10 @@ void main() {
         );
         await engine.playIndex(0);
         fake.emitError('Failed to open /demo/gone.mp3');
-        await tester.pump();
+        // The skip is a chain of awaits (error -> skip -> play next); one pump
+        // can land before lastSkipped is set and the cell would then be a
+        // frame of a state the screen never reached.
+        await tester.pumpAndSettle();
       }
     }
     final key = GlobalKey();
@@ -148,6 +157,10 @@ void main() {
   testWidgets('MATRIX unreadable file skips', (t) => cell(t, 'error_skip', errorOnFirst: true));
   testWidgets('MATRIX full, English', (t) => cell(t, 'track_full', lang: GxLang.en, levelDb: '-1'));
   testWidgets('MATRIX nothing playing, English', (t) => cell(t, 'nothing_playing', lang: GxLang.en, withTrack: false));
+
+  testWidgets('MATRIX up-next sheet with a missing file', (tester) async {
+    await cell(tester, 'sheet_missing', sheet: true, missingAfter: true);
+  });
 
   // The sheet, in the states its queue can be in.
   for (final lang in [GxLang.en, GxLang.ar]) {

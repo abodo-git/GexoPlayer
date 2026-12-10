@@ -252,36 +252,58 @@ class _NowPlayingPageState extends State<NowPlayingPage> {
   /// idea has one representation.
   Widget _skipNotice(AudioEngine e) {
     final skipped = e.lastSkipped;
-    if (skipped == null) return const SizedBox.shrink();
-    final name = '${skipped.display}  ${tr('(file missing)')}';
-    return Padding(
-      key: const ValueKey('np-skip-notice'),
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          const Icon(Icons.error_outline, size: 13, color: Colors.redAccent),
-          const SizedBox(width: 4),
-          Flexible(
-            child: Text(
-              '${tr('Skipped')}: ',
-              style: const TextStyle(color: Colors.redAccent, fontSize: 11),
-            ),
-          ),
-          Flexible(
-            child: UserText(
-              name,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                color: Colors.redAccent,
-                fontSize: 11,
-                decoration: TextDecoration.lineThrough,
+    // The slot is always here, empty or not. A line that appears between the
+    // queue row and the lyrics pushes the whole lyrics block down and pulls it
+    // back when it clears, on a screen whose job is the song. Reserving the
+    // row costs the same pixels whether the news is there or not, so nothing
+    // moves.
+    return SizedBox(
+      height: _skipSlot,
+      child: skipped == null
+          ? null
+          : Padding(
+              key: const ValueKey('np-skip-notice'),
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(
+                    Icons.error_outline,
+                    size: 13,
+                    color: Colors.redAccent,
+                  ),
+                  const SizedBox(width: 4),
+                  // The sentence is not cancelled: the track is. The strike
+                  // goes on the name, which is the only dead thing in the line.
+                  Text(
+                    '${tr('Skipped')}: ',
+                    style: const TextStyle(
+                      color: Colors.redAccent,
+                      fontSize: 11,
+                    ),
+                  ),
+                  Flexible(
+                    child: UserText(
+                      skipped.display,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: Colors.redAccent,
+                        fontSize: 11,
+                        decoration: TextDecoration.lineThrough,
+                      ),
+                    ),
+                  ),
+                  Text(
+                    '  ${tr('(file missing)')}',
+                    style: const TextStyle(
+                      color: Colors.redAccent,
+                      fontSize: 11,
+                    ),
+                  ),
+                ],
               ),
             ),
-          ),
-        ],
-      ),
     );
   }
 
@@ -430,19 +452,42 @@ class _NowPlayingPageState extends State<NowPlayingPage> {
                       // A row that cannot play says so, in the styling the
                       // queue list already uses, and it does not pretend to be
                       // selectable.
-                      title: UserText(
-                        t.missing
-                            ? '${t.display}  ${tr('(file missing)')}'
-                            : t.title,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          color: t.missing ? Colors.redAccent : pal.text,
-                          fontSize: 13,
-                          decoration:
-                              t.missing ? TextDecoration.lineThrough : null,
-                        ),
-                      ),
+                      // Two pieces, not one string: a Latin name and an
+                      // Arabic marker in a single Text resolve their own order
+                      // and the strike runs through both, so the line reads as
+                      // cancelled rather than marked. Name struck, marker
+                      // plain - the same shape the notice above uses.
+                      title: t.missing
+                          ? Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Flexible(
+                                  child: UserText(
+                                    t.display,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                      color: Colors.redAccent,
+                                      fontSize: 13,
+                                      decoration: TextDecoration.lineThrough,
+                                    ),
+                                  ),
+                                ),
+                                Text(
+                                  '  ${tr('(file missing)')}',
+                                  style: const TextStyle(
+                                    color: Colors.redAccent,
+                                    fontSize: 11,
+                                  ),
+                                ),
+                              ],
+                            )
+                          : UserText(
+                              t.title,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(color: pal.text, fontSize: 13),
+                            ),
                       subtitle: t.artist == null
                           ? null
                           : UserText(
@@ -533,7 +578,11 @@ class _NowPlayingPageState extends State<NowPlayingPage> {
   /// the 80 floor, and the band keeps its 114. At 280x700 and at 393x852 the
   /// width term is smaller, so neither moves.
   static const _lyricsRoom = 114.0;
-  static const _fixedRows = 321.0;
+  /// The reserved height of the skip notice's row. It is part of the fixed
+  /// rows whether or not there is news, which is what keeps the lyrics still.
+  static const _skipSlot = 20.0;
+
+  static const _fixedRows = 341.0;
 
   /// Never let the cover collapse on a very short screen.
   static const _minCover = 80.0;
@@ -570,6 +619,10 @@ class _NowPlayingPageState extends State<NowPlayingPage> {
   Widget _lyricsView() {
     final l = _lyrics;
     if (l == null) {
+      // With nothing playing there is no track to annotate, so an instruction
+      // to put an .lrc beside "the track" is about something that is not there.
+      // The lyrics area says nothing instead.
+      if (widget.engine.playlist.current == null) return const SizedBox.shrink();
       return Center(
         child: Text(
           tr('No lyrics found\n(add a .lrc file next to the track)'),

@@ -27,7 +27,7 @@ const _tagTitle = 'أغنية الصباح الباكر على الطريق ال
 // 281 was the measured cost of everything above and below the lyrics before the
 // level strip existed; the strip is 16px of bars plus 12px of gap above and
 // below, and the cover gives it rather than the lyrics band.
-const _fixedRows = 321.0;
+const _fixedRows = 341.0;
 const _lyricsRoom = 114.0;
 const _floor = 80.0;
 

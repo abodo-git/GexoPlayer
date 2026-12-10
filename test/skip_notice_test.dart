@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gexoplayer/core/audio_engine.dart';
 import 'package:gexoplayer/core/backend.dart';
+import 'package:gexoplayer/core/lyrics.dart';
 import 'package:gexoplayer/core/strings.dart';
 import 'package:gexoplayer/core/track.dart';
 import 'package:gexoplayer/ui/now_playing_page.dart';
@@ -20,6 +21,9 @@ import 'support.dart';
 /// of passing the track over, and the strike on the up-next row is the state
 /// of that row, which is still in the queue and still looks playable without
 /// it.
+const _lrc =
+    '[ti:Blue Hour]\n[00:00.00]Streetlights hum along the shore\n[00:05.00]Waves keep time on the empty pier\n';
+
 void main() {
   setUpAll(loadTestFonts);
 
@@ -59,7 +63,7 @@ void main() {
           position: ValueNotifier(Duration.zero),
           duration: ValueNotifier(duration),
           palette: modernPalette,
-          lyricsLoader: (_) async => null,
+          lyricsLoader: (_) async => GxLyrics.parse(_lrc),
         ),
       ),
     );
@@ -81,14 +85,21 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byKey(const ValueKey('np-skip-notice')), findsOneWidget);
-    expect(find.text('${tr('Skipped')}: '), findsOneWidget);
-    final struck = find.textContaining(tr('(file missing)'));
-    expect(struck, findsOneWidget, reason: 'the words the queue list uses');
+    // The sentence is not cancelled, the track is: the strike sits on the name
+    // alone, and the words around it stay plain.
+    final lead = find.text('${tr('Skipped')}: ');
+    expect(lead, findsOneWidget);
+    expect(tester.widget<Text>(lead).style?.decoration, isNull);
+    final name = find.text('Nobody - Gone');
+    expect(name, findsOneWidget);
     expect(
-      tester.widget<Text>(struck).style?.decoration,
+      tester.widget<Text>(name).style?.decoration,
       TextDecoration.lineThrough,
-      reason: 'and the same strike, so one idea has one representation',
+      reason: 'the name is the dead thing in the line',
     );
+    final mark = find.textContaining(tr('(file missing)'));
+    expect(mark, findsOneWidget, reason: 'the words the queue list uses');
+    expect(tester.widget<Text>(mark).style?.decoration, isNull);
     expect(
       engine.playlist.current?.path,
       '/demo/blue_hour.mp3',
@@ -175,5 +186,71 @@ void main() {
       findsWidgets,
       reason: 'with nothing loaded the zeros are true and they stay',
     );
+  });
+
+  testWidgets('the notice does not move the lyrics', (tester) async {
+    await open(tester);
+    final line = find.text('Streetlights hum along the shore');
+    expect(line, findsOneWidget);
+    final before = tester.getTopLeft(line).dy;
+
+    fake.emitError('Failed to open /demo/gone.mp3');
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('np-skip-notice')), findsOneWidget);
+
+    final after = tester.getTopLeft(line).dy;
+    expect(
+      after,
+      before,
+      reason: 'news about the queue must not push the song down and back',
+    );
+  });
+
+  testWidgets('with nothing playing the lyrics area says nothing', (
+    tester,
+  ) async {
+    // The instruction to put an .lrc beside the track is about a track that
+    // does not exist when nothing is loaded - the same defect as "Nothing
+    // queued after this track" with an empty queue.
+    await pumpFresh(
+      tester,
+      MaterialApp(
+        debugShowCheckedModeBanner: false,
+        home: NowPlayingPage(
+          engine: AudioEngine(
+            backend: FakeBackend(),
+            onChanged: () {},
+            checkFiles: false,
+          ),
+          changes: ValueNotifier(0),
+          position: ValueNotifier(Duration.zero),
+          duration: ValueNotifier(Duration.zero),
+          palette: modernPalette,
+          lyricsLoader: (_) async => null,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.textContaining('.lrc'), findsNothing);
+
+    // The planted control: a track is playing and has no lyrics, so the
+    // instruction is about a track that really is there and it stays.
+    await open(tester);
+    await pumpFresh(
+      tester,
+      MaterialApp(
+        debugShowCheckedModeBanner: false,
+        home: NowPlayingPage(
+          engine: engine,
+          changes: tick,
+          position: ValueNotifier(Duration.zero),
+          duration: ValueNotifier(const Duration(minutes: 2)),
+          palette: modernPalette,
+          lyricsLoader: (_) async => null,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.textContaining('.lrc'), findsOneWidget);
   });
 }
