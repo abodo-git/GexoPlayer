@@ -4,6 +4,32 @@ How this repo reads its own runs, and the numbers behind two decisions that
 were made by measuring rather than by looking. Kept short on purpose: each entry
 exists because something was read wrong once.
 
+
+## An empty result from a finder is a claim about the finder
+
+Two probes in one afternoon reported the opposite of the truth, and both were
+the instrument rather than the code:
+
+- **Focus survives between tests in one file.** A probe reported that the seek
+  slider's arrow keys do nothing. They work: the slider was simply not focused,
+  which is correct. A second version, with the same harness and the tests in a
+  different order, reported that Arrow Right worked and Arrow Left did not. The
+  only difference was which test ran first. Measured properly, on a fresh tree
+  per test with Tab before the key: Arrow Right from 1:00 sought 1:12, Arrow
+  Left sought 0:48, and a semantics increase sought 1:12. `pumpFresh` in
+  `test/support.dart` pumps an empty tree and drops focus first, so a test
+  starts where a launch starts.
+- **A finder can find the wrong node and say nothing.** `getSemantics(find.
+  byType(Slider))` returns the nearest ancestor: label "", value "", zero
+  actions - indistinguishable from a control with no accessibility at all. The
+  slider's own node carried `value: "Position 1:00"` with increase and decrease.
+  `semanticsSaying` walks the tree to the node that says what the test expects,
+  and fails with the predicate it was given rather than handing back an empty
+  node.
+
+The rule: before believing a probe that reports nothing, prove the probe can
+report something. The cheapest proof is a case that must be non-empty.
+
 ## Read a run's status before its numbers
 
 A failed build produces no measurements. The log of a run that did not compile

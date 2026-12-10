@@ -96,3 +96,61 @@ Future<void> savePng(WidgetTester tester, GlobalKey key, String path) async {
       ..writeAsBytesSync(bytes!.buffer.asUint8List());
   });
 }
+
+/// Pump a widget on a tree that has nothing in it yet.
+///
+/// Element and focus state survive between tests in the same file: a test that
+/// tabs to a control leaves focus on it, and the next test's key presses then
+/// go somewhere different from the first test's. Measured, twice: a probe said
+/// "arrow keys do nothing" when they worked but the slider was not focused, and
+/// the next version said "right works, left does not" when the only difference
+/// was which test ran first. Every test that touches focus or keys starts with
+/// this, so the correct thing is also the easy thing.
+Future<void> pumpFresh(WidgetTester tester, Widget widget) async {
+  FocusManager.instance.primaryFocus?.unfocus();
+  await tester.pumpWidget(const SizedBox.shrink());
+  await tester.pumpWidget(widget);
+}
+
+/// The owner that holds the live semantics tree.
+///
+/// The root pipeline owner is not always the one carrying it: measured here,
+/// the root's owner existed but the tree hung off the view's. Ask the view
+/// first and fall back, rather than assuming either.
+SemanticsOwner semanticsOwnerOf(WidgetTester tester) {
+  final owner = tester.binding.renderViews.first.owner?.semanticsOwner ??
+      tester.binding.rootPipelineOwner.semanticsOwner;
+  if (owner == null) {
+    throw StateError('no semantics tree: call tester.ensureSemantics() first');
+  }
+  return owner;
+}
+
+/// The semantics node a control actually publishes, found by walking the tree.
+///
+/// `tester.getSemantics(find.byType(X))` returns the nearest ancestor node, and
+/// for a Slider that ancestor is an empty container: no label, no value, no
+/// actions. It reads exactly like a control with no accessibility at all.
+/// Measured on the seek slider: the finder's node had value "" and 0 actions
+/// while the slider's own node carried value "Position 1:00" with increase and
+/// decrease. Use this instead, and give it what the node should say.
+SemanticsNode semanticsSaying(
+  WidgetTester tester,
+  bool Function(SemanticsData data) matches, {
+  String what = 'a semantics node matching the predicate',
+}) {
+  final root = semanticsOwnerOf(tester).rootSemanticsNode;
+  if (root == null) throw StateError('the semantics tree has no root yet');
+  final found = <SemanticsNode>[];
+  void walk(SemanticsNode n) {
+    if (matches(n.getSemanticsData())) found.add(n);
+    n.visitChildren((c) {
+      walk(c);
+      return true;
+    });
+  }
+
+  walk(root);
+  if (found.isEmpty) throw StateError('no semantics node for $what');
+  return found.first;
+}
