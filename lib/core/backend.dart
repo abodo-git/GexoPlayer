@@ -53,14 +53,24 @@ class MediaKitBackend implements AudioBackend {
         await for (final m in _p.stream.log) {
           unawaited(GxAppLog.write('MPV ${m.level} ${m.prefix}: ${m.text}'));
         }
-      } catch (_) {}
+      } catch (e) {
+        // The player's own log stops here for the rest of the session. That is
+        // exactly the evidence a playback bug would need, so losing it is said
+        // out loud in the same log it would have gone to.
+        unawaited(GxAppLog.write('MPV log stream ended, mpv messages lost: $e'));
+      }
     }());
     final platform = _p.platform;
     if (platform is NativePlayer) {
       unawaited(() async {
         try {
           await platform.setProperty('volume-max', '130');
-        } catch (_) {}
+        } catch (e) {
+          // Without this the ceiling stays at the player's default, so the
+          // volume slider tops out early. Audible, but not a failure to report.
+          unawaited(GxAppLog.write('MPV volume-max not set, slider tops out '
+              'at the default: $e'));
+        }
       }());
     }
   }
@@ -145,7 +155,12 @@ class MediaKitBackend implements AudioBackend {
     if (platform is NativePlayer) {
       try {
         await platform.setProperty(name, value);
-      } catch (_) {}
+      } catch (e) {
+        // An option that did not apply changes how the track sounds or seeks.
+        // The name is in the line because that is what a reader needs to know
+        // which behaviour is missing.
+        unawaited(GxAppLog.write('MPV option "$name=$value" not applied: $e'));
+      }
     }
   }
 

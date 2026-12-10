@@ -260,7 +260,12 @@ class AudioEngine {
             }),
           );
         }
-      } catch (_) {}
+      } catch (e) {
+        // The queue came back but its track did not open: the person sees the
+        // right list and nothing plays until they press play themselves.
+        unawaited(GxAppLog.write('RESTORE could not open ${current.path}, '
+            'queue restored without playback: $e'));
+      }
     }
     unawaited(loadAllMetadata());
     await backend.setSpeed(_speed);

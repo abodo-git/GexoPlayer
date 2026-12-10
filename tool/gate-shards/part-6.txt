@@ -23,3 +23,4 @@ test/track_fade_test.dart
 test/zz_shot_ar_test.dart
 test/zz_shot_library_ar_test.dart
 test/zz_shot_upnext_test.dart
+test/silent_catch_test.dart

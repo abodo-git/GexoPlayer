@@ -595,3 +595,19 @@ Adding `analyze.log` and `analyze-history.txt` to the gate was meant to explain
 a suspected analyzer flake, and instead showed the analyzer had passed three
 times and the failure was in the coverage check - a different gate, in the same
 script. Blaming the gate that printed the message cost two reports.
+
+## A silent catch is a claim nobody signed
+
+Ten `catch` blocks in `lib/` had an empty body. Some of them were right to be
+quiet - the prune of old `.corrupt-` copies fails by leaving more files on disk,
+not fewer - but nothing at the site said so, and an empty body reads the same
+whether the author weighed the failure or never saw it. The rule now: every
+catch either notifies the person, logs the site and what was lost, or carries a
+comment saying why silence is right here.
+
+Where a catch became a log line, the line names the site and the consequence,
+not just the exception: `MPV volume-max not set, slider tops out at the default`
+tells a reader which behaviour is missing, where `mpv error` tells them nothing.
+`test/silent_catch_test.dart` walks `lib/` and fails on a body with no statement
+and no comment, with planted controls proving it can see one. It cannot check
+whether the line is useful or the comment true; that still needs a reader.

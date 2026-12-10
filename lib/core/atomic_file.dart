@@ -45,5 +45,11 @@ Future<void> _pruneAsides(File f) async {
       debugPrint('ASIDE pruned: ${old.value.path} (keeping $gxKeepAsides)');
       await old.value.delete();
     }
-  } catch (_) {}
+  } catch (e) {
+    // Deliberately quiet, and this comment is the reason: the only thing this
+    // catch loses is the pruning of old .corrupt- copies, so a failure leaves
+    // MORE files on disk, never fewer. There is no state to lose and nothing a
+    // reader could act on, so it stays a debug line on purpose.
+    debugPrint('ASIDE prune skipped, old copies kept: $e');
+  }
 }

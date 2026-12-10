@@ -114,7 +114,12 @@ class WindowsWindow with WindowListener implements WindowPort, FramePort {
       debugPrint('FRAME fell back to the native title bar: $e');
       try {
         await windowManager.setTitleBarStyle(TitleBarStyle.normal);
-      } catch (_) {}
+      } catch (e) {
+        // Both the custom frame and the way back to the native one failed. The
+        // window may then have no caption at all, which is the one case here
+        // that costs the person a way to close it - so it says what was lost.
+        debugPrint('FRAME neither frame applied, window may have no caption: $e');
+      }
       return GxFrameMode.native;
     }
   }

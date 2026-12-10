@@ -1128,7 +1128,11 @@ class GxLibraryStore with GxWriteGate {
       final dest = File('${f.path}.recovery');
       await writeAtomic(dest, jsonEncode(l.toJson()));
       debugPrint('RECOVERY library written: ${dest.path}');
-    } catch (_) {}
+    } catch (e) {
+      // The live library could not be read and the recovery copy could not be
+      // written: this session's playlist and tag edits exist only in memory.
+      debugPrint('RECOVERY library not written, edits are memory only: $e');
+    }
   }
 
   /// Writes the library and says which of three things happened.

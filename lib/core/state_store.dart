@@ -199,7 +199,11 @@ class StateStore with GxWriteGate {
       final dest = File('${f.path}.recovery');
       await writeAtomic(dest, jsonEncode(s.toJson()));
       debugPrint('RECOVERY state written: ${dest.path}');
-    } catch (_) {}
+    } catch (e) {
+      // The live file could not be read and now the recovery copy could not be
+      // written either: this session's position and queue are only in memory.
+      debugPrint('RECOVERY state not written, this session is memory only: $e');
+    }
   }
 
   Future<void> save(GxPlayerState s) async {

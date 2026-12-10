@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:audio_service/audio_service.dart';
+import 'package:flutter/foundation.dart';
 
 import 'media_session.dart';
 import 'session_controls.dart';
@@ -86,14 +87,24 @@ class AudioServicePort implements MediaSessionPort {
           completed: completed,
         ),
       );
-    } catch (_) {}
+    } catch (e) {
+      // Silent would mean the lock screen and the notification keep the
+      // previous track's title until the next update. Nothing the person did
+      // is lost, so this is a log, not a notice.
+      debugPrint('SESSION metadata not updated, lock screen may lag: $e');
+    }
   }
 
   @override
   Future<void> dispose() async {
     try {
       await _handler.stop();
-    } catch (_) {}
+    } catch (e) {
+      // The session is what a headset button talks to. If it outlives the
+      // player, the next press goes nowhere; there is nothing to tell the
+      // person, so the line is for whoever reads the log.
+      debugPrint('SESSION not stopped on dispose, headset buttons may be dead: $e');
+    }
   }
 }
 
