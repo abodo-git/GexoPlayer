@@ -62,6 +62,12 @@ class GxEntry {
     _genre = genre;
   }
 
+  // These are the fields a computed grouping reads, and every one of them has
+  // to appear in [groupingWriters] below. A field added here, read by a
+  // grouping, and left out of that map is a cache bug this file cannot detect:
+  // the grouping goes stale for that field and every test stays green, because
+  // nothing can enumerate a class's fields at test time. Add the two in the
+  // same edit.
   late String _title;
   String? _artist, _album, _genre;
   int? _trackNumber, _year, _durationMs;

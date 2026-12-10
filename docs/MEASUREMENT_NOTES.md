@@ -272,6 +272,11 @@ miss. So the invalidation is attached to the data instead:
   a plain `Map` so there is no door left that puts an entry in without the
   grouping knowing.
 
+One mistake worth keeping: to prove a planted control, do not edit a tracked file
+and then run `git checkout` on it. That throws away the uncommitted work the
+plant was tested against as well as the plant. Copy the file, plant in the copy's
+place, copy back.
+
 `test/library_group_cache_test.dart` writes through each of those doors and asks
 the grouping afterwards: an entry's own setter, every field in turn, the edit
 path, a removal, its restore, and a scan that adds a file. With the invalidation
@@ -279,3 +284,24 @@ removed, five of its six tests fail - which is the point of writing them.
 
 Measured after the change, same fifty thousand tracks:
 `group 253ms, group again 0ms`.
+
+### The one hole in that cache, and the rule that closes it
+
+`GxEntry.groupingWriters` lists every field the groupings read, with a writer for
+each, and the cache test drives itself from that map rather than from a list of
+its own. What it cannot catch: a field added to a grouping and never added to the
+map. Nothing can enumerate a class's fields at test time, so that field would
+group stale and every test would stay green. Proved by deleting the notify call
+from one setter: the test failed with "writing year left the groupings stale".
+Proved the other way too - a field left out of the map entirely is invisible.
+
+So the rule is: adding a field a grouping reads means adding it to
+`groupingWriters` in the same edit. The comment sits on the fields themselves,
+where the next person meets them, not only in this file.
+
+If a stale grouping ever turns up in the wild, the fix is not a better comment.
+It is to make the groupings read their inputs only through the map - a getter per
+grouping that pulls every field through `groupingWriters` - so a field that is
+not in the map cannot be read by a grouping at all, and the hole closes
+structurally. That is the known next step if the convention fails; it is written
+down here so the decision is already made when it is needed.
