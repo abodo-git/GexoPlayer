@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'app_log.dart';
+import 'id3_lyrics.dart';
 import 'metadata.dart';
 
 import 'package:path/path.dart' as p;
@@ -148,9 +149,21 @@ class GxLyrics {
     if (!await File(audioPath).exists()) return null;
     try {
       final raw = GxMetadata.readSync(audioPath, cover: false).lyrics;
-      if (raw == null || raw.trim().isEmpty) return null;
-      final l = parse(raw);
-      return l.isEmpty ? null : l;
+      if (raw != null && raw.trim().isNotEmpty) {
+        final l = parse(raw);
+        if (!l.isEmpty) return l;
+      }
+      // The tag reader has no lyrics path for mp3, and mp3 is most of a Windows
+      // library, so the frames are read here when the file is an mp3: USLT, and
+      // the TXXX frame ffmpeg writes for -metadata lyrics.
+      if (p.extension(audioPath).toLowerCase() == '.mp3') {
+        final uslt = await embeddedLyricsFromFile(File(audioPath));
+        if (uslt != null) {
+          final l = parse(uslt);
+          if (!l.isEmpty) return l;
+        }
+      }
+      return null;
     } catch (e) {
       // write() is the log; it swallows its own failure.
       unawaited(GxAppLog.write('LYRICS embedded in $audioPath could not be '
