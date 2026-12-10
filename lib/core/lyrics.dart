@@ -1,4 +1,7 @@
+import 'dart:async';
 import 'dart:io';
+
+import 'app_log.dart';
 
 import 'package:path/path.dart' as p;
 
@@ -109,13 +112,23 @@ class GxLyrics {
   }
 
   /// Find and parse `<track>.lrc` next to [audioPath]. Null when absent.
+  ///
+  /// A null here means "no lyrics to show", and the person sees the same empty
+  /// band whether the file is missing or unreadable - which is the right thing
+  /// on screen, since there is nothing they could do about a permissions error
+  /// from inside the player. What is not right is losing the difference
+  /// entirely: an .lrc that exists and cannot be read is a fact about the
+  /// library, so it goes to the log with the path before the null.
   static Future<GxLyrics?> forTrack(String audioPath) async {
+    final f = File(p.setExtension(audioPath, '.lrc'));
     try {
-      final f = File(p.setExtension(audioPath, '.lrc'));
       if (!await f.exists()) return null;
       final l = parse(await f.readAsString());
       return l.isEmpty ? null : l;
-    } catch (_) {
+    } catch (e) {
+      // write() is the log; it swallows its own failure.
+      unawaited(GxAppLog.write('LYRICS ${f.path} exists but could not be read, '
+          'no lyrics shown: $e'));
       return null;
     }
   }
