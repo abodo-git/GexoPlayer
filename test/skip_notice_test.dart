@@ -297,4 +297,44 @@ void main() {
       reason: 'the words that say why are not cancelled with it',
     );
   });
+
+  testWidgets('the notice appears on the shipped file check', (tester) async {
+    // The shipped build runs with checkFiles on, and that check catches a
+    // missing file before the backend ever sees it. A test that only drives the
+    // backend error covers the branch the app does not take.
+    final dir = Directory.systemTemp.createTempSync('gexo-skip-');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final real = File('${dir.path}/real.mp3')..writeAsStringSync('audio');
+    tester.view.physicalSize = const Size(393, 852);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    final shipped = AudioEngine(
+      backend: FakeBackend(),
+      onChanged: () => tick.value++,
+      checkFiles: true,
+    );
+    shipped.playlist.add([
+      GxTrack('${dir.path}/not-there.mp3', 'Not There')..artist = 'Nobody',
+      GxTrack(real.path, 'Real')..artist = 'Somebody',
+    ]);
+    await pumpFresh(
+      tester,
+      MaterialApp(
+        debugShowCheckedModeBanner: false,
+        home: NowPlayingPage(
+          engine: shipped,
+          changes: tick,
+          position: ValueNotifier(Duration.zero),
+          duration: ValueNotifier(const Duration(minutes: 2)),
+          palette: modernPalette,
+          lyricsLoader: (_) async => null,
+        ),
+      ),
+    );
+    await shipped.playIndex(0);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('np-skip-notice')), findsOneWidget);
+    expect(find.textContaining('Not There'), findsWidgets);
+    expect(shipped.playlist.current?.path, real.path);
+  });
 }

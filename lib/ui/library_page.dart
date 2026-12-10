@@ -722,7 +722,7 @@ class _LibraryPageState extends State<LibraryPage> {
         for (final p in list)
           Builder(
             builder: (_) {
-              final miss = lib.missingIn(p).length;
+              final miss = lib.missingCountIn(p);
               final dupes = lib.duplicateCount(p);
               // Every track gone is a different state from some gone, so the
               // mark escalates with the words instead of staying amber.

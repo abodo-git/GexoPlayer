@@ -1862,7 +1862,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
             save();
           }
 
-          final miss = library.missingIn(p).length;
+          final miss = library.missingCountIn(p);
           final dupes = library.duplicateCount(p);
           final filtering = query.trim().isNotEmpty;
           final q = foldQuery(query);
@@ -2482,7 +2482,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
                             delegate: SliverChildBuilderDelegate(
                               (_, i) {
                                 final p = list[i];
-                                final miss = library.missingIn(p).length;
+                                final miss = library.missingCountIn(p);
                                 final dupes = library.duplicateCount(p);
                                 return ListTile(
                                   key: ValueKey('pl-${p.id}'),

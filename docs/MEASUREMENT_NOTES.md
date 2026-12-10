@@ -58,6 +58,35 @@ their order itself and a single `lineThrough` runs through both, so the line
 that says "this was skipped" reads as cancelled. Name struck, marker plain, two
 widgets - in the queue list, the up-next sheet and the notice alike.
 
+## A switch the harness flips is a path nobody runs
+
+The missing-file notice was built, drawn, inspected and accepted - and it never
+appeared on the build people run. The engine checks the file itself before
+handing it to the backend (`checkFiles`), that check is on in the app and off in
+the tests, and only the branch the tests took ever recorded the skip. Every
+piece was true; the assembled thing did nothing.
+
+The rule, in order of preference:
+
+1. **Invert it where you can.** The shipped path is the one under test and the
+   harness path is the documented exception. A default that makes tests easier
+   and production different is how this happens.
+2. **Where you cannot invert, every switch that differs between the harness and
+   the shipped build gets at least one test at its shipped value** - the value
+   the person who runs the app is on, not the default and not the convenient
+   one.
+3. **Audit the flags for the same shape.** Each one is either a path with no
+   coverage or a path with the wrong coverage; say which.
+
+The audit as of this note:
+
+| switch | shipped | in the suite | category |
+| --- | --- | --- | --- |
+| `AudioEngine.checkFiles` | on | off at 28 call sites | **wrong coverage** - the suite drove a backend error the app never produces; now covered at the shipped value in `missing_mark_test.dart` (engine) and `skip_notice_test.dart` (the notice itself) |
+| `PlayerPage.persist` | on | off at 83 call sites, on at 4 | covered at the shipped value by `restore_index_test.dart`, `load_failure_test.dart`, `shot_queue_test.dart`; thin, not absent |
+| `NowPlayingPage.debugLyricsFade`, `PlayerPage.debugClearConfirm` | on | tests set them explicitly | fine by construction: the shipped value is the default and the exception is named at the call site |
+| `backend == null` (the wiring that sets `checkFiles`) | true in the app | false whenever a test injects a backend | **structural cause**: injecting a backend silently moves the test onto the harness path, so this is the one to keep in mind when adding a fake |
+
 ## Read a run's status before its numbers
 
 A failed build produces no measurements. The log of a run that did not compile
