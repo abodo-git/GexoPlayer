@@ -9,8 +9,6 @@
 /// It is not enough for a spectrum, and nothing here pretends otherwise.
 library;
 
-import 'dart:math' as math;
-
 /// The floor of the scale, in dBFS. Everything at or below this reads as zero:
 /// -60 dB is already quieter than anything anyone hears in a music track, and a
 /// meter that moves at -80 dB is a meter that twitches on noise.
@@ -91,23 +89,15 @@ class GxLevelMeter {
   /// True when the last reading could not be read as a number.
   bool lastReadFailed = false;
 
-  /// The bar heights for [bands] bars at the current level, shaped so a meter
-  /// looks like a meter: the outer bars move less than the middle ones, and
-  /// none of them is a claim about a frequency.
-  List<double> bars(int bands, {int seed = 0}) {
+  /// The bar heights for [bands] bars at the current level.
+  ///
+  /// Every bar is the same height, because there is one measurement: the bars
+  /// rise and fall together. Bars at different heights would read as a
+  /// frequency display to anyone looking at them, whatever the comment says -
+  /// the drawing has to agree with what is being measured, not just the code.
+  List<double> bars(int bands) {
     if (bands <= 0) return const [];
-    final out = <double>[];
-    for (var i = 0; i < bands; i++) {
-      // A fixed, deterministic shape - not a random walk: the same level always
-      // draws the same bars, so a screenshot can be compared with the last one.
-      final t = bands == 1 ? 0.0 : i / (bands - 1);
-      final hump = math.sin(math.pi * t);
-      final wobble = 0.5 + 0.5 * math.sin((i + seed) * 1.7);
-      out.add((_level * (0.55 + 0.45 * hump) * (0.85 + 0.15 * wobble))
-          .clamp(0.0, 1.0)
-          .toDouble());
-    }
-    return out;
+    return List<double>.filled(bands, _level);
   }
 
   void reset() {

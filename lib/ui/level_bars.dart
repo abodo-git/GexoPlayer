@@ -6,9 +6,9 @@ import '../core/audio_level.dart';
 
 /// Bars that follow the audio level.
 ///
-/// They follow a level, not a spectrum: every bar is the same measurement shaped
-/// across the width, because there is no PCM tap to feed an FFT. The shape comes
-/// from [GxLevelMeter.bars], so the same level always draws the same picture.
+/// They follow a level, not a spectrum: there is no PCM tap to feed an FFT, so
+/// every bar is the same height and they rise and fall together. That is what a
+/// level meter looks like, and it cannot be mistaken for a frequency display.
 class GxLevelBars extends StatefulWidget {
   const GxLevelBars({
     super.key,
@@ -107,7 +107,10 @@ class _GxLevelBarsState extends State<GxLevelBars> {
       width: 4,
       height: h,
       decoration: BoxDecoration(
-        color: colour.withValues(alpha: 0.35 + 0.65 * v),
+        // A resting meter is a dim, even baseline, not a small arch: at
+        // silence every bar is the same short height, so the strip reads as a
+        // meter at rest rather than as a quiet spectrum.
+        color: colour.withValues(alpha: 0.18 + 0.82 * v),
         borderRadius: BorderRadius.circular(2),
       ),
     );

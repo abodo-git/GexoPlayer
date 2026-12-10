@@ -1,0 +1,29 @@
+name: Level source probe
+
+# Proves the one thing the unit tests cannot: that mpv really hands back the
+# level the meter draws, out of the filter chain the app builds.
+#
+# Manual only, on purpose. It installs mpv on a runner and plays two generated
+# tones through a null audio output - nothing is packaged, nothing is uploaded,
+# nothing is tagged, and the app is never built. Keeping it off push means a
+# runner hiccup cannot turn main red for a reason that has nothing to do with
+# the code; it is run when the level path changes, and its result is quoted in
+# docs/MEASUREMENT_NOTES.md.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install mpv
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends mpv
+          mpv --version | head -1
+      - name: Read the level out of a tone, twice, and once with no filter
+        run: bash tool/level-source-probe.sh
