@@ -41,6 +41,22 @@ Tag editor ships as app-side overrides (v0.14.0; does not write into files). Not
   the notification draws for that state is still device-unverified.
 Unverified on real devices: audio behaviour (gapless, ReplayGain, loop, EQ), notification and headset controls, Arabic font rendering, icon on launchers.
 
+- **Track fade (done in the engine, off by default):** a track rises over its
+  first N seconds and falls over its last N. Not a crossfade - a crossfade
+  plays two tracks at once and one stream cannot - and the name says which one
+  it is. The boundary contract: the next file is still opened in the completion
+  callback with the gapless options the engine already sets, so the fade cannot
+  lengthen the gap between tracks. `test/engine_fade_test.dart` asserts the
+  backend call sequence (opens, seeks, stops) is identical with the fade on and
+  off, which is what makes that a check rather than a promise. What the fade
+  buys is a quiet seam instead of an abrupt one; what it costs is the level
+  reaching zero at the join, and that is the honest price of a fade without a
+  second decoder. The volume is written per envelope step, not per position
+  tick, and the test walks the same ramp at four times the tick rate to prove
+  the count does not follow the ticks. The row that turns it on is not in the
+  settings sheet yet: the engine and the saved state carry it, the row lands
+  next.
+
 - **Decision: now-playing cover vs lyrics vs title.** The cover is min(0.8 x shortest side, height - 281 - 114), floor 80. Three lyric lines is the target with a one-line title; two lines (76px) is the floor at 320x568 with a two-line title. When a title needs a second line the lyrics band gives, not the cover or the controls, so the screen does not become a function of track metadata. Do not "fix" a short lyrics band by shrinking the cover further.
 
 ## Why tray_manager and window_manager are pinned to 0.5.x (not 0.9.x / 0.7.x)

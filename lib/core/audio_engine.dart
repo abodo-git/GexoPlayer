@@ -10,6 +10,7 @@ import 'playlist.dart';
 import 'sleep_timer.dart';
 import 'state.dart';
 import 'track.dart';
+import 'track_fade.dart';
 
 /// Owns the audio backend and the playlist. UI listens via [onChanged]
 /// and the position/duration streams.
@@ -37,6 +38,8 @@ class AudioEngine {
   /// [_volume] on purpose: the user's volume is theirs and a fade is not
   /// allowed to change it, or a cancelled timer leaves the player damped.
   double _fade = 1.0;
+  Duration _trackFade = Duration.zero;
+  double _trackGain = 1.0;
   double get volume => _volume;
   bool _muted = false;
   bool get muted => _muted;
@@ -83,10 +86,14 @@ class AudioEngine {
       unawaited(_play(next));
     });
     this.backend.playingStream.listen((_) => onChanged());
-    this.backend.position.listen((p) => _lastPos = p);
+    this.backend.position.listen((p) {
+      _lastPos = p;
+      if (_applyTrackGain(p)) unawaited(_applyVolume());
+    });
     this.backend.duration.listen((d) {
       final firstLength = _lastDur == Duration.zero && d > Duration.zero;
       _lastDur = d;
+      if (_applyTrackGain(_lastPos)) unawaited(_applyVolume());
       if (firstLength) {
         // The length arriving is the first evidence that the file has actually
         // been parsed.
@@ -140,6 +147,7 @@ class AudioEngine {
       ..addAll(s.resume);
     _volume = s.volume;
     _speed = s.speed;
+    _trackFade = Duration(milliseconds: s.fadeMs);
     final make = resolve ?? GxTrack.fromPath;
     playlist.tracks
       ..clear()
@@ -258,6 +266,10 @@ class AudioEngine {
     _lastPos = Duration.zero;
     _lastDur = Duration.zero;
     _playingPath = t.path;
+    // Set the level for position zero before the file opens: with a fade on,
+    // the first moment of audio is already silence rather than full volume
+    // until the first position tick corrects it.
+    if (_applyTrackGain(Duration.zero)) await _applyVolume();
     await backend.open(t.path);
     final at = resume[t.path];
     if (at != null) {
@@ -431,6 +443,42 @@ class AudioEngine {
     await backend.seek(d);
   }
 
+  /// How long the fade at each end of a track lasts. Zero - the default -
+  /// leaves gapless playback exactly as it was, which is why the fade is off
+  /// until someone asks for it.
+  Duration get trackFade => _trackFade;
+
+  /// Turn the track fade on or off.
+  ///
+  /// This is a fade, not a crossfade: one stream cannot play two tracks at
+  /// once, so a track rises over its first [d] and falls over its last [d].
+  /// The boundary is untouched - the next file is opened in the completion
+  /// callback with the gapless options already set, so the fade cannot lengthen
+  /// the gap between tracks. The price is that the level reaches zero at the
+  /// join, so the seam is quiet instead of abrupt.
+  Future<void> setTrackFade(Duration d) async {
+    _trackFade = d.isNegative ? Duration.zero : d;
+    _applyTrackGain(_lastPos);
+    await _applyVolume();
+    onChanged();
+  }
+
+  /// Recompute the envelope for [position]; true when the level moved enough
+  /// to be worth a volume write.
+  bool _applyTrackGain(Duration position) {
+    if (_trackFade <= Duration.zero) {
+      if (_trackGain == 1.0) return false;
+      _trackGain = 1.0;
+      return true;
+    }
+    final g = quantizeFadeGain(
+      trackFadeGain(fade: _trackFade, position: position, duration: _lastDur),
+    );
+    if (g == _trackGain) return false;
+    _trackGain = g;
+    return true;
+  }
+
   Future<void> setVolume(double v) async {
     _volume = v.clamp(0.0, 1.0).toDouble();
     if (_muted && _volume > 0) _muted = false;
@@ -452,7 +500,9 @@ class AudioEngine {
   Future<void> _applyVolume() async {
     final out = _muted
         ? 0.0
-        : (_volume * 100 * _fade * eq.preampGain).clamp(0.0, 130.0).toDouble();
+        : (_volume * 100 * _fade * _trackGain * eq.preampGain)
+              .clamp(0.0, 130.0)
+              .toDouble();
     await backend.setVolume(out);
   }
 

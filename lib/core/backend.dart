@@ -100,9 +100,7 @@ class MediaKitBackend implements AudioBackend {
   Future<bool> _applyChain() async {
     final platform = _p.platform;
     if (platform is! NativePlayer) return true;
-    final parts = [
-      if (_eqChain.isNotEmpty) _eqChain,
-    ];
+    final parts = [if (_eqChain.isNotEmpty) _eqChain];
     final wanted = parts.join(',');
     // Nothing to push and nothing to undo: leave `af` at the player's own
     // default instead of writing an empty chain over it. The shipped engine has
@@ -124,9 +122,9 @@ class MediaKitBackend implements AudioBackend {
       final got = await platform.getProperty('af');
       unawaited(GxAppLog.write('AF read back: "$got"'));
       if (got.trim() != wanted.trim()) {
-        unawaited(GxAppLog.write(
-          'AF NOT taken: asked "$wanted", player holds "$got"',
-        ));
+        unawaited(
+          GxAppLog.write('AF NOT taken: asked "$wanted", player holds "$got"'),
+        );
       }
       if (_eqChain.isNotEmpty && !got.contains('equalizer')) return false;
       return true;
@@ -192,6 +190,14 @@ class FakeBackend implements AudioBackend {
   String filter = '';
   Duration lastSeek = Duration.zero;
 
+  /// How many times the engine asked for a volume. Tests count these: a fade
+  /// that writes the volume once per position tick is a storm, not a fade.
+  int volumeWrites = 0;
+
+  /// Stops, counted apart from [openLog]: a track boundary that stops the
+  /// stream is a gap, and a fade must not add one.
+  int stops = 0;
+
   /// Every seek the engine was asked for, in order. Tests assert on the count:
   /// a drag is one seek, not one per frame.
   final List<Duration> seeks = [];
@@ -236,6 +242,7 @@ class FakeBackend implements AudioBackend {
 
   @override
   Future<void> stop() async {
+    stops++;
     _isPlaying = false;
     _playing.add(false);
   }
@@ -247,7 +254,10 @@ class FakeBackend implements AudioBackend {
   }
 
   @override
-  Future<void> setVolume(double v) async => volume = v;
+  Future<void> setVolume(double v) async {
+    volumeWrites++;
+    volume = v;
+  }
 
   @override
   Future<String?> property(String name) async => properties[name];

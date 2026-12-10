@@ -30,11 +30,15 @@ class GxPlayerState {
   bool nativeTitleBar = false;
   GxLang lang = GxLang.en;
 
-
   /// The notification explanation has been shown and dismissed. Once it has,
   /// the app does not bring the subject up again on its own.
   bool notifNoticeShown = false;
   double speed = 1.0;
+
+  /// The fade at each end of a track, in ms. Zero is off, and off is the
+  /// default: the fade is a taste, not a repair, and gapless playback is what
+  /// most tracks want.
+  int fadeMs = 0;
   final GxEq eq = GxEq();
 
   /// Saved positions (ms) for long tracks, keyed by path.
@@ -62,6 +66,7 @@ class GxPlayerState {
     'lang': lang.name,
     'notifNoticeShown': notifNoticeShown,
     'speed': speed,
+    'fadeMs': fadeMs,
     'eq': eq.toJson(),
     'resume': resume,
     'playlistId': playlistId,
@@ -90,6 +95,8 @@ class GxPlayerState {
     s.lang = GxLang.values.asNameMap()[j['lang']] ?? GxLang.en;
     final sp = j['speed'];
     if (sp is num) s.speed = sp.toDouble().clamp(0.5, 2.0).toDouble();
+    final fm = j['fadeMs'];
+    if (fm is int && fm >= 0) s.fadeMs = fm.clamp(0, 15000);
     final r = j['resume'];
     if (r is Map) {
       for (final en in r.entries) {

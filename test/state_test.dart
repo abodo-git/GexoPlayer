@@ -20,6 +20,7 @@ void main() {
       ..repeat = GxRepeat.all
       ..positionMs = 42000
       ..volume = 0.4
+      ..fadeMs = 3000
       ..theme = GxThemeMode.classic
       ..showRemaining = true;
     s.eq.enabled = true;
@@ -32,6 +33,7 @@ void main() {
     expect(back.repeat, GxRepeat.all);
     expect(back.positionMs, 42000);
     expect(back.volume, 0.4);
+    expect(back.fadeMs, 3000);
     expect(back.theme, GxThemeMode.classic);
     expect(back.showRemaining, isTrue);
     expect(back.eq.enabled, isTrue);
