@@ -4,6 +4,7 @@ import 'dart:io';
 import 'app_log.dart';
 import 'id3_lyrics.dart';
 import 'metadata.dart';
+import 'text_decode.dart';
 
 import 'package:path/path.dart' as p;
 
@@ -125,7 +126,19 @@ class GxLyrics {
     final f = File(p.setExtension(audioPath, '.lrc'));
     try {
       if (await f.exists()) {
-        final l = parse(await f.readAsString());
+        // Read as bytes, not as a string: an .lrc has no declared encoding, and
+        // the Windows tools that write one next to an album use the system code
+        // page. A strict UTF-8 read of an Arabic .lrc throws, and the person saw
+        // an empty lyrics band for a file full of lyrics. The same reader the
+        // playlist importer uses decides between UTF-8, cp1256 and latin-1 by
+        // what comes out, and says which one it used.
+        final read = GxTextDecode.decodeBytes(await f.readAsBytes());
+        if (!read.utf8) {
+          // l10n-exempt: a code page name in a log line, never drawn on screen.
+          unawaited(GxAppLog.write('LYRICS ${f.path} is not UTF-8, read as '
+              '${read.cp1256 ? "cp1256" : "latin-1"}'));
+        }
+        final l = parse(read.text);
         if (!l.isEmpty) return l;
       }
     } catch (e) {

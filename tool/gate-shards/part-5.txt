@@ -24,3 +24,4 @@ test/write_gate_test.dart
 test/zz_shot_gaps_ar_test.dart
 test/zz_shot_upnext_ar_test.dart
 test/window_size_test.dart
+test/lyrics_encoding_test.dart
