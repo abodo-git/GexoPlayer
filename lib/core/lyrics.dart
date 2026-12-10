@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'app_log.dart';
+import 'metadata.dart';
 
 import 'package:path/path.dart' as p;
 
@@ -122,13 +123,38 @@ class GxLyrics {
   static Future<GxLyrics?> forTrack(String audioPath) async {
     final f = File(p.setExtension(audioPath, '.lrc'));
     try {
-      if (!await f.exists()) return null;
-      final l = parse(await f.readAsString());
-      return l.isEmpty ? null : l;
+      if (await f.exists()) {
+        final l = parse(await f.readAsString());
+        if (!l.isEmpty) return l;
+      }
     } catch (e) {
       // write() is the log; it swallows its own failure.
       unawaited(GxAppLog.write('LYRICS ${f.path} exists but could not be read, '
           'no lyrics shown: $e'));
+    }
+    // No .lrc worth showing: the file itself may carry lyrics in its tags,
+    // which is how a library ripped in one pass usually has them. An .lrc wins
+    // over the tag when both are there, because it is the one a person can
+    // edit without touching the audio file.
+    return await _fromTags(audioPath);
+  }
+
+  /// Lyrics carried in the audio file's own tags, parsed the same way.
+  ///
+  /// This costs one tag read on a track change, and only when there is no .lrc
+  /// to show. The tags are read without the cover: the picture is the expensive
+  /// part and nothing here uses it.
+  static Future<GxLyrics?> _fromTags(String audioPath) async {
+    if (!await File(audioPath).exists()) return null;
+    try {
+      final raw = GxMetadata.readSync(audioPath, cover: false).lyrics;
+      if (raw == null || raw.trim().isEmpty) return null;
+      final l = parse(raw);
+      return l.isEmpty ? null : l;
+    } catch (e) {
+      // write() is the log; it swallows its own failure.
+      unawaited(GxAppLog.write('LYRICS embedded in $audioPath could not be '
+          'read, no lyrics shown: $e'));
       return null;
     }
   }

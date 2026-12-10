@@ -14,6 +14,11 @@ class GxTags {
   final String? title, artist, album, genre;
   final int? trackNumber, year;
   final Duration? duration;
+
+  /// Unsynchronised lyrics carried in the file's own tags, if any. Plain text,
+  /// often with no timestamps at all - [GxLyrics.parse] decides whether it is
+  /// synced.
+  final String? lyrics;
   final Uint8List? cover;
   const GxTags({
     this.title,
@@ -24,6 +29,7 @@ class GxTags {
     this.year,
     this.duration,
     this.cover,
+    this.lyrics,
   });
 }
 
@@ -54,6 +60,7 @@ class GxMetadata {
         year: m.year?.year,
         duration: m.duration,
         cover: art,
+        lyrics: _clean(m.lyrics),
       );
     } catch (e) {
       // write() is the log; it swallows its own failure. Inside Isolate.run the
