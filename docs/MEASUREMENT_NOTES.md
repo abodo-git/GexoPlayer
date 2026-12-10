@@ -532,3 +532,35 @@ Two limits to carry forward:
 - A thrown exception inside a key or drag handler is invisible to the person
   using the app: no error, no change, no clue. The handlers must not be the
   only place this class of failure can hide.
+
+## Driving a setting through the screen, and the three things that cost time
+
+A saved value can be right in the file and still revert on screen. The
+round-trip test in `test/state_roundtrip_test.dart` proves the state survives a
+load; it cannot see the control the user touched, the page field it set, the
+snapshot written 600 ms later, or the field the rebuilt page reads before its
+first frame. `test/settings_persist_test.dart` drives that path and asserts what
+the screen draws: a switch's own value, a rendered string, a pixel colour, a
+slider's position.
+
+Three facts that are not visible from the code you are editing:
+
+- The theme picker is in its own Appearance sheet (more_vert -> Appearance, or
+  the palette button, which the compact layout hides). The equalizer is its own
+  sheet too. Tapping `theme-*` after opening Settings finds nothing, and the
+  failure reads as a missing key rather than as the wrong sheet.
+- The page behind a sheet has sliders of its own - the seek bar and the volume.
+  Scope a slider finder to the `BottomSheet` or the count is wrong for reasons
+  that have nothing to do with the control under test.
+- With persistence on, the page loads tag edits through `path_provider`, which
+  has no implementation in a widget test: `MissingPluginException`. Inject
+  `tagsFile` (and `stateStore` / `libraryStore`) so the plugin is never reached.
+
+And one ordering trap, worth more than the rest: a page that writes a snapshot
+on dispose will save whatever the *ambient* state says at that moment. The
+language used to be read from the process-wide `GxL10n.lang` at snapshot time,
+so resetting the global before tearing the page down saved English over the
+user's Arabic choice. The fix was a page-owned field; the guard is the test
+resetting the global before the teardown and requiring the store to still hold
+the user's choice. Any value written on dispose should be checked the same way:
+what it saves must be what the user chose, not what the process happens to say.

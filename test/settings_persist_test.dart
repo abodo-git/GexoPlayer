@@ -7,12 +7,30 @@
 // on screen - a restore that never reaches the field, a snapshot that reads a
 // stale copy, a control whose change never marks the state dirty.
 //
+// Three things that cost time to find, written here so the next person does
+// not pay for them again.
+//
+// 1. The theme picker is NOT in the settings sheet. It lives in its own
+//    Appearance sheet, reached from the more_vert menu (or the palette button,
+//    which the compact layout hides). Tapping theme-* after opening Settings
+//    finds nothing, and the failure reads as a missing key rather than as the
+//    wrong sheet.
+// 2. The equalizer is also its own sheet (more_vert -> Equalizer), and the
+//    page behind it has sliders of its own - the seek bar and the volume. Scope
+//    any slider finder to the sheet, or the count is wrong for a reason that
+//    has nothing to do with the equalizer.
+// 3. With persist on, the page loads tag edits through path_provider, which
+//    has no implementation in a widget test and throws MissingPluginException.
+//    Inject tagsFile (the seam that exists for this) so the plugin is never
+//    reached.
+//
 // What this file drives, each asserted on the screen after leaving and
 // returning to the sheet and again after a restart: the show-remaining switch,
-// the language chip, and the theme picker (asserted as pixels - the chosen
-// theme's own window colour on screen, the previous one gone).
+// the language chip, the theme picker (asserted as pixels - the chosen theme's
+// own window colour on screen, the previous one gone), and the equalizer
+// (asserted as the slider values the screen draws).
 //
-// What it does not drive: the equalizer entry and the other switches. Those are covered only by key coverage in state_roundtrip_test.dart,
+// What it does not drive: the other switches and the equalizer's preamp. Those are covered only by key coverage in state_roundtrip_test.dart,
 // which proves a value is saved and read back - not that the screen shows it.
 // Do not read this file as claiming more than it proves.
 //
@@ -28,6 +46,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gexoplayer/core/backend.dart';
+import 'package:gexoplayer/core/equalizer.dart';
 import 'package:gexoplayer/core/library.dart';
 import 'package:gexoplayer/core/state.dart';
 import 'package:gexoplayer/core/state_store.dart';
@@ -100,6 +119,29 @@ Future<void> _pumpPage(
   );
   await tester.pump();
   await tester.pump();
+}
+
+Future<void> _openEq(WidgetTester tester) async {
+  await tester.tap(find.byIcon(Icons.more_vert));
+  await tester.pumpAndSettle();
+  await tester.tap(find.text(tr('Equalizer')));
+  await tester.pumpAndSettle();
+}
+
+/// The band gains as the screen draws them: the slider's own value, which is
+/// what sets the thumb position. Index 0 is the preamp, 1.. are the bands.
+List<double> _drawnBands(WidgetTester tester) {
+  // Scoped to the sheet: the page behind it has its own sliders (seek,
+  // volume), and counting those would make the length check lie.
+  final sliders = tester
+      .widgetList<Slider>(find.descendant(
+        of: find.byType(BottomSheet),
+        matching: find.byType(Slider),
+      ))
+      .toList();
+  expect(sliders.length, GxEq.bandFreqs.length + 1,
+      reason: 'expected the preamp and one slider per band');
+  return [for (final s in sliders.skip(1)) s.value];
 }
 
 Future<void> _openAppearance(WidgetTester tester) async {
@@ -285,6 +327,44 @@ void main() {
     expect(_count(restarted, ocean), greaterThan(0),
         reason: 'the saved theme has to be on screen after a restart');
   });
+
+  testWidgets('the equalizer is drawn, kept across the sheet, and restored',
+      (tester) async {
+    // A band gain is a number, so the assertion is the number the screen
+    // draws - the slider's own value, which is its thumb position - not the
+    // engine's field and not the store.
+    final rock = GxEq.presets['Rock']!;
+    final store = _RecordingState();
+    await _pumpPage(tester, store, tracks: false);
+
+    await _openEq(tester);
+    expect(_drawnBands(tester), everyElement(0.0),
+        reason: 'the equalizer starts flat');
+    await tester.tap(find.widgetWithText(ActionChip, tr('Rock')));
+    await tester.pumpAndSettle();
+    expect(_drawnBands(tester), rock,
+        reason: 'the drawn bands have to follow the preset');
+
+    await _closeSettings(tester);
+    await _openEq(tester);
+    expect(_drawnBands(tester), rock,
+        reason: 'closing and reopening the sheet must not lose the bands');
+    await _closeSettings(tester);
+
+    await tester.pump(const Duration(milliseconds: 700));
+    expect(store.state.eq.bands, rock,
+        reason: 'the bands have to reach the store');
+
+    // Restart. This is the direction that matters: the equalizer is saved and
+    // the rebuilt page has to load it back into the engine the sheet reads.
+    await tester.pumpWidget(const SizedBox());
+    await tester.pumpAndSettle();
+    await _pumpPage(tester, store, tracks: false);
+    await _openEq(tester);
+    expect(_drawnBands(tester), rock,
+        reason: 'the saved equalizer has to be drawn after a restart');
+  });
+
 }
 
 /// The page as pixels, one image pixel per logical pixel.
