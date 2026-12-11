@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:gexoplayer/core/audio_engine.dart';
 import 'package:gexoplayer/core/backend.dart';
 import 'package:gexoplayer/core/library.dart';
+import 'package:gexoplayer/core/lyrics.dart';
 import 'package:gexoplayer/core/strings.dart';
 import 'package:gexoplayer/ui/library_page.dart';
 import 'package:gexoplayer/ui/now_playing_page.dart';
@@ -93,7 +94,8 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  Future<void> pumpNowPlaying(WidgetTester tester, GxLang lang) async {
+  Future<void> pumpNowPlaying(WidgetTester tester, GxLang lang,
+      {String? lyrics}) async {
     GxL10n.lang = lang;
     tester.view.physicalSize = const Size(420, 820);
     tester.view.devicePixelRatio = 1.0;
@@ -113,8 +115,15 @@ void main() {
         position: ValueNotifier(const Duration(seconds: 5)),
         duration: ValueNotifier(const Duration(minutes: 3)),
         palette: modernPalette,
+        lyricsLoader:
+            lyrics == null ? null : (_) async => GxLyrics.parse(lyrics),
       ),
     ));
+    if (lyrics != null) {
+      await tester.runAsync(
+        () => Future.delayed(const Duration(milliseconds: 300)),
+      );
+    }
     await tester.pumpAndSettle();
   }
 
@@ -275,5 +284,44 @@ void main() {
     expect(glyphScaleX(tester, Icons.skip_next), -1.0,
         reason: 'Arabic: the now-playing next button sits on the left, so its '
             'glyph has to point left with it');
+  });
+
+  testWidgets('the lyrics band centres its lines in Arabic', (tester) async {
+    // The band centres every line, so it has no start edge to mirror: the
+    // answer to "does the lyrics band align the same way in Arabic" is that it
+    // centres in both languages by construction, and this is the assertion that
+    // keeps it that way. The band scrolls vertically, and no reading direction
+    // turns a vertical scroll. A line that is not centred is what a mirrored
+    // layout would produce if someone start-aligned it in one language only.
+    const ar = '[00:00.00]أغنية الصباح الباكر\n'
+        '[00:05.00]الطريق السريع قبل أن يزول اللون\n';
+    await pumpNowPlaying(tester, GxLang.ar, lyrics: ar);
+
+    final band = tester.getRect(find.byType(ListView).first);
+    for (final line in [
+      'أغنية الصباح الباكر',
+      'الطريق السريع قبل أن يزول اللون',
+    ]) {
+      final r = tester.getRect(find.text(line));
+      expect((r.center.dx - band.center.dx).abs(), lessThan(1.5),
+          reason: 'the line "$line" is not centred in the band: its centre is '
+              'at ${r.center.dx} against the band centre at ${band.center.dx}');
+    }
+  });
+
+  testWidgets('the volume slider is pinned like the seek bar', (tester) async {
+    // Loud is to the right in every language: volume is a physical quantity, the
+    // same rule as the timeline. The pin lives in the control, so this reads the
+    // ambient direction the slider is built in.
+    await pumpPlayer(tester, GxLang.ar);
+    expect(
+        Directionality.of(
+            tester.element(find.byKey(const ValueKey('volume-slider')))),
+        TextDirection.ltr,
+        reason: 'the volume slider must stay left-to-right in Arabic: a mirrored '
+            'one makes dragging right turn the volume down');
+    expect(Directionality.of(tester.element(find.byTooltip('السابق').first)),
+        TextDirection.rtl,
+        reason: 'and the transport beside it must take the reader direction');
   });
 }
