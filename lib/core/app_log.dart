@@ -43,6 +43,24 @@ class GxAppLog {
         '${two(now.hour)}:${two(now.minute)}:${two(now.second)}';
   }
 
+  /// Append one line without returning a future.
+  ///
+  /// For the one place where the process is about to go and an awaited write
+  /// would never land: the quit trace. It uses the file the launch line already
+  /// resolved, appends in one call, and swallows everything - a log line is
+  /// never worth failing an exit over, and this one costs a single small write
+  /// on the way out rather than a wait for the disk.
+  static void writeSync(String message) {
+    debugPrint(message);
+    final f = file;
+    if (f == null) return;
+    try {
+      f.writeAsStringSync('${_stamp()} $message\n', mode: FileMode.append);
+    } catch (_) {
+      // Nothing on the way out may throw.
+    }
+  }
+
   /// Append one line, rotating first if the file is full. Never throws.
   static Future<void> write(String message) async {
     debugPrint(message);

@@ -28,3 +28,4 @@ test/tools_row_focus_test.dart
 test/focus_partition_test.dart
 test/library_walk_test.dart
 test/window_floor_test.dart
+test/scroll_reach_test.dart

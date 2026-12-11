@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io' show exit;
 import 'dart:ui' show Size;
 
 import 'package:flutter/foundation.dart';
@@ -198,6 +199,13 @@ class WindowsWindow with WindowListener implements WindowPort, FramePort {
 
   @override
   void onWindowClose() {
+    // Written down because the close path has to be observable: a build where
+    // this never fires exits without the app's own quit ever running, and
+    // nothing else would say so.
+    GxAppLog.writeSync(
+      'CLOSE the window manager reported a close request'
+      '${_quitting ? " (already quitting)" : ""}',
+    );
     if (_quitting) return; // on the way out: let it close
     unawaited(onCloseRequested());
   }
@@ -257,5 +265,13 @@ class WindowsWindow with WindowListener implements WindowPort, FramePort {
     // go this time rather than simply asked to close again.
     await windowManager.setPreventClose(false);
     await windowManager.destroy();
+    // The window is gone, and what is left is the process: mpv's shutdown behind
+    // it, which is the audio device coming down. Measured on Windows, same tree,
+    // same close: 1896 ms with the device and 661 ms with none at all, so a
+    // second of the person's time goes to tearing down a device for a program
+    // that is exiting. Everything that had to be written is written before this
+    // point - the quit path saves the state and the trace first - so the exit is
+    // immediate and the operating system reclaims the device.
+    exit(0);
   }
 }

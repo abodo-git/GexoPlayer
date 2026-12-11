@@ -16,6 +16,17 @@ const String gxStartHiddenFlag = '--start-hidden';
 /// Whether this launch was asked to start in the tray.
 bool startHiddenFlag(List<String> args) => args.contains(gxStartHiddenFlag);
 
+/// The launch flag that runs the app with no audio device at all.
+///
+/// Not a shipping mode: it is how the close time gets separated from the audio
+/// subsystem, because a desktop backend keeps its device open while the engine
+/// exists and releasing it is invisible to Dart. Nothing in the interface
+/// offers it.
+const String gxNoAudioFlag = '--no-audio';
+
+/// Whether this launch asked for no audio device.
+bool noAudioFlag(List<String> args) => args.contains(gxNoAudioFlag);
+
 /// Audio files passed on the command line ("Open with", drag onto the exe).
 /// Non-audio and missing paths are dropped; file:// URIs are accepted.
 List<String> audioFromArgs(List<String> args, {bool Function(String)? exists}) {

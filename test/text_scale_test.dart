@@ -22,8 +22,11 @@ import 'support.dart';
 /// measures a layout the app cannot produce. The first assertion in each case is
 /// that the scale arrived, before anything under it is measured.
 ///
-/// Measured: the queue rows grow with the text - 40, 41, 55 at 1.0, 1.3 and 2.0 -
-/// and each row's title still fits inside its row, so nothing is clipped.
+/// Measured: the queue rows grow with the text - 44, 44 and 55 at 1.0, 1.3 and
+/// 2.0 - and each row's title still fits inside its row, so nothing is clipped.
+/// The first two used to be 40 and 41: the row now carries a 44 floor, because
+/// 40 is under the smallest a thumb target may be, measured at the window's
+/// floor in test/scroll_reach_test.dart.
 ///
 /// The limitation this records: the reveal that brings the playing row into view
 /// is computed against a declared 40 pitch, and at 2.0 a row is 55. The scroll

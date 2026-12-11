@@ -114,6 +114,19 @@ jobs:
       - name: Two launches, read from user32
         shell: pwsh
         run: ./tool/win/verify-second-launch.ps1 -Exe "build/windows/x64/runner/Release/gexoplayer.exe"
+      # Two numbers on the same tree, so the audio subsystem is separated from
+      # the window teardown by measurement rather than by argument: the same
+      # close, once with the real device and once with none at all.
+      - name: How long the X takes, with audio
+        shell: pwsh
+        run: ./tool/win/verify-close-time.ps1 -Exe "build/windows/x64/runner/Release/gexoplayer.exe" -Label 'audio'
+      - name: How long the X takes, with no audio device at all
+        # Runs even when the first close is over budget: the second number is
+        # the experiment, and skipping it because the first one failed is how a
+        # comparison turns into a single number.
+        if: always()
+        shell: pwsh
+        run: ./tool/win/verify-close-time.ps1 -Exe "build/windows/x64/runner/Release/gexoplayer.exe" -Label 'no-audio' -AppArgs '--no-audio'
       # The whole Release folder, not the exe alone: a Flutter Windows build
       # needs its data directory beside the executable, and an exe on its own
       # fails on a real machine in a way that looks like the bug this job
