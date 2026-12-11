@@ -214,7 +214,7 @@ class _NowPlayingPageState extends State<NowPlayingPage> {
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
-                  color: pal.text.withValues(alpha: 0.65),
+                  color: pal.quietText,
                   fontSize: 13,
                 ),
               ),

@@ -28,3 +28,4 @@ test/rtl_layout_test.dart
 test/touch_targets_test.dart
 test/text_scale_test.dart
 test/second_launch_test.dart
+test/contrast_test.dart

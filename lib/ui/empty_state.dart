@@ -39,7 +39,7 @@ class GxEmptyState extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final muted = palette.text.withValues(alpha: 0.6);
+    final muted = palette.quietText;
     final body = Padding(
       padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 24),
       child: Column(

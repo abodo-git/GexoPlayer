@@ -325,7 +325,7 @@ class _LibraryPageState extends State<LibraryPage> {
         child: Text(
           tr('Type to search titles, artists, albums and genres'),
           textAlign: TextAlign.center,
-          style: TextStyle(color: pal.text.withValues(alpha: 0.6)),
+          style: TextStyle(color: pal.quietText),
         ),
       );
     }
@@ -358,7 +358,7 @@ class _LibraryPageState extends State<LibraryPage> {
             child: Text(
               trResults(hits.length),
               style: TextStyle(
-                color: pal.text.withValues(alpha: 0.6),
+                color: pal.quietText,
                 fontSize: 12,
               ),
             ),
@@ -467,7 +467,7 @@ class _LibraryPageState extends State<LibraryPage> {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
-                        color: pal.text.withValues(alpha: 0.6),
+                        color: pal.quietText,
                         fontSize: 11,
                       ),
                     ),
@@ -532,7 +532,7 @@ class _LibraryPageState extends State<LibraryPage> {
             '$trListSeparator'
             '${trTracks(a.tracks.length)}',
             style: TextStyle(
-              color: pal.text.withValues(alpha: 0.6),
+              color: pal.quietText,
               fontSize: 12,
             ),
           ),
@@ -556,7 +556,7 @@ class _LibraryPageState extends State<LibraryPage> {
           subtitle: Text(
             trTracks(g.tracks.length),
             style: TextStyle(
-              color: pal.text.withValues(alpha: 0.6),
+              color: pal.quietText,
               fontSize: 12,
             ),
           ),
@@ -584,7 +584,7 @@ class _LibraryPageState extends State<LibraryPage> {
           subtitle: Text(
             trTracks(f.tracks.length),
             style: TextStyle(
-              color: pal.text.withValues(alpha: 0.6),
+              color: pal.quietText,
               fontSize: 12,
             ),
           ),
@@ -701,7 +701,7 @@ class _LibraryPageState extends State<LibraryPage> {
             subtitle: Text(
               trTracks(lib.smart(s).length),
               style: TextStyle(
-                color: pal.text.withValues(alpha: 0.6),
+                color: pal.quietText,
                 fontSize: 12,
               ),
             ),
@@ -723,7 +723,7 @@ class _LibraryPageState extends State<LibraryPage> {
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
             child: Text(
               tr('No saved playlists. Use "Save playlist" in the player menu.'),
-              style: TextStyle(color: pal.text.withValues(alpha: 0.6)),
+              style: TextStyle(color: pal.quietText),
             ),
           ),
         for (final p in list)
@@ -776,7 +776,7 @@ class _LibraryPageState extends State<LibraryPage> {
                         style: TextStyle(
                           color: severe
                               ? pal.alertText
-                              : pal.text.withValues(alpha: 0.6),
+                              : pal.quietText,
                           fontSize: 12,
                         ),
                       ),
@@ -984,7 +984,7 @@ class _LibraryPageState extends State<LibraryPage> {
                     : UserText(
                         subtitle,
                         style: TextStyle(
-                          color: pal.text.withValues(alpha: 0.6),
+                          color: pal.quietText,
                         ),
                       ),
               ),
@@ -1598,7 +1598,7 @@ class _EntryListState extends State<_EntryList> {
         ].join('  \u2022  '),
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
-        style: TextStyle(color: pal.text.withValues(alpha: 0.6), fontSize: 12),
+        style: TextStyle(color: pal.quietText, fontSize: 12),
       ),
       trailing: _selecting
           ? null
@@ -1609,7 +1609,7 @@ class _EntryListState extends State<_EntryList> {
                   Text(
                     durationText!,
                     style: TextStyle(
-                      color: pal.text.withValues(alpha: 0.6),
+                      color: pal.quietText,
                       fontSize: 12,
                     ),
                   ),

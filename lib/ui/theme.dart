@@ -81,6 +81,16 @@ class GxPalette {
     this.light = false,
   });
 
+  /// The quiet tone of [text], computed rather than written by hand.
+  ///
+  /// The UI used to write `text.withValues(alpha: 0.6)` in 31 places. Measured,
+  /// that tone is 4.35:1 on the light palette's panel - under the 4.5:1 this app
+  /// already holds text to, and drawn at 11px, which is small text and needs the
+  /// full threshold rather than the 3:1 a graphic gets. quietTone walks the
+  /// alpha up until the composited colour clears 4.5:1 on every surface given,
+  /// so one tone serves every palette.
+  Color get quietText => quietTone(text, [panelBg, windowBg, playlistBg]);
+
   /// [accent] made readable as text or an icon on [panelBg] and [windowBg].
   /// Borders, fills and indicators keep the saturated [accent].
   Color get accentText {

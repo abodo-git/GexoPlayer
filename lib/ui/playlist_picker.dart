@@ -87,7 +87,7 @@ class GxPlaylistPicker {
                         : Text(
                             trTracks(paths.length),
                             style: TextStyle(
-                              color: palette.text.withValues(alpha: 0.6),
+                              color: palette.quietText,
                               fontSize: 12,
                             ),
                           ),
@@ -110,7 +110,7 @@ class GxPlaylistPicker {
                           prefixIcon: Icon(
                             Icons.search,
                             size: 18,
-                            color: palette.text.withValues(alpha: 0.6),
+                            color: palette.quietText,
                           ),
                           hintText: tr('Find a playlist'),
                           hintStyle: TextStyle(

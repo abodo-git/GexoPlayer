@@ -323,7 +323,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
               Text(
                 tr('Saved in Gexo Player only; the audio file is not changed.'),
                 style: TextStyle(
-                  color: palette.text.withValues(alpha: 0.6),
+                  color: palette.quietText,
                   fontSize: 11,
                 ),
               ),
@@ -1642,7 +1642,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
                               "Use the Windows title bar instead of the app's own",
                             ),
                             style: TextStyle(
-                              color: palette.text.withValues(alpha: 0.6),
+                              color: palette.quietText,
                               fontSize: 11,
                             ),
                           ),
@@ -1678,7 +1678,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
                               'app at login',
                             ),
                             style: TextStyle(
-                              color: palette.text.withValues(alpha: 0.6),
+                              color: palette.quietText,
                               fontSize: 11,
                             ),
                           ),
@@ -2231,7 +2231,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
                                 '${_fmt(Duration(milliseconds: hits.weightTotal(msAt)))}';
                           }(),
                           style: TextStyle(
-                            color: palette.text.withValues(alpha: 0.6),
+                            color: palette.quietText,
                             fontSize: 12,
                           ),
                         ),
@@ -2251,7 +2251,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
                             prefixIcon: Icon(
                               Icons.search,
                               size: 18,
-                              color: palette.text.withValues(alpha: 0.6),
+                              color: palette.quietText,
                             ),
                             hintText: tr('Find in this playlist'),
                             hintStyle: TextStyle(
@@ -2325,7 +2325,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
                               'Both act on the whole playlist.',
                             ),
                             style: TextStyle(
-                              color: palette.text.withValues(alpha: 0.6),
+                              color: palette.quietText,
                               fontSize: 11,
                             ),
                           ),
@@ -2640,7 +2640,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
                                    subtitle: Text(
                                      tr('Tap a playlist to play it'),
                                      style: TextStyle(
-                                       color: palette.text.withValues(alpha: 0.6),
+                                       color: palette.quietText,
                                        fontSize: 12,
                                      ),
                                    ),
@@ -2802,7 +2802,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
                                     style: TextStyle(
                                       color: p.length == 0
                                           ? palette.text.withValues(alpha: 0.75)
-                                          : palette.text.withValues(alpha: 0.6),
+                                          : palette.quietText,
                                       fontSize: 12,
                                     ),
                                   ),
@@ -4579,7 +4579,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
                     Icon(
                       Icons.arrow_drop_down,
                       size: 16,
-                      color: palette.text.withValues(alpha: 0.6),
+                      color: palette.quietText,
                     ),
                   ],
                 ),

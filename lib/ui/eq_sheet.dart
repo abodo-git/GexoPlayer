@@ -215,7 +215,7 @@ class _GxEqSheetState extends State<GxEqSheet> {
                       style: TextStyle(
                         fontFamily: 'monospace',
                         fontSize: 9,
-                        color: p.text.withValues(alpha: 0.6),
+                        color: p.quietText,
                       ),
                     ),
                   ),
