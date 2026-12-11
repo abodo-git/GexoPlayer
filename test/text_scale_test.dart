@@ -83,4 +83,49 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   }
+
+  testWidgets('the reveal measures the row it is centring, at 2x', (tester) async {
+    // Proved at 2x only, and that is the point: at 1.0 the declared 40 and the
+    // rendered 40 are the same number, so a test written there passes whether
+    // the fix exists or not. Here the two numbers differ, and the case prints
+    // both when it fails.
+    GxL10n.lang = GxLang.en;
+    const size = Size(420, 820);
+    tester.view.physicalSize = size;
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    await tester.pumpWidget(MaterialApp(
+      home: MediaQuery(
+        data: const MediaQueryData(
+          size: size,
+          textScaler: TextScaler.linear(2.0),
+        ),
+        child: PlayerPage(
+          backend: FakeBackend(),
+          persist: false,
+          initialTracks: demoTracks(
+            cover: File('test/fixtures/cover.png').readAsBytesSync(),
+          ),
+        ),
+      ),
+    ));
+    await tester.pumpAndSettle();
+
+    final arrived = MediaQuery.textScalerOf(
+      tester.element(find.byType(PlayerPage)),
+    ).scale(10);
+    expect(arrived, closeTo(20, 0.01), reason: 'the 2x scale did not arrive');
+
+    final row = tester.getRect(find.byType(ListTile).first);
+    final state = tester.state<State<StatefulWidget>>(
+      find.byType(PlayerPage),
+    ) as dynamic;
+    final pitch = state.queuePitchForTest as double;
+    // ignore: avoid_print
+    print('2x: row drawn ${row.height}, reveal pitch $pitch');
+    expect(pitch, closeTo(row.height, 0.01),
+        reason: 'the reveal is centring rows on a pitch of $pitch while the row '
+            'is drawn ${row.height} tall: at this text size those two numbers '
+            'differ, and the reveal lands off centre by the difference');
+  });
 }

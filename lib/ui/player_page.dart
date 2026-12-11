@@ -207,8 +207,24 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
   bool _scrollQuiet = true;
   Timer? _quietTimer;
 
-  /// Measured from a rendered row: dense tile, compact density, 13px text.
-  static const double _queueRowHeight = 40;
+  /// The first queue row, so the pitch can be measured from what was drawn
+  /// rather than declared. A declared 40 was right at the default text size and
+  /// wrong at a large one: at 2x a row is 55, and the reveal that centres the
+  /// playing row was computed against a pitch that no longer existed.
+  final GlobalKey _firstQueueRow = GlobalKey();
+
+  /// The height of a queue row as drawn. Falls back to the declared 40 only
+  /// before the first frame has laid a row out.
+  double get _queueRowHeight {
+    final box = _firstQueueRow.currentContext?.findRenderObject();
+    if (box is RenderBox && box.hasSize) return box.size.height;
+    return 40;
+  }
+
+  /// The pitch the reveal used, for the test that asks whether it matches what
+  /// was drawn.
+  @visibleForTesting
+  double get queuePitchForTest => _queueRowHeight;
 
   /// The same cover pipeline the album grid reads through, so a queue row and
   /// an album tile share one read and one cache.
@@ -4819,7 +4835,10 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
                     _persistSoon();
                   },
                   itemBuilder: (_, i) =>
-                      _row(pl, i, key: ObjectKey(pl.tracks[i])),
+                      _row(pl, i,
+                          key: i == 0
+                              ? _firstQueueRow
+                              : ObjectKey(pl.tracks[i])),
                 ),
               ),
       ),
