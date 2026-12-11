@@ -312,4 +312,72 @@ void main() {
     await tester.pumpAndSettle();
     report('edit-tags dialog', measureTargets(tester), 12);
   });
+
+  testWidgets('the up-next sheet and the narrow player page', (tester) async {
+    // The last two readings: the sheet that had never been measured, and the
+    // player page at 320 where the top bar has the least room - the width at
+    // which a control is most likely to be squeezed under the floor.
+    GxL10n.lang = GxLang.en;
+    tester.view.physicalSize = const Size(420, 820);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+
+    void report(String where, List<(String, Size)> targets, int max44) {
+      final under44 =
+          targets.where((t) => t.$2.width < 44 || t.$2.height < 44).toList();
+      final under24 =
+          under44.where((t) => t.$2.width < 24 || t.$2.height < 24).toList();
+      // ignore: avoid_print
+      print('$where targets: ${targets.length}, ${under44.length} under 44, '
+          '${under24.length} under 24'
+          '${under44.isEmpty ? "" : " (${under44.take(6).map((t) => "${t.$1} ${t.$2}").join(", ")})"}');
+      expect(under24, isEmpty,
+          reason: '$where has targets under 24: '
+              '${under24.map((t) => '${t.$1} ${t.$2}').join(", ")}');
+      expect(under44.length, lessThanOrEqualTo(max44),
+          reason: '$where has ${under44.length} targets under 44 where it had '
+              '$max44: ${under44.map((t) => '${t.$1} ${t.$2}').join(", ")}');
+    }
+
+    final e = AudioEngine(
+      backend: FakeBackend(),
+      onChanged: () {},
+      checkFiles: false,
+    );
+    e.playlist.add(demoTracks(
+      cover: File('test/fixtures/cover.png').readAsBytesSync(),
+    ));
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: NowPlayingPage(
+          engine: e,
+          changes: ValueNotifier(0),
+          position: ValueNotifier(const Duration(seconds: 5)),
+          duration: ValueNotifier(const Duration(minutes: 3)),
+          palette: modernPalette,
+          lyricsLoader: (_) async => null,
+        ),
+      ),
+    ));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('np-up-next')));
+    await tester.pumpAndSettle();
+    report('up-next sheet', measureTargets(tester), 1);
+
+    // The player page at 320 wide.
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pumpAndSettle();
+    tester.view.physicalSize = const Size(320, 568);
+    await tester.pumpWidget(MaterialApp(
+      home: PlayerPage(
+        backend: FakeBackend(),
+        persist: false,
+        initialTracks: demoTracks(
+          cover: File('test/fixtures/cover.png').readAsBytesSync(),
+        ),
+      ),
+    ));
+    await tester.pumpAndSettle();
+    report('player at 320', measureTargets(tester), 12);
+  });
 }
