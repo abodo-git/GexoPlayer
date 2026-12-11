@@ -125,43 +125,6 @@ class GxFocusSlot extends StatelessWidget {
   }
 }
 
-/// Declares that a focusable control is reached from inside another stop.
-///
-/// The queue's rows are the case this exists for: they carry no numbers because
-/// they are not Tab stops at all - the queue list is one stop and the rows are
-/// reached from inside it with the arrow keys. Saying that in the tree is what
-/// lets a check tell a control that was deliberately left out of the order from
-/// one nobody has decided about.
-///
-/// It names the stop rather than saying yes. A boolean here would be a flag that
-/// outlives the fact it recorded: the stop it meant could be renumbered, or
-/// removed, and the flag would still read true.
-class GxReachedFrom extends StatelessWidget {
-  const GxReachedFrom({super.key, required this.slot, required this.child});
-
-  /// The FocusSlots number of the stop these controls are reached from.
-  final int slot;
-  final Widget child;
-
-  /// The stop this control is reached from, or null when it is not declared.
-  static int? maybeOf(BuildContext context) =>
-      context.dependOnInheritedWidgetOfExactType<_GxReachedFromScope>()?.slot;
-
-  @override
-  Widget build(BuildContext context) =>
-      _GxReachedFromScope(slot: slot, child: child);
-}
-
-class _GxReachedFromScope extends InheritedWidget {
-  const _GxReachedFromScope({required this.slot, required super.child});
-
-  final int slot;
-
-  @override
-  bool updateShouldNotify(_GxReachedFromScope oldWidget) =>
-      oldWidget.slot != slot;
-}
-
 /// An icon button whose declared name reaches the semantics tree.
 ///
 /// An icon button's tooltip does not reach the button's own semantics node, so

@@ -22,14 +22,18 @@ import 'support.dart';
 /// the reader to ignore it.
 ///
 ///   numbered  - it declares its place with a FocusSlots number.
-///   reached   - it is inside a stop and says which one, with GxReachedFrom.
 ///   skipped   - it declares skipTraversal, which is how the page's own root
 ///               node stays out of the order: a stop the size of the window
 ///               gives the keyboard somewhere to land with nothing to act on.
 ///
-/// A node in none of the three is the failure, and it is named. A node in more
-/// than one is a failure too: two declarations of the same fact disagree
-/// eventually.
+/// A control inside another stop - a queue row, reached with the arrow keys
+/// from the stop that owns the list - is numbered and skips Tab at once. That is
+/// this codebase's existing way of saying "reached from the stop that owns me",
+/// and it is the only way now: a second marker was written for the same sentence
+/// before I knew the convention was there, and two vocabularies for one idea is
+/// how two counts of the same thing end up disagreeing.
+///
+/// A node in neither class is the failure, and it is named.
 ///
 /// The boundary of this count is the page, and that is a decision worth
 /// recording: the tools row under the seek bar sat in the scaffold's bottom
@@ -46,13 +50,11 @@ import 'support.dart';
 /// counted and printed, never dropped. The corrected count found the one control
 /// the page really had left unnumbered: the favourite button.
 class Partition {
-  Partition(this.numbered, this.reached, this.skipped, this.unclassified);
+  Partition(this.numbered, this.skipped, this.unclassified);
   final List<String> numbered;
-  final List<String> reached;
   final List<String> skipped;
   final List<String> unclassified;
-  int get total =>
-      numbered.length + reached.length + skipped.length + unclassified.length;
+  int get total => numbered.length + skipped.length + unclassified.length;
 }
 
 /// Whether a node belongs to Flutter's own machinery rather than to us.
@@ -128,7 +130,6 @@ String _nameOf(Element e) {
 
 Partition classify(Element root) {
   final numbered = <String>[];
-  final reached = <String>[];
   final skipped = <String>[];
   final unclassified = <String>[];
   void visit(Element e) {
@@ -139,14 +140,11 @@ Partition classify(Element root) {
       final skip = node?.skipTraversal ?? f.skipTraversal;
       if (can && !_frameworkOwned(e)) {
         final hasOrder = FocusTraversalOrder.maybeOf(e) != null;
-        final from = GxReachedFrom.maybeOf(e);
         // A node that both carries a number and skips Tab is the queue's own
         // convention for "reachable with the arrows from the stop that owns
         // it": it is counted as numbered, because the number is what places it.
         if (hasOrder) {
           numbered.add(_nameOf(e));
-        } else if (from != null) {
-          reached.add('${_nameOf(e)} from slot $from');
         } else if (skip) {
           skipped.add(_nameOf(e));
         } else {
@@ -158,7 +156,7 @@ Partition classify(Element root) {
   }
 
   visit(root);
-  return Partition(numbered, reached, skipped, unclassified);
+  return Partition(numbered, skipped, unclassified);
 }
 
 void main() {
@@ -180,16 +178,15 @@ void main() {
     final p = classify(tester.element(find.byType(PlayerPage)));
     // ignore: avoid_print
     print('focus partition: ${p.total} focusable nodes of ours - '
-        '${p.numbered.length} numbered, ${p.reached.length} reached from a '
-        'stop, ${p.skipped.length} skipped, ${p.unclassified.length} in none');
+        '${p.numbered.length} numbered, ${p.skipped.length} skipped, '
+        '${p.unclassified.length} in none');
     expect(p.total, greaterThan(4),
         reason: 'the walk found ${p.total} focusable nodes, too few to say '
             'anything about the page - a count over nothing is green over '
             'nothing');
     expect(p.unclassified, isEmpty,
         reason: '${p.total} focusable nodes on this page: ${p.numbered.length} '
-            'numbered, ${p.reached.length} reached from a stop, '
-            '${p.skipped.length} skipped, and these are in none of the three: '
+            'numbered, ${p.skipped.length} skipped, and these are in neither: '
             '${p.unclassified.join("; ")}');
   });
 
@@ -207,10 +204,6 @@ void main() {
               child: const SizedBox(width: 10, height: 10),
             ),
           ),
-          GxReachedFrom(
-            slot: 100,
-            child: Focus(child: const SizedBox(width: 10, height: 10)),
-          ),
           Focus(
             skipTraversal: true,
             child: const SizedBox(width: 10, height: 10),
@@ -225,7 +218,6 @@ void main() {
 
     final p = classify(tester.element(find.byType(Scaffold)));
     expect(p.numbered, hasLength(1));
-    expect(p.reached, hasLength(1));
     expect(p.skipped, hasLength(1));
     expect(p.unclassified, hasLength(1),
         reason: 'the plant must leave exactly one unclassified node: '
@@ -267,8 +259,7 @@ void main() {
     final p = classify(tester.element(find.byType(NowPlayingPage)));
     // ignore: avoid_print
     print('now playing partition: ${p.total} - ${p.numbered.length} numbered, '
-        '${p.reached.length} reached, ${p.skipped.length} skipped, '
-        '${p.unclassified.length} in none');
+        '${p.skipped.length} skipped, ${p.unclassified.length} in none');
     expect(p.total, greaterThan(4),
         reason: 'the walk found ${p.total} nodes, too few to say anything');
     expect(p.unclassified, isEmpty,
