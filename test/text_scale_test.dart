@@ -136,6 +136,65 @@ void main() {
             'differ, and the reveal lands off centre by the difference');
   });
 
+  testWidgets('the up-next sheet holds at 2x', (tester) async {
+    // The sheet that says what plays next, at the largest setting: its rows are
+    // a title, an artist and a duration on one line, which is the arrangement a
+    // large setting squeezes first.
+    GxL10n.lang = GxLang.en;
+    const size = Size(420, 820);
+    tester.view.physicalSize = size;
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    final e = AudioEngine(
+      backend: FakeBackend(),
+      onChanged: () {},
+      checkFiles: false,
+    );
+    e.playlist.add(demoTracks());
+    await tester.pumpWidget(MaterialApp(
+      home: MediaQuery(
+        data: const MediaQueryData(
+          size: size,
+          textScaler: TextScaler.linear(2.0),
+        ),
+        child: Scaffold(
+          body: NowPlayingPage(
+            engine: e,
+            changes: ValueNotifier(0),
+            position: ValueNotifier(const Duration(seconds: 30)),
+            duration: ValueNotifier(const Duration(minutes: 3)),
+            palette: modernPalette,
+            lyricsLoader: (_) async => null,
+          ),
+        ),
+      ),
+    ));
+    await tester.pumpAndSettle();
+    expect(
+      MediaQuery.textScalerOf(tester.element(find.byType(NowPlayingPage)))
+          .scale(10),
+      closeTo(20, 0.01),
+      reason: 'the 2x scale did not arrive on now-playing',
+    );
+    await tester.tap(find.byKey(const ValueKey('np-up-next')));
+    await tester.pumpAndSettle();
+
+    final rows = find.byType(ListTile);
+    expect(rows, findsWidgets, reason: 'the up-next sheet drew no rows');
+    final screen = tester.getRect(find.byType(MaterialApp));
+    for (final element in rows.evaluate()) {
+      final rect = tester.getRect(find.byWidget(element.widget));
+      // ignore: avoid_print
+      print('2x up-next row: ${rect.width} x ${rect.height} at ${rect.left}');
+      expect(rect.left, greaterThanOrEqualTo(screen.left - 0.5),
+          reason: 'an up-next row starts off the left edge at 2x');
+      expect(rect.right, lessThanOrEqualTo(screen.right + 0.5),
+          reason: 'an up-next row runs off the right edge at 2x');
+    }
+    expect(tester.takeException(), isNull,
+        reason: 'the up-next sheet overflowed at 2x');
+  });
+
   testWidgets('the settings sheet holds at 2x', (tester) async {
     // The sheet a person opens to change things, at the largest setting the app
     // supports. Its rows are a title and a subtitle each, so it is where a large
