@@ -56,7 +56,7 @@ void main() {
     final button = tester.widget<IconButton>(
       find.byKey(const ValueKey('lib-tabs-next')),
     );
-    return (button.icon as Icon).icon!;
+    return glyphOf(button.icon)!;
   }
 
   testWidgets('the tabs chevron leans at the edge that hides tabs', (

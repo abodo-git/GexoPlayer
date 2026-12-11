@@ -100,7 +100,7 @@ void main() {
     // reads the drawn boxes only to tell which control the keyboard is on; the
     // order it checks against comes from the constants above.
     Finder byIcon(IconData icon) => find.byWidgetPredicate(
-          (w) => w is GxIconButton && w.icon is Icon && (w.icon as Icon).icon == icon,
+          (w) => w is GxIconButton && glyphOf(w.icon) == icon,
           description: 'the button drawn with $icon',
         );
     final stops = <int, Finder>{
@@ -159,7 +159,7 @@ void main() {
     await tester.pumpAndSettle();
 
     Finder byIcon(IconData icon) => find.byWidgetPredicate(
-          (w) => w is GxIconButton && w.icon is Icon && (w.icon as Icon).icon == icon,
+          (w) => w is GxIconButton && glyphOf(w.icon) == icon,
           description: 'the button drawn with $icon',
         );
     final stops = <int, Finder>{
@@ -219,7 +219,7 @@ void main() {
     await tester.pumpAndSettle();
 
     Finder byIcon(IconData icon) => find.byWidgetPredicate(
-          (w) => w is GxIconButton && w.icon is Icon && (w.icon as Icon).icon == icon,
+          (w) => w is GxIconButton && glyphOf(w.icon) == icon,
           description: 'the button drawn with $icon',
         );
     // The search bar only exists while it is open, so open it the way a person

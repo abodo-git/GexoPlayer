@@ -6,6 +6,17 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gexoplayer/core/track.dart';
+import 'package:gexoplayer/ui/gx_button.dart';
+
+/// The glyph a control draws, whether it draws it directly or through
+/// GxDirectionalIcon, which mirrors a directional glyph in a right-to-left
+/// layout. A test asking "which control draws this glyph" has to see both, or
+/// it goes blind to every control the layout work touched.
+IconData? glyphOf(Widget w) => w is Icon
+    ? w.icon
+    : w is GxDirectionalIcon
+    ? w.icon
+    : null;
 
 /// Raster density for the screenshot tests. The logical size stays whatever
 /// the test asks for; only the PNG gets denser, so Arabic set at 12px can be
