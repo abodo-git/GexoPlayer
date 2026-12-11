@@ -118,6 +118,11 @@ class FocusSlots {
   // selected, in the order they read.
   static int libSelection(int i) => 1400 + i * 10;
 
+  // The playlists menu, top to bottom: the library, the saved playlists, then
+  // the actions. A menu is built into an overlay by the navigator, so it
+  // inherits no order from the button that opened it.
+  static int plMenuItem(int i) => 1500 + i * 10;
+
   /// The library screen, in the order it reads: the search button in the app
   /// bar, then the tab strip, then the chevron that scrolls the strip. The tabs
   /// themselves cannot take numbers - Material's TabBar builds each tab's focus

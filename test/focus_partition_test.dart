@@ -581,4 +581,40 @@ void main() {
         reason: 'the open menu placed ${p.numbered.length} controls where it '
             'placed 36 when this was written');
   });
+
+  testWidgets('the playlists sheet places every control it opens',
+      (tester) async {
+    // The last sheet that lists rows and opens another sheet from them: saving
+    // the queue as a playlist, loading one, deleting one. Nothing has walked it.
+    tester.view.physicalSize = const Size(420, 820);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    await tester.pumpWidget(MaterialApp(
+      home: PlayerPage(
+        backend: FakeBackend(),
+        persist: false,
+        initialTracks: demoTracks(
+          cover: File('test/fixtures/cover.png').readAsBytesSync(),
+        ),
+      ),
+    ));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('playlist-menu-button')));
+    await tester.pumpAndSettle();
+
+    final p = classify(tester.element(find.byType(MaterialApp)));
+    // ignore: avoid_print
+    print('playlists sheet partition: ${p.total} - ${p.numbered.length} '
+        'numbered, ${p.skipped.length} skipped, ${p.framework.length} framework, '
+        '${p.unclassified.length} in none'
+        '${p.unclassified.isEmpty ? "" : ": ${p.unclassified.join(" | ")}"}');
+    expect(p.unclassified, isEmpty,
+        reason: 'the playlists sheet leaves these controls unreachable: '
+            '${p.unclassified.join(", ")}');
+    // A number as well as a class, so a control removed from the menu shows up
+    // somewhere: an addition would land in "none", a removal in neither.
+    expect(p.numbered.length, 32,
+        reason: 'the open playlists menu placed ${p.numbered.length} controls '
+            'where it placed 32 when this was written');
+  });
 }

@@ -3939,7 +3939,9 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
   List<Widget> _playlistMenuChildren(double maxWidth) {
     final list = library.playlistsByName();
     final items = <Widget>[
-      MenuItemButton(
+      GxFocusSlot(
+        slot: FocusSlots.plMenuItem(0),
+        child: MenuItemButton(
         key: const ValueKey('plmenu-library'),
         onPressed: () => _playlistMenuAction('library'),
         child: Row(
@@ -3949,12 +3951,14 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
             Text(tr('Playlist library')),
           ],
         ),
-      ),
+      )),
       // No placeholder and no disabled row when nothing is saved: the menu is
       // the four actions and nothing else, which is what a fresh install shows.
       if (list.isNotEmpty) const Divider(height: 1),
       for (final p in list)
-        MenuItemButton(
+        GxFocusSlot(
+          slot: FocusSlots.plMenuItem(1),
+          child: MenuItemButton(
           key: ValueKey('plmenu-${p.id}'),
           onPressed: () => _playlistMenuAction('pl:${p.id}'),
           child: UserText(
@@ -3968,28 +3972,36 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
                   : FontWeight.normal,
             ),
           ),
-        ),
+        )),
       if (list.isNotEmpty) const Divider(height: 1),
-      MenuItemButton(
+      GxFocusSlot(
+        slot: FocusSlots.plMenuItem(2),
+        child: MenuItemButton(
         key: const ValueKey('plmenu-save'),
         onPressed: () => _playlistMenuAction('save'),
         child: Text(tr('Save current playlist')),
-      ),
-      MenuItemButton(
+      )),
+      GxFocusSlot(
+        slot: FocusSlots.plMenuItem(3),
+        child: MenuItemButton(
         key: const ValueKey('plmenu-import'),
         onPressed: () => _playlistMenuAction('import'),
         child: Text(tr('Import M3U playlist')),
-      ),
-      MenuItemButton(
+      )),
+      GxFocusSlot(
+        slot: FocusSlots.plMenuItem(4),
+        child: MenuItemButton(
         key: const ValueKey('plmenu-export'),
         onPressed: () => _playlistMenuAction('export'),
         child: Text(tr('Export as M3U')),
-      ),
+      )),
       // Destructive, so it sits apart from the benign actions and asks first: a
       // thumb reaching for Export must not land on this, and the undo snackbar
       // that follows is not a substitute for a confirm on a menu item.
       const Divider(height: 1),
-      MenuItemButton(
+      GxFocusSlot(
+        slot: FocusSlots.plMenuItem(5),
+        child: MenuItemButton(
         key: const ValueKey('plmenu-clear'),
         onPressed: () => _playlistMenuAction('clear'),
         child: Row(
@@ -4006,7 +4018,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
             ),
           ],
         ),
-      ),
+      )),
     ];
     // Each row is held to the window's width: a saved playlist's name can be
     // longer than a narrow window, and a menu that sizes itself to its longest
