@@ -43,6 +43,11 @@ name: Windows verification
 #                              not come back on screen" - the fix's absence, not
 #                              the harness.
 #
+# The artifact the owner holds came from tree 46ad44b (run 48843453381, head
+# dd9add5). These comments were added after that run and nothing else was, so
+# this tree differs from the build he installed by comments only. A tree that
+# differs in anything the compiler sees needs its own run and its own artifact.
+#
 # Two rules this job earned, both worth more than the job:
 #
 # 1. A Windows driver is not a measurement until a plant has made it fail. The

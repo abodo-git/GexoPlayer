@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gexoplayer/core/audio_engine.dart';
 import 'package:gexoplayer/core/backend.dart';
+import 'package:gexoplayer/core/frame.dart';
 import 'package:gexoplayer/core/library.dart';
 import 'package:gexoplayer/core/strings.dart';
 import 'package:gexoplayer/ui/eq_sheet.dart';
@@ -133,6 +134,69 @@ void main() {
         reason: 'the reveal is centring rows on a pitch of $pitch while the row '
             'is drawn ${row.height} tall: at this text size those two numbers '
             'differ, and the reveal lands off centre by the difference');
+  });
+
+  testWidgets('the settings sheet holds at 2x', (tester) async {
+    // The sheet a person opens to change things, at the largest setting the app
+    // supports. Its rows are a title and a subtitle each, so it is where a large
+    // setting shows first: a row that does not grow clips its own text, and a
+    // row wider than the sheet runs off the edge where nobody can reach it.
+    GxL10n.lang = GxLang.en;
+    const size = Size(420, 820);
+    tester.view.physicalSize = size;
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    await tester.pumpWidget(
+      MaterialApp(
+        debugShowCheckedModeBanner: false,
+        home: MediaQuery(
+          data: const MediaQueryData(
+            size: size,
+            textScaler: TextScaler.linear(2.0),
+          ),
+          child: PlayerPage(
+            backend: FakeBackend(),
+            persist: false,
+            initialTracks: demoTracks(),
+            frame: FakeFramePort(),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    expect(
+      MediaQuery.textScalerOf(tester.element(find.byType(PlayerPage))).scale(10),
+      closeTo(20, 0.01),
+      reason: 'the 2x scale did not arrive on the player page',
+    );
+    await tester.tap(find.byIcon(Icons.more_vert));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(tr('Settings')));
+    await tester.pumpAndSettle();
+
+    // The sheet is a list of rows; the ones on screen are the ones to measure.
+    final rows = find.byType(ListTile);
+    expect(rows, findsWidgets, reason: 'the settings sheet drew no rows at all');
+    final screen = tester.getRect(find.byType(MaterialApp));
+    var measured = 0;
+    for (final element in rows.evaluate()) {
+      final rect = tester.getRect(find.byWidget(element.widget));
+      // ignore: avoid_print
+      print('2x settings row: ${rect.width} x ${rect.height} at ${rect.left}');
+      expect(rect.left, greaterThanOrEqualTo(screen.left - 0.5),
+          reason: 'a settings row starts ${screen.left - rect.left} px off the '
+              'left of the screen at 2x');
+      expect(rect.right, lessThanOrEqualTo(screen.right + 0.5),
+          reason: 'a settings row ends ${rect.right - screen.right} px off the '
+              'right of the screen at 2x');
+      measured++;
+    }
+    expect(measured, greaterThan(0));
+    expect(tester.takeException(), isNull,
+        reason: 'the settings sheet overflowed at 2x');
+    // The row that says how to open in the tray is in this sheet, so a person
+    // reading it at 2x is reading the feature that came with the fix.
+    expect(find.byKey(const ValueKey('start-hidden-flag')), findsOneWidget);
   });
 
   testWidgets('now-playing and the equalizer hold together at 2x',
