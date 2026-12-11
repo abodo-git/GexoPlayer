@@ -30,3 +30,4 @@ test/tag_save_notice_test.dart
 test/page_subscription_lifetime_test.dart
 test/lyrics_embedded_test.dart
 test/m3u_encoding_test.dart
+test/lyrics_order_test.dart

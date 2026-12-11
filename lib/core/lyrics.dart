@@ -93,15 +93,32 @@ class GxLyrics {
       );
     }
     // Positive offset means lyrics appear earlier (LRC convention).
-    final shifted = [
-      for (final l in out)
-        GxLyricLine(
-          Duration(
-            milliseconds: (l.time.inMilliseconds - offset).clamp(0, 1 << 40),
+    //
+    // The sort is by time and then by the line's place in the file, because
+    // equal stamps are ordinary: two singers on one line, or an [offset:] that
+    // pulls several lines onto 0:00. Dart's sort is not stable, so ordering by
+    // time alone lets two lines written "a" then "b" come back "b" then "a" -
+    // the listener reads the song's lines in the wrong order, and nothing about
+    // the result says it happened.
+    final indexed = [
+      for (var i = 0; i < out.length; i++)
+        (
+          i,
+          GxLyricLine(
+            Duration(
+              milliseconds: (out[i].time.inMilliseconds - offset).clamp(
+                0,
+                1 << 40,
+              ),
+            ),
+            out[i].text,
           ),
-          l.text,
         ),
-    ]..sort((a, b) => a.time.compareTo(b.time));
+    ]..sort((a, b) {
+        final c = a.$2.time.compareTo(b.$2.time);
+        return c != 0 ? c : a.$1.compareTo(b.$1);
+      });
+    final shifted = [for (final e in indexed) e.$2];
     return GxLyrics(shifted, title: ti, artist: ar, album: al);
   }
 
