@@ -367,4 +367,38 @@ void main() {
         reason: 'Arabic: the art keeps the same inset from the leading edge that '
             'it has in English, not a doubled one');
   });
+
+  testWidgets('the queue badge keeps its gap from the duration in Arabic',
+      (tester) async {
+    // The badge sits at the row's start and the duration beside it: two numbers
+    // that would read as one if they touched. The inset separating them was a
+    // physical right inset, which in Arabic lands on the badge's outer side and
+    // leaves the duration flush against it. Queued through the row's own menu,
+    // because that is the only path that produces a badge.
+    Future<void> queueSecondTrack(WidgetTester tester, GxLang lang) async {
+      await pumpPlayer(tester, lang);
+      await tester.tap(find.byKey(const ValueKey('track-actions-1')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(tr('Play next')).last);
+      await tester.pumpAndSettle();
+    }
+
+    await queueSecondTrack(tester, GxLang.en);
+    final enBadge = tester.getRect(find.text('Q1'));
+    final enDur = tester.getRect(find.text('4:12'));
+    final enGap = enDur.left - enBadge.right;
+    expect(enGap, greaterThan(4),
+        reason: 'English: the badge and the duration are separated by '
+            '${enGap}px, which is the inset the row declares');
+
+    await queueSecondTrack(tester, GxLang.ar);
+    final arBadge = tester.getRect(find.text('Q1'));
+    final arDur = tester.getRect(find.text('4:12'));
+    final arGap = arBadge.left - arDur.right;
+    expect(arGap, closeTo(enGap, 0.5),
+        reason: 'Arabic: the same inset has to separate the same two numbers, '
+            'and here the gap is ${arGap}px against English\'s ${enGap}px - a '
+            'physical right inset lands on the badge\'s outer side once the row '
+            'turns around');
+  });
 }
