@@ -4,8 +4,10 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gexoplayer/core/audio_engine.dart';
 import 'package:gexoplayer/core/backend.dart';
+import 'package:gexoplayer/core/library.dart';
 import 'package:gexoplayer/core/strings.dart';
 import 'package:gexoplayer/ui/now_playing_page.dart';
+import 'package:gexoplayer/ui/library_page.dart';
 import 'package:gexoplayer/ui/player_page.dart';
 import 'package:gexoplayer/ui/theme.dart';
 
@@ -179,6 +181,58 @@ void main() {
       // instrument was double counting, not the screen failing.
       expect(under44.length, lessThanOrEqualTo(1),
           reason: 'now-playing targets under 44 grew to ${under44.length} in '
+              '${lang.name}: '
+              '${under44.map((t) => '${t.$1} ${t.$2}').join(", ")}');
+    }
+  });
+
+  testWidgets('the library is measured the same way', (tester) async {
+    for (final lang in [GxLang.en, GxLang.ar]) {
+      GxL10n.lang = lang;
+      tester.view.physicalSize = const Size(420, 820);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      final lib = GxLibrary()
+        ..entries['/m/a.mp3'] = GxEntry('/m/a.mp3', 'Blue Hour',
+            artist: 'Gexo Quartet', durationMs: 221000)
+        ..favorites.add('/m/a.mp3');
+      await tester.pumpWidget(MaterialApp(
+        theme: ThemeData(brightness: Brightness.dark, useMaterial3: true),
+        home: LibraryPage(
+          library: lib,
+          palette: modernPalette,
+          onChanged: () {},
+          onPlay: (t, s) async {},
+          onAdd: (t) async {},
+          onPlayNext: (t) async {},
+        ),
+      ));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(tr('Favorites')).first);
+      await tester.pumpAndSettle();
+
+      final targets = measureTargets(tester);
+      final under44 =
+          targets.where((t) => t.$2.width < 44 || t.$2.height < 44).toList();
+      final under24 =
+          under44.where((t) => t.$2.width < 24 || t.$2.height < 24).toList();
+      // ignore: avoid_print
+      print('${lang.name} library targets: ${targets.length}, '
+          '${under44.length} under 44, ${under24.length} under 24'
+          '${under44.isEmpty ? "" : " (${under44.take(8).map((t) => "${t.$1} ${t.$2}").join(", ")})"}');
+      expect(under24, isEmpty,
+          reason: 'library targets under 24 in ${lang.name}: '
+              '${under24.map((t) => '${t.$1} ${t.$2}').join(", ")}');
+      // Recorded, with what each one is. Three are the list rows at 40 tall -
+      // dense on purpose, and 44 per row would show fewer tracks in the same
+      // space. The rest are the tab strip's own buttons, sized to a strip that
+      // has to fit seven tabs, and one 40x44 button that appears in English and
+      // not in Arabic because the strip's widths differ by language. English
+      // has one more than Arabic for that reason, which is the asymmetry worth
+      // knowing about: a control can fail in one language and pass in the
+      // other without its size changing at all.
+      expect(under44.length, lessThanOrEqualTo(4),
+          reason: 'library targets under 44 grew to ${under44.length} in '
               '${lang.name}: '
               '${under44.map((t) => '${t.$1} ${t.$2}').join(", ")}');
     }
