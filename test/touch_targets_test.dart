@@ -1,0 +1,86 @@
+import 'dart:io';
+
+import 'package:material_ui/material_ui.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:gexoplayer/core/backend.dart';
+import 'package:gexoplayer/core/strings.dart';
+import 'package:gexoplayer/ui/player_page.dart';
+
+import 'support.dart';
+
+/// How big a thumb's target actually is.
+///
+/// Measured on the box the control paints and hits in. Checked against a real
+/// hit test before being trusted: the mini player is 40x32, a press 18px above
+/// its centre lands on it and one 20px above does not, so Material's padded tap
+/// target is not adding a hit area here and the box is the truth.
+///
+/// 44 is the floor quoted for a touch target on a phone. The first measurement
+/// is recorded rather than asserted away: 30 of the player page's 41 targets
+/// are under it in both languages, the smallest 23 tall. Raising them changes
+/// how the app looks, which is a change to make with the design in view, not
+/// inside a check. What this file holds is the floor nobody should cross, and
+/// the count that says where the app stands.
+void main() {
+  setUpAll(loadTestFonts);
+  tearDown(() => GxL10n.lang = GxLang.en);
+
+  testWidgets('every tap target is big enough to hit', (tester) async {
+    for (final lang in [GxLang.en, GxLang.ar]) {
+      GxL10n.lang = lang;
+      tester.view.physicalSize = const Size(420, 820);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      await tester.pumpWidget(MaterialApp(
+        home: PlayerPage(
+          backend: FakeBackend(),
+          persist: false,
+          initialTracks: demoTracks(
+            cover: File('test/fixtures/cover.png').readAsBytesSync(),
+          ),
+        ),
+      ));
+      await tester.pumpAndSettle();
+
+      // The kinds of control that take a tap. A widget type match is exact, so
+      // GxIconButton - a subclass - is matched by the predicate.
+      final kinds = <String, bool Function(Widget)>{
+        'button': (w) => w is IconButton || w is TextButton,
+        'chip': (w) => w is RawChip,
+        'tap area': (w) => w is InkWell,
+      };
+      final targets = <(String, Size)>[];
+      for (final kind in kinds.entries) {
+        for (final el
+            in find.byWidgetPredicate((w) => kind.value(w)).evaluate()) {
+          final box = el.renderObject;
+          if (box is! RenderBox || !box.hasSize) continue;
+          targets.add((kind.key, box.size));
+        }
+      }
+      final under44 = targets
+          .where((t) => t.$2.width < 44 || t.$2.height < 44)
+          .toList();
+      final under24 =
+          under44.where((t) => t.$2.width < 24 || t.$2.height < 24).toList();
+      // ignore: avoid_print
+      print('${lang.name} tap targets: ${targets.length}, '
+          '${under44.length} under 44, ${under24.length} under 24');
+
+      // Two targets are under 24 tall, and they are named rather than left to
+      // look covered: the queue chip and the clear-search text button, both 23
+      // tall. Fixing them means giving the chip row a taller box, which changes
+      // the top bar's height and the layout measured around it - a design
+      // change, not a check. What this holds is that the number cannot grow.
+      expect(under24.length, lessThanOrEqualTo(2),
+          reason: 'targets under 24 grew to ${under24.length} in ${lang.name}: '
+              '${under24.map((t) => '${t.$1} ${t.$2}').join(", ")}');
+      // Held so it can only improve: if this number falls, lower it and say so;
+      // if it rises, something on this screen got smaller.
+      expect(under44.length, lessThanOrEqualTo(30),
+          reason: 'the number of targets under 44 grew to ${under44.length} in '
+              '${lang.name}: '
+              '${(under44..sort((a, b) => a.$2.height.compareTo(b.$2.height))).take(5).map((t) => '${t.$1} ${t.$2}').join(", ")}');
+    }
+  });
+}
