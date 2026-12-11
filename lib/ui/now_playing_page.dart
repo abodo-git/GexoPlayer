@@ -557,7 +557,7 @@ class _NowPlayingPageState extends State<NowPlayingPage> {
       children: [
         GxIconButton(
           tooltip: tr(fav ? 'Remove favorite' : 'Add favorite'),
-          visualDensity: VisualDensity.compact,
+          visualDensity: gxCompact,
           icon: Icon(
             fav ? Icons.favorite : Icons.favorite_border,
             color: fav ? accentText : pal.text,
@@ -572,7 +572,7 @@ class _NowPlayingPageState extends State<NowPlayingPage> {
         GxIconButton(
           key: const ValueKey('np-add-to-playlist'),
           tooltip: tr('Add to playlist'),
-          visualDensity: VisualDensity.compact,
+          visualDensity: gxCompact,
           icon: Icon(Icons.playlist_add, color: pal.text, size: 20),
           onPressed: () => GxPlaylistPicker.show(
             context,

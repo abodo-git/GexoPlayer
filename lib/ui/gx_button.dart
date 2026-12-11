@@ -186,6 +186,12 @@ class GxDirectionalIcon extends StatelessWidget {
 ///
 /// Wrap a control in this inside a [FocusTraversalGroup] with an
 /// [OrderedTraversalPolicy]; Tab then visits it where its number says.
+/// Material's compact density subtracts 8 from the interactive minimum, which
+/// puts a button's tap target at 40 - below the 44 floor a thumb needs. This one
+/// subtracts 4, so the target is 44 and the glyph is the same size it was: the
+/// button's box grows, nothing inside it changes.
+const VisualDensity gxCompact = VisualDensity(horizontal: -1, vertical: -1);
+
 class GxFocusSlot extends StatelessWidget {
   const GxFocusSlot({super.key, required this.slot, required this.child});
 

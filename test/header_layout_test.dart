@@ -173,10 +173,12 @@ void main() {
         k: tester.getSize(find.byKey(ValueKey(k))).width,
     };
     debugPrint('HEADER control widths $widths');
-    // An IconButton at VisualDensity.compact is 40. The two menus are GxIconButton
-    // with a tight 48 constraint, because PopupMenuButton used to pad its tap
-    // target back out to 48 and the header's spacing depends on that number.
-    expect(widths['mini-toggle'], 40.0, reason: 'compact IconButton');
+    // The mini toggle is 44: Material's compact density (40) is below the 44 a
+    // thumb needs, so the app's own density subtracts 4 instead of 8. The two
+    // menus are GxIconButton with a tight 48 constraint, because PopupMenuButton
+    // used to pad its tap target back out to 48 and the header's spacing depends
+    // on that number.
+    expect(widths['mini-toggle'], 44.0, reason: 'gxCompact IconButton');
     expect(widths['playlist-menu-button'], 48.0, reason: 'the playlists menu button');
     expect(widths['more-menu-button'], 48.0, reason: 'the three-dot menu button');
   });

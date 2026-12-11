@@ -3069,7 +3069,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     return GxIconButton(
       traversalOrder: FocusSlots.playerControlFavorite,
       tooltip: tr(fav ? 'Remove favorite' : 'Add favorite'),
-      visualDensity: VisualDensity.compact,
+      visualDensity: gxCompact,
       icon: Icon(
         fav ? Icons.favorite : Icons.favorite_border,
         color: fav ? palette.accent : palette.lcdText.withValues(alpha: 0.6),
@@ -3495,7 +3495,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
             key: const ValueKey('mini-toggle'),
             traversalOrder: FocusSlots.topBarMiniToggle,
             tooltip: tr(mini ? 'Full player' : 'Mini player'),
-            visualDensity: VisualDensity.compact,
+            visualDensity: gxCompact,
             icon: Icon(
               mini ? Icons.open_in_full : Icons.close_fullscreen,
               color: mini ? palette.accentText : palette.text,
@@ -3522,7 +3522,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
             GxIconButton(
               tooltip: tr('Search (Ctrl+F)'),
               traversalOrder: FocusSlots.topBarSearch,
-              visualDensity: VisualDensity.compact,
+              visualDensity: gxCompact,
               icon: Icon(
                 Icons.search,
                 color: _searching ? palette.accentText : palette.text,
@@ -3533,7 +3533,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
             GxIconButton(
               tooltip: tr('Equalizer'),
               traversalOrder: FocusSlots.topBarEqualizer,
-              visualDensity: VisualDensity.compact,
+              visualDensity: gxCompact,
               icon: Icon(
                 Icons.tune,
                 color: engine.eq.enabled ? palette.accentText : palette.text,
@@ -3549,7 +3549,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
             GxIconButton(
               tooltip: tr('Appearance'),
               traversalOrder: FocusSlots.topBarAppearance,
-              visualDensity: VisualDensity.compact,
+              visualDensity: gxCompact,
               icon: Icon(Icons.palette, color: palette.text),
               onPressed: _appearance,
             ),
@@ -4384,7 +4384,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
                   key: ValueKey('track-actions-$i'),
                   focusNode: _rowTabNode('menu:${t.path}'),
                   tooltip: tr('Track actions'),
-                  visualDensity: VisualDensity.compact,
+                  visualDensity: gxCompact,
                   icon: Icon(
                     Icons.more_horiz,
                     size: 18,
@@ -4556,7 +4556,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
               child: GxIconButton(
               key: const ValueKey('queue-save'),
               tooltip: tr('Save changes'),
-              visualDensity: VisualDensity.compact,
+              visualDensity: gxCompact,
               padding: EdgeInsets.zero,
               constraints: const BoxConstraints(minWidth: 28, minHeight: 24),
               iconSize: 15,
@@ -4572,7 +4572,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
             child: GxIconButton(
             key: const ValueKey('queue-select'),
             tooltip: tr(_selecting ? 'Done' : 'Select tracks'),
-            visualDensity: VisualDensity.compact,
+            visualDensity: gxCompact,
             padding: EdgeInsets.zero,
             constraints: const BoxConstraints(minWidth: 28, minHeight: 24),
             iconSize: 16,
@@ -4993,7 +4993,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
           GxIconButton(
             tooltip: tr('Shuffle (S)'),
             traversalOrder: FocusSlots.transportShuffle,
-            visualDensity: VisualDensity.compact,
+            visualDensity: gxCompact,
             icon: Icon(
               Icons.shuffle,
               size: 20,
@@ -5042,7 +5042,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
           GxIconButton(
             tooltip: tr('Repeat (R)'),
             traversalOrder: FocusSlots.transportRepeat,
-            visualDensity: VisualDensity.compact,
+            visualDensity: gxCompact,
             icon: Icon(
               pl.repeat == GxRepeat.one ? Icons.repeat_one : Icons.repeat,
               size: 20,

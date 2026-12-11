@@ -1170,7 +1170,7 @@ class _TabStripState extends State<_TabStrip> {
                         traversalOrder: FocusSlots.libraryMoreTabs,
                         tooltip: tr('More tabs'),
                         padding: EdgeInsets.zero,
-                        visualDensity: VisualDensity.compact,
+                        visualDensity: gxCompact,
                         iconSize: 18,
                         icon: Icon(
                           // chevron_right mirrors itself under RTL, so this one
@@ -1616,7 +1616,7 @@ class _EntryListState extends State<_EntryList> {
                 if (showHeart)
                 GxIconButton(
                   tooltip: tr(fav ? 'Remove favorite' : 'Add favorite'),
-                  visualDensity: VisualDensity.compact,
+                  visualDensity: gxCompact,
                   icon: Icon(
                     fav ? Icons.favorite : Icons.favorite_border,
                     size: 18,

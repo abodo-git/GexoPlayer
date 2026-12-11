@@ -16,8 +16,11 @@ import 'support.dart';
 /// target is not adding a hit area here and the box is the truth.
 ///
 /// 44 is the floor quoted for a touch target on a phone. The first measurement
-/// is recorded rather than asserted away: 30 of the player page's 41 targets
-/// are under it in both languages, the smallest 23 tall. Raising them changes
+/// is recorded rather than asserted away: 24 of the player page's 41 targets
+/// are under it in both languages, the smallest 23 tall. Fourteen icon buttons
+/// were moved from Material's compact density, which subtracts 8 from the
+/// interactive minimum and lands at 40, to one that subtracts 4 and lands at 44
+/// with the same glyph - which took the count from 30 to 24. Raising them changes
 /// how the app looks, which is a change to make with the design in view, not
 /// inside a check. What this file holds is the floor nobody should cross, and
 /// the count that says where the app stands.
@@ -77,7 +80,7 @@ void main() {
               '${under24.map((t) => '${t.$1} ${t.$2}').join(", ")}');
       // Held so it can only improve: if this number falls, lower it and say so;
       // if it rises, something on this screen got smaller.
-      expect(under44.length, lessThanOrEqualTo(30),
+      expect(under44.length, lessThanOrEqualTo(24),
           reason: 'the number of targets under 44 grew to ${under44.length} in '
               '${lang.name}: '
               '${(under44..sort((a, b) => a.$2.height.compareTo(b.$2.height))).take(5).map((t) => '${t.$1} ${t.$2}').join(", ")}');
