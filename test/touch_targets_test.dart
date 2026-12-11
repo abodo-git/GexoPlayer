@@ -17,7 +17,7 @@ import 'support.dart';
 ///
 /// 44 is the floor quoted for a touch target on a phone. The first measurement
 /// is recorded rather than asserted away: 23 of the player page's 41 targets
-/// are under it in both languages, one of them 20 tall. Fourteen icon buttons
+/// are under it in both languages. None is under 24, which is the floor. Fourteen icon buttons
 /// were moved from Material's compact density, which subtracts 8 from the
 /// interactive minimum and lands at 40, to one that subtracts 4 and lands at 44
 /// with the same glyph - which took the count from 30 to 24. Raising them changes
@@ -76,13 +76,11 @@ void main() {
       // tall. Fixing them means giving the chip row a taller box, which changes
       // the top bar's height and the layout measured around it - a design
       // change, not a check. What this holds is that the number cannot grow.
-      // One target is still under 24: an unnamed 24x20 tap area with no label
-      // in the semantics tree, which is two defects in one - too small to hit
-      // and nothing for a screen reader to say. It is counted and printed
-      // rather than dropped; naming it is the next step, and a target with no
-      // name cannot be named by its name.
-      expect(under24.length, lessThanOrEqualTo(1),
-          reason: 'targets under 24 grew to ${under24.length} in ${lang.name}: '
+      // Nothing under 24 any more. The last one was the queue strip's select
+      // button, held at 28x24 to fit the strip; it is 44 square now and its
+      // glyph is still 16.
+      expect(under24, isEmpty,
+          reason: 'targets under 24 in ${lang.name}: '
               '${under24.map((t) => '${t.$1} ${t.$2}').join(", ")}');
       // Held so it can only improve: if this number falls, lower it and say so;
       // if it rises, something on this screen got smaller.

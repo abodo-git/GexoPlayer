@@ -4580,7 +4580,9 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
             tooltip: tr(_selecting ? 'Done' : 'Select tracks'),
             visualDensity: gxCompact,
             padding: EdgeInsets.zero,
-            constraints: const BoxConstraints(minWidth: 28, minHeight: 24),
+            // 44 square, not 28x24: the small box was sized to fit the strip and
+            // left a target a thumb cannot hit. The glyph inside is still 16.
+            constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
             iconSize: 16,
             icon: Icon(
               _selecting ? Icons.close : Icons.checklist,
