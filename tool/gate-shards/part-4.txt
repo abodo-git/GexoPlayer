@@ -25,3 +25,4 @@ test/zz_shot_test.dart
 test/launch_line_test.dart
 test/seek_remaining_focus_test.dart
 test/tools_row_focus_test.dart
+test/focus_partition_test.dart
