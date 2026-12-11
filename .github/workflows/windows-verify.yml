@@ -11,6 +11,49 @@ name: Windows verification
 #
 # It runs on a push to this one branch and nowhere else, and it publishes
 # nothing: no release, no upload, no tag. main is untouched by it.
+#
+# What each run of this job proves, and what it does not. The next reader will
+# find green runs in this list and needs to know which greens were real:
+#
+# 48834767841  f2b816e  FAILED  ParserError in the driver - "$Case:" reads as a
+#                              drive-qualified variable to PowerShell, so the
+#                              script never parsed. Proves the build works, and
+#                              that the driver has to be run and not trusted.
+# 48837377076  7130d0d  passed  NOT EVIDENCE. --start-hidden was not hiding
+#                              anything yet (see 48841572465), so the tray case
+#                              was a race with the app's own first frame.
+# 48838885429  1c73b8e  passed  The plant that exposed that race: the OLD
+#                              single-instance code passed the same driver.
+# 48840464596  c4264a3  failed  Old code, driver that settles: red in the tray
+#                              case, but on the settle - which was the
+#                              --start-hidden defect, not this fix.
+# 48841572465  4b60100  failed  The plant for --start-hidden itself: "window
+#                              197004 visible=True iconic=False appAlive=True"
+#                              ten seconds after a launch that asked to stay
+#                              hidden. The flag was searched for in a vector a
+#                              std::move had already emptied.
+# 48842370555  33afb80  passed  First real tray result: hidden at the settle,
+#                              the second process exited 0, the same window
+#                              handle back visible and in front.
+# 48843453381  dd9add5  passed  The tree now on main, with the flag parse as a
+#                              function and its C++ test. This is the run the
+#                              artifact came from.
+# 48845109743  6bc0dad  failed  The discriminating plant: that same tree with the
+#                              old single-instance branch. Red on "the window did
+#                              not come back on screen" - the fix's absence, not
+#                              the harness.
+#
+# Two rules this job earned, both worth more than the job:
+#
+# 1. A Windows driver is not a measurement until a plant has made it fail. The
+#    first version passed on the defect. 48845109743 is what makes this one a
+#    measurement rather than a green tick.
+# 2. The driver settles ten seconds before it measures anything, then asserts
+#    the state twice, three seconds apart, and only then launches the second
+#    time. That is a property of the app's startup - the window exists before
+#    the first frame is drawn, so a second launch fired inside startup gets the
+#    credit for the app arriving - and it is not a number to tune down when
+#    somebody wants a faster job.
 on:
   push:
     branches: [win-verify]
