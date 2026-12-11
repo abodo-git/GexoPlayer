@@ -78,6 +78,16 @@ class Partition {
 /// scope and the modal scope by construction, and by nothing else. A node that
 /// is really the framework's own focus for a scroll view is named here, one at a
 /// time, with the reason it is not ours.
+/// The navigator's own route scopes. Every modal route carries a _ModalScope
+/// and a _LocalizationsScope focus node above its content, so a sheet walked
+/// from the app root finds them. They belong to the framework, and they are
+/// counted as framework rather than dropped, so the sheet's count still adds up
+/// to what the walk found.
+bool _routeScopeOwned(Element e) {
+  final n = _nameOf(e);
+  return n.contains('_ModalScope') || n.contains('_LocalizationsScope');
+}
+
 bool _frameworkOwned(Element e) {
   final label = (e.widget as Focus).debugLabel;
   if (label == 'Navigator' || label == 'Scrollable') return true;
@@ -178,6 +188,8 @@ Partition classify(Element root) {
         } else if (skip) {
           skipped.add(_nameOf(e));
         } else if (_tabBarOwned(e)) {
+          framework.add(_nameOf(e));
+        } else if (_routeScopeOwned(e)) {
           framework.add(_nameOf(e));
         } else {
           unclassified.add(_nameOf(e));
@@ -371,5 +383,75 @@ void main() {
             '${p.unclassified.join("; ")}');
     expect(p.numbered.length, greaterThanOrEqualTo(p.total - 1),
         reason: 'every control on this sheet should carry a number');
+  });
+
+  testWidgets('the up-next sheet places every control it has', (tester) async {
+    // A sheet is built by the navigator above the page that opened it, so it
+    // inherits nothing from the page: not the traversal group, not the ordered
+    // policy, not a number. The now-playing page had exactly this defect, and
+    // the sleep timer and the A-B loop were unreachable for the same reason.
+    // This walks the one sheet nothing has walked.
+    tester.view.physicalSize = const Size(420, 820);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    final e = AudioEngine(
+      backend: FakeBackend(),
+      onChanged: () {},
+      checkFiles: false,
+    );
+    e.playlist.add(demoTracks(
+      cover: File('test/fixtures/cover.png').readAsBytesSync(),
+    ));
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: NowPlayingPage(
+          engine: e,
+          changes: ValueNotifier(0),
+          position: ValueNotifier(const Duration(seconds: 30)),
+          duration: ValueNotifier(const Duration(minutes: 3)),
+          palette: modernPalette,
+          lyricsLoader: (_) async => null,
+        ),
+      ),
+    ));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('np-up-next')));
+    await tester.pumpAndSettle();
+
+    // From the app root, so the sheet is measured with the page it covers: the
+    // page is already fully classified, so anything in "none" belongs to the
+    // sheet.
+    final p = classify(tester.element(find.byType(MaterialApp)));
+    // ignore: avoid_print
+    print('up-next partition: ${p.total} - ${p.numbered.length} numbered, '
+        '${p.skipped.length} skipped, ${p.framework.length} framework, '
+        '${p.unclassified.length} in none'
+        '${p.unclassified.isEmpty ? "" : ": ${p.unclassified.join(" | ")}"}');
+    expect(p.unclassified, isEmpty,
+        reason: 'these controls in the up-next sheet have no place in the tab '
+            'order and no number that would put them there: '
+            '${p.unclassified.join(", ")}');
+    expect(p.numbered.length, greaterThanOrEqualTo(11),
+        reason: 'the eight nodes of the page behind plus the sheet\'s three '
+            'rows, and the walk found ${p.numbered.length}');
+
+    // The other half of the sheet: nothing after this track, where the only
+    // control is the way out. It is a different branch and it had no number
+    // either, so it is measured rather than assumed from the branch above.
+    Navigator.of(tester.element(find.byType(NowPlayingPage))).pop();
+    await tester.pumpAndSettle();
+    e.playlist.index = e.playlist.tracks.length - 1;
+    await tester.tap(find.byKey(const ValueKey('np-up-next')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('np-repeat-all')), findsOneWidget);
+    final q = classify(tester.element(find.byType(MaterialApp)));
+    // ignore: avoid_print
+    print('up-next empty partition: ${q.total} - ${q.numbered.length} numbered, '
+        '${q.skipped.length} skipped, ${q.framework.length} framework, '
+        '${q.unclassified.length} in none'
+        '${q.unclassified.isEmpty ? "" : ": ${q.unclassified.join(" | ")}"}');
+    expect(q.unclassified, isEmpty,
+        reason: 'the empty up-next sheet leaves these controls unreachable: '
+            '${q.unclassified.join(", ")}');
   });
 }

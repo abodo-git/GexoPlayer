@@ -372,7 +372,9 @@ class _NowPlayingPageState extends State<NowPlayingPage> {
       palette: pal,
       backgroundColor: pal.panelBg,
       showDragHandle: true,
-      builder: (ctx) => SafeArea(
+      builder: (ctx) => FocusTraversalGroup(
+        policy: OrderedTraversalPolicy(),
+        child: SafeArea(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -424,7 +426,9 @@ class _NowPlayingPageState extends State<NowPlayingPage> {
                       : tr('Repeat the list and it starts again.'),
                   action: pl.tracks.isEmpty
                       ? null
-                      : FilledButton.tonalIcon(
+                      : GxFocusSlot(
+                        slot: FocusSlots.upNextRepeat,
+                        child: FilledButton.tonalIcon(
                           key: const ValueKey('np-repeat-all'),
                           onPressed: () {
                             pl.repeat = GxRepeat.all;
@@ -433,7 +437,7 @@ class _NowPlayingPageState extends State<NowPlayingPage> {
                           },
                           icon: const Icon(Icons.repeat, size: 18),
                           label: Text(tr('Repeat the list')),
-                        ),
+                        )),
                 ),
               )
             else
@@ -444,7 +448,9 @@ class _NowPlayingPageState extends State<NowPlayingPage> {
                   itemBuilder: (_, k) {
                     final i = upcoming[k];
                     final t = pl.tracks[i];
-                    return ListTile(
+                      return GxFocusSlot(
+                        slot: FocusSlots.upNextRow(i),
+                        child: ListTile(
                       key: ValueKey('np-up-$i'),
                       dense: true,
                       leading: SizedBox(
@@ -534,13 +540,13 @@ class _NowPlayingPageState extends State<NowPlayingPage> {
                                 },
                               );
                             },
-                    );
+                    ));
                   },
                 ),
               ),
           ],
         ),
-      ),
+      )),
     );
   }
 

@@ -106,6 +106,14 @@ class FocusSlots {
   static const int nowPlayingNext = 660;
   static const int nowPlayingRepeat = 670;
 
+  // The up-next sheet, in the order it reads: the rows top to bottom, then the
+  // way out. A sheet is built by the navigator above the page that opened it,
+  // so it inherits neither the page's traversal group nor its policy: without
+  // these numbers its rows are reachable by Tab in whatever order the framework
+  // happens to find them.
+  static int upNextRow(int i) => 1100 + i * 10;
+  static const int upNextRepeat = 1300;
+
   /// The library screen, in the order it reads: the search button in the app
   /// bar, then the tab strip, then the chevron that scrolls the strip. The tabs
   /// themselves cannot take numbers - Material's TabBar builds each tab's focus
