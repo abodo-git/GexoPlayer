@@ -4309,7 +4309,13 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
           children: [
             if (queued >= 0)
               Padding(
-                padding: EdgeInsets.only(right: 6),
+                // Directional, not "right": the queue badge sits at the row's
+                // start, and in Arabic that start is the right edge, so a
+                // physical right inset lands on the badge's outer side and
+                // crowds the duration instead of separating them. Identical in
+                // English. No test reaches this: the badge only appears on a
+                // track that is also queued, and no fixture builds that yet.
+                padding: EdgeInsetsDirectional.only(end: 6),
                 child: Text(
                   'Q${queued + 1}',
                   style: TextStyle(

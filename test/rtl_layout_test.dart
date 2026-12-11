@@ -324,4 +324,47 @@ void main() {
         TextDirection.rtl,
         reason: 'and the transport beside it must take the reader direction');
   });
+
+  testWidgets('a queue row leads from the right edge in Arabic', (tester) async {
+    // A queue row is three pieces: the art, the name, and the trailing group
+    // (duration and the actions menu). The row is reading order, so the art
+    // leads from the reader's start edge and the trailing group sits at the far
+    // end. Measured on the rendered rects, because a ListTile gets this from the
+    // ambient direction and a single pin anywhere above it takes it away.
+    Rect rowPart(WidgetTester tester) => tester.getRect(
+        find.byKey(const ValueKey('queue-body')));
+
+    await pumpPlayer(tester, GxLang.en);
+    final enBody = rowPart(tester);
+    final enArt = tester.getRect(find
+        .descendant(
+            of: find.byKey(const ValueKey('queue-body')),
+            matching: find.byType(Image))
+        .first);
+    final enMenu =
+        tester.getRect(find.byKey(const ValueKey('track-actions-0')));
+    expect(enArt.left, lessThan(enBody.center.dx),
+        reason: 'English: the art leads from the left edge');
+    expect(enMenu.left, greaterThan(enBody.center.dx),
+        reason: 'English: the actions sit at the right end of the row');
+
+    await pumpPlayer(tester, GxLang.ar);
+    final arBody = rowPart(tester);
+    final arArt = tester.getRect(find
+        .descendant(
+            of: find.byKey(const ValueKey('queue-body')),
+            matching: find.byType(Image))
+        .first);
+    final arMenu =
+        tester.getRect(find.byKey(const ValueKey('track-actions-0')));
+    expect(arArt.right, greaterThan(arBody.center.dx),
+        reason: 'Arabic: the art leads from the right edge, and this one ends at '
+            '${arArt.right} on a row centred at ${arBody.center.dx}');
+    expect(arMenu.right, lessThan(arBody.center.dx),
+        reason: 'Arabic: the actions move to the left end of the row, and this '
+            'one ends at ${arMenu.right}');
+    expect((arArt.right - arBody.right).abs(), lessThan((enArt.left - enBody.left).abs() + 12),
+        reason: 'Arabic: the art keeps the same inset from the leading edge that '
+            'it has in English, not a doubled one');
+  });
 }
