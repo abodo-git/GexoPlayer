@@ -7,6 +7,7 @@ import 'package:gexoplayer/core/backend.dart';
 import 'package:gexoplayer/core/library.dart';
 import 'package:gexoplayer/core/strings.dart';
 import 'package:gexoplayer/ui/now_playing_page.dart';
+import 'package:gexoplayer/ui/eq_sheet.dart';
 import 'package:gexoplayer/ui/library_page.dart';
 import 'package:gexoplayer/ui/player_page.dart';
 import 'package:gexoplayer/ui/theme.dart';
@@ -236,5 +237,79 @@ void main() {
               '${lang.name}: '
               '${under44.map((t) => '${t.$1} ${t.$2}').join(", ")}');
     }
+  });
+
+  testWidgets('the sheets and the dialog are measured the same way',
+      (tester) async {
+    // A sheet is reached by a tap rather than a pump, so these three come after
+    // the pages. Same instrument, same floor.
+    GxL10n.lang = GxLang.en;
+    tester.view.physicalSize = const Size(420, 820);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+
+    void report(String where, List<(String, Size)> targets, int max44) {
+      final under44 =
+          targets.where((t) => t.$2.width < 44 || t.$2.height < 44).toList();
+      final under24 =
+          under44.where((t) => t.$2.width < 24 || t.$2.height < 24).toList();
+      // ignore: avoid_print
+      print('$where targets: ${targets.length}, ${under44.length} under 44, '
+          '${under24.length} under 24'
+          '${under44.isEmpty ? "" : " (${under44.take(6).map((t) => "${t.$1} ${t.$2}").join(", ")})"}');
+      expect(under24, isEmpty,
+          reason: '$where has targets under 24: '
+              '${under24.map((t) => '${t.$1} ${t.$2}').join(", ")}');
+      // Held so it can only fall. What these are: the sheet's preset chips and
+      // its 34-tall controls, the menu items and dialog fields at 40 tall -
+      // Material's own menu and field heights, which a tap target cannot
+      // override from outside the widget.
+      expect(under44.length, lessThanOrEqualTo(max44),
+          reason: '$where has ${under44.length} targets under 44 where it had '
+              '$max44: ${under44.map((t) => '${t.$1} ${t.$2}').join(", ")}');
+    }
+
+    // The equalizer sheet.
+    final e = AudioEngine(
+      backend: FakeBackend(),
+      onChanged: () {},
+      checkFiles: false,
+    );
+    await tester.pumpWidget(MaterialApp(
+      home: Directionality(
+        textDirection: TextDirection.ltr,
+        child: Scaffold(
+          body: GxEqSheet(engine: e, palette: modernPalette, onChanged: () {}),
+        ),
+      ),
+    ));
+    await tester.pumpAndSettle();
+    report('eq sheet', measureTargets(tester), 18);
+
+    // The playlists menu, opened from the player page's top bar.
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pumpAndSettle();
+    await tester.pumpWidget(MaterialApp(
+      home: PlayerPage(
+        backend: FakeBackend(),
+        persist: false,
+        initialTracks: demoTracks(
+          cover: File('test/fixtures/cover.png').readAsBytesSync(),
+        ),
+      ),
+    ));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('playlist-menu-button')));
+    await tester.pumpAndSettle();
+    report('playlists menu', measureTargets(tester), 12);
+
+    // The edit-tags dialog, opened from a queue row's menu.
+    await tester.tap(find.byKey(const ValueKey('playlist-menu-button')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('track-actions-1')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(tr('Edit tags')).last);
+    await tester.pumpAndSettle();
+    report('edit-tags dialog', measureTargets(tester), 12);
   });
 }
