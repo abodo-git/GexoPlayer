@@ -248,6 +248,29 @@ void expectNumbersFollowTheRow(
   }
 }
 
+/// The numbers the keyboard actually visits, in order, stopping at the second
+/// wrap. Nodes without a number are skipped: they are not what this measures.
+Future<List<double>> tabWalk(WidgetTester tester, {int presses = 60}) async {
+  final visited = <double>[];
+  var wraps = 0;
+  for (var i = 0; i < presses; i++) {
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pump();
+    final ctx = FocusManager.instance.primaryFocus?.context;
+    if (ctx == null) continue;
+    final o = FocusTraversalOrder.maybeOf(ctx);
+    if (o is! NumericFocusOrder) continue;
+    final v = o.order;
+    if (visited.isNotEmpty && v < visited.last) {
+      if (wraps == 1) break;
+      wraps++;
+      visited.add(-1); // marks where the page wrapped
+    }
+    visited.add(v);
+  }
+  return visited;
+}
+
 void main() {
   setUpAll(loadTestFonts);
 
@@ -920,5 +943,79 @@ void main() {
         reason: 'the sequence went backwards more than once, so the numbers are '
             'not what the keyboard follows: '
             '${visited.map((v) => v.toInt()).toList()}');
+  });
+
+  testWidgets('the walk ascends on the now-playing screen and the library',
+      (tester) async {
+    // The same walk on the two screens whose numbers have never been compared to
+    // the order the keyboard actually takes. The player page was the first; a
+    // number that reads well and walks badly is the defect this looks for.
+    void expectAscends(List<double> walked, String where) {
+      expect(walked.length, greaterThan(4),
+          reason: 'the $where walk recorded ${walked.length} numbered stops, too '
+              'few to say anything');
+      for (var i = 1; i < walked.length; i++) {
+        if (walked[i] == -1) continue; // the page wrapped here
+        // Equal is allowed: the library's seven tab-strip nodes are framework
+        // nodes that inherit the bar's order, so each Tab between them reports
+        // the same number. A decrease is the failure - a control numbered above
+        // one the walk has already passed.
+        expect(walked[i], greaterThanOrEqualTo(walked[i - 1]),
+            reason: 'on the $where the walk went backwards from '
+                '${walked[i - 1].toInt()} to ${walked[i].toInt()}: '
+                '${walked.map((v) => v.toInt()).toList()}');
+      }
+    }
+
+    GxL10n.lang = GxLang.en;
+    tester.view.physicalSize = const Size(420, 820);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    final e = AudioEngine(
+      backend: FakeBackend(),
+      onChanged: () {},
+      checkFiles: false,
+    );
+    e.playlist.add(demoTracks(
+      cover: File('test/fixtures/cover.png').readAsBytesSync(),
+    ));
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: NowPlayingPage(
+          engine: e,
+          changes: ValueNotifier(0),
+          position: ValueNotifier(const Duration(seconds: 5)),
+          duration: ValueNotifier(const Duration(minutes: 3)),
+          palette: modernPalette,
+          lyricsLoader: (_) async => null,
+        ),
+      ),
+    ));
+    await tester.pumpAndSettle();
+    final np = await tabWalk(tester);
+    // ignore: avoid_print
+    print('now-playing walk: ${np.map((v) => v.toInt()).toList()}');
+    expectAscends(np, 'now-playing screen');
+
+    final lib = GxLibrary()
+      ..entries['/m/a.mp3'] = GxEntry('/m/a.mp3', 'Blue Hour',
+          artist: 'Gexo Quartet', durationMs: 221000)
+      ..favorites.add('/m/a.mp3');
+    await tester.pumpWidget(MaterialApp(
+      theme: ThemeData(brightness: Brightness.dark, useMaterial3: true),
+      home: LibraryPage(
+        library: lib,
+        palette: modernPalette,
+        onChanged: () {},
+        onPlay: (t, s) async {},
+        onAdd: (t) async {},
+        onPlayNext: (t) async {},
+      ),
+    ));
+    await tester.pumpAndSettle();
+    final libraryWalk = await tabWalk(tester);
+    // ignore: avoid_print
+    print('library walk: ${libraryWalk.map((v) => v.toInt()).toList()}');
+    expectAscends(libraryWalk, 'library');
   });
 }
