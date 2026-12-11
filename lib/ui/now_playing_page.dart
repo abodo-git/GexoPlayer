@@ -629,6 +629,27 @@ class _NowPlayingPageState extends State<NowPlayingPage> {
     );
   }
 
+  /// Jump to a lyric line, or say why it cannot be jumped to.
+  ///
+  /// An .lrc can carry a stamp past the end of the track: a last line written
+  /// for a longer edit, or an [offset:] that shifted every line later. Seeking
+  /// there asks the backend for a position the file does not have, and on the
+  /// real backend the track completes - so a tap meant to replay a line ends
+  /// the song instead. The line stays readable and the tap says where it points,
+  /// which is the one thing the listener cannot see.
+  void _seekToLine(Duration at) {
+    final dur = widget.duration.value;
+    if (dur > Duration.zero && at >= dur) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(tr('That lyric line is past the end of the track')),
+        ),
+      );
+      return;
+    }
+    widget.engine.seek(at);
+  }
+
   Widget _lyricsView() {
     final l = _lyrics;
     if (l == null) {
@@ -680,9 +701,7 @@ class _NowPlayingPageState extends State<NowPlayingPage> {
           itemBuilder: (_, i) {
             final on = i == cur;
             return InkWell(
-              onTap: l.synced
-                  ? () => widget.engine.seek(l.lines[i].time)
-                  : null,
+              onTap: l.synced ? () => _seekToLine(l.lines[i].time) : null,
               child: Align(
                 alignment: Alignment.center,
                 child: Text(

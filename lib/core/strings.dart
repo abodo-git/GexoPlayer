@@ -299,6 +299,8 @@ const _ar = <String, String>{
   'Settings': 'الإعدادات',
   'Your library could not be saved': 'تعذّر حفظ مكتبتك',
   'That track could not be played': 'تعذّر تشغيل هذا المقطع',
+  'That lyric line is past the end of the track':
+      'سطر الكلمات هذا بعد نهاية المقطع',
   'Your tag edits could not be saved': 'تعذّر حفظ تعديلات الوسوم',
   'Your tag edits could not be loaded': 'تعذّر تحميل تعديلات الوسوم',
   'Language': 'اللغة',

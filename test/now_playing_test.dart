@@ -130,4 +130,55 @@ void main() {
     await tester.pumpAndSettle();
     await savePng(tester, key, '${dir!}/now_playing.png');
   }, skip: dir == null);
+
+  testWidgets('a lyric line past the end of the track says so instead of seeking',
+      (tester) async {
+    tester.view.physicalSize = const Size(420, 820);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    final f = FakeBackend();
+    final e = AudioEngine(
+      backend: f,
+      onChanged: () => tick.value++,
+      checkFiles: false,
+    );
+    e.playlist.add(demoTracks(cover: cover));
+    final p0 = ValueNotifier(Duration.zero);
+    // Three minutes, and a last line stamped at four: the shape an .lrc takes
+    // when it was written for a longer edit, or when [offset:] moved every line
+    // later. The tap must not ask the backend for a position past the audio.
+    final d0 = ValueNotifier(const Duration(minutes: 3));
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: NowPlayingPage(
+          engine: e,
+          changes: tick,
+          position: p0,
+          duration: d0,
+          palette: modernPalette,
+          lyricsLoader: (_) async =>
+              GxLyrics.parse('[00:05.00]early line\n[04:00.00]late line\n'),
+        ),
+      ),
+    ));
+    await tester.runAsync(
+      () => Future.delayed(const Duration(milliseconds: 300)),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('late line'));
+    await tester.pumpAndSettle();
+    expect(f.seeks, isEmpty,
+        reason: 'the tap asked the backend to seek to ${f.seeks} on a '
+            'three-minute track; on the real backend that completes the track, '
+            'so a tap meant to replay a line ends the song');
+    expect(find.text('That lyric line is past the end of the track'),
+        findsOneWidget,
+        reason: 'a tap that does nothing has to say why');
+
+    await tester.tap(find.text('early line'));
+    await tester.pumpAndSettle();
+    expect(f.seeks, [const Duration(seconds: 5)],
+        reason: 'an in-range line still seeks, so the guard is not a mute');
+  });
 }
