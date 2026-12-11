@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gexoplayer/core/backend.dart';
+import 'package:gexoplayer/core/strings.dart';
 import 'package:gexoplayer/ui/gx_button.dart';
 import 'package:gexoplayer/core/audio_engine.dart';
 import 'package:gexoplayer/core/library.dart';
@@ -453,5 +454,42 @@ void main() {
     expect(q.unclassified, isEmpty,
         reason: 'the empty up-next sheet leaves these controls unreachable: '
             '${q.unclassified.join(", ")}');
+  });
+
+  testWidgets('the search bar places every control it opens', (tester) async {
+    // The search bar is a second set of controls that only exists while it is
+    // open, and nothing has walked it. It declares a slot for the field and one
+    // for the sort control; this is what says the declaration covers what the
+    // bar actually builds.
+    tester.view.physicalSize = const Size(420, 820);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    await tester.pumpWidget(MaterialApp(
+      home: PlayerPage(
+        backend: FakeBackend(),
+        persist: false,
+        initialTracks: demoTracks(
+          cover: File('test/fixtures/cover.png').readAsBytesSync(),
+        ),
+      ),
+    ));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip(tr('Search (Ctrl+F)')).first);
+    await tester.pumpAndSettle();
+
+    final p = classify(tester.element(find.byType(PlayerPage)));
+    // ignore: avoid_print
+    print('search bar partition: ${p.total} - ${p.numbered.length} numbered, '
+        '${p.skipped.length} skipped, ${p.framework.length} framework, '
+        '${p.unclassified.length} in none'
+        '${p.unclassified.isEmpty ? "" : ": ${p.unclassified.join(" | ")}"}');
+    expect(p.unclassified, isEmpty,
+        reason: 'the open search bar leaves these controls unreachable: '
+            '${p.unclassified.join(", ")}');
+    // A number as well as a class: a control added to the bar without a slot
+    // would show up in "none", but one removed would not show up anywhere.
+    expect(p.numbered.length, 28,
+        reason: 'the bar placed ${p.numbered.length} controls where it placed '
+            '28 when this was written');
   });
 }
