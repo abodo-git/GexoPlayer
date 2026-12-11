@@ -127,6 +127,29 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  Future<void> pumpLibraryTracks(WidgetTester tester, GxLang lang) async {
+    GxL10n.lang = lang;
+    tester.view.physicalSize = const Size(420, 820);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    final lib = GxLibrary()
+      ..entries['/m/a.mp3'] = GxEntry('/m/a.mp3', 'Blue Hour',
+          artist: 'Gexo Quartet', durationMs: 221000)
+      ..favorites.add('/m/a.mp3');
+    await tester.pumpWidget(MaterialApp(
+      theme: ThemeData(brightness: Brightness.dark, useMaterial3: true),
+      home: LibraryPage(
+        library: lib,
+        palette: modernPalette,
+        onChanged: () {},
+        onPlay: (t, s) async {},
+        onAdd: (t) async {},
+        onPlayNext: (t) async {},
+      ),
+    ));
+    await tester.pumpAndSettle();
+  }
+
   Rect rectOf(WidgetTester tester, String tooltip) =>
       tester.getRect(find.byTooltip(tooltip).first);
 
@@ -400,5 +423,38 @@ void main() {
             'and here the gap is ${arGap}px against English\'s ${enGap}px - a '
             'physical right inset lands on the badge\'s outer side once the row '
             'turns around');
+  });
+
+  testWidgets('a library row leads from the right edge in Arabic',
+      (tester) async {
+    // The library's track row is the queue row's sibling: a name that leads and
+    // a trailing group of duration, heart and overflow. Same rule, so the same
+    // measurement - a ListTile takes the ambient direction, and one pin above it
+    // puts the name back on the left in Arabic.
+    // The first tab lists albums, so the rows are reached the way a person
+    // reaches them: the favourites tab, which lists the track itself.
+    await pumpLibraryTracks(tester, GxLang.en);
+    await tester.tap(find.text(tr('Favorites')).first);
+    await tester.pumpAndSettle();
+    final enBody = tester.getRect(find.byType(ListView).first);
+    final enTitle = tester.getRect(find.text('Blue Hour'));
+    final enHeart = tester.getRect(find.byIcon(Icons.favorite));
+    expect(enTitle.left, lessThan(enBody.center.dx),
+        reason: 'English: the name leads from the left edge');
+    expect(enHeart.left, greaterThan(enBody.center.dx),
+        reason: 'English: the heart sits at the right end of the row');
+
+    await pumpLibraryTracks(tester, GxLang.ar);
+    await tester.tap(find.text(tr('Favorites')).first);
+    await tester.pumpAndSettle();
+    final arBody = tester.getRect(find.byType(ListView).first);
+    final arTitle = tester.getRect(find.text('Blue Hour'));
+    final arHeart = tester.getRect(find.byIcon(Icons.favorite));
+    expect(arTitle.right, greaterThan(arBody.center.dx),
+        reason: 'Arabic: the name leads from the right edge, and this one ends '
+            'at ${arTitle.right} on a row centred at ${arBody.center.dx}');
+    expect(arHeart.right, lessThan(arBody.center.dx),
+        reason: 'Arabic: the trailing controls move to the left end, and this '
+            'one ends at ${arHeart.right}');
   });
 }
