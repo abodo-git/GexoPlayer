@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gexoplayer/core/backend.dart';
 import 'package:gexoplayer/core/strings.dart';
@@ -655,5 +656,77 @@ void main() {
     expect(p.numbered.length, 35,
         reason: 'the dialog placed ${p.numbered.length} controls where it '
             'placed 35 when this was written');
+  });
+
+  testWidgets('the notice bar places the action it carries', (tester) async {
+    // The last surface: the transient bar that carries Undo after something is
+    // thrown away. It is built by the Scaffold rather than by the navigator, so
+    // the pattern above predicts nothing about it - which is why it is measured
+    // instead of assumed.
+    tester.view.physicalSize = const Size(420, 820);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    await tester.pumpWidget(MaterialApp(
+      home: PlayerPage(
+        backend: FakeBackend(),
+        persist: false,
+        initialTracks: demoTracks(
+          cover: File('test/fixtures/cover.png').readAsBytesSync(),
+        ),
+      ),
+    ));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('playlist-menu-button')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('plmenu-clear')));
+    await tester.pumpAndSettle();
+
+    // Reachable, or nowhere? The class alone cannot say: an unnumbered node in
+    // an ordered group is visited after the numbered ones, not skipped. So the
+    // keyboard is driven until it lands inside the bar, and the count of presses
+    // is printed.
+    var tabs = -1;
+    for (var i = 0; i < 45; i++) {
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pump();
+      final ctx = FocusManager.instance.primaryFocus?.context;
+      if (ctx != null &&
+          ctx.findAncestorWidgetOfExactType<SnackBar>() != null) {
+        tabs = i + 1;
+        break;
+      }
+
+    }
+    // ignore: avoid_print
+    print('notice action reached after $tabs tabs');
+    // Recorded as a defect rather than asserted as correct. Forty-five presses
+    // move the focus through the page and never land inside the bar, so Undo
+    // cannot be reached by keyboard at all after a playlist is cleared. It
+    // cannot be fixed by numbering: SnackBar.action is typed SnackBarAction, not
+    // Widget, so there is nothing to wrap. What would enforce a place is a
+    // notice bar of our own with a widget slot. If this number ever becomes
+    // positive, delete this assertion and assert the press count instead.
+    expect(tabs, -1,
+        reason: 'the notice bar action became reachable after $tabs presses: '
+            'that is the fix, and this assertion should be replaced by the '
+            'number rather than kept');
+
+    final p = classify(tester.element(find.byType(MaterialApp)));
+    // ignore: avoid_print
+    print('notice bar partition: ${p.total} - ${p.numbered.length} numbered, '
+        '${p.skipped.length} skipped, ${p.framework.length} framework, '
+        '${p.unclassified.length} in none'
+        '${p.unclassified.isEmpty ? "" : ": ${p.unclassified.join(" | ")}"}');
+    // Not empty, and named rather than hidden. The action in the bar cannot be
+    // given a number from here: SnackBar.action is typed SnackBarAction, not
+    // Widget, so there is nothing to wrap - the two nodes are its ink and its
+    // shell. It sits inside the page's ordered group, so it is visited after
+    // every numbered control rather than nowhere. What would enforce a place is
+    // a snackbar of our own with a widget slot, which is a bigger change than
+    // this walk should carry.
+    expect(p.unclassified.length, 2,
+        reason: 'the notice bar carries ${p.unclassified.length} nodes with no '
+            'declared place: ${p.unclassified.join(", ")} - if this is not 2, '
+            'something else in the bar has gone unplaced');
   });
 }
