@@ -65,11 +65,12 @@ class FocusSlots {
   /// It used to have a Focus node and no number, which on this page means no
   /// stop at all: OrderedTraversalPolicy sorts by the declared numbers, and a
   /// focusable descendant without one is not in the order.
-  /// The favourite button sits under the title, above the seek bar, so its
-  /// number is the one just below the seek's rather than one of the 400s: the
-  /// numbers are read in order, and a control that reads before the seek but
-  /// carries a larger number would move the tab walk backwards.
-  static const int playerControlFavorite = 395;
+  /// The favourite button sits under the title, above the queue strip and the
+  /// seek bar. Its number was 395 - just below the seek's 400 - on the reasoning
+  /// that it reads before the seek. Measured, it also reads before the queue
+  /// strip at 300, so the walk went down to the queue and came back up to the
+  /// heart. It takes the place after the top bar's last control instead.
+  static const int playerControlFavorite = 155;
   static const int playerControlSeek = 400;
   static const int playerControlRemaining = 410;
 

@@ -851,4 +851,74 @@ void main() {
     }
     GxL10n.lang = GxLang.en;
   });
+
+  testWidgets('the keyboard walks the numbers it is given', (tester) async {
+    // The last link in the chain. The class check says every control has a
+    // place; the position check says the places agree with the screen. This
+    // says the keyboard actually walks them: Tab is pressed and the numbers are
+    // recorded in the order they are visited. A control that declares a number
+    // and never gets visited - the way a skipTraversal flag would hide it - is
+    // the failure, and so is a sequence that goes backwards.
+    GxL10n.lang = GxLang.en;
+    tester.view.physicalSize = const Size(420, 820);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    await tester.pumpWidget(MaterialApp(
+      home: PlayerPage(
+        backend: FakeBackend(),
+        persist: false,
+        initialTracks: demoTracks(
+          cover: File('test/fixtures/cover.png').readAsBytesSync(),
+        ),
+      ),
+    ));
+    await tester.pumpAndSettle();
+
+    final visited = <double>[];
+    var wraps = 0;
+    for (var i = 0; i < 60; i++) {
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pump();
+      final ctx = FocusManager.instance.primaryFocus?.context;
+      if (ctx == null) continue;
+      final o = FocusTraversalOrder.maybeOf(ctx);
+      if (o is! NumericFocusOrder) continue;
+      final v = o.order;
+      if (visited.isNotEmpty && v < visited.last) {
+        // One wrap is the end of the page, and a wrap can only return to the
+        // first stop. A step backwards to anything else is a control numbered
+        // above one the walk has already passed, which is the defect this check
+        // exists for: the heart sat at 395 and was drawn above the queue strip
+        // at 300, so the walk went down to the queue and came back up.
+        expect(v, visited.first,
+            reason: 'the walk went backwards from ${visited.last.toInt()} to '
+                '${v.toInt()}, and the only legitimate backwards step is the '
+                'wrap to the first stop at ${visited.first.toInt()}');
+        if (wraps == 1) break;
+        wraps++;
+      }
+      visited.add(v);
+    }
+    // ignore: avoid_print
+    print('tab sequence: ${visited.map((v) => v.toInt()).toList()}');
+    expect(visited.length, greaterThan(8),
+        reason: 'the walk recorded ${visited.length} numbered stops, too few to '
+            'say anything about the order');
+
+    final seen = visited.toSet();
+    for (final slot in [
+      FocusSlots.topBarSearch,
+      FocusSlots.transportPrevious,
+      FocusSlots.queueSelect,
+    ]) {
+      expect(seen, contains(slot.toDouble()),
+          reason: 'the control numbered $slot declares a place and the keyboard '
+              'never visits it; the walk recorded '
+              '${visited.map((v) => v.toInt()).toList()}');
+    }
+    expect(wraps, lessThanOrEqualTo(1),
+        reason: 'the sequence went backwards more than once, so the numbers are '
+            'not what the keyboard follows: '
+            '${visited.map((v) => v.toInt()).toList()}');
+  });
 }
