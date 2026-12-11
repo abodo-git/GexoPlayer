@@ -303,4 +303,47 @@ void main() {
     expect(styleOf('late line').decoration, isNot(TextDecoration.lineThrough),
         reason: 'the track is five minutes long now, so 4:00 is inside it');
   });
+
+  testWidgets('lines that share a stamp are current together', (tester) async {
+    // Simultaneous vocals are written as several lines on one stamp. The last of
+    // them is not more current than the first: measured before this, the first of
+    // a pair came back not bold while the second did, and the band scrolled to
+    // the second, which pushed the opening line off the top.
+    tester.view.physicalSize = const Size(420, 820);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    final f = FakeBackend();
+    final e = AudioEngine(
+      backend: f,
+      onChanged: () => tick.value++,
+      checkFiles: false,
+    );
+    e.playlist.add(demoTracks(cover: cover));
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: NowPlayingPage(
+          engine: e,
+          changes: tick,
+          position: ValueNotifier(const Duration(seconds: 6)),
+          duration: dur,
+          palette: modernPalette,
+          lyricsLoader: (_) async => GxLyrics.parse(
+              '[00:05.00]first of pair\n[00:05.00]second of pair\n'
+              '[00:10.00]later line\n'),
+        ),
+      ),
+    ));
+    await tester.runAsync(
+      () => Future.delayed(const Duration(milliseconds: 300)),
+    );
+    await tester.pumpAndSettle();
+
+    bool bold(String t) =>
+        tester.widget<Text>(find.text(t)).style!.fontWeight == FontWeight.bold;
+    expect(bold('first of pair'), isTrue,
+        reason: 'both lines start at 0:05, so both are being sung');
+    expect(bold('second of pair'), isTrue);
+    expect(bold('later line'), isFalse,
+        reason: 'a line that has not started must not look current');
+  });
 }

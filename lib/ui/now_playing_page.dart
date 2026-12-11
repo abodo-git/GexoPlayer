@@ -688,12 +688,24 @@ class _NowPlayingPageState extends State<NowPlayingPage> {
         final pos = widget.position.value;
         final dur = widget.duration.value;
         final cur = l.indexAt(pos);
-        if (cur != _lastLine && l.synced) {
-          _lastLine = cur;
+        // Simultaneous vocals are written as several lines on one stamp, and the
+        // last of them is not more current than the first: at that moment the
+        // whole group is being sung. Highlighting only the last also scrolled the
+        // band to it, which pushed the opening lines of the group off the top -
+        // measured, the first of a pair came back not bold while the second did.
+        var groupStart = cur;
+        while (cur >= 0 &&
+            groupStart > 0 &&
+            l.lines[groupStart - 1].time == l.lines[cur].time) {
+          groupStart--;
+        }
+        if (groupStart != _lastLine && l.synced) {
+          _lastLine = groupStart;
           WidgetsBinding.instance.addPostFrameCallback((_) {
             if (!_scroll.hasClients) return;
-            final target =
-                (cur * _lineH - _scroll.position.viewportDimension / 2 + _lineH)
+            final target = (groupStart * _lineH -
+                    _scroll.position.viewportDimension / 2 +
+                    _lineH)
                     .clamp(0.0, _scroll.position.maxScrollExtent);
             _scroll.animateTo(
               target,
@@ -715,7 +727,7 @@ class _NowPlayingPageState extends State<NowPlayingPage> {
           padding: const EdgeInsets.symmetric(horizontal: 24),
           itemCount: l.lines.length,
           itemBuilder: (_, i) {
-            final on = i == cur;
+            final on = cur >= 0 && i >= groupStart && i <= cur;
             // A line the track never reaches is the same kind of fact as a file
             // that is not there, so it reads the same way the queue already
             // shows a missing file: red, struck through. The tap says it in
