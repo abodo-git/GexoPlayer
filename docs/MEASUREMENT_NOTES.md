@@ -672,3 +672,43 @@ usually survives.
 The rule that comes out of it: a count is a claim about files, so it is made by
 reading the files. When a grep is the only way to see the shape, the grep gives
 the worklist and the file gives the answer.
+## Count the thing you are asking about, not its wrapper
+
+Two counts of the same page, an hour apart, on the same bytes.
+
+The question was which controls on the player screen a keyboard cannot reach,
+because this page declares its Tab order as a list of numbers and a focusable
+control without a number is outside that order. The first count asked the widget
+tree for widget types - `IconButton`, `InkWell`, `GestureDetector` with a tap -
+and answered 74 controls, 22 of them with no order above them.
+
+Both numbers were wrong. A wrapper is not the control: `GxIconButton` builds its
+own `GxFocusSlot` inside itself, so the order sits *below* the wrapper and
+looking above it finds nothing, while the control underneath is properly
+numbered. Counting wrappers answered a different question - how many widgets
+have a tap handler - and the answer to that question is not the answer to "which
+controls can the keyboard reach".
+
+The second count asked for focus nodes, which is the thing the question is
+about, and answered 7 nodes of ours: 4 numbered, 3 not. Seven describes the
+page. Seventy-four describes a survey of widget types.
+
+What the three that are not numbered turned out to be is the rest of the rule.
+One is the page's own root node - focusable, and deliberately outside the order,
+because it is the window and a ring around the window says nothing. Two are rows
+inside a menu, reached with the arrow keys from the stop that opened the menu,
+which is the same distinction the queue rows already make in `FocusSlots`: not in
+the Tab order, because they are reached from inside another stop.
+
+So a check over this page is a partition, not a filter: every focusable node is
+exactly one of numbered, reached-from-a-named-stop, or the root, and the three
+counts are printed. A node in none of the three is the failure, because it is
+the one nobody has decided about. And "reached from a stop" has to name the stop
+rather than say yes: a boolean is a flag that outlives the fact it recorded, the
+same shape as a header flag printed on every later frame after the header it was
+about is gone.
+
+The general rule, in the form the next reader needs: when the count is of things
+that must be classified, the check is a partition with every class counted, and
+the failure is the item that falls in none of them - not the item that fails a
+yes/no, which can only ever say that it failed.
