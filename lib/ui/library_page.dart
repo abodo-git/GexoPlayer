@@ -1398,7 +1398,7 @@ class _EntryListState extends State<_EntryList> {
               slot: FocusSlots.libSelection(0),
               child: TextButton(
               style: TextButton.styleFrom(
-                visualDensity: VisualDensity.compact,
+                visualDensity: gxCompact,
                 minimumSize: const Size(0, 30),
               ),
               onPressed: _sel.isEmpty ? null : _playPickedNext,
@@ -1408,7 +1408,7 @@ class _EntryListState extends State<_EntryList> {
             slot: FocusSlots.libSelection(1),
             child: TextButton(
             style: TextButton.styleFrom(
-              visualDensity: VisualDensity.compact,
+              visualDensity: gxCompact,
               minimumSize: const Size(0, 30),
             ),
             onPressed: _sel.isEmpty ? null : _addPickedToPlaylist,
@@ -1418,7 +1418,7 @@ class _EntryListState extends State<_EntryList> {
             slot: FocusSlots.libSelection(2),
             child: TextButton(
             style: TextButton.styleFrom(
-              visualDensity: VisualDensity.compact,
+              visualDensity: gxCompact,
               minimumSize: const Size(0, 30),
             ),
             onPressed: _sel.isEmpty ? null : _addPickedToQueue,
@@ -1429,7 +1429,7 @@ class _EntryListState extends State<_EntryList> {
             child: TextButton.icon(
             key: const ValueKey('lib-forget'),
             style: dangerButtonStyle(pal).copyWith(
-              visualDensity: VisualDensity.compact,
+              visualDensity: gxCompact,
               minimumSize: const WidgetStatePropertyAll(Size(0, 30)),
             ),
             onPressed: _sel.isEmpty ? null : _forgetPicked,
@@ -1440,7 +1440,7 @@ class _EntryListState extends State<_EntryList> {
             slot: FocusSlots.libSelection(4),
             child: TextButton(
             style: TextButton.styleFrom(
-              visualDensity: VisualDensity.compact,
+              visualDensity: gxCompact,
               minimumSize: const Size(0, 30),
             ),
             onPressed: _cancel,

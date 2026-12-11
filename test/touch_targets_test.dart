@@ -2,9 +2,12 @@ import 'dart:io';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:gexoplayer/core/audio_engine.dart';
 import 'package:gexoplayer/core/backend.dart';
 import 'package:gexoplayer/core/strings.dart';
+import 'package:gexoplayer/ui/now_playing_page.dart';
 import 'package:gexoplayer/ui/player_page.dart';
+import 'package:gexoplayer/ui/theme.dart';
 
 import 'support.dart';
 
@@ -24,6 +27,24 @@ import 'support.dart';
 /// how the app looks, which is a change to make with the design in view, not
 /// inside a check. What this file holds is the floor nobody should cross, and
 /// the count that says where the app stands.
+/// Every control that takes a tap, with the size of the box it is hit in.
+List<(String, Size)> measureTargets(WidgetTester tester) {
+  final kinds = <String, bool Function(Widget)>{
+    'button': (w) => w is IconButton || w is TextButton,
+    'chip': (w) => w is RawChip,
+    'tap area': (w) => w is InkWell,
+  };
+  final targets = <(String, Size)>[];
+  for (final kind in kinds.entries) {
+    for (final el in find.byWidgetPredicate((w) => kind.value(w)).evaluate()) {
+      final box = el.renderObject;
+      if (box is! RenderBox || !box.hasSize) continue;
+      targets.add((kind.key, box.size));
+    }
+  }
+  return targets;
+}
+
 void main() {
   setUpAll(loadTestFonts);
   tearDown(() => GxL10n.lang = GxLang.en);
@@ -88,6 +109,58 @@ void main() {
           reason: 'the number of targets under 44 grew to ${under44.length} in '
               '${lang.name}: '
               '${(under44..sort((a, b) => a.$2.height.compareTo(b.$2.height))).take(5).map((t) => '${t.$1} ${t.$2}').join(", ")}');
+    }
+  });
+
+  testWidgets('the now-playing screen is measured the same way', (tester) async {
+    for (final lang in [GxLang.en, GxLang.ar]) {
+      GxL10n.lang = lang;
+      tester.view.physicalSize = const Size(420, 820);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      final e = AudioEngine(
+        backend: FakeBackend(),
+        onChanged: () {},
+        checkFiles: false,
+      );
+      e.playlist.add(demoTracks(
+        cover: File('test/fixtures/cover.png').readAsBytesSync(),
+      ));
+      await tester.pumpWidget(MaterialApp(
+        home: Scaffold(
+          body: NowPlayingPage(
+            engine: e,
+            changes: ValueNotifier(0),
+            position: ValueNotifier(const Duration(seconds: 5)),
+            duration: ValueNotifier(const Duration(minutes: 3)),
+            palette: modernPalette,
+            lyricsLoader: (_) async => null,
+          ),
+        ),
+      ));
+      await tester.pumpAndSettle();
+
+      final targets = measureTargets(tester);
+      final under44 =
+          targets.where((t) => t.$2.width < 44 || t.$2.height < 44).toList();
+      final under24 =
+          under44.where((t) => t.$2.width < 24 || t.$2.height < 24).toList();
+      // ignore: avoid_print
+      print('${lang.name} now-playing targets: ${targets.length}, '
+          '${under44.length} under 44, ${under24.length} under 24'
+          '${under44.isEmpty ? "" : " (${under44.take(6).map((t) => "${t.$1} ${t.$2}").join(", ")})"}');
+      expect(under24, isEmpty,
+          reason: 'now-playing targets under 24 in ${lang.name}: '
+              '${under24.map((t) => '${t.$1} ${t.$2}').join(", ")}');
+      // Recorded, not asserted away: three 40x40 transport buttons and the
+      // "Up next" line at 24 tall. The transport's boxes are sized by their
+      // glyph and padding rather than by the interactive minimum, which is a
+      // different fix from the density one, and the line needs its row to be
+      // taller. Both are the next step, held here so neither can grow.
+      expect(under44.length, lessThanOrEqualTo(4),
+          reason: 'now-playing targets under 44 grew to ${under44.length} in '
+              '${lang.name}: '
+              '${under44.map((t) => '${t.$1} ${t.$2}').join(", ")}');
     }
   });
 }
