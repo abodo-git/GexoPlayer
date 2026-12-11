@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gexoplayer/core/app_log.dart';
@@ -59,6 +60,17 @@ class _UnreadableStore extends StateStore {
 
 /// A library that loads without touching disk: the page's Retry awaits the
 /// library store, and a real read never finishes under the test's clock.
+class _LongAsideStore extends StateStore {
+  _LongAsideStore(File f, this.long) : super(file: f);
+  final String long;
+  @override
+  Future<GxPlayerState> load() async {
+    loadError = 'FormatException: unexpected end of input';
+    asidePath = long;
+    return GxPlayerState();
+  }
+}
+
 class _MemoryLibrary extends GxLibraryStore {
   _MemoryLibrary() : super(() async => throw StateError('unused in tests'));
   @override
@@ -260,5 +272,39 @@ void main() {
     expect(find.byKey(const ValueKey('load-banner')), findsNothing);
     expect(store.open, isTrue, reason: 'the deliberate choice opens the gate');
     expect(store.saved, isTrue, reason: 'a fresh queue is written, on purpose');
+  });
+
+  testWidgets('the kept file name keeps its milliseconds at the narrowest '
+      'window the app allows', (tester) async {
+    // The row promises the part after the last dash stays whole while the rest
+    // of the name flexes. It was a comment until now: the claim is about widths,
+    // and the narrowest width the app can be is the floor of its own window
+    // mode, which is where this is measured. The name here is long enough that
+    // the prefix has to ellipsize, so the suffix is the only thing that could
+    // have been clipped.
+    final long = '${tmp.path}/'
+        '${'a-very-long-saved-state-file-name-that-must-flex-' * 2}'
+        '1796558510591862.json.corrupt-1796558510591862';
+    final store = _LongAsideStore(stateFile, long);
+    await pump(tester, store);
+
+    final tail = tester.getRect(find.text('-1796558510591862'));
+    final row = tester.getRect(find.byKey(const ValueKey('load-copy-aside')));
+    expect(tail.width, greaterThan(0));
+    // A rect inside the row is not the same as a whole string: an ellipsized
+    // tail keeps its box and loses its end. Compare against the width the text
+    // wants, so a clipped suffix fails even when it fits the box.
+    final para =
+        tester.renderObject<RenderParagraph>(find.text('-1796558510591862'));
+    final wanted = para.getMaxIntrinsicWidth(double.infinity);
+    expect(tail.width, greaterThanOrEqualTo(wanted - 0.5),
+        reason: 'the suffix wants $wanted px and got ${tail.width}: it was '
+            'ellipsized, which is exactly the clip this row promises not to do');
+    expect(tail.right, lessThanOrEqualTo(row.right + 0.5),
+        reason: 'the milliseconds end at ${tail.right} and the row ends at '
+            '${row.right}: the one part of the name that tells two aside files '
+            'apart is the part that got clipped');
+    expect(tester.takeException(), isNull,
+        reason: 'the row overflowed instead of letting the prefix shrink');
   });
 }

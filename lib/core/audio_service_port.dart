@@ -25,12 +25,14 @@ class AudioServicePort implements MediaSessionPort {
   /// than a notice. It used to be neither: the catch was empty and "no
   /// notification" had no explanation anywhere.
   ///
-  /// observed, not enforced: the plugin's AudioService.init is a static on its
-  /// own class, so the only way to make it refuse in a test is to add an
-  /// indirection inside this class for a fake to inject through - and an
-  /// indirection built so a fake can reach it is a fake of our own making, not
-  /// the platform's boundary. The promise rests on the catch below, and the log
-  /// line it writes is observed in the same way.
+  /// observed, not enforced: what would enforce it is a test that makes the
+  /// platform session refuse and then reads the log line. Nothing here can,
+  /// because AudioService.init is a static on the plugin's own class: the only
+  /// way to make it fail in a test is to add an indirection inside this class
+  /// for a fake to inject through, and an indirection built so a fake can reach
+  /// it is a fake of our own making, not the platform's boundary. A green bought
+  /// that way would prove the fake, not the player. The promise rests on the
+  /// catch below, and the log line it writes is observed in the same way.
   static Future<AudioServicePort?> init() async {
     final port = AudioServicePort._();
     try {

@@ -824,9 +824,13 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     return Directionality(
       textDirection: TextDirection.ltr,
       // The prefix takes whatever is left after the suffix, so the milliseconds
-      // are never clipped and the row can never overflow.
-      // observed, not enforced: proving it for every duration and every row
-      // width needs the rendered rects at each, and the layout tests sample.
+      // stay whole and the row does not overflow. Checked where it can be
+      // checked: load_failure_test renders this row at the narrowest width the
+      // window mode allows, with a name long enough that the prefix has to
+      // ellipsize, and fails if the suffix is clipped or the row overflows. The
+      // claim is about that width because the window cannot be narrower - below
+      // the suffix's own width the tail would win the space and the row would
+      // overflow by construction, which is why the floor is the bound.
       child: Row(
         children: [
           Flexible(
@@ -2974,9 +2978,12 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
   /// "whichever runs last wins": the batch is taken and cleared here, and a
   /// second call finds nothing to do.
   ///
-  /// observed, not enforced: staging two closes of the same session needs the
-  /// route machinery the widget tests do not drive, so this rests on the
-  /// comment and on the state being cleared before the call returns.
+  /// observed, not enforced: what would enforce it is two closes of the same
+  /// session, asserting the batch is handed to the user once. Nothing here can,
+  /// because the closes come from the navigator's route machinery - the editor,
+  /// the sheet under it and a third route later still - and no widget test
+  /// stages two of them; what is left is the state being cleared before the
+  /// call returns, which the reader can see but no test can.
   void _endEditSession() {
     final undoPaths = _undoPlaylist;
     final order = _undoOrder;
