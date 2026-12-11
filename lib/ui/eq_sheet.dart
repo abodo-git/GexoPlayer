@@ -4,6 +4,7 @@ import '../core/strings.dart';
 
 import '../core/audio_engine.dart';
 import '../core/equalizer.dart';
+import 'gx_button.dart';
 import 'theme.dart';
 
 /// Winamp-style 10-band equalizer sheet.
@@ -72,7 +73,12 @@ class _GxEqSheetState extends State<GxEqSheet> {
 
   @override
   Widget build(BuildContext context) {
-    return SafeArea(
+    // The sheet is built by the navigator, above the page that opened it, so it
+    // inherits neither a traversal group nor an ordered policy: without this the
+    // numbers below place nothing.
+    return FocusTraversalGroup(
+      policy: OrderedTraversalPolicy(),
+      child: SafeArea(
       child: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
         child: Column(
@@ -102,13 +108,16 @@ class _GxEqSheetState extends State<GxEqSheet> {
                     fontWeight: FontWeight.bold,
                   ),
                 ),
-                Switch(
+                GxFocusSlot(
+                  slot: FocusSlots.eqEnabled,
+                  child: Switch(
                   value: eq.enabled,
                   activeTrackColor: p.accent,
                   onChanged: (v) {
                     eq.enabled = v;
                     _apply();
                   },
+                ),
                 ),
               ],
             ),
@@ -117,8 +126,10 @@ class _GxEqSheetState extends State<GxEqSheet> {
               spacing: 6,
               runSpacing: 6,
               children: [
-                for (final name in GxEq.presets.keys)
-                  ActionChip(
+                for (final (i, name) in GxEq.presets.keys.indexed)
+                  GxFocusSlot(
+                    slot: FocusSlots.eqPreset(i),
+                    child: ActionChip(
                     label: Text(
                       // A preset name describes a sound, so it is copy.
                       tr(name),
@@ -131,6 +142,7 @@ class _GxEqSheetState extends State<GxEqSheet> {
                       eq.enabled = true;
                       _apply();
                     },
+                  ),
                   ),
               ],
             ),
@@ -145,7 +157,9 @@ class _GxEqSheetState extends State<GxEqSheet> {
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    _PreampSlider(
+                    GxFocusSlot(
+                      slot: FocusSlots.eqPreamp,
+                      child: _PreampSlider(
                       value: eq.preampDb,
                       palette: p,
                       onChanged: (v) {
@@ -153,10 +167,13 @@ class _GxEqSheetState extends State<GxEqSheet> {
                         _apply();
                       },
                     ),
+                    ),
                     const VerticalDivider(width: 12),
                     for (var i = 0; i < GxEq.bandFreqs.length; i++)
                       Expanded(
-                        child: _BandSlider(
+                        child: GxFocusSlot(
+                          slot: FocusSlots.eqBand(i),
+                          child: _BandSlider(
                           label: _labels[i],
                           value: eq.bands[i],
                           palette: p,
@@ -166,6 +183,7 @@ class _GxEqSheetState extends State<GxEqSheet> {
                             _apply();
                           },
                         ),
+                        ),
                       ),
                   ],
                 ),
@@ -174,7 +192,9 @@ class _GxEqSheetState extends State<GxEqSheet> {
             const SizedBox(height: 8),
             Row(
               children: [
-                TextButton.icon(
+                GxFocusSlot(
+                  slot: FocusSlots.eqReset,
+                  child: TextButton.icon(
                   // Throws away the user's tuning, so it reads as destructive.
                   style: dangerButtonStyle(p),
                   onPressed: () {
@@ -183,6 +203,7 @@ class _GxEqSheetState extends State<GxEqSheet> {
                   },
                   icon: const Icon(Icons.refresh, size: 18),
                   label: Text(tr('Reset')),
+                ),
                 ),
                 const SizedBox(width: 8),
                 Expanded(
@@ -203,6 +224,7 @@ class _GxEqSheetState extends State<GxEqSheet> {
             ),
           ],
         ),
+      ),
       ),
     );
   }

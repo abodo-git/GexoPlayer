@@ -6,6 +6,7 @@ import 'package:gexoplayer/core/backend.dart';
 import 'package:gexoplayer/ui/gx_button.dart';
 import 'package:gexoplayer/core/audio_engine.dart';
 import 'package:gexoplayer/core/library.dart';
+import 'package:gexoplayer/ui/eq_sheet.dart';
 import 'package:gexoplayer/ui/library_page.dart';
 import 'package:gexoplayer/ui/now_playing_page.dart';
 import 'package:gexoplayer/ui/player_page.dart';
@@ -338,5 +339,37 @@ void main() {
     expect(p.unclassified, isEmpty,
         reason: 'these nodes are neither placed nor named: '
             '${p.unclassified.join("; ")}');
+  });
+
+  testWidgets('the equalizer sheet places every control it has', (tester) async {
+    // Measured before this: 31 focusable nodes, 0 numbered, 31 in none - the
+    // largest undeclared screen in the app, on the one sheet that is a bank of
+    // sliders and therefore the one a keyboard user would want most.
+    tester.view.physicalSize = const Size(420, 820);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    final e = AudioEngine(
+      backend: FakeBackend(),
+      onChanged: () {},
+      checkFiles: false,
+    );
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: GxEqSheet(engine: e, palette: modernPalette, onChanged: () {}),
+      ),
+    ));
+    await tester.pumpAndSettle();
+
+    final p = classify(tester.element(find.byType(GxEqSheet)));
+    // ignore: avoid_print
+    print('eq partition: ${p.total} - ${p.numbered.length} numbered, '
+        '${p.skipped.length} skipped, ${p.framework.length} framework, '
+        '${p.unclassified.length} in none');
+    expect(p.total, greaterThan(20));
+    expect(p.unclassified, isEmpty,
+        reason: 'these equalizer controls have no place in the order: '
+            '${p.unclassified.join("; ")}');
+    expect(p.numbered.length, greaterThanOrEqualTo(p.total - 1),
+        reason: 'every control on this sheet should carry a number');
   });
 }

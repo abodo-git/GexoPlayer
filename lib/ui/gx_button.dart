@@ -112,6 +112,17 @@ class FocusSlots {
   /// in this list that the partition counts and names rather than hides.
   static const int librarySearch = 700;
   static const int libraryMoreTabs = 780;
+
+  /// The equalizer sheet, in the order it reads: the on/off switch, the presets
+  /// left to right, the preamp, the ten bands from bass to treble, then reset.
+  /// The bands and presets are generated, so their numbers come from their
+  /// index rather than from a list of constants that would have to be kept in
+  /// step with the equalizer's own.
+  static const int eqEnabled = 800;
+  static int eqPreset(int i) => 810 + i * 10;
+  static const int eqPreamp = 900;
+  static int eqBand(int i) => 910 + i * 10;
+  static const int eqReset = 1000;
 }
 
 /// Gives one control its place in the keyboard's order.
