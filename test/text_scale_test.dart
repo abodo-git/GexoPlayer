@@ -195,6 +195,91 @@ void main() {
         reason: 'the up-next sheet overflowed at 2x');
   });
 
+  testWidgets('the playlist menu holds at 2x', (tester) async {
+    // The last of the app's raised surfaces at the largest setting: a menu with
+    // the library entry, the saved playlists by name, save, import and export.
+    // Its labels are long in Arabic, which is where a 2x setting meets a name
+    // that already needed the room.
+    GxL10n.lang = GxLang.ar;
+    addTearDown(() => GxL10n.lang = GxLang.en);
+    const size = Size(420, 820);
+    tester.view.physicalSize = size;
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    final lib = GxLibrary();
+    for (final t in demoTracks()) {
+      lib.entries[t.path] = GxEntry(t.path, t.title)..durationMs = 200000;
+    }
+    lib.createPlaylist('قائمة', paths: const ['/demo/blue_hour.mp3'], id: 'p0');
+    await tester.pumpWidget(
+      MaterialApp(
+        debugShowCheckedModeBanner: false,
+        home: MediaQuery(
+          data: const MediaQueryData(
+            size: size,
+            textScaler: TextScaler.linear(2.0),
+          ),
+          child: PlayerPage(
+            backend: FakeBackend(),
+            persist: false,
+            initialTracks: demoTracks(),
+            initialLibrary: lib,
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(
+      MediaQuery.textScalerOf(tester.element(find.byType(PlayerPage))).scale(10),
+      closeTo(20, 0.01),
+      reason: 'the 2x scale did not arrive on the player page',
+    );
+    await tester.tap(find.byKey(const ValueKey('playlist-menu-button')));
+    await tester.pumpAndSettle();
+
+    // MenuAnchor builds MenuItemButtons, not PopupMenuItems: measuring the
+    // wrong type found zero and the case passed on an empty loop, which is the
+    // shape of a green that proves nothing. The count is asserted below.
+    final items = find.byType(MenuItemButton);
+    final screen = tester.getRect(find.byType(MaterialApp));
+    var measured = 0;
+    for (final element in items.evaluate()) {
+      final rect = tester.getRect(find.byWidget(element.widget));
+      // The label has to fit inside the item it is drawn in: an item that is
+      // shorter than its own text clips it, and clipping is what a person at a
+      // large setting actually sees.
+      final label = find.descendant(
+        of: find.byWidget(element.widget),
+        matching: find.byType(Text),
+      );
+      if (label.evaluate().isNotEmpty) {
+        final text = tester.getRect(label.first);
+        // ignore: avoid_print
+        print('2x playlist menu item: ${rect.width} x ${rect.height}, '
+            'label ${text.height}');
+        expect(text.height, lessThanOrEqualTo(rect.height),
+            reason: 'a menu label ${text.height} tall is drawn in a '
+                '${rect.height} item at 2x');
+      } else {
+        // ignore: avoid_print
+        print('2x playlist menu item: ${rect.width} x ${rect.height}, no label');
+      }
+      expect(rect.left, greaterThanOrEqualTo(screen.left - 0.5),
+          reason: 'a menu item starts off the left edge at 2x');
+      expect(rect.right, lessThanOrEqualTo(screen.right + 0.5),
+          reason: 'a menu item runs off the right edge at 2x');
+      measured++;
+    }
+    // ignore: avoid_print
+    print('2x playlist menu items measured: $measured');
+    expect(measured, greaterThanOrEqualTo(5),
+        reason: 'the menu drew $measured items - the library entry, the saved '
+            'playlist, save, import and export are five at least, so zero or a '
+            'few means the loop measured nothing');
+    expect(tester.takeException(), isNull,
+        reason: 'the playlist menu overflowed at 2x');
+  });
+
   testWidgets('the edit-tags dialog holds at 2x', (tester) async {
     // Six fields and two actions in a dialog, at the largest setting: a dialog
     // is built above the page, so it inherits nothing from the layout below it
