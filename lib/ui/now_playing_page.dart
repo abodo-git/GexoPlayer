@@ -123,7 +123,12 @@ class _NowPlayingPageState extends State<NowPlayingPage> {
     // page had neither, which left the whole screen laying out left to right in
     // Arabic: the app bar title against the wrong edge and the up-next line's
     // icon leading from the wrong side.
-    return Directionality(
+    // The page declares its own traversal group: a pushed route is built by the
+    // navigator, so it inherits neither the player page's group nor its ordered
+    // policy. Without this the numbers below would be decoration.
+    return FocusTraversalGroup(
+      policy: OrderedTraversalPolicy(),
+      child: Directionality(
       textDirection: GxL10n.rtl ? TextDirection.rtl : TextDirection.ltr,
       child: Theme(
         data: pal.material().copyWith(
@@ -145,6 +150,7 @@ class _NowPlayingPageState extends State<NowPlayingPage> {
               // before this the queue was only reachable by going back.
               GxIconButton(
                 key: const ValueKey('np-up-next'),
+                traversalOrder: FocusSlots.nowPlayingUpNext,
                 tooltip: tr('Up next'),
                 icon: Icon(Icons.queue_music, color: pal.text, size: 20),
                 onPressed: _showUpNext,
@@ -157,6 +163,7 @@ class _NowPlayingPageState extends State<NowPlayingPage> {
           ),
         ),
       ),
+    ),
     );
   }
 
@@ -317,7 +324,9 @@ class _NowPlayingPageState extends State<NowPlayingPage> {
     final next = pl.tracks[i + 1];
     // Quiet, but never below 4.5:1 on either surface.
     final quiet = quietTone(pal.text, [pal.windowBg, pal.panelBg]);
-    return InkWell(
+    return GxFocusSlot(
+      slot: FocusSlots.nowPlayingNextLine,
+      child: InkWell(
       key: const ValueKey('np-next-line'),
       onTap: _showUpNext,
       borderRadius: BorderRadius.circular(12),
@@ -343,6 +352,7 @@ class _NowPlayingPageState extends State<NowPlayingPage> {
           ],
         ),
       ),
+    ),
     );
   }
 
@@ -755,7 +765,9 @@ class _NowPlayingPageState extends State<NowPlayingPage> {
         builder: (_, pos, _) => ValueListenableBuilder<Duration>(
           valueListenable: widget.duration,
           builder: (_, dur, _) {
-            return GxSeekSlider(
+            return GxFocusSlot(
+              slot: FocusSlots.nowPlayingSeek,
+              child: GxSeekSlider(
               sliderKey: const ValueKey('np-seek-slider'),
               position: pos,
               duration: dur,
@@ -780,6 +792,7 @@ class _NowPlayingPageState extends State<NowPlayingPage> {
                 );
               },
               onSeek: widget.engine.seek,
+            ),
             );
           },
         ),
@@ -797,6 +810,7 @@ class _NowPlayingPageState extends State<NowPlayingPage> {
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
           GxIconButton(
+            traversalOrder: FocusSlots.nowPlayingShuffle,
             tooltip: tr('Shuffle'),
             icon: Icon(
               Icons.shuffle,
@@ -808,12 +822,14 @@ class _NowPlayingPageState extends State<NowPlayingPage> {
             },
           ),
           GxIconButton(
+            traversalOrder: FocusSlots.nowPlayingPrevious,
             tooltip: tr('Previous'),
             iconSize: 36,
             icon: const Icon(Icons.skip_previous),
             onPressed: e.previous,
           ),
           GxIconButton(
+            traversalOrder: FocusSlots.nowPlayingPlayPause,
             tooltip: tr(e.playing ? 'Pause' : 'Play'),
             iconSize: 64,
             icon: Icon(
@@ -823,12 +839,14 @@ class _NowPlayingPageState extends State<NowPlayingPage> {
             onPressed: e.toggle,
           ),
           GxIconButton(
+            traversalOrder: FocusSlots.nowPlayingNext,
             tooltip: tr('Next'),
             iconSize: 36,
             icon: const Icon(Icons.skip_next),
             onPressed: e.next,
           ),
           GxIconButton(
+            traversalOrder: FocusSlots.nowPlayingRepeat,
             tooltip: tr('Repeat'),
             icon: Icon(
               pl.repeat == GxRepeat.one ? Icons.repeat_one : Icons.repeat,

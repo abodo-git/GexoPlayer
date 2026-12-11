@@ -4,7 +4,10 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gexoplayer/core/backend.dart';
 import 'package:gexoplayer/ui/gx_button.dart';
+import 'package:gexoplayer/core/audio_engine.dart';
+import 'package:gexoplayer/ui/now_playing_page.dart';
 import 'package:gexoplayer/ui/player_page.dart';
+import 'package:gexoplayer/ui/theme.dart';
 
 import 'support.dart';
 
@@ -229,5 +232,47 @@ void main() {
             '${p.unclassified}');
     expect(p.unclassified.single, contains('undeclared'),
         reason: 'the failure has to name the node: ${p.unclassified.single}');
+  });
+
+  testWidgets('the now-playing screen declares its own order', (tester) async {
+    // A pushed route is built by the navigator, so it inherits neither the
+    // player page's traversal group nor its ordered policy. Measured before the
+    // page had either: 8 focusable nodes, all 8 in none - the queue button, the
+    // "Up next" line and the five transport controls.
+    tester.view.physicalSize = const Size(420, 820);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    final e = AudioEngine(
+      backend: FakeBackend(),
+      onChanged: () {},
+      checkFiles: false,
+    );
+    e.playlist.add(demoTracks(
+      cover: File('test/fixtures/cover.png').readAsBytesSync(),
+    ));
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: NowPlayingPage(
+          engine: e,
+          changes: ValueNotifier(0),
+          position: ValueNotifier(Duration.zero),
+          duration: ValueNotifier(const Duration(minutes: 3)),
+          palette: modernPalette,
+          lyricsLoader: (_) async => null,
+        ),
+      ),
+    ));
+    await tester.pumpAndSettle();
+
+    final p = classify(tester.element(find.byType(NowPlayingPage)));
+    // ignore: avoid_print
+    print('now playing partition: ${p.total} - ${p.numbered.length} numbered, '
+        '${p.reached.length} reached, ${p.skipped.length} skipped, '
+        '${p.unclassified.length} in none');
+    expect(p.total, greaterThan(4),
+        reason: 'the walk found ${p.total} nodes, too few to say anything');
+    expect(p.unclassified, isEmpty,
+        reason: 'these controls on the now-playing screen have no place in the '
+            'order: ${p.unclassified.join("; ")}');
   });
 }

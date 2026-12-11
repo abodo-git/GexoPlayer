@@ -91,6 +91,19 @@ class FocusSlots {
   static const int transportRepeat = 540;
   static const int transportMute = 550;
   static const int transportVolume = 560;
+
+  /// The now-playing screen, in the order it reads: the app bar's queue button,
+  /// the "Up next" line under the artist, then the transport row. It is the same
+  /// transport as the player's, on a screen of its own, so it takes its own
+  /// block rather than reusing 500s that belong to a page it is not on.
+  static const int nowPlayingUpNext = 600;
+  static const int nowPlayingNextLine = 610;
+  static const int nowPlayingSeek = 620;
+  static const int nowPlayingShuffle = 630;
+  static const int nowPlayingPrevious = 640;
+  static const int nowPlayingPlayPause = 650;
+  static const int nowPlayingNext = 660;
+  static const int nowPlayingRepeat = 670;
 }
 
 /// Gives one control its place in the keyboard's order.
