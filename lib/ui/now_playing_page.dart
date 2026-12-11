@@ -830,64 +830,67 @@ class _NowPlayingPageState extends State<NowPlayingPage> {
 
   Widget _transport(AudioEngine e) {
     final pl = e.playlist;
-    // Playback controls are a fixed cluster in both languages: previous stays
-    // to the left of play, so the arrows keep the meaning they were drawn for.
-    return Directionality(
-      textDirection: TextDirection.ltr,
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          GxIconButton(
-            traversalOrder: FocusSlots.nowPlayingShuffle,
-            tooltip: tr('Shuffle'),
-            icon: Icon(
-              Icons.shuffle,
-              color: pl.shuffle ? accentText : pal.text,
-            ),
-            onPressed: () {
-              pl.shuffle = !pl.shuffle;
-              e.onChanged();
-            },
+    // A transport is reading order, not a timeline: it reads first-to-last, so
+    // in Arabic the first control sits at the right edge. This row used to be
+    // pinned left-to-right here, on the reasoning that the arrows should keep
+    // the meaning they were drawn for - and that pin made the two
+    // GxDirectionalIcon wrappers below it dead code, because a glyph that is
+    // told to turn cannot turn under a direction that never turns. The player
+    // page mirrors this same cluster; two screens disagreeing about one row is
+    // the defect, and the reading-order rule wins.
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        GxIconButton(
+          traversalOrder: FocusSlots.nowPlayingShuffle,
+          tooltip: tr('Shuffle'),
+          icon: Icon(
+            Icons.shuffle,
+            color: pl.shuffle ? accentText : pal.text,
           ),
-          GxIconButton(
-            traversalOrder: FocusSlots.nowPlayingPrevious,
-            tooltip: tr('Previous'),
-            iconSize: 36,
-            icon: const GxDirectionalIcon(Icons.skip_previous),
-            onPressed: e.previous,
+          onPressed: () {
+            pl.shuffle = !pl.shuffle;
+            e.onChanged();
+          },
+        ),
+        GxIconButton(
+          traversalOrder: FocusSlots.nowPlayingPrevious,
+          tooltip: tr('Previous'),
+          iconSize: 36,
+          icon: const GxDirectionalIcon(Icons.skip_previous),
+          onPressed: e.previous,
+        ),
+        GxIconButton(
+          traversalOrder: FocusSlots.nowPlayingPlayPause,
+          tooltip: tr(e.playing ? 'Pause' : 'Play'),
+          iconSize: 64,
+          icon: Icon(
+            e.playing ? Icons.pause_circle_filled : Icons.play_circle_fill,
+            color: accentText,
           ),
-          GxIconButton(
-            traversalOrder: FocusSlots.nowPlayingPlayPause,
-            tooltip: tr(e.playing ? 'Pause' : 'Play'),
-            iconSize: 64,
-            icon: Icon(
-              e.playing ? Icons.pause_circle_filled : Icons.play_circle_fill,
-              color: accentText,
-            ),
-            onPressed: e.toggle,
+          onPressed: e.toggle,
+        ),
+        GxIconButton(
+          traversalOrder: FocusSlots.nowPlayingNext,
+          tooltip: tr('Next'),
+          iconSize: 36,
+          icon: const GxDirectionalIcon(Icons.skip_next),
+          onPressed: e.next,
+        ),
+        GxIconButton(
+          traversalOrder: FocusSlots.nowPlayingRepeat,
+          tooltip: tr('Repeat'),
+          icon: Icon(
+            pl.repeat == GxRepeat.one ? Icons.repeat_one : Icons.repeat,
+            color: pl.repeat == GxRepeat.off ? pal.text : accentText,
           ),
-          GxIconButton(
-            traversalOrder: FocusSlots.nowPlayingNext,
-            tooltip: tr('Next'),
-            iconSize: 36,
-            icon: const GxDirectionalIcon(Icons.skip_next),
-            onPressed: e.next,
-          ),
-          GxIconButton(
-            traversalOrder: FocusSlots.nowPlayingRepeat,
-            tooltip: tr('Repeat'),
-            icon: Icon(
-              pl.repeat == GxRepeat.one ? Icons.repeat_one : Icons.repeat,
-              color: pl.repeat == GxRepeat.off ? pal.text : accentText,
-            ),
-            onPressed: () {
-              pl.repeat = GxRepeat
-                  .values[(pl.repeat.index + 1) % GxRepeat.values.length];
-              e.onChanged();
-            },
-          ),
-        ],
-      ),
+          onPressed: () {
+            pl.repeat = GxRepeat
+                .values[(pl.repeat.index + 1) % GxRepeat.values.length];
+            e.onChanged();
+          },
+        ),
+      ],
     );
   }
 }

@@ -2,10 +2,12 @@ import 'dart:io';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:gexoplayer/core/audio_engine.dart';
 import 'package:gexoplayer/core/backend.dart';
 import 'package:gexoplayer/core/library.dart';
 import 'package:gexoplayer/core/strings.dart';
 import 'package:gexoplayer/ui/library_page.dart';
+import 'package:gexoplayer/ui/now_playing_page.dart';
 import 'package:gexoplayer/ui/player_page.dart';
 import 'package:gexoplayer/ui/theme.dart';
 
@@ -28,6 +30,27 @@ import 'support.dart';
 /// The glyphs carry the same distinction in their own data: Material marks the
 /// ones that flip with `matchTextDirection`, and a glyph that is marked by
 /// mistake turns the wrong way in the one language this app is written for.
+/// The horizontal scale a glyph is drawn with: 1.0 as it comes, -1.0 turned.
+/// Read off the Transform the wrapper puts above the Icon, so a glyph drawn
+/// straight and one turned are told apart by the tree, not by a flag a test
+/// could set and a widget could ignore.
+double glyphScaleX(WidgetTester tester, IconData icon) {
+  final el = find
+      .byWidgetPredicate((w) => w is Icon && w.icon == icon)
+      .evaluate()
+      .first;
+  var sx = 1.0;
+  el.visitAncestorElements((a) {
+    final w = a.widget;
+    if (w is Transform) {
+      sx = w.transform.storage[0];
+      return false;
+    }
+    return true;
+  });
+  return sx;
+}
+
 void main() {
   setUpAll(loadTestFonts);
 
@@ -65,6 +88,31 @@ void main() {
         onPlay: (t, s) async {},
         onAdd: (t) async {},
         onPlayNext: (t) async {},
+      ),
+    ));
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> pumpNowPlaying(WidgetTester tester, GxLang lang) async {
+    GxL10n.lang = lang;
+    tester.view.physicalSize = const Size(420, 820);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    final engine = AudioEngine(
+      backend: FakeBackend(),
+      onChanged: () {},
+      checkFiles: false,
+    );
+    engine.playlist.add(demoTracks(
+      cover: File('test/fixtures/cover.png').readAsBytesSync(),
+    ));
+    await tester.pumpWidget(MaterialApp(
+      home: NowPlayingPage(
+        engine: engine,
+        changes: ValueNotifier(0),
+        position: ValueNotifier(const Duration(seconds: 5)),
+        duration: ValueNotifier(const Duration(minutes: 3)),
+        palette: modernPalette,
       ),
     ));
     await tester.pumpAndSettle();
@@ -162,32 +210,70 @@ void main() {
   testWidgets('the skip glyphs turn with the reader', (tester) async {
     // Material will not turn these two, so the app turns them. This is the check
     // that the turning happens, and that it happens only in Arabic.
-    double flip(WidgetTester tester, IconData icon) {
-      final el = find
-          .byWidgetPredicate((w) => w is Icon && w.icon == icon)
-          .evaluate()
-          .first;
-      var sx = 1.0;
-      el.visitAncestorElements((a) {
-        final w = a.widget;
-        if (w is Transform) {
-          sx = w.transform.storage[0];
-          return false;
-        }
-        return true;
-      });
-      return sx;
-    }
-
     await pumpPlayer(tester, GxLang.en);
-    expect(flip(tester, Icons.skip_previous), 1.0,
+    expect(glyphScaleX(tester, Icons.skip_previous), 1.0,
         reason: 'English: the glyph is drawn as it comes');
-    expect(flip(tester, Icons.skip_next), 1.0);
+    expect(glyphScaleX(tester, Icons.skip_next), 1.0);
 
     await pumpPlayer(tester, GxLang.ar);
-    expect(flip(tester, Icons.skip_previous), -1.0,
+    expect(glyphScaleX(tester, Icons.skip_previous), -1.0,
         reason: 'Arabic: previous sits on the right, so its glyph has to point '
             'right too - otherwise the button and the arrow disagree');
-    expect(flip(tester, Icons.skip_next), -1.0);
+    expect(glyphScaleX(tester, Icons.skip_next), -1.0);
+  });
+
+  testWidgets('the seek bar is pinned to a timeline, the transport is not',
+      (tester) async {
+    // Two different answers on one screen. A timeline is physical: it runs left
+    // to right in every language, so the playhead moves right as time passes.
+    // A transport is reading order and takes the ambient direction. Read from
+    // the tree the controls are built in, so removing either pin fails here.
+    final slider = find.byKey(const ValueKey('np-seek-slider'));
+
+    await pumpNowPlaying(tester, GxLang.en);
+    expect(Directionality.of(tester.element(slider)), TextDirection.ltr);
+    expect(Directionality.of(tester.element(find.byTooltip('Previous').first)),
+        TextDirection.ltr);
+
+    await pumpNowPlaying(tester, GxLang.ar);
+    expect(Directionality.of(tester.element(slider)), TextDirection.ltr,
+        reason: 'the seek bar must stay left-to-right in Arabic: a timeline is '
+            'physical, and a mirrored one makes a drag to the right go '
+            'backwards');
+    expect(Directionality.of(tester.element(find.byTooltip('السابق').first)),
+        TextDirection.rtl,
+        reason: 'the transport must take the reader direction in Arabic; a '
+            'pinned one keeps previous on the left and turns the glyph wrapper '
+            'below it into dead code');
+  });
+
+  testWidgets('the now-playing transport turns its skip glyphs too',
+      (tester) async {
+    // The wrapper is used on two screens and only the player page was checked:
+    // removing it from this page left every now-playing test green, so this is
+    // the test that owns the second use.
+    await pumpNowPlaying(tester, GxLang.en);
+    final enPrev = rectOf(tester, 'Previous');
+    final enNext = rectOf(tester, 'Next');
+    expect(enPrev.left, lessThan(enNext.left),
+        reason: 'English: previous comes before next on the now-playing screen');
+    expect(glyphScaleX(tester, Icons.skip_previous), 1.0,
+        reason: 'English: the now-playing glyph is drawn as it comes');
+    expect(glyphScaleX(tester, Icons.skip_next), 1.0);
+
+    await pumpNowPlaying(tester, GxLang.ar);
+    final arPrev = rectOf(tester, 'السابق');
+    final arNext = rectOf(tester, 'التالي');
+    expect(arPrev.left, greaterThan(arNext.left),
+        reason: 'Arabic: the now-playing transport reads first-to-last from the '
+            'right edge, the way the player page does. It used to be pinned '
+            'left-to-right here while the player page mirrored, and previous '
+            'sat at ${arPrev.left} against next at ${arNext.left}');
+    expect(glyphScaleX(tester, Icons.skip_previous), -1.0,
+        reason: 'Arabic: the now-playing previous button sits on the right, so '
+            'its glyph has to point right with it');
+    expect(glyphScaleX(tester, Icons.skip_next), -1.0,
+        reason: 'Arabic: the now-playing next button sits on the left, so its '
+            'glyph has to point left with it');
   });
 }
