@@ -217,6 +217,37 @@ Partition classify(Element root) {
   return Partition(numbered, skipped, framework, unclassified);
 }
 
+/// The declared number and the drawn position, read from the same frame, for
+/// each control named by its tooltip. Every pair must agree with the reading
+/// direction: a number that exists but sits in the wrong place fails, which is
+/// the half a class check cannot reach.
+void expectNumbersFollowTheRow(
+  WidgetTester tester,
+  GxLang lang,
+  List<String> tooltips,
+) {
+  final xs = <double>[];
+  final orders = <double>[];
+  for (final n in tooltips) {
+    final f = find.byTooltip(tr(n)).first;
+    final o = FocusTraversalOrder.maybeOf(tester.element(f));
+    expect(o, isA<NumericFocusOrder>(),
+        reason: 'the "${tr(n)}" control declares no number');
+    orders.add((o! as NumericFocusOrder).order);
+    xs.add(tester.getRect(f).center.dx);
+  }
+  final sign = lang == GxLang.ar ? -1 : 1;
+  for (var i = 0; i < tooltips.length; i++) {
+    for (var j = i + 1; j < tooltips.length; j++) {
+      expect((orders[j] - orders[i]).sign, (xs[j] - xs[i]).sign * sign,
+          reason: 'in ${lang.name}, "${tr(tooltips[i])}" sits at ${xs[i]} with '
+              'number ${orders[i]} and "${tr(tooltips[j])}" sits at ${xs[j]} '
+              'with number ${orders[j]}: the numbers and the row disagree '
+              'about which one comes first');
+    }
+  }
+}
+
 void main() {
   setUpAll(loadTestFonts);
 
@@ -756,32 +787,67 @@ void main() {
 
     for (final lang in [GxLang.en, GxLang.ar]) {
       await pumpPlayer(tester, lang);
-      final names = ['Shuffle (S)', 'Previous', 'Next', 'Repeat (R)'];
-      final xs = <double>[];
-      final orders = <double>[];
-      for (final n in names) {
-        final f = find.byTooltip(tr(n)).first;
-        final el = tester.element(f);
-        final o = FocusTraversalOrder.maybeOf(el);
-        expect(o, isA<NumericFocusOrder>(),
-            reason: 'the ${tr(n)} button declares no number');
-        orders.add((o! as NumericFocusOrder).order);
-        xs.add(tester.getRect(f).center.dx);
-      }
-      // Compare every pair: the number has to move the same way the control
-      // moves along the reading direction.
-      final sign = lang == GxLang.ar ? -1 : 1;
-      for (var i = 0; i < names.length; i++) {
-        for (var j = i + 1; j < names.length; j++) {
-          final byPlace = (xs[j] - xs[i]).sign * sign;
-          final byNumber = (orders[j] - orders[i]).sign;
-          expect(byNumber, byPlace,
-              reason: 'in ${lang.name}, ${names[i]} sits at ${xs[i]} with '
-                  'number ${orders[i]} and ${names[j]} sits at ${xs[j]} with '
-                  'number ${orders[j]}: the numbers and the row disagree about '
-                  'which one comes first');
-        }
-      }
+      expectNumbersFollowTheRow(
+          tester, lang, ['Shuffle (S)', 'Previous', 'Next', 'Repeat (R)']);
+    }
+    GxL10n.lang = GxLang.en;
+  });
+
+  testWidgets('the other two rows are numbered in the order they read',
+      (tester) async {
+    // The same check on the two rows beside the transport: the now-playing
+    // screen's own transport, and the player page's top bar.
+    Future<void> pumpPlayer(WidgetTester tester, GxLang lang) async {
+      GxL10n.lang = lang;
+      tester.view.physicalSize = const Size(420, 820);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      await tester.pumpWidget(MaterialApp(
+        home: PlayerPage(
+          backend: FakeBackend(),
+          persist: false,
+          initialTracks: demoTracks(
+            cover: File('test/fixtures/cover.png').readAsBytesSync(),
+          ),
+        ),
+      ));
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> pumpNowPlaying(WidgetTester tester, GxLang lang) async {
+      GxL10n.lang = lang;
+      tester.view.physicalSize = const Size(420, 820);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      final e = AudioEngine(
+        backend: FakeBackend(),
+        onChanged: () {},
+        checkFiles: false,
+      );
+      e.playlist.add(demoTracks(
+        cover: File('test/fixtures/cover.png').readAsBytesSync(),
+      ));
+      await tester.pumpWidget(MaterialApp(
+        home: Scaffold(
+          body: NowPlayingPage(
+            engine: e,
+            changes: ValueNotifier(0),
+            position: ValueNotifier(const Duration(seconds: 5)),
+            duration: ValueNotifier(const Duration(minutes: 3)),
+            palette: modernPalette,
+            lyricsLoader: (_) async => null,
+          ),
+        ),
+      ));
+      await tester.pumpAndSettle();
+    }
+
+    for (final lang in [GxLang.en, GxLang.ar]) {
+      await pumpPlayer(tester, lang);
+      expectNumbersFollowTheRow(
+          tester, lang, ['Mini player', 'Search (Ctrl+F)', 'Playlists', 'Menu']);
+      await pumpNowPlaying(tester, lang);
+      expectNumbersFollowTheRow(tester, lang, ['Previous', 'Next']);
     }
     GxL10n.lang = GxLang.en;
   });
