@@ -66,3 +66,15 @@ jobs:
       - name: Two launches, read from user32
         shell: pwsh
         run: ./tool/win/verify-second-launch.ps1 -Exe "build/windows/x64/runner/Release/gexoplayer.exe"
+      # The whole Release folder, not the exe alone: a Flutter Windows build
+      # needs its data directory beside the executable, and an exe on its own
+      # fails on a real machine in a way that looks like the bug this job
+      # exists to disprove. It stays inside the run - no release, no tag,
+      # nothing public - and only after the driver above has passed.
+      - name: Keep the built folder for the person who asked for it
+        uses: actions/upload-artifact@v4
+        with:
+          name: gexoplayer-windows-x64
+          path: build/windows/x64/runner/Release/
+          if-no-files-found: error
+          retention-days: 7

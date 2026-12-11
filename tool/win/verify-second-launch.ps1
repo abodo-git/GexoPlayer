@@ -41,6 +41,9 @@ public static class GxWin {
 "@
 
 $WindowClass = 'FLUTTER_RUNNER_WIN32_WINDOW'
+# Long enough for the first frame and the app's own startup to be over, so the
+# state the case puts the window in is the state the second launch acts on.
+$SettleSeconds = 10
 $WindowTitle = 'GexoPlayer'
 $WM_SYSCOMMAND = 0x0112
 $SC_MINIMIZE = 0xF020
@@ -79,6 +82,14 @@ function Stop-AllStarted {
       # Nothing to report: a process that has already gone is the outcome here.
     }
   }
+}
+
+function Write-WindowState([string]$Case, [IntPtr]$Hwnd, $Process) {
+  $visible = [GxWin]::IsWindowVisible($Hwnd)
+  $iconic = [GxWin]::IsIconic($Hwnd)
+  $alive = $false
+  if ($Process) { $alive = -not $Process.HasExited }
+  Write-Host "${Case}: window $Hwnd visible=$visible iconic=$iconic appAlive=$alive"
 }
 
 function Start-Player([string[]]$ExtraArgs) {
@@ -121,9 +132,30 @@ function Test-SecondLaunch {
   }
   Write-Host "${Case}: first launch pid $($first.Id), window $hwnd"
 
+  # Let the app finish starting before anything is concluded from its window.
+  #
+  # This is the plant's finding, and it was a real hole: the window exists
+  # before the first frame is drawn, so a driver that fires the second launch
+  # the moment FindWindow answers cannot tell "the app showed itself" from "the
+  # fix showed it". On the old code the tray case passed that way - the window
+  # appeared a second later, on its own, and the second launch got the credit.
+  Write-Host "${Case}: settling for $SettleSeconds s before anything is measured"
+  Start-Sleep -Seconds $SettleSeconds
+  # What the window actually is at this point, printed rather than assumed: a
+  # failure that says only "not in the state" leaves the next reader guessing
+  # between a window that never hid and an app that exited.
+  Write-WindowState $Case $hwnd $first
+
   & $PutItAway
-  if (-not (Wait-Condition $ItIsAway 10 "${Case}: the window never reached the state being tested")) {
+  if (-not (Wait-Condition $ItIsAway 15 "${Case}: the window never reached the state being tested")) {
+    Write-WindowState $Case $hwnd $first
     throw "${Case}: the window did not get into the state the case is about"
+  }
+  # And it has to still be in that state a moment later, so that whatever
+  # changes it afterwards is the second launch and not the app still arriving.
+  Start-Sleep -Seconds 3
+  if (-not (& $ItIsAway)) {
+    throw "${Case}: the window left the state being tested on its own, so a second launch could not be what brings it back"
   }
 
   $second = Start-Player @()
@@ -144,6 +176,12 @@ function Test-SecondLaunch {
     throw "${Case}: the window is on screen but not in front - foreground is $foreground, the player's window is $hwnd"
   }
   Write-Host "${Case}: PASS - window visible, restored, and in front"
+  if ($Case -eq 'minimised') {
+    # Said out loud so the next reader does not take this line as proof of the
+    # fix: the old code handled an iconic window too, so this case passes with
+    # or without the change. The tray case is the one that discriminates.
+    Write-Host "${Case}: this case passes on the old code as well - the tray case is the discriminating one"
+  }
 
   Stop-AllStarted
   $script:started = @()

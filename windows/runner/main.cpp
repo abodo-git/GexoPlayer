@@ -4,6 +4,7 @@
 #include <windows.h>
 
 #include "flutter_window.h"
+#include "start_hidden_flag.h"
 #include "utils.h"
 
 int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
@@ -51,17 +52,22 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
   std::vector<std::string> command_line_arguments =
       GetCommandLineArguments();
 
-  project.set_dart_entrypoint_arguments(std::move(command_line_arguments));
-
-  FlutterWindow window(project);
   // --start-hidden opens in the tray: read here rather than in Dart, because
   // the window's first frame is what shows it and that decision is made before
   // any Dart runs.
-  for (const auto& argument : command_line_arguments) {
-    if (argument == "--start-hidden") {
-      window.SetStartHidden(true);
-      break;
-    }
+  //
+  // Read before the move below, and that is not tidiness: the setter takes the
+  // vector by value, so the move empties it, and a loop over it afterwards is a
+  // loop over nothing. That is what shipped first - the flag was never seen,
+  // the window showed itself on its first frame, and the Windows driver called
+  // it a pass because it had not yet been made to fail.
+  const bool start_hidden = HasStartHiddenFlag(command_line_arguments);
+
+  project.set_dart_entrypoint_arguments(std::move(command_line_arguments));
+
+  FlutterWindow window(project);
+  if (start_hidden) {
+    window.SetStartHidden(true);
   }
   Win32Window::Point origin(10, 10);
   Win32Window::Size size(1280, 720);

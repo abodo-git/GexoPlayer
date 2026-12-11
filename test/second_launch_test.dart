@@ -153,12 +153,15 @@ void main() {
     // both places - Dart decides the app's own state, the runner decides
     // whether the first frame shows the window - so the two literals have to
     // stay the same one.
-    final main = File('windows/runner/main.cpp').readAsStringSync();
+    final flagHeader =
+        File('windows/runner/start_hidden_flag.h').readAsStringSync();
     final runner = File('windows/runner/flutter_window.cpp').readAsStringSync();
 
     expect(startHiddenFlag([gxStartHiddenFlag]), isTrue);
     expect(startHiddenFlag(['song.mp3']), isFalse);
-    expect(main, contains('"$gxStartHiddenFlag"'),
+    // The two languages have to agree on the string, and the runner's half of
+    // it lives in the header that the C++ test compiles.
+    expect(flagHeader, contains('"$gxStartHiddenFlag"'),
         reason: 'the runner does not read $gxStartHiddenFlag');
     expect(runner, contains('start_hidden_'),
         reason: 'the first frame would show a window that asked to stay hidden');
@@ -208,6 +211,61 @@ void main() {
         reason: 'nothing in the app says how to open straight to the tray');
     expect(find.textContaining(gxStartHiddenFlag), findsOneWidget,
         reason: 'the row does not name the flag it is about');
+  });
+
+  test('the flag is parsed by a function, before the vector is moved', () {
+    // The defect this guards, in one line: the first version searched for the
+    // flag in a vector that `std::move` had already emptied, so it was never
+    // found and nothing in the program said so. The parse is now a function,
+    // and the order it is called in is checked here rather than remembered.
+    final main = File('windows/runner/main.cpp').readAsStringSync();
+    final header =
+        File('windows/runner/start_hidden_flag.h').readAsStringSync();
+
+    final parse = main.indexOf('HasStartHiddenFlag(command_line_arguments)');
+    final move = main.indexOf('std::move(command_line_arguments)');
+    expect(parse, greaterThanOrEqualTo(0),
+        reason: 'the runner does not use the start-hidden parse function');
+    expect(move, greaterThanOrEqualTo(0),
+        reason: 'the entrypoint arguments are no longer moved - check this test');
+    expect(parse, lessThan(move),
+        reason: 'the flag is read after the move, so it reads an empty vector: '
+            'that is the exact defect this guards against');
+    expect(header, contains('inline bool HasStartHiddenFlag('),
+        reason: 'the parse is not a function in its own header, so it cannot '
+            'be compiled and run without Windows');
+  });
+
+  test('the parse answers correctly, compiled and run here', () {
+    // The one piece of the runner that does not need Windows, so it is checked
+    // on every machine that runs this suite instead of only on the runner.
+    final probe = Process.runSync(
+      'sh',
+      ['-c', 'command -v g++ || command -v clang++'],
+    );
+    final compiler = (probe.stdout as String).trim();
+    expect(compiler, isNotEmpty,
+        reason: 'no C++ compiler here, so the start-hidden parse is unproven on '
+            'this machine - install one rather than skipping this');
+
+    final dir = Directory.systemTemp.createTempSync('gx_flag');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final exe = '${dir.path}/start_hidden_flag_test';
+    final build = Process.runSync(compiler, [
+      '-std=c++17',
+      '-I',
+      'windows/runner',
+      'tool/win/start_hidden_flag_test.cpp',
+      '-o',
+      exe,
+    ]);
+    expect(build.exitCode, 0,
+        reason: 'the parse test did not compile:\n${build.stderr}');
+    final run = Process.runSync(exe, const []);
+    expect(run.exitCode, 0,
+        reason: 'the parse answered wrongly:\n${run.stdout}');
+    expect(run.stdout as String, contains('all start-hidden parse answers'),
+        reason: 'the test ran but did not report its answers');
   });
 
   test('another method on the channel is not a launch', () async {
