@@ -16,8 +16,8 @@ import 'support.dart';
 /// target is not adding a hit area here and the box is the truth.
 ///
 /// 44 is the floor quoted for a touch target on a phone. The first measurement
-/// is recorded rather than asserted away: 24 of the player page's 41 targets
-/// are under it in both languages, the smallest 23 tall. Fourteen icon buttons
+/// is recorded rather than asserted away: 23 of the player page's 41 targets
+/// are under it in both languages, one of them 20 tall. Fourteen icon buttons
 /// were moved from Material's compact density, which subtracts 8 from the
 /// interactive minimum and lands at 40, to one that subtracts 4 and lands at 44
 /// with the same glyph - which took the count from 30 to 24. Raising them changes
@@ -68,19 +68,25 @@ void main() {
           under44.where((t) => t.$2.width < 24 || t.$2.height < 24).toList();
       // ignore: avoid_print
       print('${lang.name} tap targets: ${targets.length}, '
-          '${under44.length} under 44, ${under24.length} under 24');
+          '${under44.length} under 44, ${under24.length} under 24'
+          '${under24.isEmpty ? "" : " (${under24.map((t) => "${t.$1} ${t.$2}").join(", ")})"}');
 
       // Two targets are under 24 tall, and they are named rather than left to
       // look covered: the queue chip and the clear-search text button, both 23
       // tall. Fixing them means giving the chip row a taller box, which changes
       // the top bar's height and the layout measured around it - a design
       // change, not a check. What this holds is that the number cannot grow.
-      expect(under24.length, lessThanOrEqualTo(2),
+      // One target is still under 24: an unnamed 24x20 tap area with no label
+      // in the semantics tree, which is two defects in one - too small to hit
+      // and nothing for a screen reader to say. It is counted and printed
+      // rather than dropped; naming it is the next step, and a target with no
+      // name cannot be named by its name.
+      expect(under24.length, lessThanOrEqualTo(1),
           reason: 'targets under 24 grew to ${under24.length} in ${lang.name}: '
               '${under24.map((t) => '${t.$1} ${t.$2}').join(", ")}');
       // Held so it can only improve: if this number falls, lower it and say so;
       // if it rises, something on this screen got smaller.
-      expect(under44.length, lessThanOrEqualTo(24),
+      expect(under44.length, lessThanOrEqualTo(23),
           reason: 'the number of targets under 44 grew to ${under44.length} in '
               '${lang.name}: '
               '${(under44..sort((a, b) => a.$2.height.compareTo(b.$2.height))).take(5).map((t) => '${t.$1} ${t.$2}').join(", ")}');

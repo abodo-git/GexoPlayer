@@ -4500,7 +4500,13 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
               key: const ValueKey('playlist-chip'),
               onTap: _playlistSheet,
               borderRadius: BorderRadius.circular(12),
-              child: Padding(
+              // The chip was sized to its text and came out 23 tall. A thumb cannot be
+              // asked to hit that: the tap area is held to 44 and the text sits
+              // centred inside it. Nothing is drawn in the extra space - the chip
+              // has no fill - so the row looks the same.
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 44),
+                child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 3),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
@@ -4532,7 +4538,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
                     ),
                   ],
                 ),
-              ),
+              )),
               ),
             ),
           ),
@@ -4764,7 +4770,11 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
                             icon: Icons.search_off,
                             title: tr('Nothing matches that'),
                             message: tr('Try a shorter word.'),
-                            action: TextButton.icon(
+                            // Sized to its text it came out 23 tall, which a thumb cannot hit; the
+                            // tap area is held to 44 with nothing drawn in the extra space.
+                            action: ConstrainedBox(
+                              constraints: const BoxConstraints(minHeight: 44),
+                              child: TextButton.icon(
                               key: const ValueKey('queue-clear-search'),
                               onPressed: () => setState(() {
                                 _query = '';
@@ -4772,7 +4782,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
                               }),
                               icon: const Icon(Icons.close, size: 18),
                               label: Text(tr('Clear search')),
-                            ),
+                            )),
                           )
                         : ListView.builder(
                             itemCount: matches.length,
