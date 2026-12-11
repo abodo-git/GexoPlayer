@@ -195,6 +195,63 @@ void main() {
         reason: 'the up-next sheet overflowed at 2x');
   });
 
+  testWidgets('the edit-tags dialog holds at 2x', (tester) async {
+    // Six fields and two actions in a dialog, at the largest setting: a dialog
+    // is built above the page, so it inherits nothing from the layout below it
+    // and has to be measured where it opens.
+    GxL10n.lang = GxLang.en;
+    const size = Size(420, 820);
+    tester.view.physicalSize = size;
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    await tester.pumpWidget(
+      MaterialApp(
+        debugShowCheckedModeBanner: false,
+        home: MediaQuery(
+          data: const MediaQueryData(
+            size: size,
+            textScaler: TextScaler.linear(2.0),
+          ),
+          child: PlayerPage(
+            backend: FakeBackend(),
+            persist: false,
+            initialTracks: demoTracks(
+              cover: File('test/fixtures/cover.png').readAsBytesSync(),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(
+      MediaQuery.textScalerOf(tester.element(find.byType(PlayerPage))).scale(10),
+      closeTo(20, 0.01),
+      reason: 'the 2x scale did not arrive on the player page',
+    );
+    await tester.tap(find.byKey(const ValueKey('track-actions-1')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(tr('Edit tags')).last);
+    await tester.pumpAndSettle();
+
+    final fields = find.byType(TextField);
+    expect(fields, findsWidgets, reason: 'the dialog drew no fields at 2x');
+    final screen = tester.getRect(find.byType(MaterialApp));
+    for (final element in fields.evaluate()) {
+      final rect = tester.getRect(find.byWidget(element.widget));
+      // ignore: avoid_print
+      print('2x edit-tags field: ${rect.width} x ${rect.height} at '
+          '${rect.left},${rect.top}');
+      expect(rect.left, greaterThanOrEqualTo(screen.left - 0.5),
+          reason: 'a tag field starts off the left edge at 2x');
+      expect(rect.right, lessThanOrEqualTo(screen.right + 0.5),
+          reason: 'a tag field runs off the right edge at 2x');
+      expect(rect.top, greaterThanOrEqualTo(screen.top - 0.5),
+          reason: 'a tag field starts above the screen at 2x');
+    }
+    expect(tester.takeException(), isNull,
+        reason: 'the edit-tags dialog overflowed at 2x');
+  });
+
   testWidgets('the settings sheet holds at 2x', (tester) async {
     // The sheet a person opens to change things, at the largest setting the app
     // supports. Its rows are a title and a subtitle each, so it is where a large
