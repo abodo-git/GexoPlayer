@@ -104,6 +104,14 @@ class FocusSlots {
   static const int nowPlayingPlayPause = 650;
   static const int nowPlayingNext = 660;
   static const int nowPlayingRepeat = 670;
+
+  /// The library screen, in the order it reads: the search button in the app
+  /// bar, then the tab strip, then the chevron that scrolls the strip. The tabs
+  /// themselves cannot take numbers - Material's TabBar builds each tab's focus
+  /// node inside itself and exposes no per-tab order - so the strip is one gap
+  /// in this list that the partition counts and names rather than hides.
+  static const int librarySearch = 700;
+  static const int libraryMoreTabs = 780;
 }
 
 /// Gives one control its place in the keyboard's order.

@@ -5,6 +5,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:gexoplayer/core/backend.dart';
 import 'package:gexoplayer/ui/gx_button.dart';
 import 'package:gexoplayer/core/audio_engine.dart';
+import 'package:gexoplayer/core/library.dart';
+import 'package:gexoplayer/ui/library_page.dart';
 import 'package:gexoplayer/ui/now_playing_page.dart';
 import 'package:gexoplayer/ui/player_page.dart';
 import 'package:gexoplayer/ui/theme.dart';
@@ -50,11 +52,19 @@ import 'support.dart';
 /// counted and printed, never dropped. The corrected count found the one control
 /// the page really had left unnumbered: the favourite button.
 class Partition {
-  Partition(this.numbered, this.skipped, this.unclassified);
+  Partition(this.numbered, this.skipped, this.framework, this.unclassified);
   final List<String> numbered;
   final List<String> skipped;
+
+  /// Controls a framework widget builds and keeps to itself: Material's TabBar
+  /// makes each tab a focus stop inside itself and exposes no per-tab order, so
+  /// a page cannot number them. They are counted and printed rather than
+  /// dropped, because a node that is not ours to place is still a node the
+  /// keyboard reaches.
+  final List<String> framework;
   final List<String> unclassified;
-  int get total => numbered.length + skipped.length + unclassified.length;
+  int get total =>
+      numbered.length + skipped.length + framework.length + unclassified.length;
 }
 
 /// Whether a node belongs to Flutter's own machinery rather than to us.
@@ -90,6 +100,24 @@ bool _frameworkOwned(Element e) {
         w is Focus) {
       return false;
     }
+    return true;
+  });
+  return owned;
+}
+
+/// Whether Material's TabBar built this focus node and keeps it.
+///
+/// The walk stops at the first Focus, so a control placed inside a tab is not
+/// mistaken for the tab: only the node whose own wrapper is the tab matches.
+bool _tabBarOwned(Element e) {
+  var owned = false;
+  e.visitAncestorElements((a) {
+    final w = a.widget;
+    if (w is TabBar) {
+      owned = true;
+      return false;
+    }
+    if (w is Focus) return false;
     return true;
   });
   return owned;
@@ -131,6 +159,7 @@ String _nameOf(Element e) {
 Partition classify(Element root) {
   final numbered = <String>[];
   final skipped = <String>[];
+  final framework = <String>[];
   final unclassified = <String>[];
   void visit(Element e) {
     if (e.widget is Focus) {
@@ -147,6 +176,8 @@ Partition classify(Element root) {
           numbered.add(_nameOf(e));
         } else if (skip) {
           skipped.add(_nameOf(e));
+        } else if (_tabBarOwned(e)) {
+          framework.add(_nameOf(e));
         } else {
           unclassified.add(_nameOf(e));
         }
@@ -156,7 +187,7 @@ Partition classify(Element root) {
   }
 
   visit(root);
-  return Partition(numbered, skipped, unclassified);
+  return Partition(numbered, skipped, framework, unclassified);
 }
 
 void main() {
@@ -179,14 +210,15 @@ void main() {
     // ignore: avoid_print
     print('focus partition: ${p.total} focusable nodes of ours - '
         '${p.numbered.length} numbered, ${p.skipped.length} skipped, '
-        '${p.unclassified.length} in none');
+        '${p.framework.length} framework, ${p.unclassified.length} in none');
     expect(p.total, greaterThan(4),
         reason: 'the walk found ${p.total} focusable nodes, too few to say '
             'anything about the page - a count over nothing is green over '
             'nothing');
     expect(p.unclassified, isEmpty,
         reason: '${p.total} focusable nodes on this page: ${p.numbered.length} '
-            'numbered, ${p.skipped.length} skipped, and these are in neither: '
+            'numbered, ${p.skipped.length} skipped, ${p.framework.length} '
+            'framework, and these are in none of them: '
             '${p.unclassified.join("; ")}');
   });
 
@@ -259,11 +291,52 @@ void main() {
     final p = classify(tester.element(find.byType(NowPlayingPage)));
     // ignore: avoid_print
     print('now playing partition: ${p.total} - ${p.numbered.length} numbered, '
-        '${p.skipped.length} skipped, ${p.unclassified.length} in none');
+        '${p.skipped.length} skipped, ${p.framework.length} framework, '
+        '${p.unclassified.length} in none');
     expect(p.total, greaterThan(4),
         reason: 'the walk found ${p.total} nodes, too few to say anything');
     expect(p.unclassified, isEmpty,
         reason: 'these controls on the now-playing screen have no place in the '
             'order: ${p.unclassified.join("; ")}');
+  });
+
+  testWidgets('the library screen declares what it can and names the rest',
+      (tester) async {
+    // Measured before this: 9 focusable nodes, all 9 in none. The page now
+    // numbers its own two controls and its tab strip is counted as the
+    // framework's: Material's TabBar builds each tab's focus node inside itself
+    // and exposes no per-tab order, so a page cannot place them. That is printed
+    // rather than exempted - seven nodes the keyboard reaches and this page
+    // cannot order.
+    tester.view.physicalSize = const Size(420, 820);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    final lib = GxLibrary()..favorites.add('/demo/blue_hour.mp3');
+    await tester.pumpWidget(MaterialApp(
+      theme: ThemeData(brightness: Brightness.dark, useMaterial3: true),
+      home: LibraryPage(
+        library: lib,
+        palette: modernPalette,
+        onChanged: () {},
+        onPlay: (t, s) async {},
+        onAdd: (t) async {},
+        onPlayNext: (t) async {},
+      ),
+    ));
+    await tester.pumpAndSettle();
+
+    final p = classify(tester.element(find.byType(LibraryPage)));
+    // ignore: avoid_print
+    print('library partition: ${p.total} - ${p.numbered.length} numbered, '
+        '${p.skipped.length} skipped, ${p.framework.length} framework, '
+        '${p.unclassified.length} in none');
+    expect(p.numbered, hasLength(2),
+        reason: 'the search button and the tab chevron are the two controls this '
+            'page owns: ${p.numbered}');
+    expect(p.framework, hasLength(7),
+        reason: 'the seven tabs are TabBar'"'"'s own: ${p.framework}');
+    expect(p.unclassified, isEmpty,
+        reason: 'these nodes are neither placed nor named: '
+            '${p.unclassified.join("; ")}');
   });
 }

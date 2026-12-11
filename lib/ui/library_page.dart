@@ -124,7 +124,12 @@ class _LibraryPageState extends State<LibraryPage> {
     // have to be supplied here. Without the direction the whole page lays out
     // left to right: an Arabic reader meets the tab strip backwards and the
     // overflow chevron points into the wall the hidden tabs are behind.
-    return Directionality(
+    // The page declares its own traversal group: a pushed route inherits neither
+    // the group nor the ordered policy from the page that opened it, so the
+    // numbers below would be decoration without this.
+    return FocusTraversalGroup(
+      policy: OrderedTraversalPolicy(),
+      child: Directionality(
       textDirection: GxL10n.rtl ? TextDirection.rtl : TextDirection.ltr,
       child: Theme(
         data: pal.material(),
@@ -157,6 +162,7 @@ class _LibraryPageState extends State<LibraryPage> {
               actions: [
                 GxIconButton(
                   key: const ValueKey('lib-search'),
+                  traversalOrder: FocusSlots.librarySearch,
                   tooltip: tr(_searching ? 'Close the search' : 'Search'),
                   icon: Icon(_searching ? Icons.close : Icons.search),
                   onPressed: _toggleSearch,
@@ -258,6 +264,7 @@ class _LibraryPageState extends State<LibraryPage> {
           ),
         ),
       ),
+    ),
     );
   }
 
@@ -1160,6 +1167,7 @@ class _TabStripState extends State<_TabStrip> {
                       // past the edge, so the affordance is something to press.
                       child: GxIconButton(
                         key: const ValueKey('lib-tabs-next'),
+                        traversalOrder: FocusSlots.libraryMoreTabs,
                         tooltip: tr('More tabs'),
                         padding: EdgeInsets.zero,
                         visualDensity: VisualDensity.compact,
