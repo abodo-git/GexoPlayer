@@ -250,6 +250,22 @@ void expectNumbersFollowTheRow(
 
 /// The numbers the keyboard actually visits, in order, stopping at the second
 /// wrap. Nodes without a number are skipped: they are not what this measures.
+/// A walk must ascend, allowing equal steps for framework nodes that inherit an
+/// order, and one wrap back to the first stop. A decrease is the failure: a
+/// control numbered above one the walk has already passed.
+void expectWalkAscends(List<double> walked, String where) {
+  expect(walked.length, greaterThan(3),
+      reason: 'the $where walk recorded ${walked.length} numbered stops, too few '
+          'to say anything');
+  for (var i = 1; i < walked.length; i++) {
+    if (walked[i] == -1) continue;
+    expect(walked[i], greaterThanOrEqualTo(walked[i - 1]),
+        reason: 'on the $where the walk went backwards from '
+            '${walked[i - 1].toInt()} to ${walked[i].toInt()}: '
+            '${walked.map((v) => v.toInt()).toList()}');
+  }
+}
+
 Future<List<double>> tabWalk(WidgetTester tester, {int presses = 60}) async {
   final visited = <double>[];
   var wraps = 0;
@@ -1017,5 +1033,81 @@ void main() {
     // ignore: avoid_print
     print('library walk: ${libraryWalk.map((v) => v.toInt()).toList()}');
     expectAscends(libraryWalk, 'library');
+  });
+
+  testWidgets('the walk ascends inside the sheets and the dialog',
+      (tester) async {
+    // The numbers in these three were added by hand this morning and have never
+    // been walked. The edit-tags dialog is the one where it matters most: six
+    // fields, and Tab is the only way through them.
+    GxL10n.lang = GxLang.en;
+    tester.view.physicalSize = const Size(420, 820);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+
+    Future<void> pumpPlayer(WidgetTester tester) async {
+      await tester.pumpWidget(MaterialApp(
+        home: PlayerPage(
+          backend: FakeBackend(),
+          persist: false,
+          initialTracks: demoTracks(
+            cover: File('test/fixtures/cover.png').readAsBytesSync(),
+          ),
+        ),
+      ));
+      await tester.pumpAndSettle();
+    }
+
+    // The edit-tags dialog.
+    await pumpPlayer(tester);
+    await tester.tap(find.byKey(const ValueKey('track-actions-1')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(tr('Edit tags')).last);
+    await tester.pumpAndSettle();
+    final dialog = await tabWalk(tester, presses: 30);
+    // ignore: avoid_print
+    print('edit-tags walk: ${dialog.map((v) => v.toInt()).toList()}');
+    expectWalkAscends(dialog, 'edit-tags dialog');
+    await tester.tap(find.byKey(const ValueKey('tag-save')));
+    await tester.pumpAndSettle();
+
+    // The playlists menu.
+    await tester.tap(find.byKey(const ValueKey('playlist-menu-button')));
+    await tester.pumpAndSettle();
+    final menu = await tabWalk(tester, presses: 30);
+    // ignore: avoid_print
+    print('playlists menu walk: ${menu.map((v) => v.toInt()).toList()}');
+    expectWalkAscends(menu, 'playlists menu');
+
+    // The up-next sheet, on the now-playing screen.
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pumpAndSettle();
+    final e = AudioEngine(
+      backend: FakeBackend(),
+      onChanged: () {},
+      checkFiles: false,
+    );
+    e.playlist.add(demoTracks(
+      cover: File('test/fixtures/cover.png').readAsBytesSync(),
+    ));
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: NowPlayingPage(
+          engine: e,
+          changes: ValueNotifier(0),
+          position: ValueNotifier(const Duration(seconds: 5)),
+          duration: ValueNotifier(const Duration(minutes: 3)),
+          palette: modernPalette,
+          lyricsLoader: (_) async => null,
+        ),
+      ),
+    ));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('np-up-next')));
+    await tester.pumpAndSettle();
+    final upNext = await tabWalk(tester, presses: 30);
+    // ignore: avoid_print
+    print('up-next walk: ${upNext.map((v) => v.toInt()).toList()}');
+    expectWalkAscends(upNext, 'up-next sheet');
   });
 }
