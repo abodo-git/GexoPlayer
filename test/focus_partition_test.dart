@@ -544,4 +544,41 @@ void main() {
         reason: 'the library selection bar leaves these controls unreachable: '
             '${p.unclassified.join(", ")}');
   });
+
+  testWidgets('the queue row menu places the actions it opens', (tester) async {
+    // The row's overflow menu is the one surface that sits inside a row the
+    // keyboard already reaches: the row has a number, the button does not (it is
+    // reached with the arrow key from the row's own node), and what it opens is
+    // a menu. This measures what that menu actually puts on screen.
+    tester.view.physicalSize = const Size(420, 820);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    await tester.pumpWidget(MaterialApp(
+      home: PlayerPage(
+        backend: FakeBackend(),
+        persist: false,
+        initialTracks: demoTracks(
+          cover: File('test/fixtures/cover.png').readAsBytesSync(),
+        ),
+      ),
+    ));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('track-actions-1')));
+    await tester.pumpAndSettle();
+
+    final p = classify(tester.element(find.byType(MaterialApp)));
+    // ignore: avoid_print
+    print('row menu partition: ${p.total} - ${p.numbered.length} numbered, '
+        '${p.skipped.length} skipped, ${p.framework.length} framework, '
+        '${p.unclassified.length} in none'
+        '${p.unclassified.isEmpty ? "" : ": ${p.unclassified.join(" | ")}"}');
+    expect(p.unclassified, isEmpty,
+        reason: 'the queue row menu leaves these controls unreachable: '
+            '${p.unclassified.join(", ")}');
+    // A number as well as a class: an item added without a place shows up in
+    // "none", but one removed shows up nowhere.
+    expect(p.numbered.length, 36,
+        reason: 'the open menu placed ${p.numbered.length} controls where it '
+            'placed 36 when this was written');
+  });
 }
