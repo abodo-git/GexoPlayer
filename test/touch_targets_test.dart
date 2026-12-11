@@ -39,6 +39,21 @@ List<(String, Size)> measureTargets(WidgetTester tester) {
     for (final el in find.byWidgetPredicate((w) => kind.value(w)).evaluate()) {
       final box = el.renderObject;
       if (box is! RenderBox || !box.hasSize) continue;
+      if (kind.key == 'tap area') {
+        // An InkWell inside a button is that button's own ink, and counting it
+        // as well counts the same target twice at the size of the glyph rather
+        // than the size of the button. Only inks that are not inside a button
+        // are targets of their own.
+        var insideButton = false;
+        el.visitAncestorElements((a) {
+          if (a.widget is IconButton || a.widget is TextButton) {
+            insideButton = true;
+            return false;
+          }
+          return true;
+        });
+        if (insideButton) continue;
+      }
       targets.add((kind.key, box.size));
     }
   }
@@ -152,12 +167,17 @@ void main() {
       expect(under24, isEmpty,
           reason: 'now-playing targets under 24 in ${lang.name}: '
               '${under24.map((t) => '${t.$1} ${t.$2}').join(", ")}');
-      // Recorded, not asserted away: three 40x40 transport buttons and the
-      // "Up next" line at 24 tall. The transport's boxes are sized by their
-      // glyph and padding rather than by the interactive minimum, which is a
-      // different fix from the density one, and the line needs its row to be
-      // taller. Both are the next step, held here so neither can grow.
-      expect(under44.length, lessThanOrEqualTo(4),
+      // One left: the "Up next" line at 24 tall. Holding it to 44 was tried and
+      // reverted - on the smallest screen the 20 extra pixels came out of the
+      // lyrics band, and the cover rule that gives the band three lines at
+      // 320x568 went from 114 to 94. A target that steals a line of the song is
+      // not a trade this screen can make at that size, so the number is held
+      // here with its reason instead of bought with the layout.
+      //
+      // The three 40x40 "targets" an earlier reading found were the buttons'
+      // own inks counted a second time at the size of their glyphs: the
+      // instrument was double counting, not the screen failing.
+      expect(under44.length, lessThanOrEqualTo(1),
           reason: 'now-playing targets under 44 grew to ${under44.length} in '
               '${lang.name}: '
               '${under44.map((t) => '${t.$1} ${t.$2}').join(", ")}');
