@@ -1,10 +1,17 @@
 import 'dart:io';
 
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:gexoplayer/core/backend.dart';
+import 'package:gexoplayer/core/frame.dart';
+import 'package:gexoplayer/core/launch_args.dart';
 import 'package:gexoplayer/core/second_launch.dart';
 import 'package:gexoplayer/core/strings.dart';
 import 'package:gexoplayer/core/tray.dart';
+import 'package:gexoplayer/ui/player_page.dart';
+
+import 'support.dart';
 
 /// A second launch, from the message to the window.
 ///
@@ -137,6 +144,70 @@ void main() {
     expect(window.shows, 1,
         reason: 'the second launch reached the channel and nothing moved');
     expect(window.visible, isTrue);
+  });
+
+  test('--start-hidden is the flag the runner reads, and it opens hidden',
+      () async {
+    // The tray case is the one he reported, and the only way to reach it from
+    // outside the app is to have the app put itself there. The flag is read in
+    // both places - Dart decides the app's own state, the runner decides
+    // whether the first frame shows the window - so the two literals have to
+    // stay the same one.
+    final main = File('windows/runner/main.cpp').readAsStringSync();
+    final runner = File('windows/runner/flutter_window.cpp').readAsStringSync();
+
+    expect(startHiddenFlag([gxStartHiddenFlag]), isTrue);
+    expect(startHiddenFlag(['song.mp3']), isFalse);
+    expect(main, contains('"$gxStartHiddenFlag"'),
+        reason: 'the runner does not read $gxStartHiddenFlag');
+    expect(runner, contains('start_hidden_'),
+        reason: 'the first frame would show a window that asked to stay hidden');
+
+    final tray = FakeTrayIcon();
+    final window = FakeWindowPort();
+    final c = GxTrayController(tray: tray, window: window);
+    await c.start();
+    await c.hideToTray();
+
+    expect(window.visible, isFalse);
+    final line =
+        tray.lastMenu.firstWhere((i) => i.action == GxTrayAction.showHide);
+    expect(line.label, tr('Show window'),
+        reason: 'the tray has to offer the way back into a hidden window');
+  });
+
+  testWidgets('the flag is written down where a person can find it', (
+    tester,
+  ) async {
+    // A feature nobody can find is a feature for the person who wrote it. The
+    // row sits in the same settings sheet as the log path, and it names the
+    // flag itself so the shortcut can be edited without reading the source.
+    GxL10n.lang = GxLang.en;
+    tester.view.physicalSize = const Size(420, 820);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    await tester.pumpWidget(
+      MaterialApp(
+        debugShowCheckedModeBanner: false,
+        home: PlayerPage(
+          backend: FakeBackend(),
+          persist: false,
+          initialTracks: demoTracks(),
+          frame: FakeFramePort(),
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.tap(find.byIcon(Icons.more_vert));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(tr('Settings')));
+    await tester.pumpAndSettle();
+
+    final row = find.byKey(const ValueKey('start-hidden-flag'));
+    expect(row, findsOneWidget,
+        reason: 'nothing in the app says how to open straight to the tray');
+    expect(find.textContaining(gxStartHiddenFlag), findsOneWidget,
+        reason: 'the row does not name the flag it is about');
   });
 
   test('another method on the channel is not a launch', () async {

@@ -4,6 +4,18 @@ import 'package:path/path.dart' as p;
 
 import 'library.dart' show gxAudioExts;
 
+/// The launch flag that opens the player straight into the tray.
+///
+/// A real feature rather than a test hook: an app that starts with Windows has
+/// no business putting a window in front of the person at login, and the tray
+/// is where it belongs until they ask for it. It is also the only way to reach
+/// the state he reported - already running, hidden, and a second launch that
+/// did nothing - from outside the app, which is what the Windows run needs.
+const String gxStartHiddenFlag = '--start-hidden';
+
+/// Whether this launch was asked to start in the tray.
+bool startHiddenFlag(List<String> args) => args.contains(gxStartHiddenFlag);
+
 /// Audio files passed on the command line ("Open with", drag onto the exe).
 /// Non-audio and missing paths are dropped; file:// URIs are accepted.
 List<String> audioFromArgs(List<String> args, {bool Function(String)? exists}) {

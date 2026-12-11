@@ -288,6 +288,9 @@ const _ar = <String, String>{
   'Could not play this track': 'تعذّر تشغيل هذه المقطوعة',
   "Use the Windows title bar instead of the app's own":
       'استخدم شريط عنوان ويندوز بدلًا من شريط التطبيق',
+  'Open in the tray': 'افتح في شريط النظام',
+  'Add --start-hidden to the shortcut, or to the app at login':
+      'أضف ‎--start-hidden‎ إلى الاختصار أو إلى تشغيل التطبيق',
   'Show window': 'إظهار النافذة',
   'Hide to tray': 'إخفاء إلى منطقة الإشعارات',
   'Search (Ctrl+F)': 'بحث (Ctrl+F)',

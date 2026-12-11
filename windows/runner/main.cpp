@@ -54,6 +54,15 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
   project.set_dart_entrypoint_arguments(std::move(command_line_arguments));
 
   FlutterWindow window(project);
+  // --start-hidden opens in the tray: read here rather than in Dart, because
+  // the window's first frame is what shows it and that decision is made before
+  // any Dart runs.
+  for (const auto& argument : command_line_arguments) {
+    if (argument == "--start-hidden") {
+      window.SetStartHidden(true);
+      break;
+    }
+  }
   Win32Window::Point origin(10, 10);
   Win32Window::Size size(1280, 720);
   if (!window.Create(L"GexoPlayer", origin, size)) {

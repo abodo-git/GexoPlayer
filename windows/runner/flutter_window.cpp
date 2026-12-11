@@ -39,7 +39,12 @@ bool FlutterWindow::OnCreate() {
           &flutter::StandardMethodCodec::GetInstance());
 
   flutter_controller_->engine()->SetNextFrameCallback([&]() {
-    this->Show();
+    // A launch that asked for the tray never shows the window at all: showing
+    // it and hiding it again would be a flash of a window the person did not
+    // ask for.
+    if (!start_hidden_) {
+      this->Show();
+    }
   });
 
   // Flutter can complete the first frame before the "show window" callback is

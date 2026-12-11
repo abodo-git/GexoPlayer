@@ -1654,6 +1654,35 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     unawaited(_setNativeTitleBar(v));
                           }),
                         ),
+                      // Where the flag is written down. The tray is the state
+                      // he reported - already running, hidden, and a second
+                      // launch that did nothing - so a person needs to be able
+                      // to reach it without reading the source. Windows only:
+                      // the flag is the runner's, and there is no other tray.
+                      if (widget.frame != null)
+                        ListTile(
+                          key: const ValueKey('start-hidden-flag'),
+                          contentPadding: EdgeInsets.zero,
+                          leading: Icon(
+                            Icons.minimize_outlined,
+                            size: 20,
+                            color: palette.text.withValues(alpha: 0.8),
+                          ),
+                          title: Text(
+                            tr('Open in the tray'),
+                            style: TextStyle(color: palette.text),
+                          ),
+                          subtitle: Text(
+                            tr(
+                              'Add --start-hidden to the shortcut, or to the '
+                              'app at login',
+                            ),
+                            style: TextStyle(
+                              color: palette.text.withValues(alpha: 0.6),
+                              fontSize: 11,
+                            ),
+                          ),
+                        ),
                       // The same action the load banner offers, here because a
                       // player can misbehave without failing to load: no
                       // notification, a track that will not play, a window that

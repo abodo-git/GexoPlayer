@@ -1,0 +1,68 @@
+name: Windows verification
+
+# A real double launch on a real Windows machine.
+#
+# Why this exists: the defect is "open the player while it is already running
+# and hidden in the tray, and nothing happens". None of that can be proved on
+# Linux - the window that has to come back is a Win32 window and the process
+# that has to stay alive is a Win32 process - and a compile is not a proof. So
+# this job builds the exe, starts it, puts it in the state the report was about,
+# starts it again, and reads the window with user32 before it says anything.
+#
+# It runs on a push to this one branch and nowhere else, and it publishes
+# nothing: no release, no upload, no tag. main is untouched by it.
+on:
+  push:
+    branches: [win-verify]
+
+permissions:
+  contents: read
+
+jobs:
+  # The same guard every push-triggered workflow here carries, for the same
+  # reason: a hook runs on the machine the push came from, and every other route
+  # around it started a build anyway. This file has no manual trigger, so a push
+  # is the only way in and the commit has to ask for the run by name. The
+  # workflow_dispatch line below is part of the guard's shape rather than a door
+  # that exists here - there is no dispatch in this workflow at all.
+  guard:
+    runs-on: ubuntu-latest
+    outputs:
+      proceed: ${{ steps.decide.outputs.proceed }}
+    steps:
+      - id: decide
+        env:
+          EVENT: ${{ github.event_name }}
+          MESSAGE: ${{ github.event.head_commit.message }}
+        run: |
+          if [ "$EVENT" = "workflow_dispatch" ]; then
+            echo "proceed=true" >> "$GITHUB_OUTPUT"
+            echo "manual run: a person asked for this"
+            exit 0
+          fi
+          if printf '%s' "$MESSAGE" | grep -qF '[ci run]'; then
+            echo "proceed=true" >> "$GITHUB_OUTPUT"
+            echo "the commit says [ci run]: verifying"
+            exit 0
+          fi
+          echo "proceed=false" >> "$GITHUB_OUTPUT"
+          echo "no [ci run] in the commit: nothing is built and nothing is driven"
+
+  double-launch:
+    needs: guard
+    if: needs.guard.outputs.proceed == 'true'
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          # The same pin as build.yml. A verification run on a different SDK is
+          # a measurement of a different program.
+          flutter-version: '3.50.2'
+          cache: true
+      - run: flutter pub get
+      - name: Build the Windows exe
+        run: flutter build windows --release
+      - name: Two launches, read from user32
+        shell: pwsh
+        run: ./tool/win/verify-second-launch.ps1 -Exe "build/windows/x64/runner/Release/gexoplayer.exe"

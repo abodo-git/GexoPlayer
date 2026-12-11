@@ -22,6 +22,10 @@ class FlutterWindow : public Win32Window {
   explicit FlutterWindow(const flutter::DartProject& project);
   virtual ~FlutterWindow();
 
+  // Open straight to the tray: the window is never shown, rather than shown on
+  // the first frame and hidden a moment later, which would flash.
+  void SetStartHidden(bool start_hidden) { start_hidden_ = start_hidden; }
+
  protected:
   // Win32Window:
   bool OnCreate() override;
@@ -32,6 +36,9 @@ class FlutterWindow : public Win32Window {
  private:
   // The project to run.
   flutter::DartProject project_;
+
+  // Whether this launch asked to open in the tray (--start-hidden).
+  bool start_hidden_ = false;
 
   // The Flutter instance hosted by this window.
   std::unique_ptr<flutter::FlutterViewController> flutter_controller_;

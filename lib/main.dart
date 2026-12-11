@@ -90,6 +90,13 @@ Future<void> main(List<String> args) async {
     // WM_CLOSE too, so they arrive at the same listener as the app's own
     // button and make the same decision.
     await window.watch();
+    // Straight into the tray when asked. The runner does not show the window at
+    // all on this flag, so there is nothing to hide and no flash of a window
+    // that was only going to disappear; this call is what makes the app's own
+    // state agree - visible false, and the tray line offering Show window.
+    if (startHiddenFlag(args)) {
+      await tray.hideToTray();
+    }
     // A second launch: Windows finds this window and tells it, and this copy
     // comes back on screen instead of a second player opening. Registered next
     // to the window it acts on, so "the app is already running" is answered in
