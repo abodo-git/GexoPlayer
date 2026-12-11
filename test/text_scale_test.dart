@@ -4,8 +4,10 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gexoplayer/core/audio_engine.dart';
 import 'package:gexoplayer/core/backend.dart';
+import 'package:gexoplayer/core/library.dart';
 import 'package:gexoplayer/core/strings.dart';
 import 'package:gexoplayer/ui/eq_sheet.dart';
+import 'package:gexoplayer/ui/library_page.dart';
 import 'package:gexoplayer/ui/now_playing_page.dart';
 import 'package:gexoplayer/ui/player_page.dart';
 import 'package:gexoplayer/ui/theme.dart';
@@ -220,5 +222,67 @@ void main() {
       previous = r.center.dx;
     }
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('the library carries a 2x setting', (tester) async {
+    // The library's own row is the one with a subtitle as well as a title, so
+    // it is the tallest row in the app and the one a large setting is most
+    // likely to squeeze.
+    GxL10n.lang = GxLang.en;
+    const size = Size(420, 820);
+    tester.view.physicalSize = size;
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    final lib = GxLibrary()
+      ..entries['/m/a.mp3'] = GxEntry('/m/a.mp3', 'Blue Hour',
+          artist: 'Gexo Quartet', durationMs: 221000)
+      ..favorites.add('/m/a.mp3');
+    await tester.pumpWidget(MaterialApp(
+      home: MediaQuery(
+        data: const MediaQueryData(
+          size: size,
+          textScaler: TextScaler.linear(2.0),
+        ),
+        child: LibraryPage(
+          library: lib,
+          palette: modernPalette,
+          onChanged: () {},
+          onPlay: (t, s) async {},
+          onAdd: (t) async {},
+          onPlayNext: (t) async {},
+        ),
+      ),
+    ));
+    await tester.pumpAndSettle();
+    expect(
+        MediaQuery.textScalerOf(tester.element(find.byType(LibraryPage)))
+            .scale(10),
+        closeTo(20, 0.01),
+        reason: 'the 2x scale did not arrive on the library');
+    // At 2x the tab strip scrolls, so the tab is brought into view before it is
+    // tapped - the same thing a person does, and without it the tap lands on
+    // nothing and the list is never built.
+    final favTab = find.text(tr('Favorites')).first;
+    await tester.ensureVisible(favTab);
+    await tester.pumpAndSettle();
+    await tester.tap(favTab);
+    await tester.pumpAndSettle();
+
+    final row = tester.getRect(find.byType(ListTile).first);
+    final title = tester.getRect(find.text('Blue Hour').first);
+    final artist = tester.getRect(find.text('Gexo Quartet').first);
+    final lines = title.height + artist.height;
+    // ignore: avoid_print
+    print('2x library: row ${row.height}, title ${title.height}, '
+        'artist ${artist.height}, both lines $lines');
+    // The row must carry both of its lines at the drawn size. A row that is
+    // shorter than its two lines clips them, and clipping is exactly what a
+    // person at a large setting would see - so the two numbers are compared
+    // rather than the title being compared with a row that always contains it.
+    expect(row.height, greaterThanOrEqualTo(lines),
+        reason: 'at 2x the library row is ${row.height} tall but its two lines '
+            'need $lines (title ${title.height}, artist ${artist.height})');
+    expect(tester.takeException(), isNull,
+        reason: 'the library row overflowed at 2x');
   });
 }
