@@ -678,9 +678,15 @@ class _NowPlayingPageState extends State<NowPlayingPage> {
         ),
       );
     }
-    return ValueListenableBuilder<Duration>(
-      valueListenable: widget.position,
-      builder: (_, pos, _) {
+    // Both the position and the length decide what the band says: the position
+    // picks the line, and the length decides whether a line can ever be reached.
+    // A length that arrives after the lyrics would otherwise leave a line past
+    // the end looking playable until the next position tick.
+    return ListenableBuilder(
+      listenable: Listenable.merge([widget.position, widget.duration]),
+      builder: (_, _) {
+        final pos = widget.position.value;
+        final dur = widget.duration.value;
         final cur = l.indexAt(pos);
         if (cur != _lastLine && l.synced) {
           _lastLine = cur;
@@ -710,6 +716,12 @@ class _NowPlayingPageState extends State<NowPlayingPage> {
           itemCount: l.lines.length,
           itemBuilder: (_, i) {
             final on = i == cur;
+            // A line the track never reaches is the same kind of fact as a file
+            // that is not there, so it reads the same way the queue already
+            // shows a missing file: red, struck through. The tap says it in
+            // words; this says it before the tap.
+            final beyond =
+                dur > Duration.zero && l.lines[i].time >= dur;
             return InkWell(
               onTap: l.synced ? () => _seekToLine(l.lines[i].time) : null,
               child: Align(
@@ -722,9 +734,13 @@ class _NowPlayingPageState extends State<NowPlayingPage> {
                   style: TextStyle(
                     fontSize: on ? 17 : 14,
                     fontWeight: on ? FontWeight.bold : FontWeight.normal,
-                    color: on
+                    color: beyond
+                        ? Colors.redAccent
+                        : on
                         ? accentText
                         : pal.text.withValues(alpha: l.synced ? 0.5 : 0.8),
+                    decoration:
+                        beyond ? TextDecoration.lineThrough : null,
                   ),
                 ),
               ),

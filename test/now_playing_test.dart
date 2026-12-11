@@ -252,4 +252,55 @@ void main() {
             'left behind, so a track change can leave the band where the '
             'previous song put it');
   });
+
+  testWidgets('a lyric line the track never reaches is struck through',
+      (tester) async {
+    // The tap already refuses the line; this is the same fact said before the
+    // tap, in the language the queue uses for a file that is not there: red and
+    // struck through. Without it the line looks exactly as playable as the rest.
+    tester.view.physicalSize = const Size(420, 820);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    final f = FakeBackend();
+    final e = AudioEngine(
+      backend: f,
+      onChanged: () => tick.value++,
+      checkFiles: false,
+    );
+    e.playlist.add(demoTracks(cover: cover));
+    final d0 = ValueNotifier(const Duration(minutes: 3));
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: NowPlayingPage(
+          engine: e,
+          changes: tick,
+          position: ValueNotifier(Duration.zero),
+          duration: d0,
+          palette: modernPalette,
+          lyricsLoader: (_) async =>
+              GxLyrics.parse('[00:05.00]early line\n[04:00.00]late line\n'),
+        ),
+      ),
+    ));
+    await tester.runAsync(
+      () => Future.delayed(const Duration(milliseconds: 300)),
+    );
+    await tester.pumpAndSettle();
+
+    TextStyle styleOf(String text) =>
+        tester.widget<Text>(find.text(text)).style!;
+    expect(styleOf('late line').decoration, TextDecoration.lineThrough,
+        reason: 'the line at 4:00 is past the end of a three-minute track and '
+            'looks playable');
+    expect(styleOf('late line').color, Colors.redAccent);
+    expect(styleOf('early line').decoration, isNot(TextDecoration.lineThrough),
+        reason: 'an in-range line must not be marked, or the mark means nothing');
+
+    // A length that arrives late must reach the band: the lyrics can be parsed
+    // before the engine knows how long the track is.
+    d0.value = const Duration(minutes: 5);
+    await tester.pumpAndSettle();
+    expect(styleOf('late line').decoration, isNot(TextDecoration.lineThrough),
+        reason: 'the track is five minutes long now, so 4:00 is inside it');
+  });
 }
