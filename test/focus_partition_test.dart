@@ -33,6 +33,15 @@ import 'support.dart';
 /// bar, outside the traversal group this walk was written against, and the
 /// count was right while the page was missing two controls. A count that is
 /// correct about a narrower question reads as a count about the whole page.
+///
+/// It happened twice. This walk first exempted everything inside a Tooltip or a
+/// Scrollable, which hid the queue's rows and nineteen controls wrapped in
+/// tooltips: it reported 7 nodes where the page has 30. Ownership is now decided
+/// by walking from the page's own element - which leaves the navigator's and the
+/// modal scopes out by construction - and by a positive list of the framework's
+/// own focus owners, one node at a time. A node that matches that list is
+/// counted and printed, never dropped. The corrected count found the one control
+/// the page really had left unnumbered: the favourite button.
 class Partition {
   Partition(this.numbered, this.reached, this.skipped, this.unclassified);
   final List<String> numbered;
@@ -43,11 +52,37 @@ class Partition {
       numbered.length + reached.length + skipped.length + unclassified.length;
 }
 
+/// Whether a node belongs to Flutter's own machinery rather than to us.
+///
+/// The first version of this test exempted everything inside a Tooltip or a
+/// Scrollable, which was wrong in the way that matters: the queue's rows live
+/// inside a scroll view, so the exemption hid twenty of our own controls and the
+/// count went on looking complete. Ownership is now decided by walking from our
+/// page's element, which leaves out the navigator's scopes, the localisations
+/// scope and the modal scope by construction, and by nothing else. A node that
+/// is really the framework's own focus for a scroll view is named here, one at a
+/// time, with the reason it is not ours.
 bool _frameworkOwned(Element e) {
+  final label = (e.widget as Focus).debugLabel;
+  if (label == 'Navigator' || label == 'Scrollable') return true;
+  // A tooltip keeps its own focus node so it can open on focus. That node sits
+  // inside the tooltip with no control between the two; a control inside the
+  // tooltip has an InkWell or a FocusableActionDetector above it, and that is
+  // where the walk stops. This is a positive list of the framework's own focus
+  // owners, and a node that matches it is counted and printed rather than
+  // dropped: the first version of this test exempted whole subtrees and nineteen
+  // of our own controls vanished from the count without changing its shape.
   var owned = false;
   e.visitAncestorElements((a) {
-    if (a.widget is RawTooltip || a.widget is Scrollable) {
+    final w = a.widget;
+    if (w is RawTooltip || w is Tooltip) {
       owned = true;
+      return false;
+    }
+    if (w is InkWell ||
+        w is FocusableActionDetector ||
+        w is Semantics ||
+        w is Focus) {
       return false;
     }
     return true;
@@ -58,6 +93,23 @@ bool _frameworkOwned(Element e) {
 String _nameOf(Element e) {
   final own = e.widget.key;
   if (own != null) return 'Focus($own)';
+  // A control's own tooltip names it better than the key of whatever wraps it:
+  // naming this node by its nearest keyed ancestor once called the favourite
+  // button "RawTooltip", which sent me looking for a framework widget when the
+  // unnumbered control was one of ours.
+  String? tip;
+  var seen = 0;
+  e.visitAncestorElements((a) {
+    final w = a.widget;
+    // The node a tooltip creates sits between Tooltip and RawTooltip, so the
+    // message is one level further up than the widget that wraps the control.
+    if (w is Tooltip) {
+      tip = w.message;
+      return false;
+    }
+    return ++seen < 30;
+  });
+  if (tip != null) return 'control "$tip"';
   String? key;
   e.visitAncestorElements((a) {
     if (a.widget.key != null) {
@@ -85,6 +137,9 @@ Partition classify(Element root) {
       if (can && !_frameworkOwned(e)) {
         final hasOrder = FocusTraversalOrder.maybeOf(e) != null;
         final from = GxReachedFrom.maybeOf(e);
+        // A node that both carries a number and skips Tab is the queue's own
+        // convention for "reachable with the arrows from the stop that owns
+        // it": it is counted as numbered, because the number is what places it.
         if (hasOrder) {
           numbered.add(_nameOf(e));
         } else if (from != null) {

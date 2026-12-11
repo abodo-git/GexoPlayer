@@ -3050,6 +3050,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
   Widget _favButton(GxTrack? t) {
     final fav = t != null && library.favorites.contains(t.path);
     return GxIconButton(
+      traversalOrder: FocusSlots.playerControlFavorite,
       tooltip: tr(fav ? 'Remove favorite' : 'Add favorite'),
       visualDensity: VisualDensity.compact,
       icon: Icon(
