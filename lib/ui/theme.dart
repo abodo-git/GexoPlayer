@@ -91,6 +91,13 @@ class GxPalette {
   /// so one tone serves every palette.
   Color get quietText => quietTone(text, [panelBg, windowBg, playlistBg]);
 
+  /// The quiet tone of [text] for a meaningful graphic: an icon that carries
+  /// meaning rather than decoration. 3:1 is the threshold this app already
+  /// states for that, and a hand-written 0.3 measured 2.50:1 on the modern
+  /// palette's panel - under it.
+  Color get quietGlyph =>
+      quietTone(text, [panelBg, windowBg, playlistBg], min: 3.0);
+
   /// [accent] made readable as text or an icon on [panelBg] and [windowBg].
   /// Borders, fills and indicators keep the saturated [accent].
   Color get accentText {

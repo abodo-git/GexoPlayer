@@ -114,7 +114,7 @@ class GxPlaylistPicker {
                           ),
                           hintText: tr('Find a playlist'),
                           hintStyle: TextStyle(
-                            color: palette.text.withValues(alpha: 0.5),
+                            color: palette.quietText,
                             fontSize: 13,
                           ),
                           suffixText: filtering

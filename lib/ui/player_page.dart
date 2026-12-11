@@ -2255,7 +2255,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
                             ),
                             hintText: tr('Find in this playlist'),
                             hintStyle: TextStyle(
-                              color: palette.text.withValues(alpha: 0.5),
+                              color: palette.quietText,
                               fontSize: 13,
                             ),
                             suffixText: filtering
@@ -2340,7 +2340,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
-                              color: palette.text.withValues(alpha: 0.5),
+                              color: palette.quietText,
                               fontSize: 11,
                             ),
                           ),
@@ -3464,7 +3464,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
       letterSpacing: compact ? 0.2 : 0.5,
     );
     final subStyle = TextStyle(
-      color: palette.text.withValues(alpha: 0.45),
+      color: palette.quietText,
       fontSize: 11,
     );
     // The wordmark is painted at its own size or not at all. It used to sit in
@@ -4596,7 +4596,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
-                color: palette.text.withValues(alpha: 0.55),
+                color: palette.quietText,
                 fontSize: 11,
               ),
             ),

@@ -640,7 +640,7 @@ class _NowPlayingPageState extends State<NowPlayingPage> {
           : Icon(
               Icons.music_note,
               size: size * 0.4,
-              color: pal.text.withValues(alpha: 0.3),
+              color: pal.quietGlyph,
             ),
     );
   }
@@ -678,7 +678,7 @@ class _NowPlayingPageState extends State<NowPlayingPage> {
           tr('No lyrics found\n(add a .lrc file next to the track)'),
           textAlign: TextAlign.center,
           style: TextStyle(
-            color: pal.text.withValues(alpha: 0.4),
+            color: pal.quietText,
             fontSize: 12,
           ),
         ),

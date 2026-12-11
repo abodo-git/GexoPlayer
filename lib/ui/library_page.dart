@@ -148,7 +148,7 @@ class _LibraryPageState extends State<LibraryPage> {
                         border: InputBorder.none,
                         hintText: tr('Search the whole library'),
                         hintStyle: TextStyle(
-                          color: pal.text.withValues(alpha: 0.5),
+                          color: pal.quietText,
                           fontSize: 14,
                         ),
                       ),

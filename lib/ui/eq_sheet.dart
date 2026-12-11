@@ -104,7 +104,7 @@ class _GxEqSheetState extends State<GxEqSheet> {
                   style: TextStyle(
                     color: eq.enabled
                         ? p.accentText
-                        : p.text.withValues(alpha: 0.5),
+                        : p.quietText,
                     fontWeight: FontWeight.bold,
                   ),
                 ),
@@ -253,7 +253,7 @@ class _BandSlider extends StatelessWidget {
             fontSize: 9,
             fontFamily: 'monospace',
             color: value == 0
-                ? palette.text.withValues(alpha: 0.4)
+                ? palette.quietText
                 : palette.accentText,
           ),
         ),
@@ -311,7 +311,7 @@ class _PreampSlider extends StatelessWidget {
               fontSize: 9,
               fontFamily: 'monospace',
               color: value == 0
-                  ? palette.text.withValues(alpha: 0.4)
+                  ? palette.quietText
                   : palette.accentText,
             ),
           ),

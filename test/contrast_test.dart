@@ -87,27 +87,63 @@ void main() {
     expect(remaining, greaterThanOrEqualTo(0));
   });
 
-  test('the UI does not write a quiet text tone by hand', () {
-    // The guard that stops the defect coming back one call site at a time: a
-    // tone written as text.withValues(alpha: 0.x) bypasses quietTone and lands
-    // wherever that alpha happens to fall on each palette - 4.35:1 on the light
-    // one, measured. Every quiet text tone comes from GxPalette.quietText now.
+  test('no quiet text tone is written by hand below the threshold', () {
+    // The guard against the defect coming back one call site at a time. Measured
+    // on the light palette: alpha 0.4 is 2.49:1, 0.45 is 2.86, 0.5 is 3.30, 0.55
+    // is 3.84, 0.6 is 4.35 - all under 4.5 - and 0.65 is 5.10, so anything at
+    // 0.65 or above is already readable and does not need the computed tone.
+    // That is the whole rule: below 0.65 goes through quietText, or it is a
+    // decoration (a border or a hover fill at 0.12 and under) that is not read.
+    const double readableByHand = 0.65;
+    const double decoration = 0.12;
     final offenders = <String>[];
+    var byHand = 0;
+    var decorations = 0;
+    final pattern = RegExp(r'\.text\.withValues\(alpha: (0\.[0-9]+)\)');
     for (final f in Directory('lib/ui')
         .listSync()
         .whereType<File>()
         .where((f) => f.path.endsWith('.dart'))) {
       final lines = f.readAsLinesSync();
       for (var i = 0; i < lines.length; i++) {
-        if (lines[i].contains('.text.withValues(alpha: 0.6')) {
-          offenders.add('${f.path}:${i + 1}');
+        final m = pattern.firstMatch(lines[i]);
+        if (m == null) continue;
+        final alpha = double.parse(m.group(1)!);
+        if (alpha <= decoration) {
+          decorations++;
+        } else if (alpha >= readableByHand) {
+          byHand++;
+        } else {
+          offenders.add('${f.path}:${i + 1} at alpha $alpha');
         }
       }
     }
+    // ignore: avoid_print
+    print('quiet tones: $byHand hand-written and readable, $decorations '
+        'decoration, ${offenders.length} under the threshold');
     expect(offenders, isEmpty,
-        reason: 'these lines write the 0.6 quiet tone by hand again instead of '
-            'using quietText, and 0.6 measured 4.35:1 on the light palette: '
-            '${offenders.join(", ")}');
+        reason: 'these lines write a quiet tone below 4.5:1 by hand instead of '
+            'using quietText: ${offenders.join(", ")}');
+    expect(byHand, greaterThan(0),
+        reason: 'the scan found nothing at all, so it is not looking where the '
+            'tones are');
+  });
+
+  test('the quiet glyph tone clears the graphic threshold', () {
+    // The empty-state music note was written as alpha 0.3, measured 2.50:1 on
+    // the modern panel - under the 3:1 this app asks of a meaningful graphic.
+    for (final p in palettes) {
+      for (final surface in [p.panelBg, p.windowBg, p.playlistBg]) {
+        final r = _ratio(p.quietGlyph, surface);
+        // ignore: avoid_print
+        print('contrast ${p.name} quietGlyph on '
+            '${surface.toARGB32().toRadixString(16)}: ${r.toStringAsFixed(2)}:1');
+        expect(r, greaterThanOrEqualTo(kGraphic),
+            reason: '${p.name} quietGlyph on '
+                '${surface.toARGB32().toRadixString(16)} is '
+                '${r.toStringAsFixed(2)}:1, under $kGraphic:1');
+      }
+    }
   });
 
   test('the accent used as a glyph clears the graphic threshold', () {
