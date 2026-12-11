@@ -181,4 +181,75 @@ void main() {
     expect(f.seeks, [const Duration(seconds: 5)],
         reason: 'an in-range line still seeks, so the guard is not a mute');
   });
+
+  testWidgets('a track change re-centres the band even at the same line number',
+      (tester) async {
+    // The band scrolls only when the current line number changes, and the
+    // number is remembered across tracks. Two tracks whose current line is the
+    // same number is the case that hides the difference: the previous track's
+    // offset is clamped by its own short lyric list, and without a reset the new
+    // track keeps that offset and never centres.
+    tester.view.physicalSize = const Size(420, 820);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    final f = FakeBackend();
+    final e = AudioEngine(
+      backend: f,
+      onChanged: () => tick.value++,
+      checkFiles: false,
+    );
+    e.playlist.add(demoTracks(cover: cover));
+    final p1 = ValueNotifier(const Duration(seconds: 61));
+    String lyrics(int n) => [
+          for (var i = 0; i < n; i++)
+            '[00:${(i * 5).toString().padLeft(2, "0")}.00]line $i',
+        ].join('\n');
+    // Thirteen lines and forty, both at line 12 when the track changes: the
+    // short list cannot scroll as far, so the two targets differ.
+    final short = GxLyrics.parse(lyrics(13));
+    final long = GxLyrics.parse(lyrics(40));
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: NowPlayingPage(
+          engine: e,
+          changes: tick,
+          position: p1,
+          duration: dur,
+          palette: modernPalette,
+          lyricsLoader: (path) async =>
+              path == '/demo/blue_hour.mp3' ? short : long,
+        ),
+      ),
+    ));
+    await tester.runAsync(
+      () => Future.delayed(const Duration(milliseconds: 300)),
+    );
+    await tester.pumpAndSettle();
+
+    final scroll = tester
+        .state<ScrollableState>(find.byType(Scrollable).first)
+        .position;
+    final vp = scroll.viewportDimension;
+    final before = scroll.pixels;
+    // ignore: avoid_print
+    print('lyrics band: viewport ${vp}px, first track offset $before');
+
+    await tester.tap(find.byTooltip('Next'));
+    await tester.pumpAndSettle();
+
+    final after = tester
+        .state<ScrollableState>(find.byType(Scrollable).first)
+        .position
+        .pixels;
+    // Where line 12 belongs in a forty-line list, in this band.
+    final want = (12 * 38.0 - vp / 2 + 38.0).clamp(0.0, 40 * 38.0 - vp);
+    expect(want, greaterThan(0.0),
+        reason: 'the instrument is wrong, not the product: this band is $vp px '
+            'and line 12 cannot be centred in it');
+    expect(after, closeTo(want, 1.0),
+        reason: 'the new track is at line 12 of forty, which belongs at $want, '
+            'and the band is at $after - the offset the thirteen-line track '
+            'left behind, so a track change can leave the band where the '
+            'previous song put it');
+  });
 }
