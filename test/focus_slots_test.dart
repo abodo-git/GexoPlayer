@@ -50,6 +50,12 @@ void main() {
         lessThan(FocusSlots.playerControlRemaining));
     expect(FocusSlots.playerControlRemaining,
         lessThan(FocusSlots.transportBase));
+    // The tools row under the seek bar: speed, sleep, A-B, in that order.
+    expect(FocusSlots.playerControlRemaining,
+        lessThan(FocusSlots.playerControlSpeed));
+    expect(FocusSlots.playerControlSpeed, lessThan(FocusSlots.playerControlSleep));
+    expect(FocusSlots.playerControlSleep, lessThan(FocusSlots.playerControlLoop));
+    expect(FocusSlots.playerControlLoop, lessThan(FocusSlots.transportBase));
   });
 
   test('the transport slots read in the order the row does', () {

@@ -1,0 +1,70 @@
+import 'dart:io';
+
+import 'package:material_ui/material_ui.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:gexoplayer/core/backend.dart';
+import 'package:gexoplayer/ui/gx_button.dart';
+import 'package:gexoplayer/ui/player_page.dart';
+
+import 'support.dart';
+
+/// The tools row - speed, sleep, A-B - sits in the scaffold's bottom bar, which
+/// is outside the traversal group the seek row sets up. Measured on the page
+/// before this change: its two chips were focusable nodes with no order above
+/// them, so the keyboard could not reach a sleep timer or an A-B loop at all.
+///
+/// What is asserted is the declared order, not the walk: an order number above
+/// each chip. A tab walk on a tree this size reaches things for reasons that
+/// have nothing to do with the numbers, which is how a test that passed with its
+/// fix removed got caught earlier tonight.
+void main() {
+  setUpAll(loadTestFonts);
+
+  List<double> ordersAbove(WidgetTester tester, Finder f) {
+    final el = tester.element(f);
+    final out = <double>[];
+    el.visitAncestorElements((a) {
+      final w = a.widget;
+      if (w is FocusTraversalOrder && w.order is NumericFocusOrder) {
+        out.add((w.order as NumericFocusOrder).order);
+      }
+      return true;
+    });
+    return out;
+  }
+
+  testWidgets('the tools row chips declare their place in the order',
+      (tester) async {
+    await tester.pumpWidget(MaterialApp(
+      home: PlayerPage(
+        backend: FakeBackend(),
+        persist: false,
+        initialTracks: demoTracks(
+          cover: File('test/fixtures/cover.png').readAsBytesSync(),
+        ),
+      ),
+    ));
+    await tester.pumpAndSettle();
+
+    final speed = find.byWidgetPredicate(
+        (w) => w is PopupMenuButton && w.tooltip == 'Playback speed',
+        description: 'the speed chip');
+    final sleep = find.text('Sleep');
+    final loop = find.text('A-B');
+
+    expect(speed, findsOneWidget);
+    expect(sleep, findsOneWidget);
+    expect(loop, findsOneWidget);
+
+    expect(ordersAbove(tester, speed),
+        contains(FocusSlots.playerControlSpeed.toDouble()),
+        reason: 'the speed chip has no declared slot');
+    expect(ordersAbove(tester, sleep),
+        contains(FocusSlots.playerControlSleep.toDouble()),
+        reason: 'the sleep chip has no declared slot, so the keyboard cannot '
+            'reach the sleep timer');
+    expect(ordersAbove(tester, loop),
+        contains(FocusSlots.playerControlLoop.toDouble()),
+        reason: 'the A-B chip has no declared slot');
+  });
+}

@@ -4807,12 +4807,20 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
       child: Row(
         children: [
           Expanded(
-            child: Wrap(
+            // The row is a traversal group of its own with a declared order,
+            // because it sits in the scaffold's bottom bar: outside a group the
+            // policy that sorts this page has nothing to say about these chips,
+            // and they were unreachable from the keyboard.
+            child: FocusTraversalGroup(
+              policy: OrderedTraversalPolicy(),
+              child: Wrap(
               spacing: 8,
               runSpacing: 4,
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
-                PopupMenuButton<double>(
+                GxFocusSlot(
+                  slot: FocusSlots.playerControlSpeed,
+                  child: PopupMenuButton<double>(
                   tooltip: tr('Playback speed'),
                   initialValue: engine.speed,
                   onSelected: (v) {
@@ -4844,7 +4852,10 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
                     ),
                   ),
                 ),
-                _chip(
+                ),
+                GxFocusSlot(
+                  slot: FocusSlots.playerControlSleep,
+                  child: _chip(
                   active: engine.sleep.active,
                   onTap: _sleepMenu,
                   child: Row(
@@ -4859,7 +4870,10 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
                     ],
                   ),
                 ),
-                _chip(
+                ),
+                GxFocusSlot(
+                  slot: FocusSlots.playerControlLoop,
+                  child: _chip(
                   active: engine.loopA != null,
                   onTap: () {
                     engine.cycleLoop(pos);
@@ -4874,7 +4888,9 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
                     style: TextStyle(color: palette.text, fontSize: 12),
                   ),
                 ),
+                ),
               ],
+              ),
             ),
           ),
           const SizedBox(width: 8),

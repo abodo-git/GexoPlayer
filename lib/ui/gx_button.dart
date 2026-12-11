@@ -67,6 +67,15 @@ class FocusSlots {
   static const int playerControlSeek = 400;
   static const int playerControlRemaining = 410;
 
+  /// The tools row under the seek bar: speed, sleep and the A-B loop, in the
+  /// order the row reads. They are real controls - a person sets a sleep timer
+  /// from there - and they had no numbers at all, so the tab walk never reached
+  /// them: measured, the row's two chips were among the three focusable nodes
+  /// on this page that no rule covered.
+  static const int playerControlSpeed = 420;
+  static const int playerControlSleep = 430;
+  static const int playerControlLoop = 440;
+
   /// The transport, in the order the row reads: the two modes, then the three
   /// ways through the queue, then the sound. The volume slider comes last
   /// because it is the only control there that takes arrow keys itself.
