@@ -13,9 +13,24 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
   HANDLE instance_mutex =
       ::CreateMutexW(nullptr, TRUE, L"Local\\GexoPlayerSingleInstance");
   if (instance_mutex != nullptr && ::GetLastError() == ERROR_ALREADY_EXISTS) {
-    HWND existing = ::FindWindowW(L"FLUTTER_RUNNER_WIN32_WINDOW", L"GexoPlayer");
+    HWND existing =
+        ::FindWindowW(L"FLUTTER_RUNNER_WIN32_WINDOW", L"GexoPlayer");
     if (existing != nullptr) {
-      if (::IsIconic(existing)) ::ShowWindow(existing, SW_RESTORE);
+      // Why this used to do nothing: the app hides to the tray rather than
+      // minimising, and a hidden window is not "iconic" - so the old
+      // IsIconic/SW_RESTORE pair never fired, and SetForegroundWindow on a
+      // window nobody can see does nothing a person can see either. The app
+      // looked like it was not responding, which is what the report said.
+      //
+      // The message is the fix: the running copy shows, restores and focuses
+      // itself through its own window manager, so its own idea of whether it
+      // is visible stays true and its tray menu keeps saying the right thing.
+      // The two calls after it are the fallback for a copy that cannot take the
+      // message, because a window that stays invisible is the bug itself.
+      ::PostMessageW(existing, kGexoActivateMessage, 0, 0);
+      if (!::IsWindowVisible(existing)) {
+        ::ShowWindow(existing, ::IsIconic(existing) ? SW_RESTORE : SW_SHOW);
+      }
       ::SetForegroundWindow(existing);
     }
     return EXIT_SUCCESS;

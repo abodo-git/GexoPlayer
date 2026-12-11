@@ -3,10 +3,17 @@
 
 #include <flutter/dart_project.h>
 #include <flutter/flutter_view_controller.h>
+#include <flutter/method_channel.h>
 
 #include <memory>
 
 #include "win32_window.h"
+
+// The message a second launch posts to the copy that is already running.
+// WM_APP is the range a program is allowed to put its own messages in; the
+// number is shared with main.cpp, which is the only sender, and with
+// FlutterWindow::MessageHandler, which is the only receiver.
+constexpr UINT kGexoActivateMessage = WM_APP + 0x11;
 
 // A window that does nothing but host a Flutter view.
 class FlutterWindow : public Win32Window {
@@ -28,6 +35,12 @@ class FlutterWindow : public Win32Window {
 
   // The Flutter instance hosted by this window.
   std::unique_ptr<flutter::FlutterViewController> flutter_controller_;
+
+  // The channel a second launch arrives on. Dart listens on it and puts the
+  // window back on screen through its own window manager, so the app's own
+  // idea of whether it is visible stays true.
+  std::unique_ptr<flutter::MethodChannel<flutter::EncodableValue>>
+      activate_channel_;
 };
 
 #endif  // RUNNER_FLUTTER_WINDOW_H_

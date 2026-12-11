@@ -68,8 +68,16 @@ abstract class TrayIconPort {
 /// Windows and by [FakeWindowPort] in tests.
 abstract class WindowPort {
   bool get visible;
+
+  /// Whether the window is down in the taskbar rather than hidden to the tray.
+  /// The two are different to Windows - a hidden window is not "iconic" - and
+  /// a launch that treated them the same did nothing at all to the one a person
+  /// actually leaves the app in.
+  bool get minimized;
   Future<void> hide();
   Future<void> show();
+  Future<void> restore();
+  Future<void> focus();
   Future<void> quit();
 }
 
@@ -177,6 +185,24 @@ class GxTrayController {
     await window.quit();
   }
 
+  /// Put the window back on screen and in front.
+  ///
+  /// This is what a second launch means: the person asked for the app, it is
+  /// already running, so the running copy comes up rather than a second one
+  /// opening. Three states, not one - hidden to the tray, down in the taskbar,
+  /// or on screen but behind another window - and each needs a different call,
+  /// which is why the window is asked rather than assumed.
+  Future<void> reveal() async {
+    if (!window.visible) {
+      await window.show();
+    }
+    if (window.minimized) {
+      await window.restore();
+    }
+    await window.focus();
+    await refresh();
+  }
+
   /// Hide to the tray: the toolbar's dash, and the tray menu's hide line.
   Future<void> hideToTray() async {
     await window.hide();
@@ -224,12 +250,21 @@ class FakeTrayIcon implements TrayIconPort {
 /// Test double: a window that is shown or hidden on request.
 class FakeWindowPort implements WindowPort {
   bool _visible = true;
+  bool _minimized = false;
   int shows = 0;
   int hides = 0;
+  int restores = 0;
+  int focuses = 0;
   int quits = 0;
 
   @override
   bool get visible => _visible;
+
+  @override
+  bool get minimized => _minimized;
+
+  /// Test setup: the window is down in the taskbar.
+  set minimized(bool value) => _minimized = value;
 
   @override
   Future<void> hide() async {
@@ -242,6 +277,16 @@ class FakeWindowPort implements WindowPort {
     shows++;
     _visible = true;
   }
+
+  @override
+  Future<void> restore() async {
+    restores++;
+    _minimized = false;
+    _visible = true;
+  }
+
+  @override
+  Future<void> focus() async => focuses++;
 
   @override
   Future<void> quit() async => quits++;

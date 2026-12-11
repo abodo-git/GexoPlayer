@@ -37,6 +37,11 @@ class WindowsWindow with WindowListener implements WindowPort, FramePort {
   /// what keeps the label and the window in step.
   bool _visible = true;
 
+  /// Down in the taskbar, tracked the same way and for the same reason as
+  /// [_visible]: the answer is needed before the next await, and
+  /// isMinimized() is a round trip.
+  bool _minimized = false;
+
   WindowsWindow(this.onCloseRequested);
 
   /// Take the window over: intercept the close button, and follow the window's
@@ -204,12 +209,21 @@ class WindowsWindow with WindowListener implements WindowPort, FramePort {
   void onWindowUnmaximize() => _max.value = false;
 
   @override
-  void onWindowRestore() => _max.value = false;
+  void onWindowMinimize() => _minimized = true;
+
+  @override
+  void onWindowRestore() {
+    _minimized = false;
+    _max.value = false;
+  }
 
   // --- WindowPort ----------------------------------------------------------
 
   @override
   bool get visible => _visible;
+
+  @override
+  bool get minimized => _minimized;
 
   @override
   Future<void> hide() async {
@@ -223,6 +237,18 @@ class WindowsWindow with WindowListener implements WindowPort, FramePort {
     await windowManager.focus();
     _visible = true;
   }
+
+  /// Back up from the taskbar. show() is not enough: it makes a hidden window
+  /// visible, and a minimised one stays minimised through it.
+  @override
+  Future<void> restore() async {
+    await windowManager.restore();
+    _minimized = false;
+    _visible = true;
+  }
+
+  @override
+  Future<void> focus() => windowManager.focus();
 
   @override
   Future<void> quit() async {

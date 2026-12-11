@@ -12,6 +12,7 @@ import 'core/crash_log.dart';
 import 'core/frame.dart';
 import 'core/launch_args.dart';
 import 'core/launch_line.dart';
+import 'core/second_launch.dart';
 import 'core/media_session.dart';
 import 'core/state_store.dart';
 import 'core/tray.dart';
@@ -89,6 +90,18 @@ Future<void> main(List<String> args) async {
     // WM_CLOSE too, so they arrive at the same listener as the app's own
     // button and make the same decision.
     await window.watch();
+    // A second launch: Windows finds this window and tells it, and this copy
+    // comes back on screen instead of a second player opening. Registered next
+    // to the window it acts on, so "the app is already running" is answered in
+    // one place. On a platform that never sends it, listening costs nothing.
+    GxSecondLaunch.listen(() async {
+      // write() is the log; it swallows its own failure.
+      unawaited(GxAppLog.write(
+        'SECOND LAUNCH: the running window was brought to the front '
+        'instead of opening a second player',
+      ));
+      await tray?.reveal();
+    });
   }
   runApp(
     GexoPlayerApp(
