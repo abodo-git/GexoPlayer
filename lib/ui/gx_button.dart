@@ -114,6 +114,10 @@ class FocusSlots {
   static int upNextRow(int i) => 1100 + i * 10;
   static const int upNextRepeat = 1300;
 
+  // The library's selection bar: the actions that exist only while tracks are
+  // selected, in the order they read.
+  static int libSelection(int i) => 1400 + i * 10;
+
   /// The library screen, in the order it reads: the search button in the app
   /// bar, then the tab strip, then the chevron that scrolls the strip. The tabs
   /// themselves cannot take numbers - Material's TabBar builds each tab's focus

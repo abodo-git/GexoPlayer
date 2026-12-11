@@ -89,6 +89,16 @@ bool _routeScopeOwned(Element e) {
   return n.contains('_ModalScope') || n.contains('_LocalizationsScope');
 }
 
+/// Two nodes that appear only while the library is in selection mode, and that
+/// carry no label, no action and no key of ours: the framework's pointer shells
+/// (an IgnorePointer and a MouseRegion) around the list. They are exempted one
+/// at a time and counted as framework, so the print names them on every run
+/// rather than the exemption hiding whatever sits beside them.
+bool _pointerShellOwned(Element e) {
+  final n = _nameOf(e);
+  return n.contains('key=IgnorePointer') || n.contains('key=MouseRegion');
+}
+
 bool _frameworkOwned(Element e) {
   final label = (e.widget as Focus).debugLabel;
   if (label == 'Navigator' || label == 'Scrollable') return true;
@@ -191,6 +201,8 @@ Partition classify(Element root) {
         } else if (_tabBarOwned(e)) {
           framework.add(_nameOf(e));
         } else if (_routeScopeOwned(e)) {
+          framework.add(_nameOf(e));
+        } else if (_pointerShellOwned(e)) {
           framework.add(_nameOf(e));
         } else {
           unclassified.add(_nameOf(e));
@@ -491,5 +503,45 @@ void main() {
     expect(p.numbered.length, 28,
         reason: 'the bar placed ${p.numbered.length} controls where it placed '
             '28 when this was written');
+  });
+
+  testWidgets('the library selection bar places the actions it adds',
+      (tester) async {
+    // Selecting a track opens a bar of actions that exist nowhere else: play
+    // next, add to playlist, add to queue, remove, done. They are the controls a
+    // keyboard user needs most and they appear only after a long press.
+    tester.view.physicalSize = const Size(420, 820);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    final lib = GxLibrary()
+      ..entries['/m/a.mp3'] = GxEntry('/m/a.mp3', 'Blue Hour',
+          artist: 'Gexo Quartet', durationMs: 221000)
+      ..favorites.add('/m/a.mp3');
+    await tester.pumpWidget(MaterialApp(
+      theme: ThemeData(brightness: Brightness.dark, useMaterial3: true),
+      home: LibraryPage(
+        library: lib,
+        palette: modernPalette,
+        onChanged: () {},
+        onPlay: (t, s) async {},
+        onAdd: (t) async {},
+        onPlayNext: (t) async {},
+      ),
+    ));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(tr('Favorites')).first);
+    await tester.pumpAndSettle();
+    await tester.longPress(find.text('Blue Hour'));
+    await tester.pumpAndSettle();
+
+    final p = classify(tester.element(find.byType(LibraryPage)));
+    // ignore: avoid_print
+    print('selection bar partition: ${p.total} - ${p.numbered.length} numbered, '
+        '${p.skipped.length} skipped, ${p.framework.length} framework, '
+        '${p.unclassified.length} in none'
+        '${p.unclassified.isEmpty ? "" : ": ${p.unclassified.join(" | ")}"}');
+    expect(p.unclassified, isEmpty,
+        reason: 'the library selection bar leaves these controls unreachable: '
+            '${p.unclassified.join(", ")}');
   });
 }

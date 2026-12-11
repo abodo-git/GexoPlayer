@@ -1394,31 +1394,39 @@ class _EntryListState extends State<_EntryList> {
             style: TextStyle(color: pal.text, fontSize: 12),
           ),
           if (widget.onPlayNext != null)
-            TextButton(
+            GxFocusSlot(
+              slot: FocusSlots.libSelection(0),
+              child: TextButton(
               style: TextButton.styleFrom(
                 visualDensity: VisualDensity.compact,
                 minimumSize: const Size(0, 30),
               ),
               onPressed: _sel.isEmpty ? null : _playPickedNext,
               child: Text(tr('Play next')),
-            ),
-          TextButton(
+            )),
+          GxFocusSlot(
+            slot: FocusSlots.libSelection(1),
+            child: TextButton(
             style: TextButton.styleFrom(
               visualDensity: VisualDensity.compact,
               minimumSize: const Size(0, 30),
             ),
             onPressed: _sel.isEmpty ? null : _addPickedToPlaylist,
             child: Text(tr('Add to playlist')),
-          ),
-          TextButton(
+          )),
+          GxFocusSlot(
+            slot: FocusSlots.libSelection(2),
+            child: TextButton(
             style: TextButton.styleFrom(
               visualDensity: VisualDensity.compact,
               minimumSize: const Size(0, 30),
             ),
             onPressed: _sel.isEmpty ? null : _addPickedToQueue,
             child: Text(tr('Add to queue')),
-          ),
-          TextButton.icon(
+          )),
+          GxFocusSlot(
+            slot: FocusSlots.libSelection(3),
+            child: TextButton.icon(
             key: const ValueKey('lib-forget'),
             style: dangerButtonStyle(pal).copyWith(
               visualDensity: VisualDensity.compact,
@@ -1427,15 +1435,17 @@ class _EntryListState extends State<_EntryList> {
             onPressed: _sel.isEmpty ? null : _forgetPicked,
             icon: const Icon(Icons.delete_outline, size: 18),
             label: Text(tr('Remove from library')),
-          ),
-          TextButton(
+          )),
+          GxFocusSlot(
+            slot: FocusSlots.libSelection(4),
+            child: TextButton(
             style: TextButton.styleFrom(
               visualDensity: VisualDensity.compact,
               minimumSize: const Size(0, 30),
             ),
             onPressed: _cancel,
             child: Text(tr('Done')),
-          ),
+          )),
         ],
       ),
     );
