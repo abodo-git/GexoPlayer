@@ -117,33 +117,33 @@ function Test-SecondLaunch {
   $first = Start-Player $FirstArgs
   $hwnd = Wait-GxWindow 90
   if ($hwnd -eq [IntPtr]::Zero) {
-    throw "$Case: no window appeared within 90 s, so the launch was never in a state to be tested"
+    throw "${Case}: no window appeared within 90 s, so the launch was never in a state to be tested"
   }
-  Write-Host "$Case: first launch pid $($first.Id), window $hwnd"
+  Write-Host "${Case}: first launch pid $($first.Id), window $hwnd"
 
   & $PutItAway
-  if (-not (Wait-Condition $ItIsAway 10 "$Case: the window never reached the state being tested")) {
-    throw "$Case: the window did not get into the state the case is about"
+  if (-not (Wait-Condition $ItIsAway 10 "${Case}: the window never reached the state being tested")) {
+    throw "${Case}: the window did not get into the state the case is about"
   }
 
   $second = Start-Player @()
   if (-not $second.WaitForExit(20000)) {
-    throw "$Case: the second launch is still running after 20 s - that is a second instance, which is the thing that must never happen"
+    throw "${Case}: the second launch is still running after 20 s - that is a second instance, which is the thing that must never happen"
   }
-  Write-Host "$Case: second launch pid $($second.Id) exited with $($second.ExitCode)"
+  Write-Host "${Case}: second launch pid $($second.Id) exited with $($second.ExitCode)"
 
-  if (-not (Wait-Condition { [GxWin]::IsWindowVisible($hwnd) } 15 "$Case: the window did not come back on screen")) {
-    throw "$Case: the window is still not visible - the second launch did nothing, which is the defect"
+  if (-not (Wait-Condition { [GxWin]::IsWindowVisible($hwnd) } 15 "${Case}: the window did not come back on screen")) {
+    throw "${Case}: the window is still not visible - the second launch did nothing, which is the defect"
   }
-  if (-not (Wait-Condition { -not [GxWin]::IsIconic($hwnd) } 15 "$Case: the window is still minimised")) {
-    throw "$Case: the window is visible but still minimised"
+  if (-not (Wait-Condition { -not [GxWin]::IsIconic($hwnd) } 15 "${Case}: the window is still minimised")) {
+    throw "${Case}: the window is visible but still minimised"
   }
 
   $foreground = [GxWin]::GetForegroundWindow()
   if ($foreground -ne $hwnd) {
-    throw "$Case: the window is on screen but not in front - foreground is $foreground, the player's window is $hwnd"
+    throw "${Case}: the window is on screen but not in front - foreground is $foreground, the player's window is $hwnd"
   }
-  Write-Host "$Case: PASS - window visible, restored, and in front"
+  Write-Host "${Case}: PASS - window visible, restored, and in front"
 
   Stop-AllStarted
   $script:started = @()
