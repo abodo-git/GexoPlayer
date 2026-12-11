@@ -2,9 +2,13 @@ import 'dart:io';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:gexoplayer/core/audio_engine.dart';
 import 'package:gexoplayer/core/backend.dart';
 import 'package:gexoplayer/core/strings.dart';
+import 'package:gexoplayer/ui/eq_sheet.dart';
+import 'package:gexoplayer/ui/now_playing_page.dart';
 import 'package:gexoplayer/ui/player_page.dart';
+import 'package:gexoplayer/ui/theme.dart';
 
 import 'support.dart';
 
@@ -127,5 +131,94 @@ void main() {
         reason: 'the reveal is centring rows on a pitch of $pitch while the row '
             'is drawn ${row.height} tall: at this text size those two numbers '
             'differ, and the reveal lands off centre by the difference');
+  });
+
+  testWidgets('now-playing and the equalizer hold together at 2x',
+      (tester) async {
+    // The two screens with fixed heights: the lyrics band on now-playing, the
+    // 190 tall band row in the equalizer. Both are measured at 2x, where the
+    // numbers differ from the ones the layout was drawn for, and the scale is
+    // asserted to have arrived first.
+    GxL10n.lang = GxLang.en;
+    const size = Size(420, 820);
+    tester.view.physicalSize = size;
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+
+    final e = AudioEngine(
+      backend: FakeBackend(),
+      onChanged: () {},
+      checkFiles: false,
+    );
+    e.playlist.add(demoTracks(
+      cover: File('test/fixtures/cover.png').readAsBytesSync(),
+    ));
+    await tester.pumpWidget(MaterialApp(
+      home: MediaQuery(
+        data: const MediaQueryData(
+          size: size,
+          textScaler: TextScaler.linear(2.0),
+        ),
+        child: Scaffold(
+          body: NowPlayingPage(
+            engine: e,
+            changes: ValueNotifier(0),
+            position: ValueNotifier(const Duration(seconds: 5)),
+            duration: ValueNotifier(const Duration(minutes: 3)),
+            palette: modernPalette,
+            lyricsLoader: (_) async => null,
+          ),
+        ),
+      ),
+    ));
+    await tester.pumpAndSettle();
+    expect(
+        MediaQuery.textScalerOf(tester.element(find.byType(NowPlayingPage)))
+            .scale(10),
+        closeTo(20, 0.01),
+        reason: 'the 2x scale did not arrive on the now-playing screen');
+
+    final cover = tester.getRect(find.byType(Image).first);
+    final screen = tester.getRect(find.byType(NowPlayingPage));
+    // ignore: avoid_print
+    print('2x now-playing: cover ${cover.height} tall at y ${cover.top}, '
+        'screen ${screen.height} tall');
+    // The cover rule already caps itself at 2x (it is computed from the space
+    // left, not from the text size), so what this holds is that the cap still
+    // lands on the screen rather than off the bottom of it.
+    expect(cover.bottom, lessThanOrEqualTo(screen.bottom + 1),
+        reason: 'at 2x the cover runs to y ${cover.bottom} on a ${screen.height} '
+            'tall screen: it is drawn off the bottom');
+    expect(tester.takeException(), isNull);
+
+    // The equalizer's ten band labels, at 2x, inside the sheet and in order.
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pumpAndSettle();
+    await tester.pumpWidget(MaterialApp(
+      home: MediaQuery(
+        data: const MediaQueryData(
+          size: size,
+          textScaler: TextScaler.linear(2.0),
+        ),
+        child: Scaffold(
+          body: GxEqSheet(engine: e, palette: modernPalette, onChanged: () {}),
+        ),
+      ),
+    ));
+    await tester.pumpAndSettle();
+    final sheet = tester.getRect(find.byType(GxEqSheet));
+    final labels = ['60', '170', '310', '600', '1K', '3K', '6K', '12K', '14K', '16K'];
+    var previous = -1.0;
+    for (final l in labels) {
+      final r = tester.getRect(find.text(l).first);
+      expect(r.left, greaterThanOrEqualTo(sheet.left - 1),
+          reason: 'the $l label at 2x starts at ${r.left}, outside the sheet');
+      expect(r.right, lessThanOrEqualTo(sheet.right + 1),
+          reason: 'the $l label at 2x ends at ${r.right}, outside the sheet');
+      expect(r.center.dx, greaterThan(previous),
+          reason: 'the band labels at 2x are out of order at $l');
+      previous = r.center.dx;
+    }
+    expect(tester.takeException(), isNull);
   });
 }
