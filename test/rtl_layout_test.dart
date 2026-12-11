@@ -7,6 +7,7 @@ import 'package:gexoplayer/core/backend.dart';
 import 'package:gexoplayer/core/library.dart';
 import 'package:gexoplayer/core/lyrics.dart';
 import 'package:gexoplayer/core/strings.dart';
+import 'package:gexoplayer/ui/eq_sheet.dart';
 import 'package:gexoplayer/ui/library_page.dart';
 import 'package:gexoplayer/ui/now_playing_page.dart';
 import 'package:gexoplayer/ui/player_page.dart';
@@ -456,5 +457,53 @@ void main() {
     expect(arHeart.right, lessThan(arBody.center.dx),
         reason: 'Arabic: the trailing controls move to the left end, and this '
             'one ends at ${arHeart.right}');
+  });
+
+  testWidgets('the equalizer keeps its frequency axis and mirrors its header',
+      (tester) async {
+    // Two answers on one sheet. The frequency axis is physical: bass at the left
+    // and treble at the right in every language, or the preamp ends up under the
+    // treble. The header is reading order: the title leads and the switch sits
+    // at the far end. The sheet is wrapped the way the app wraps its pages, so
+    // the ambient direction here is the one the app gives it.
+    Future<void> openEq(WidgetTester tester, GxLang lang) async {
+      GxL10n.lang = lang;
+      tester.view.physicalSize = const Size(420, 820);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      final e = AudioEngine(
+        backend: FakeBackend(),
+        onChanged: () {},
+        checkFiles: false,
+      );
+      await tester.pumpWidget(MaterialApp(
+        home: Directionality(
+          textDirection: GxL10n.rtl ? TextDirection.rtl : TextDirection.ltr,
+          child: Scaffold(
+            body: GxEqSheet(engine: e, palette: modernPalette, onChanged: () {}),
+          ),
+        ),
+      ));
+      await tester.pumpAndSettle();
+    }
+
+    await openEq(tester, GxLang.en);
+    expect(tester.getRect(find.text('60')).left,
+        lessThan(tester.getRect(find.text('170')).left),
+        reason: 'English: the bands run low to high, left to right');
+
+    await openEq(tester, GxLang.ar);
+    expect(tester.getRect(find.text('60')).left,
+        lessThan(tester.getRect(find.text('170')).left),
+        reason: 'Arabic: the frequency axis stays physical, bass at the left and '
+            'treble at the right; here 60 sits at '
+            '${tester.getRect(find.text('60')).left} against 170 at '
+            '${tester.getRect(find.text('170')).left}');
+    final title = tester.getRect(find.text(tr('Equalizer')));
+    final sw = tester.getRect(find.byType(Switch));
+    expect(title.left, greaterThan(sw.left),
+        reason: 'Arabic: the title leads from the right edge and the switch sits '
+            'at the far end, but the title starts at ${title.left} against the '
+            'switch at ${sw.left}');
   });
 }
