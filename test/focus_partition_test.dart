@@ -729,4 +729,60 @@ void main() {
             'declared place: ${p.unclassified.join(", ")} - if this is not 2, '
             'something else in the bar has gone unplaced');
   });
+
+  testWidgets('the transport is numbered in the order the row reads',
+      (tester) async {
+    // A place is not an order. The class check says each control declares a
+    // number; it cannot say the numbers follow the screen. This reads both from
+    // the same frame - the declared number and the drawn position - and requires
+    // them to agree with the reading direction, so a swapped pair fails in the
+    // language where the swap shows.
+    Future<void> pumpPlayer(WidgetTester tester, GxLang lang) async {
+      GxL10n.lang = lang;
+      tester.view.physicalSize = const Size(420, 820);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      await tester.pumpWidget(MaterialApp(
+        home: PlayerPage(
+          backend: FakeBackend(),
+          persist: false,
+          initialTracks: demoTracks(
+            cover: File('test/fixtures/cover.png').readAsBytesSync(),
+          ),
+        ),
+      ));
+      await tester.pumpAndSettle();
+    }
+
+    for (final lang in [GxLang.en, GxLang.ar]) {
+      await pumpPlayer(tester, lang);
+      final names = ['Shuffle (S)', 'Previous', 'Next', 'Repeat (R)'];
+      final xs = <double>[];
+      final orders = <double>[];
+      for (final n in names) {
+        final f = find.byTooltip(tr(n)).first;
+        final el = tester.element(f);
+        final o = FocusTraversalOrder.maybeOf(el);
+        expect(o, isA<NumericFocusOrder>(),
+            reason: 'the ${tr(n)} button declares no number');
+        orders.add((o! as NumericFocusOrder).order);
+        xs.add(tester.getRect(f).center.dx);
+      }
+      // Compare every pair: the number has to move the same way the control
+      // moves along the reading direction.
+      final sign = lang == GxLang.ar ? -1 : 1;
+      for (var i = 0; i < names.length; i++) {
+        for (var j = i + 1; j < names.length; j++) {
+          final byPlace = (xs[j] - xs[i]).sign * sign;
+          final byNumber = (orders[j] - orders[i]).sign;
+          expect(byNumber, byPlace,
+              reason: 'in ${lang.name}, ${names[i]} sits at ${xs[i]} with '
+                  'number ${orders[i]} and ${names[j]} sits at ${xs[j]} with '
+                  'number ${orders[j]}: the numbers and the row disagree about '
+                  'which one comes first');
+        }
+      }
+    }
+    GxL10n.lang = GxLang.en;
+  });
 }
