@@ -288,17 +288,21 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
         child: GxDialogFrame(
           palette: palette,
           title: Text(tr('Edit tags')),
-          body: Column(
+          body: FocusTraversalGroup(
+            policy: OrderedTraversalPolicy(),
+            child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              for (final k in ctl.keys)
-                TextField(
+              for (final (n, k) in ctl.keys.indexed)
+                GxFocusSlot(
+                  slot: FocusSlots.tagField(n),
+                  child: TextField(
                   key: ValueKey('tag-$k'),
                   controller: ctl[k],
                   style: TextStyle(color: palette.text),
                   decoration: InputDecoration(labelText: tr(labels[k]!)),
-                ),
+                )),
               const SizedBox(height: 8),
               Text(
                 tr('Saved in Gexo Player only; the audio file is not changed.'),
@@ -320,23 +324,29 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
                 ),
               ],
             ],
-          ),
+          )),
           actions: [
             if (cur != null)
-              TextButton(
+              GxFocusSlot(
+                slot: FocusSlots.tagReset,
+                child: TextButton(
                 key: const ValueKey('tag-reset'),
                 onPressed: () => Navigator.pop(ctx, 'reset'),
                 child: Text(tr('Reset to file tags')),
-              ),
-            TextButton(
+              )),
+            GxFocusSlot(
+              slot: FocusSlots.tagCancel,
+              child: TextButton(
               onPressed: () => Navigator.pop(ctx),
               child: Text(tr('Cancel')),
-            ),
-            TextButton(
+            )),
+            GxFocusSlot(
+              slot: FocusSlots.tagSave,
+              child: TextButton(
               key: const ValueKey('tag-save'),
               onPressed: () => Navigator.pop(ctx, 'save'),
               child: Text(tr('Save')),
-            ),
+            )),
           ],
         ),
       ),

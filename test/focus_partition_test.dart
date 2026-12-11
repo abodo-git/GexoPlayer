@@ -617,4 +617,43 @@ void main() {
         reason: 'the open playlists menu placed ${p.numbered.length} controls '
             'where it placed 32 when this was written');
   });
+
+  testWidgets('the edit-tags dialog places every field it opens',
+      (tester) async {
+    // A dialog rather than a sheet: by the pattern the last three defects
+    // followed, anything the navigator builds above the page inherits no order.
+    tester.view.physicalSize = const Size(420, 820);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    await tester.pumpWidget(MaterialApp(
+      home: PlayerPage(
+        backend: FakeBackend(),
+        persist: false,
+        initialTracks: demoTracks(
+          cover: File('test/fixtures/cover.png').readAsBytesSync(),
+        ),
+      ),
+    ));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('track-actions-1')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(tr('Edit tags')).last);
+    await tester.pumpAndSettle();
+
+    final p = classify(tester.element(find.byType(MaterialApp)));
+    // ignore: avoid_print
+    print('edit tags partition: ${p.total} - ${p.numbered.length} numbered, '
+        '${p.skipped.length} skipped, ${p.framework.length} framework, '
+        '${p.unclassified.length} in none'
+        '${p.unclassified.isEmpty ? "" : ": ${p.unclassified.join(" | ")}"}');
+    expect(p.unclassified, isEmpty,
+        reason: 'the edit-tags dialog leaves these controls unreachable: '
+            '${p.unclassified.join(", ")}');
+    // A number as well as a class: six fields and two actions on top of the
+    // page's own, so a field removed shows up here and one added shows up in
+    // "none".
+    expect(p.numbered.length, 35,
+        reason: 'the dialog placed ${p.numbered.length} controls where it '
+            'placed 35 when this was written');
+  });
 }

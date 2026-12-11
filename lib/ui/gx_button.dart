@@ -123,6 +123,13 @@ class FocusSlots {
   // inherits no order from the button that opened it.
   static int plMenuItem(int i) => 1500 + i * 10;
 
+  // The edit-tags dialog: the six fields top to bottom, then its actions. A
+  // dialog is built by the navigator, so it inherits no order either.
+  static int tagField(int i) => 1600 + i * 10;
+  static const int tagReset = 1700;
+  static const int tagCancel = 1710;
+  static const int tagSave = 1720;
+
   /// The library screen, in the order it reads: the search button in the app
   /// bar, then the tab strip, then the chevron that scrolls the strip. The tabs
   /// themselves cannot take numbers - Material's TabBar builds each tab's focus
