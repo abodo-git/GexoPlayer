@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+
 import 'package:flutter/services.dart';
 
 /// The keyboard's route through the player, as numbers the code declares.
@@ -123,6 +124,37 @@ class FocusSlots {
   static const int eqPreamp = 900;
   static int eqBand(int i) => 910 + i * 10;
   static const int eqReset = 1000;
+}
+
+/// A glyph that points along the text, drawn so it turns with the reader.
+///
+/// Material marks the glyphs that flip for a right-to-left layout with
+/// `matchTextDirection`, and it marks skip_previous and skip_next as *not*
+/// directional. That is wrong for a transport: the row mirrors, so in Arabic
+/// "previous" sits on the right, and a glyph that still points left there sends
+/// the eye towards the next track while the finger presses the previous one.
+/// This turns those two by hand and leaves the shapes that are the same in both
+/// languages alone.
+class GxDirectionalIcon extends StatelessWidget {
+  const GxDirectionalIcon(this.icon, {super.key, this.size, this.color});
+
+  final IconData icon;
+  final double? size;
+  final Color? color;
+
+  @override
+  Widget build(BuildContext context) {
+    final icon0 = Icon(icon, size: size, color: color);
+    // The direction comes from the tree, not from the language flag: a widget
+    // built once and reused across a language change would keep the turn it was
+    // first built with, and a const one would never rebuild at all.
+    if (Directionality.of(context) != TextDirection.rtl) return icon0;
+    return Transform(
+      alignment: Alignment.center,
+      transform: Matrix4.identity()..scaleByDouble(-1.0, 1.0, 1.0, 1.0),
+      child: icon0,
+    );
+  }
 }
 
 /// Gives one control its place in the keyboard's order.

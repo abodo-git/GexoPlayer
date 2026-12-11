@@ -4980,7 +4980,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
             tooltip: tr('Previous'),
             traversalOrder: FocusSlots.transportPrevious,
             iconSize: 34,
-            icon: const Icon(Icons.skip_previous),
+            icon: const GxDirectionalIcon(Icons.skip_previous),
             onPressed: () async {
               await engine.previous();
               _persistSoon();
@@ -5005,7 +5005,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
             tooltip: tr('Next'),
             traversalOrder: FocusSlots.transportNext,
             iconSize: 34,
-            icon: const Icon(Icons.skip_next),
+            icon: const GxDirectionalIcon(Icons.skip_next),
             onPressed: () async {
               await engine.next();
               _persistSoon();

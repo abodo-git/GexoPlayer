@@ -853,7 +853,7 @@ class _NowPlayingPageState extends State<NowPlayingPage> {
             traversalOrder: FocusSlots.nowPlayingPrevious,
             tooltip: tr('Previous'),
             iconSize: 36,
-            icon: const Icon(Icons.skip_previous),
+            icon: const GxDirectionalIcon(Icons.skip_previous),
             onPressed: e.previous,
           ),
           GxIconButton(
@@ -870,7 +870,7 @@ class _NowPlayingPageState extends State<NowPlayingPage> {
             traversalOrder: FocusSlots.nowPlayingNext,
             tooltip: tr('Next'),
             iconSize: 36,
-            icon: const Icon(Icons.skip_next),
+            icon: const GxDirectionalIcon(Icons.skip_next),
             onPressed: e.next,
           ),
           GxIconButton(

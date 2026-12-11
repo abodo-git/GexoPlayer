@@ -24,3 +24,4 @@ test/zz_shot_seek_test.dart
 test/lyrics_read_failure_test.dart
 test/settings_log_path_test.dart
 test/lyrics_lrc_case_test.dart
+test/rtl_layout_test.dart

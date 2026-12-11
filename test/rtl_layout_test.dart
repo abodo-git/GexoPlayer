@@ -1,0 +1,193 @@
+import 'dart:io';
+
+import 'package:material_ui/material_ui.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:gexoplayer/core/backend.dart';
+import 'package:gexoplayer/core/library.dart';
+import 'package:gexoplayer/core/strings.dart';
+import 'package:gexoplayer/ui/library_page.dart';
+import 'package:gexoplayer/ui/player_page.dart';
+import 'package:gexoplayer/ui/theme.dart';
+
+import 'support.dart';
+
+/// What mirrors in Arabic and what does not.
+///
+/// "Mirror everything" is wrong, and so is "mirror nothing": the answer differs
+/// per control. This file names each one and says which side it belongs on, so a
+/// later change that flips the wrong thing - or stops flipping the right one -
+/// fails with the control's name in the message.
+///
+/// The two kinds:
+///   reading order  - a row of controls reads first-to-last, so in Arabic the
+///                    first one sits at the right edge. The transport is this.
+///   physical       - a timeline or an axis is the same in every language: time
+///                    runs left to right and a play triangle points right, or a
+///                    right-to-left reader sees a rewind glyph over "next".
+///
+/// The glyphs carry the same distinction in their own data: Material marks the
+/// ones that flip with `matchTextDirection`, and a glyph that is marked by
+/// mistake turns the wrong way in the one language this app is written for.
+void main() {
+  setUpAll(loadTestFonts);
+
+  tearDown(() => GxL10n.lang = GxLang.en);
+
+  Future<void> pumpPlayer(WidgetTester tester, GxLang lang) async {
+    GxL10n.lang = lang;
+    tester.view.physicalSize = const Size(420, 820);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    await tester.pumpWidget(MaterialApp(
+      home: PlayerPage(
+        backend: FakeBackend(),
+        persist: false,
+        initialTracks: demoTracks(
+          cover: File('test/fixtures/cover.png').readAsBytesSync(),
+        ),
+      ),
+    ));
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> pumpLibrary(WidgetTester tester, GxLang lang) async {
+    GxL10n.lang = lang;
+    tester.view.physicalSize = const Size(420, 820);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    final lib = GxLibrary()..favorites.add('/demo/blue_hour.mp3');
+    await tester.pumpWidget(MaterialApp(
+      theme: ThemeData(brightness: Brightness.dark, useMaterial3: true),
+      home: LibraryPage(
+        library: lib,
+        palette: modernPalette,
+        onChanged: () {},
+        onPlay: (t, s) async {},
+        onAdd: (t) async {},
+        onPlayNext: (t) async {},
+      ),
+    ));
+    await tester.pumpAndSettle();
+  }
+
+  Rect rectOf(WidgetTester tester, String tooltip) =>
+      tester.getRect(find.byTooltip(tooltip).first);
+
+  testWidgets('the transport reads in the reader direction', (tester) async {
+    await pumpPlayer(tester, GxLang.en);
+    final prev = rectOf(tester, 'Previous');
+    final next = rectOf(tester, 'Next');
+    expect(prev.left, lessThan(next.left),
+        reason: 'in English previous comes before next on the screen');
+
+    await pumpPlayer(tester, GxLang.ar);
+    final prevAr = rectOf(tester, 'السابق');
+    final nextAr = rectOf(tester, 'التالي');
+    expect(prevAr.right, greaterThan(nextAr.right),
+        reason: 'in Arabic previous sits to the right of next: the row reads '
+            'first-to-last from the right edge, and a transport that keeps the '
+            'English order puts rewind where a right-to-left reader expects '
+            'forward');
+    expect(prevAr.left, greaterThan(nextAr.left),
+        reason: 'the whole row must mirror, not just one end of it');
+  });
+
+  testWidgets('the tab strip starts at the right edge in Arabic', (tester) async {
+    await pumpLibrary(tester, GxLang.en);
+    final enFirst = tester.getRect(find.byType(Tab).at(0));
+    final enSecond = tester.getRect(find.byType(Tab).at(1));
+    expect(enFirst.left, lessThan(enSecond.left));
+
+    await pumpLibrary(tester, GxLang.ar);
+    final arFirst = tester.getRect(find.byType(Tab).at(0));
+    final arSecond = tester.getRect(find.byType(Tab).at(1));
+    expect(arFirst.right, greaterThan(arSecond.right),
+        reason: 'the first tab belongs at the right edge in Arabic, and the '
+            'second to its left: the strip reads in the reader direction');
+    expect(arFirst.right, greaterThan(300),
+        reason: 'the first tab is not at the right edge at all: it ends at '
+            '${arFirst.right} on a 420-wide screen');
+  });
+
+  testWidgets('the app bar actions sit on the left in Arabic', (tester) async {
+    await pumpLibrary(tester, GxLang.en);
+    final en = tester.getRect(find.byKey(const ValueKey('lib-search')));
+    expect(en.left, greaterThan(210), reason: 'English: the action is on the '
+        'right half of the bar, and this one starts at ${en.left}');
+
+    await pumpLibrary(tester, GxLang.ar);
+    final ar = tester.getRect(find.byKey(const ValueKey('lib-search')));
+    expect(ar.right, lessThan(210),
+        reason: 'Arabic: the action mirrors to the left half, and this one ends '
+            'at ${ar.right}');
+  });
+
+  test('the glyphs that flip are marked and the ones that must not are not', () {
+    // Named one at a time, because the answer differs per glyph. A play triangle
+    // and a repeat loop are the same shape in both languages; an arrow that
+    // points along the text does not.
+    const flips = {
+      'arrow_back': Icons.arrow_back,
+      'chevron_right': Icons.chevron_right,
+      'chevron_left': Icons.chevron_left,
+    };
+    const stays = {
+      'play_arrow': Icons.play_arrow,
+      'pause': Icons.pause,
+      'shuffle': Icons.shuffle,
+      'repeat': Icons.repeat,
+    };
+    for (final e in flips.entries) {
+      expect(e.value.matchTextDirection, isTrue,
+          reason: '${e.key} points along the text, so it has to turn with it');
+    }
+    for (final e in stays.entries) {
+      expect(e.value.matchTextDirection, isFalse,
+          reason: '${e.key} is the same shape in both languages: flipping it '
+              'would show a rewind triangle where forward belongs');
+    }
+    // The two Material gets wrong for a transport, and the reason they are
+    // drawn through GxDirectionalIcon instead of Icon.
+    for (final e in {
+      'skip_previous': Icons.skip_previous,
+      'skip_next': Icons.skip_next,
+    }.entries) {
+      expect(e.value.matchTextDirection, isFalse,
+          reason: '${e.key} is marked non-directional by Material, so Icon will '
+              'not turn it: it has to go through GxDirectionalIcon, and this '
+              'assertion is what stops it going back to a bare Icon');
+    }
+  });
+
+  testWidgets('the skip glyphs turn with the reader', (tester) async {
+    // Material will not turn these two, so the app turns them. This is the check
+    // that the turning happens, and that it happens only in Arabic.
+    double flip(WidgetTester tester, IconData icon) {
+      final el = find
+          .byWidgetPredicate((w) => w is Icon && w.icon == icon)
+          .evaluate()
+          .first;
+      var sx = 1.0;
+      el.visitAncestorElements((a) {
+        final w = a.widget;
+        if (w is Transform) {
+          sx = w.transform.storage[0];
+          return false;
+        }
+        return true;
+      });
+      return sx;
+    }
+
+    await pumpPlayer(tester, GxLang.en);
+    expect(flip(tester, Icons.skip_previous), 1.0,
+        reason: 'English: the glyph is drawn as it comes');
+    expect(flip(tester, Icons.skip_next), 1.0);
+
+    await pumpPlayer(tester, GxLang.ar);
+    expect(flip(tester, Icons.skip_previous), -1.0,
+        reason: 'Arabic: previous sits on the right, so its glyph has to point '
+            'right too - otherwise the button and the arrow disagree');
+    expect(flip(tester, Icons.skip_next), -1.0);
+  });
+}
