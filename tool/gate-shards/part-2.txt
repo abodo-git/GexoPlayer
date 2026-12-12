@@ -41,3 +41,4 @@ test/library_dialog_fit_test.dart
 test/dialog_frame_fit_test.dart
 test/playlist_sheet_fit_test.dart
 test/shortcuts_sheet_fit_test.dart
+test/forget_dialog_fit_test.dart
