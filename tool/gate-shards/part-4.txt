@@ -30,3 +30,4 @@ test/library_walk_test.dart
 test/window_floor_test.dart
 test/scroll_reach_test.dart
 test/mini_scale_test.dart
+test/now_playing_fit_test.dart

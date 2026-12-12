@@ -613,18 +613,47 @@ class _NowPlayingPageState extends State<NowPlayingPage> {
 
   static const _fixedRows = 341.0;
 
-  /// Never let the cover collapse on a very short screen.
+  /// How much of those rows is text, measured at the default text size: the
+  /// title, the artist line and the up-next line at 360 wide are 61px together,
+  /// and text at twice the size costs twice as much. The rest of the rows - the
+  /// app bar, the level strip, the skip slot, the seek slider, the transport -
+  /// do not follow the text.
+  ///
+  /// This is a budget, not a measurement of the frame being built. What keeps it
+  /// honest is test/now_playing_fit_test.dart: if the rows grow faster than this
+  /// says, the cover is given height the window does not have and the 2x case
+  /// overflows, which is exactly what that test watches.
+  static const _textRows = 61.0;
+
+  /// Never let the cover collapse on a very short screen, while the screen can
+  /// still pay for it.
   static const _minCover = 80.0;
 
   Widget _cover(GxTrack? t) {
     final screen = MediaQuery.sizeOf(context);
     final wanted = screen.shortestSide.clamp(160.0, 300.0) * 0.8;
-    final room = screen.height - _fixedRows - _lyricsRoom;
-    // The smaller of the two terms, then the floor: never the larger.
-    final size = (wanted < room ? wanted : room) < _minCover
-        ? _minCover
-        : (wanted < room ? wanted : room);
+    // The rows above and below the lyrics are text, so at a larger text setting
+    // they cost more than the 341 measured at the default one. A budget that
+    // could not see the scale gave the cover its 80px floor on a window that had
+    // 19px less than that, and the transport ran off the bottom of the screen.
+    final scale = MediaQuery.textScalerOf(context).scale(1.0);
+    final fixed = _fixedRows + (_textRows * (scale > 1 ? scale - 1 : 0));
+    // What the cover and the rows have to fit into on their own. The lyrics band
+    // yields to zero before the transport may leave the window - it already did
+    // at the floor - so it is not part of this number.
+    final hard = screen.height - fixed;
+    final room = hard - _lyricsRoom;
+    // The smaller of the two terms, then the floor: never the larger. The floor
+    // is a preference and the transport is not, so the floor applies only while
+    // the window can pay for it. At the 360x480 floor with 2x text it cannot and
+    // the cover reaches zero, deliberately: a cover is decoration and a play
+    // button is the page.
+    var size = wanted < room ? wanted : room;
+    if (size < 0) size = 0;
+    if (size < _minCover && hard >= _minCover) size = _minCover;
+    if (size > hard) size = hard < 0 ? 0 : hard;
     return Container(
+      key: const ValueKey('np-cover'),
       width: size,
       height: size,
       clipBehavior: Clip.antiAlias,
