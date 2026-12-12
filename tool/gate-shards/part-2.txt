@@ -33,3 +33,4 @@ test/m3u_encoding_test.dart
 test/lyrics_order_test.dart
 test/up_next_fit_test.dart
 test/selection_bar_fit_test.dart
+test/smart_chips_text_test.dart
