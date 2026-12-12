@@ -3717,15 +3717,15 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
             ),
           ),
           MenuAnchor(
+            // The maximumSize that sat here is gone for the same reason as the
+            // playlists menu's: raising it to 2000 moved nothing. What caps this
+            // menu's width is the maxWidth handed to _moreMenuChildren, which
+            // each item's container constrains itself to. Measured at 420x600
+            // with 2x text: 11 items at 16..277 with the maximumSize and at
+            // 16..277 without it, so the knob never held anything.
             style: MenuStyle(
               minimumSize: WidgetStatePropertyAll(
                 Size(MediaQuery.sizeOf(context).width - 16, 0),
-              ),
-              maximumSize: WidgetStatePropertyAll(
-                Size(
-                  MediaQuery.sizeOf(context).width - 16,
-                  MediaQuery.sizeOf(context).height - 16,
-                ),
               ),
             ),
             builder: (context, controller, child) => GxIconButton(
