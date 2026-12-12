@@ -2737,8 +2737,17 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
                             height: 52,
                             background: palette.windowBg,
                             border: palette.text.withValues(alpha: 0.12),
+                            // The wrapper here is a passthrough: the height it
+                            // used to declare (44) never took effect, because
+                            // this header hands its child a tight height and a
+                            // tight constraint wins. Measured: setting that 44
+                            // to 20 changed nothing and the row stayed 51 tall,
+                            // which is the header's own height minus its border.
+                            // The number is gone so nobody tunes it expecting a
+                            // change; the header's height is the one that
+                            // decides, and test/smart_chips_text_test.dart fails
+                            // if a label no longer fits in it.
                             child: SizedBox(
-                                     height: 44,
                                      child: ListView.separated(
                                        key: const ValueKey('smart-chips'),
                                        scrollDirection: Axis.horizontal,
