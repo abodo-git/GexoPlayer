@@ -63,10 +63,16 @@ void main() {
   // the only thing on this screen that is decoration, the lyrics band already
   // yields to zero, and the transport is the page, so the cover gives before a
   // play button leaves the window.
-  for (final c in [
+  //
+  // The 320 case is a guard and not a promise: a phone at 320 dp is real, and
+  // what must not happen there is a control leaving the window or an overflow.
+  // It says nothing about the cover or the lyrics, so the third number is null
+  // and the cover is printed rather than asserted.
+  for (final c in <(Size, double, double?)>[
     (const Size(360, 480), 1.0, 80.0),
     (const Size(360, 480), 2.0, 0.0),
     (const Size(420, 820), 2.0, 240.0),
+    (const Size(320, 480), 2.0, null),
   ]) {
     testWidgets('now playing fits at ${c.$1.width.toInt()}x'
         '${c.$1.height.toInt()} at ${c.$2}x text', (tester) async {
@@ -116,8 +122,10 @@ void main() {
           '$measured controls, ${outside.length} outside, '
           'overflow ${overflow ?? "none"}');
 
-      expect(cover.width, closeTo(c.$3, 0.5),
-          reason: 'the cover rule gives ${cover.width} here, not ${c.$3}');
+      if (c.$3 != null) {
+        expect(cover.width, closeTo(c.$3!, 0.5),
+            reason: 'the cover rule gives ${cover.width} here, not ${c.$3}');
+      }
 
       expect(measured, greaterThan(0),
           reason: 'the page drew no interactive control to measure');
