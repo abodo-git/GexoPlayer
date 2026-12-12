@@ -39,3 +39,4 @@ test/playlist_sheet_fit_test.dart
 test/playlist_menu_fit_test.dart
 test/library_menu_fit_test.dart
 test/skip_notice_fit_test.dart
+test/queue_row_target_test.dart

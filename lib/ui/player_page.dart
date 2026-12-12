@@ -4359,7 +4359,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
               )
             : null,
         dense: true,
-        visualDensity: VisualDensity.compact,
+        visualDensity: gxCompact,
         leading: _selecting
             ? Checkbox(
                 value: _sel.contains(t),
