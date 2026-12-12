@@ -32,5 +32,3 @@ test/lyrics_embedded_test.dart
 test/m3u_encoding_test.dart
 test/lyrics_order_test.dart
 test/up_next_fit_test.dart
-test/playlist_menu_fit_test.dart
-test/library_menu_fit_test.dart

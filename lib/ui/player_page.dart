@@ -3439,7 +3439,17 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
                         if (!wide && !typing && !mini) _nowPlaying(),
                         if (!mini && _searching) _searchBar(),
                         if (mini)
-                          KeyedSubtree(key: _miniRowKey, child: _nowPlaying())
+                          // Flexible and scrollable for the same reason the
+                          // now-playing cover gives way: the transport is the
+                          // page and this strip is not. At mini's own minimum
+                          // (560x300) with 2x text the strip is 26px taller than
+                          // the body has, and without this the column overflows.
+                          Flexible(
+                            child: SingleChildScrollView(
+                              child: KeyedSubtree(
+                                  key: _miniRowKey, child: _nowPlaying()),
+                            ),
+                          )
                         else
                           Expanded(child: _playlistView(pl)),
                         if (!mini && _selecting) _selectionBar(),
