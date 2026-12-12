@@ -35,3 +35,4 @@ test/up_next_empty_fit_test.dart
 test/medium_floor_fit_test.dart
 test/wide_queue_reach_test.dart
 test/transport_target_test.dart
+test/search_bar_fit_test.dart
