@@ -31,3 +31,4 @@ test/forget_dialog_fit_test.dart
 test/library_list_sheet_fit_test.dart
 test/settings_sheet_fit_test.dart
 test/edit_tags_fit_test.dart
+test/up_next_empty_fit_test.dart

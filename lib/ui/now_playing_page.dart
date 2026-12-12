@@ -405,7 +405,14 @@ class _NowPlayingPageState extends State<NowPlayingPage> {
               ),
             ),
             if (upcoming.isEmpty)
-              Padding(
+              // Scrollable, and Flexible so it gets a bounded height: the
+              // sheet is capped at 9/16 of the window, and at 2x on a 600 tall
+              // window the icon, the title, the sentence and the repeat button
+              // are taller than that cap. Without this the column overflowed and
+              // the button was drawn 50px below the sheet - the one control in
+              // the empty state, outside it.
+              Flexible(
+                child: SingleChildScrollView(
                 padding: const EdgeInsets.only(bottom: 12),
                 child: GxEmptyState(
                   palette: pal,
@@ -438,6 +445,7 @@ class _NowPlayingPageState extends State<NowPlayingPage> {
                           icon: const Icon(Icons.repeat, size: 18),
                           label: Text(tr('Repeat the list')),
                         )),
+                ),
                 ),
               )
             else
