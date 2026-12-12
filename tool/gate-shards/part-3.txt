@@ -31,3 +31,4 @@ test/second_launch_test.dart
 test/contrast_test.dart
 test/quit_test.dart
 test/stall_test.dart
+test/missing_row_fit_test.dart
