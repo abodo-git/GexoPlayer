@@ -213,12 +213,17 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
   /// playing row was computed against a pitch that no longer existed.
   final GlobalKey _firstQueueRow = GlobalKey();
 
-  /// The height of a queue row as drawn. Falls back to the declared 40 only
+  /// The height of a queue row as drawn. Falls back to the declared 44 only
   /// before the first frame has laid a row out.
+  ///
+  /// 44 rather than the 40 this used to say, because the row itself now carries
+  /// a 44 floor: a dense compact tile drew 40, and 40 is under the smallest a
+  /// thumb target may be. The fallback and the row agree, which is what the
+  /// pitch test asks.
   double get _queueRowHeight {
     final box = _firstQueueRow.currentContext?.findRenderObject();
     if (box is RenderBox && box.hasSize) return box.size.height;
-    return 40;
+    return 44;
   }
 
   /// The pitch the reveal used, for the test that asks whether it matches what
@@ -1017,7 +1022,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     _searchFocus.dispose();
     _rootFocus.dispose();
     if (widget.persist) _writeSnapshot();
-    engine.dispose();
+    if (!_engineDisposed) engine.dispose();
     super.dispose();
   }
 
@@ -1496,8 +1501,37 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
   /// what there is to save.
   Future<void> _beforeQuit() async {
     if (engine.playing) await engine.toggle();
+    // Saved and waited for, because the exit after this is immediate: a write
+    // left in flight would be cut off by it, and losing the queue to make the
+    // close fast is not a trade worth making. One small file, timed with the
+    // rest of this phase so a slow disk shows up as a number rather than as a
+    // mystery.
+    if (widget.persist) {
+      try {
+        await _store.save(_snapshot());
+      } catch (_) {
+        // Nothing on the way out may stop the exit itself.
+      }
+    }
     _persistSoon();
+    // The engine's teardown is the one candidate for a slow exit that nothing
+    // else can time: it normally runs inside the window's own teardown, where
+    // the process is already going. Here it is timed and written down, and the
+    // number is the answer to whether the audio device owns the seconds.
+    final watch = Stopwatch()..start();
+    try {
+      await engine.dispose();
+    } catch (_) {
+      // Nothing on the way out may stop the exit itself.
+    }
+    watch.stop();
+    _engineDisposed = true;
+    GxAppLog.writeSync('QUIT audio engine ${watch.elapsedMilliseconds} ms');
   }
+
+  /// Set once the quit path has torn the engine down, so dispose() does not do
+  /// it a second time on the way out.
+  bool _engineDisposed = false;
 
   /// Switch frames without a restart.
   ///
@@ -4251,6 +4285,12 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
                 ),
               )
             : const BoxDecoration(),
+        child: ConstrainedBox(
+        // 44 is the smallest a row may be and still be a thumb target, and the
+        // dense compact tile drew 40 - measured at the window's floor, where
+        // the row is the same 40 whatever the text size. The row keeps its
+        // dense look and gains the four pixels the guideline asks for.
+        constraints: const BoxConstraints(minHeight: 44),
         child: ListTile(
         // Out of the Tab order and never focused: the queue's own node is the
         // stop, and the row under the cursor is drawn from _queueAt.
@@ -4459,6 +4499,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
             onFailed: (_) => _notice(tr('That track could not be played')),
           );
         },
+        ),
         ),
       ),
     );

@@ -68,7 +68,8 @@ void main() {
     final first = tester.getRect(queueRow('Track 1'));
     final second = tester.getRect(queueRow('Track 2'));
     // _queueRowHeight in player_page is the number this pitch has to stay at.
-    expect(second.top - first.top, closeTo(40, 0.5));
+    // 44, not 40: the row carries a 44 floor so a thumb can hit it.
+    expect(second.top - first.top, closeTo(44, 0.5));
   });
 
   testWidgets('the cursor marking costs no layout, so the pitch holds', (

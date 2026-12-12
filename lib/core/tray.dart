@@ -1,6 +1,8 @@
 import 'dart:async';
 
+import 'app_log.dart';
 import 'audio_engine.dart';
+import 'quit_timing.dart';
 import 'strings.dart';
 
 /// Whether this platform gets a tray icon.
@@ -175,14 +177,30 @@ class GxTrayController {
   /// The icon comes down before the window goes: a tray icon whose process
   /// exits without removing it is the ghost next to the clock that outlives the
   /// app, and it is the classic failure of this feature.
-  Future<void> quit() async {
-    try {
-      await beforeQuit?.call();
-    } catch (_) {
-      // Nothing on the way out may stop the exit itself.
-    }
-    await tray.dispose();
-    await window.quit();
+  Future<GxQuitTrace> quit() async {
+    // Timed in phases, and the line goes to the log: a slow exit has to name
+    // the part that is slow, on the machine where it is slow.
+    GxAppLog.writeSync('QUIT the quit path in the app started');
+    final trace = GxQuitTrace();
+    await trace.time('stop and save', () async {
+      try {
+        await beforeQuit?.call();
+      } catch (_) {
+        // Nothing on the way out may stop the exit itself.
+      }
+    });
+    await trace.time('tray icon', tray.dispose);
+    // Written before the window goes, not after it, and that is the whole
+    // lesson of the first two attempts: the process exits inside the window's
+    // own close, so anything written after that call is written by a process
+    // that no longer exists. Two attempts produced no line at all for exactly
+    // that reason.
+    //
+    // The window phase is therefore not in the line. It is the total from the
+    // Windows job minus these two, and the job prints both.
+    GxAppLog.writeSync('${trace.line} (window phase runs after this line)');
+    await trace.time('window', window.quit);
+    return trace;
   }
 
   /// Put the window back on screen and in front.

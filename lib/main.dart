@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:media_kit/media_kit.dart';
 
 import 'core/app_log.dart';
+import 'core/backend.dart';
 import 'core/audio_focus.dart';
 import 'core/audio_service_port.dart';
 import 'core/audio_session_focus.dart';
@@ -13,6 +14,7 @@ import 'core/frame.dart';
 import 'core/launch_args.dart';
 import 'core/launch_line.dart';
 import 'core/second_launch.dart';
+import 'core/silent_backend.dart';
 import 'core/media_session.dart';
 import 'core/state_store.dart';
 import 'core/tray.dart';
@@ -51,7 +53,10 @@ Future<void> main(List<String> args) async {
       ),
     ),
   );
-  MediaKit.ensureInitialized();
+  // --no-audio runs with no audio device at all, which is how the close time is
+  // separated from the audio subsystem: nothing else about the launch changes.
+  final noAudio = noAudioFlag(args);
+  if (!noAudio) MediaKit.ensureInitialized();
   MediaSessionPort? session;
   if (Platform.isAndroid || Platform.isWindows) {
     session = await AudioServicePort.init();
@@ -112,6 +117,7 @@ Future<void> main(List<String> args) async {
   }
   runApp(
     GexoPlayerApp(
+      backend: noAudio ? GxSilentBackend() : null,
       session: session,
       focus: focus,
       tray: tray,
@@ -123,6 +129,9 @@ Future<void> main(List<String> args) async {
 }
 
 class GexoPlayerApp extends StatelessWidget {
+  /// Null means the real audio backend; [GxSilentBackend] means the launch
+  /// asked for no device.
+  final AudioBackend? backend;
   final MediaSessionPort? session;
   final AudioFocusSource? focus;
   final GxTrayController? tray;
@@ -131,6 +140,7 @@ class GexoPlayerApp extends StatelessWidget {
   final List<String> launchFiles;
   const GexoPlayerApp({
     super.key,
+    this.backend,
     this.session,
     this.focus,
     this.tray,
@@ -144,6 +154,7 @@ class GexoPlayerApp extends StatelessWidget {
     debugShowCheckedModeBanner: false,
     theme: ThemeData(brightness: Brightness.dark, useMaterial3: true),
     home: PlayerPage(
+      backend: backend,
       sessionPort: session,
       audioFocus: focus,
       tray: tray,
