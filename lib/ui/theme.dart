@@ -487,21 +487,38 @@ class GxDialogFrame extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Padding(
-              padding: const EdgeInsetsDirectional.fromSTEB(24, 20, 24, 2),
-              child: DefaultTextStyle.merge(
-                style: TextStyle(
-                  color: palette.text,
-                  fontSize: 20,
-                  fontWeight: FontWeight.w500,
-                ),
-                child: title,
-              ),
-            ),
+            // The title scrolls with the body, and that is what makes the
+            // frame's promise hold for any title it is handed. The action row
+            // below is a non-flexible child, so it is laid out first at its own
+            // height and this Flexible gets what is left; a title of a thousand
+            // characters then costs the scrolling area, never the buttons. With
+            // the title outside the scroll it was the other way round: the title
+            // took its full height and pushed the actions out of the surface -
+            // measured at 3px past it with a long playlist name at 2x.
             Flexible(
               child: SingleChildScrollView(
-                padding: const EdgeInsetsDirectional.fromSTEB(24, 10, 24, 16),
-                child: body,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Padding(
+                      padding: const EdgeInsetsDirectional.fromSTEB(24, 20, 24, 2),
+                      child: DefaultTextStyle.merge(
+                        style: TextStyle(
+                          color: palette.text,
+                          fontSize: 20,
+                          fontWeight: FontWeight.w500,
+                        ),
+                        child: title,
+                      ),
+                    ),
+                    Padding(
+                      padding:
+                          const EdgeInsetsDirectional.fromSTEB(24, 10, 24, 16),
+                      child: body,
+                    ),
+                  ],
+                ),
               ),
             ),
             Divider(height: 1, thickness: 1, color: palette.dialogDivider),

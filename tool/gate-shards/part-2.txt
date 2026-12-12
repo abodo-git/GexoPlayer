@@ -38,3 +38,4 @@ test/playlist_menu_fit_test.dart
 test/eq_sheet_fit_test.dart
 test/library_menu_fit_test.dart
 test/library_dialog_fit_test.dart
+test/dialog_frame_fit_test.dart
