@@ -6,3 +6,4 @@ test/zz_shot_caption_test.dart
 test/zz_shot_mini_ar_test.dart
 test/tab_strip_fit_test.dart
 test/search_results_fit_test.dart
+test/smart_chips_fit_test.dart
