@@ -13,3 +13,4 @@ test/full_floor_fit_test.dart
 test/level_strip_test.dart
 test/seek_label_fit_test.dart
 test/album_grid_fit_test.dart
+test/library_search_fit_test.dart

@@ -1,0 +1,129 @@
+import 'package:material_ui/material_ui.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:gexoplayer/core/library.dart';
+import 'package:gexoplayer/core/strings.dart';
+import 'package:gexoplayer/ui/library_page.dart';
+import 'package:gexoplayer/ui/theme.dart';
+
+import 'support.dart';
+
+/// The library's search field at 2x, inside the app bar.
+///
+/// The field replaces the app bar's title while searching, and an AppBar's
+/// toolbar is a fixed 56 unless a page says otherwise. The field's own text grows
+/// with the text setting and the toolbar does not, so at 2x the field can be
+/// given less height than its line needs - cut inside the bar, with no overflow
+/// reported anywhere because nothing overflows: the box is simply too short.
+///
+/// Thresholds, named first, in every case:
+///   - the search button opens the field, and typing fills it;
+///   - the field's own editable box needs no more height than the field gives it;
+///   - the field is inside the app bar and inside the window;
+///   - nothing overflows.
+///
+/// The scale comes from the platform dispatcher rather than a MediaQuery widget
+/// with fixed data, so the whole tree is at 2x.
+///
+/// Measured at 420x600 at 1x, at 2x and at 2x in Arabic, and 900x620 at 2x: the
+/// field is 340 wide on a phone and 820 at the floor, 31 tall at 1x and 38 at 2x
+/// inside a 56-tall app bar, and its own editable box needs 23 and 30 - exactly
+/// what it is given. So the toolbar has room for the field at 2x and this is a
+/// guard.
+///
+/// One plant: the field's own text 15 -> 40. All four cases fail on "the field is
+/// outside the app bar": it grows to 88 inside a bar that stays 56. The
+/// needs-versus-has check does not fire, because the field follows its text - it
+/// is a guard against a fixed-height wrapper, and the app-bar containment is what
+/// catches a font that outgrows the bar.
+Future<void> openLibrary(WidgetTester tester, Size size, double scale,
+    GxLang lang) async {
+  GxL10n.lang = lang;
+  tester.view.physicalSize = size;
+  tester.view.devicePixelRatio = 1.0;
+  addTearDown(tester.view.resetPhysicalSize);
+  tester.platformDispatcher.textScaleFactorTestValue = scale;
+  addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+  final lib = GxLibrary();
+  for (var a = 0; a < 4; a++) {
+    for (var t = 0; t < 3; t++) {
+      final path = '/m/album${a.toString().padLeft(2, '0')}-$t.mp3';
+      lib.entries[path] = GxEntry(
+        path,
+        'Track ${t + 1}',
+        artist: 'Artist ${a.toString().padLeft(2, '0')}',
+        album: 'Album ${a.toString().padLeft(2, '0')}',
+      )..durationMs = 200000;
+    }
+  }
+  await tester.pumpWidget(MaterialApp(
+    debugShowCheckedModeBanner: false,
+    home: LibraryPage(
+      library: lib,
+      palette: modernPalette,
+      onChanged: () {},
+      onPlay: (t, s) async {},
+      onAdd: (t) async {},
+      onPlayNext: (t) async {},
+    ),
+  ));
+  await tester.pumpAndSettle();
+}
+
+void main() {
+  setUpAll(loadTestFonts);
+  tearDown(() => GxL10n.lang = GxLang.en);
+
+  for (final c in <(Size, double, GxLang)>[
+    (const Size(420, 600), 1.0, GxLang.en),
+    (const Size(420, 600), 2.0, GxLang.en),
+    (const Size(420, 600), 2.0, GxLang.ar),
+    (const Size(900, 620), 2.0, GxLang.en),
+  ]) {
+    testWidgets('the library search field holds its text at '
+        '${c.$1.width.toInt()}x${c.$1.height.toInt()} at ${c.$2}x ${c.$3.name}',
+        (tester) async {
+      await openLibrary(tester, c.$1, c.$2, c.$3);
+
+      await tester.tap(find.byKey(const ValueKey('lib-search')));
+      await tester.pumpAndSettle();
+      final field = find.byType(TextField);
+      expect(field, findsOneWidget, reason: 'the search field did not open');
+      final fieldRect = tester.getRect(field);
+
+      final editable = find.descendant(
+        of: field,
+        matching: find.byType(EditableText),
+      );
+      expect(editable, findsOneWidget,
+          reason: 'the field has no editable box to measure');
+      final erb = tester.renderObject<RenderBox>(editable.first);
+      final need = erb.getMaxIntrinsicHeight(erb.size.width);
+      final has = erb.size.height;
+
+      final appBar = tester.getRect(find.byType(AppBar));
+      await tester.enterText(field, 'a query long enough to need the room');
+      await tester.pumpAndSettle();
+      final after = tester.getRect(field);
+      final overflow = tester.takeException();
+      // ignore: avoid_print
+      print('library search ${c.$1.width.toInt()}x${c.$1.height.toInt()} at '
+          '${c.$2}x ${c.$3.name}: field '
+          '${fieldRect.width.toStringAsFixed(0)}x'
+          '${fieldRect.height.toStringAsFixed(1)}, text needs '
+          '${need.toStringAsFixed(1)} has ${has.toStringAsFixed(1)}, '
+          'appbar ${appBar.height.toStringAsFixed(0)}, after typing '
+          '${after.height.toStringAsFixed(1)}, overflow ${overflow ?? "none"}');
+
+      expect(need, lessThanOrEqualTo(has + 0.5),
+          reason: 'the field gives its own text ${has.toStringAsFixed(1)} but '
+              'the line needs ${need.toStringAsFixed(1)}: it is cut inside the '
+              'app bar');
+      expect(fieldRect.top, greaterThanOrEqualTo(appBar.top - 0.5));
+      expect(fieldRect.bottom, lessThanOrEqualTo(appBar.bottom + 0.5),
+          reason: 'the field is outside the app bar: $fieldRect in $appBar');
+      expect(after.height, closeTo(fieldRect.height, 0.5),
+          reason: 'typing changed the field height');
+      expect(overflow, isNull, reason: 'the library page overflowed at 2x');
+    });
+  }
+}
