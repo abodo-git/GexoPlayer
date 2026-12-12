@@ -10,3 +10,4 @@ test/smart_chips_fit_test.dart
 test/empty_state_fit_test.dart
 test/mini_floor_fit_test.dart
 test/full_floor_fit_test.dart
+test/level_strip_test.dart
