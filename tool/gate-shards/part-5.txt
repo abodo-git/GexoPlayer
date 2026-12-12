@@ -33,3 +33,4 @@ test/settings_sheet_fit_test.dart
 test/edit_tags_fit_test.dart
 test/up_next_empty_fit_test.dart
 test/medium_floor_fit_test.dart
+test/wide_queue_reach_test.dart
