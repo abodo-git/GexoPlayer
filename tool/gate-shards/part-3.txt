@@ -33,3 +33,4 @@ test/quit_test.dart
 test/stall_test.dart
 test/missing_row_fit_test.dart
 test/header_name_fit_test.dart
+test/library_tabs_fit_test.dart
