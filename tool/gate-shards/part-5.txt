@@ -26,3 +26,8 @@ test/zz_shot_upnext_ar_test.dart
 test/window_size_test.dart
 test/lyrics_encoding_test.dart
 test/lyrics_parse_test.dart
+test/shortcuts_sheet_fit_test.dart
+test/forget_dialog_fit_test.dart
+test/library_list_sheet_fit_test.dart
+test/settings_sheet_fit_test.dart
+test/edit_tags_fit_test.dart
