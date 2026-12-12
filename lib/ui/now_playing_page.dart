@@ -266,7 +266,7 @@ class _NowPlayingPageState extends State<NowPlayingPage> {
     // row costs the same pixels whether the news is there or not, so nothing
     // moves.
     return SizedBox(
-      height: _skipSlot,
+      height: _skipRow(MediaQuery.textScalerOf(context).scale(1.0)),
       child: skipped == null
           ? null
           : Padding(
@@ -615,9 +615,21 @@ class _NowPlayingPageState extends State<NowPlayingPage> {
   /// the 80 floor, and the band keeps its 114. At 280x700 and at 393x852 the
   /// width term is smaller, so neither moves.
   static const _lyricsRoom = 114.0;
-  /// The reserved height of the skip notice's row. It is part of the fixed
-  /// rows whether or not there is news, which is what keeps the lyrics still.
+  /// The reserved height of the skip notice's row at the default text size. It
+  /// is part of the fixed rows whether or not there is news, which is what
+  /// keeps the lyrics still.
+  ///
+  /// It is reserved at the size the line is drawn at, so at a larger text
+  /// setting it grows with the text like the rows above it. Measured at 2x, the
+  /// notice needed 31 pixels and had 20: the line was cut off, and a check for
+  /// "inside the row" could not see it because the box was exactly the row. A
+  /// row that is reserved has to be big enough for what it reserves.
   static const _skipSlot = 20.0;
+
+  /// That row's height at a text scale: grown, never shrunk. A smaller setting
+  /// does not need the pixels back, and a row that moved both ways would make
+  /// the lyrics the thing that moves.
+  static double _skipRow(double scale) => _skipSlot * (scale > 1 ? scale : 1);
 
   static const _fixedRows = 341.0;
 
@@ -645,7 +657,12 @@ class _NowPlayingPageState extends State<NowPlayingPage> {
     // could not see the scale gave the cover its 80px floor on a window that had
     // 19px less than that, and the transport ran off the bottom of the screen.
     final scale = MediaQuery.textScalerOf(context).scale(1.0);
-    final fixed = _fixedRows + (_textRows * (scale > 1 ? scale - 1 : 0));
+    // The text rows and the skip notice's own line are what follow the text;
+    // the app bar, level strip, seek slider and transport do not. The notice is
+    // text, so its growth belongs in the same term: leaving it out would hand
+    // the cover 20 pixels the window spent on the notice.
+    final fixed =
+        _fixedRows + ((_textRows + _skipSlot) * (scale > 1 ? scale - 1 : 0));
     // What the cover and the rows have to fit into on their own. The lyrics band
     // yields to zero before the transport may leave the window - it already did
     // at the floor - so it is not part of this number.
