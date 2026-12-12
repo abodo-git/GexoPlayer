@@ -32,3 +32,4 @@ test/scroll_reach_test.dart
 test/mini_scale_test.dart
 test/now_playing_fit_test.dart
 test/wide_fit_test.dart
+test/tools_row_fit_test.dart
