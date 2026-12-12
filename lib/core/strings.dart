@@ -289,6 +289,7 @@ const _ar = <String, String>{
   "Use the Windows title bar instead of the app's own":
       'استخدم شريط عنوان ويندوز بدلًا من شريط التطبيق',
   'Open in the tray': 'افتح في شريط النظام',
+  'Stalled': 'متوقف مؤقتًا',
   'Add --start-hidden to the shortcut, or to the app at login':
       'أضف ‎--start-hidden‎ إلى الاختصار أو إلى تشغيل التطبيق',
   'Show window': 'إظهار النافذة',

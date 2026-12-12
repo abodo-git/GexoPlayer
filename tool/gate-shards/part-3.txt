@@ -30,3 +30,4 @@ test/text_scale_test.dart
 test/second_launch_test.dart
 test/contrast_test.dart
 test/quit_test.dart
+test/stall_test.dart

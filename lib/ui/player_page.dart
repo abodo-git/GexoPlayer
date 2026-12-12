@@ -617,6 +617,20 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
   Timer? _saveTimer;
   Timer? _posTimer;
 
+  /// Stall detection: a file that opens and then stops delivering position
+  /// while the engine still says it is playing.
+  ///
+  /// Counted in position events rather than compared against a clock, so the
+  /// check is the same in a test as on a machine: two consecutive one-second
+  /// checks with no position event between them means two seconds of silence,
+  /// and mpv emits several events a second, so that is not a slow tick - it is
+  /// a stall.
+  int _posEvents = 0;
+  int _posEventsAtLastCheck = 0;
+  int _quietChecks = 0;
+  bool _stalled = false;
+  Timer? _stallTimer;
+
   GxPalette get palette => paletteFor(themeMode, accent: accentColor);
 
   @override
@@ -633,6 +647,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     _posSub = engine.position.listen((d) {
       if (!mounted) return;
       _posN.value = d;
+      _posEvents++;
       setState(() => pos = d);
     });
     _durSub = engine.duration.listen((d) {
@@ -694,6 +709,35 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
       const Duration(seconds: 5),
       (_) => _persistSoon(),
     );
+    _stallTimer = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (!mounted) return;
+      final playing = engine.playing;
+      if (!playing) {
+        _quietChecks = 0;
+        _posEventsAtLastCheck = _posEvents;
+        if (_stalled) setState(() => _stalled = false);
+        return;
+      }
+      if (_posEvents == _posEventsAtLastCheck) {
+        _quietChecks++;
+      } else {
+        _quietChecks = 0;
+        _posEventsAtLastCheck = _posEvents;
+      }
+      // Two checks with nothing in between: two seconds of a player that says
+      // it is playing and is not moving.
+      final stalled = _quietChecks >= 2;
+      if (stalled != _stalled) {
+        setState(() => _stalled = stalled);
+        // write() is the log; it swallows its own failure.
+        unawaited(GxAppLog.write(
+          stalled
+              ? 'STALL the position stopped moving while the engine said it was '
+                  'playing, after $_posEvents position events'
+              : 'STALL the position moved again after a stall',
+        ));
+      }
+    });
     if (widget.persist) {
       _restore();
     } else if (widget.initialTracks != null) {
@@ -1016,6 +1060,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     _durN.dispose();
     if (_savesLibrary) _writeLibrary();
     _posTimer?.cancel();
+    _stallTimer?.cancel();
     _quietTimer?.cancel();
     _queueScroll.dispose();
     _searchCtl.dispose();
@@ -5116,15 +5161,30 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
             },
           ),
           GxIconButton(
-            tooltip: tr(engine.playing ? 'Pause' : 'Play'),
+            // A player that keeps saying "playing" through a stall is telling
+            // the person something it cannot know. The glyph becomes a spinner
+            // while the position is not moving, and the tooltip says which
+            // state it is in rather than only what the button would do.
+            tooltip: tr(_stalled ? 'Stalled' : (engine.playing ? 'Pause' : 'Play')),
             traversalOrder: FocusSlots.transportPlayPause,
             iconSize: 52,
-            icon: Icon(
-              engine.playing
-                  ? Icons.pause_circle_filled
-                  : Icons.play_circle_fill,
-              color: palette.accentText,
-            ),
+            // A still glyph rather than a spinner: an indicator that animates
+            // for as long as the stall lasts is a frame every tick for a screen
+            // that is not changing, and in a test it is a widget that never
+            // settles - which is how this first broke four unrelated cases that
+            // call pumpAndSettle.
+            icon: _stalled
+                ? Icon(
+                    Icons.hourglass_top,
+                    key: const ValueKey('transport-stalled'),
+                    color: palette.accentText,
+                  )
+                : Icon(
+                    engine.playing
+                        ? Icons.pause_circle_filled
+                        : Icons.play_circle_fill,
+                    color: palette.accentText,
+                  ),
             onPressed: () async {
               await engine.toggle();
               _persistSoon();
