@@ -3689,18 +3689,16 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
             // a width of 580 in a 280-wide window. Held to the window's width
             // here, and asserted by test/menu_clamp.dart.
             style: MenuStyle(
-              // Both bounds, not just the maximum: a saved playlist's name can
-              // be longer than a narrow window, and a menu that sizes itself to
-              // its longest row hangs off the edge in RTL - measured at x=-316
-              // with a width of 580 in a 280-wide window.
+              // The minimum makes the menu as wide as the window. The maximum
+              // that used to sit beside it is gone: it did nothing. The width
+              // the items actually take is the maxWidth handed to
+              // _playlistMenuChildren, which every item's container constrains
+              // itself to, so raising this maximum to 2000 left every item
+              // inside the window - a second knob claiming a cap it did not
+              // hold. test/menu_clamp.dart and test/playlist_menu_fit_test.dart
+              // are what hold the real one.
               minimumSize: WidgetStatePropertyAll(
                 Size(MediaQuery.sizeOf(context).width - 16, 0),
-              ),
-              maximumSize: WidgetStatePropertyAll(
-                Size(
-                  MediaQuery.sizeOf(context).width - 16,
-                  MediaQuery.sizeOf(context).height - 16,
-                ),
               ),
             ),
             builder: (context, controller, child) => GxIconButton(
