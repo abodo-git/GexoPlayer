@@ -154,13 +154,18 @@ void main() {
       checkFiles: false,
     );
     e.playlist.add(demoTracks());
-    await tester.pumpWidget(MaterialApp(
-      home: MediaQuery(
-        data: const MediaQueryData(
-          size: size,
-          textScaler: TextScaler.linear(2.0),
-        ),
-        child: Scaffold(
+    // The scaler sits above the app, not inside its home. A modal is built by
+    // the navigator, which is above the home widget, so a MediaQuery under the
+    // app never reaches the sheet - and this case measured a 1x sheet while
+    // asserting 2x until the scaler moved here and the arrival was checked on
+    // the sheet itself.
+    await tester.pumpWidget(MediaQuery(
+      data: const MediaQueryData(
+        size: size,
+        textScaler: TextScaler.linear(2.0),
+      ),
+      child: MaterialApp(
+        home: Scaffold(
           body: NowPlayingPage(
             engine: e,
             changes: ValueNotifier(0),
@@ -173,16 +178,19 @@ void main() {
       ),
     ));
     await tester.pumpAndSettle();
-    expect(
-      MediaQuery.textScalerOf(tester.element(find.byType(NowPlayingPage)))
-          .scale(10),
-      closeTo(20, 0.01),
-      reason: 'the 2x scale did not arrive on now-playing',
-    );
     await tester.tap(find.byKey(const ValueKey('np-up-next')));
     await tester.pumpAndSettle();
+    expect(
+      MediaQuery.textScalerOf(tester.element(find.byType(BottomSheet)))
+          .scale(10),
+      closeTo(20, 0.01),
+      reason: 'the 2x scale did not arrive on the up-next sheet',
+    );
 
-    final rows = find.byType(ListTile);
+    final rows = find.descendant(
+      of: find.byType(BottomSheet),
+      matching: find.byType(ListTile),
+    );
     expect(rows, findsWidgets, reason: 'the up-next sheet drew no rows');
     final screen = tester.getRect(find.byType(MaterialApp));
     for (final element in rows.evaluate()) {
@@ -214,15 +222,18 @@ void main() {
       lib.entries[t.path] = GxEntry(t.path, t.title)..durationMs = 200000;
     }
     lib.createPlaylist('قائمة', paths: const ['/demo/blue_hour.mp3'], id: 'p0');
+    // The scaler sits above the app: a menu is built in an overlay above the
+    // home widget, so a MediaQuery under the app never reaches it and this case
+    // was measuring a 1x menu while asserting 2x.
     await tester.pumpWidget(
-      MaterialApp(
-        debugShowCheckedModeBanner: false,
-        home: MediaQuery(
-          data: const MediaQueryData(
-            size: size,
-            textScaler: TextScaler.linear(2.0),
-          ),
-          child: PlayerPage(
+      MediaQuery(
+        data: const MediaQueryData(
+          size: size,
+          textScaler: TextScaler.linear(2.0),
+        ),
+        child: MaterialApp(
+          debugShowCheckedModeBanner: false,
+          home: PlayerPage(
             backend: FakeBackend(),
             persist: false,
             initialTracks: demoTracks(),
@@ -232,13 +243,14 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(
-      MediaQuery.textScalerOf(tester.element(find.byType(PlayerPage))).scale(10),
-      closeTo(20, 0.01),
-      reason: 'the 2x scale did not arrive on the player page',
-    );
     await tester.tap(find.byKey(const ValueKey('playlist-menu-button')));
     await tester.pumpAndSettle();
+    expect(
+      MediaQuery.textScalerOf(tester.element(find.byType(MenuItemButton).first))
+          .scale(10),
+      closeTo(20, 0.01),
+      reason: 'the 2x scale did not arrive on the playlist menu',
+    );
 
     // MenuAnchor builds MenuItemButtons, not PopupMenuItems: measuring the
     // wrong type found zero and the case passed on an empty loop, which is the
@@ -292,15 +304,19 @@ void main() {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.resetPhysicalSize);
+    // The scaler sits above the app: a dialog is built in an overlay above the
+    // home widget, which is exactly what the comment at the top of this case
+    // says and what the placement below it did not do - so the case measured a
+    // 1x dialog while asserting 2x.
     await tester.pumpWidget(
-      MaterialApp(
-        debugShowCheckedModeBanner: false,
-        home: MediaQuery(
-          data: const MediaQueryData(
-            size: size,
-            textScaler: TextScaler.linear(2.0),
-          ),
-          child: PlayerPage(
+      MediaQuery(
+        data: const MediaQueryData(
+          size: size,
+          textScaler: TextScaler.linear(2.0),
+        ),
+        child: MaterialApp(
+          debugShowCheckedModeBanner: false,
+          home: PlayerPage(
             backend: FakeBackend(),
             persist: false,
             initialTracks: demoTracks(
@@ -311,15 +327,16 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(
-      MediaQuery.textScalerOf(tester.element(find.byType(PlayerPage))).scale(10),
-      closeTo(20, 0.01),
-      reason: 'the 2x scale did not arrive on the player page',
-    );
     await tester.tap(find.byKey(const ValueKey('track-actions-1')));
     await tester.pumpAndSettle();
     await tester.tap(find.text(tr('Edit tags')).last);
     await tester.pumpAndSettle();
+    expect(
+      MediaQuery.textScalerOf(tester.element(find.byType(TextField).first))
+          .scale(10),
+      closeTo(20, 0.01),
+      reason: 'the 2x scale did not arrive on the edit-tags dialog',
+    );
 
     final fields = find.byType(TextField);
     expect(fields, findsWidgets, reason: 'the dialog drew no fields at 2x');
@@ -350,15 +367,19 @@ void main() {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.resetPhysicalSize);
+    // The scaler sits above the app for the same reason as the up-next case:
+    // a modal is built by the navigator, above the home widget, so a MediaQuery
+    // under the app never reaches the sheet, and this case was measuring a 1x
+    // sheet while asserting 2x.
     await tester.pumpWidget(
-      MaterialApp(
-        debugShowCheckedModeBanner: false,
-        home: MediaQuery(
-          data: const MediaQueryData(
-            size: size,
-            textScaler: TextScaler.linear(2.0),
-          ),
-          child: PlayerPage(
+      MediaQuery(
+        data: const MediaQueryData(
+          size: size,
+          textScaler: TextScaler.linear(2.0),
+        ),
+        child: MaterialApp(
+          debugShowCheckedModeBanner: false,
+          home: PlayerPage(
             backend: FakeBackend(),
             persist: false,
             initialTracks: demoTracks(),
@@ -368,18 +389,21 @@ void main() {
       ),
     );
     await tester.pump();
-    expect(
-      MediaQuery.textScalerOf(tester.element(find.byType(PlayerPage))).scale(10),
-      closeTo(20, 0.01),
-      reason: 'the 2x scale did not arrive on the player page',
-    );
     await tester.tap(find.byIcon(Icons.more_vert));
     await tester.pumpAndSettle();
     await tester.tap(find.text(tr('Settings')));
     await tester.pumpAndSettle();
+    expect(
+      MediaQuery.textScalerOf(tester.element(find.byType(BottomSheet))).scale(10),
+      closeTo(20, 0.01),
+      reason: 'the 2x scale did not arrive on the settings sheet',
+    );
 
     // The sheet is a list of rows; the ones on screen are the ones to measure.
-    final rows = find.byType(ListTile);
+    final rows = find.descendant(
+      of: find.byType(BottomSheet),
+      matching: find.byType(ListTile),
+    );
     expect(rows, findsWidgets, reason: 'the settings sheet drew no rows at all');
     final screen = tester.getRect(find.byType(MaterialApp));
     var measured = 0;
