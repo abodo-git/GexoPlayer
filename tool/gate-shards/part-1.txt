@@ -12,3 +12,4 @@ test/mini_floor_fit_test.dart
 test/full_floor_fit_test.dart
 test/level_strip_test.dart
 test/seek_label_fit_test.dart
+test/album_grid_fit_test.dart
