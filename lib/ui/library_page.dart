@@ -633,7 +633,17 @@ class _LibraryPageState extends State<LibraryPage> {
       palette: pal,
       builder: (ctx) => GxDialogFrame(
         palette: pal,
-        title: Text(p.name, style: TextStyle(color: pal.text)),
+        // The name is user data and this is the only dialog that puts it in the
+        // title, so it is capped: uncapped, a long name at 2x grew the title
+        // until the action row was drawn 3px below the dialog's own surface.
+        // Two lines is enough to recognise a playlist, and the full name is on
+        // the row behind this dialog.
+        title: Text(
+          p.name,
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(color: pal.text),
+        ),
         body: Text(
           '${tr('None of these tracks can be found')} ($n)',
           style: TextStyle(color: pal.text.withValues(alpha: 0.8)),
