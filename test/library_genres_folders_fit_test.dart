@@ -29,13 +29,37 @@ import 'support.dart';
 /// 420x600 at 2x and 900x620 at 2x in Arabic for Folders: rows 64 tall at 1x and
 /// 89 to 90 at 2x, every name and count given the height it needs. A guard.
 ///
-/// One plant: the genre count line put in a fixed 6-pixel box. The three Genres
+/// Then the floor, 360x480 at 2x in both languages, both tabs: rows 89 in
+/// English and 90 in Arabic, no line given less height than it needs, no
+/// overflow.
+///
+/// The Folders row is the one with a real finding. The fixture's paths fit
+/// anywhere, so a second pair of cases uses the paths a user has. Measured at
+/// the floor: a path needed 701 pixels and was given 280, so the row painted its
+/// beginning and ellipsized its end - and the end is the folder's own name, the
+/// only part that tells two folders under the same parent apart. Two folders
+/// read the same on screen with nothing reported as an overflow.
+///
+/// Fixed in the row, not in the test: the folder's name is the title, and the
+/// path it came from sits under the count, shortened from the front by dropping
+/// whole leading segments until a TextPainter says it fits the width the row
+/// gives it, at the text scale in force. At the floor the two pairs now read
+/// "Parachutes | 1 track, …/Coldplay" against "The Bends | 1 track, …/Radiohead",
+/// and "Coldplay | 1 track, …/Downloads" against "Coldplay | 1 track, …/Music",
+/// in both languages, with no line cut short.
+///
+/// One plant for this: the title put back to the whole path. Four cases fail with
+/// "a line that names the folder is cut short at the floor", which is the defect
+/// the pair exists for.
+///
+/// One plant for the older cases: the genre count line put in a fixed 6-pixel box. The three Genres
 /// cases fail - "8 tracks needs 34.0, has 6.0" at 2x, "needs 17.0, has 6.0" at
 /// 1x, and "8 مقاطع needs 35.0, has 6.0" in Arabic - while both Folders cases
 /// still pass, which is what shows the cases measure their own tab and not a
 /// shared surface.
 Future<void> openTab(WidgetTester tester, Size size, double scale, GxLang lang,
-    String tab) async {
+    String tab,
+    {List<String>? paths}) async {
   GxL10n.lang = lang;
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1.0;
@@ -43,7 +67,18 @@ Future<void> openTab(WidgetTester tester, Size size, double scale, GxLang lang,
   tester.platformDispatcher.textScaleFactorTestValue = scale;
   addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
   final lib = GxLibrary();
-  for (var a = 0; a < 4; a++) {
+  if (paths != null) {
+    for (final path in paths) {
+      lib.entries[path] = GxEntry(
+        path,
+        path.split('/').last,
+        artist: 'Artist',
+        album: 'Album',
+        genre: 'Rock',
+      )..durationMs = 200000;
+    }
+  }
+  for (var a = 0; paths == null && a < 4; a++) {
     for (var t = 0; t < 2; t++) {
       final path = '/music/album${a.toString().padLeft(2, '0')}/'
           'track_$t.mp3';
@@ -85,6 +120,13 @@ void main() {
     (const Size(420, 600), 2.0, GxLang.ar, 'Genres'),
     (const Size(420, 600), 2.0, GxLang.en, 'Folders'),
     (const Size(900, 620), 2.0, GxLang.ar, 'Folders'),
+    // The floor, both tabs, both languages. The Folders title is the one line in
+    // the library that can run out of width, so its cases also say what the row
+    // still shows when it does.
+    (const Size(360, 480), 2.0, GxLang.en, 'Genres'),
+    (const Size(360, 480), 2.0, GxLang.ar, 'Genres'),
+    (const Size(360, 480), 2.0, GxLang.en, 'Folders'),
+    (const Size(360, 480), 2.0, GxLang.ar, 'Folders'),
   ]) {
     testWidgets('the ${c.$4} rows hold their text at ${c.$1.width.toInt()}x'
         '${c.$1.height.toInt()} at ${c.$2}x ${c.$3.name}', (tester) async {
@@ -119,12 +161,34 @@ void main() {
           }
         }
       }
+      // A path that runs out of width is ellipsized at its end, which is where
+      // the folder's own name lives: what is left is the parent chain every
+      // sibling folder shares. Recorded here, not asserted, because the fix for
+      // it is a layout decision and this case has to say what it saw.
+      final cut = <String>[];
+      for (final e in find
+          .descendant(of: find.byType(ListTile), matching: find.byType(Text))
+          .evaluate()) {
+        final t = e.widget as Text;
+        if (t.maxLines != 1 || t.overflow != TextOverflow.ellipsis) continue;
+        final rb = tester.renderObject<RenderBox>(find.byWidget(e.widget));
+        final need = rb.getMaxIntrinsicWidth(double.infinity);
+        if (need > rb.size.width + 0.5) {
+          cut.add('"${t.data}" needs ${need.toStringAsFixed(0)}, '
+              'has ${rb.size.width.toStringAsFixed(0)}');
+        }
+      }
       final overflow = tester.takeException();
       // ignore: avoid_print
       print('${c.$4} ${c.$1.width.toInt()}x${c.$1.height.toInt()} at '
           '${c.$2}x ${c.$3.name}: ${rows.length} rows, shortest '
           '${shortest.toStringAsFixed(1)}, $texts texts, '
-          '${clipped.length} clipped, overflow ${overflow ?? "none"}');
+          '${clipped.length} clipped, ${cut.length} cut by width, '
+          'overflow ${overflow ?? "none"}');
+      if (cut.isNotEmpty) {
+        // ignore: avoid_print
+        print('  cut: ${cut.join("; ")}');
+      }
 
       expect(texts, greaterThan(0),
           reason: 'the rows drew no text to measure');
@@ -135,5 +199,65 @@ void main() {
           reason: 'the shortest row is ${shortest.toStringAsFixed(1)} tall');
       expect(overflow, isNull, reason: 'the ${c.$4} tab overflowed at 2x');
     });
+  }
+
+  // The fixture above uses paths short enough to fit anywhere, which is not the
+  // library a real user has. The Folders row used to be the whole path in one
+  // line, ellipsized at its end - and the end is the folder's own name, the one
+  // part that tells two folders with the same parent apart. Two pairs decide it:
+  // siblings under a long parent, and two folders with the same name under
+  // different parents.
+  for (final lang in <GxLang>[GxLang.en, GxLang.ar]) {
+    for (final pair in <(String, List<String>)>[
+      ('siblings under one parent', <String>[
+        '/storage/emulated/0/Music/Albums/Coldplay/Parachutes/01.mp3',
+        '/storage/emulated/0/Music/Albums/Radiohead/The Bends/01.mp3',
+      ]),
+      ('the same name under two parents', <String>[
+        '/storage/emulated/0/Music/Coldplay/01.mp3',
+        '/storage/emulated/0/Downloads/Coldplay/01.mp3',
+      ]),
+    ]) {
+      testWidgets('two folders stay apart at the floor: ${pair.$1}, 360x480 '
+          'at 2x ${lang.name}', (tester) async {
+        GxL10n.lang = lang;
+        await openTab(tester, const Size(360, 480), 2.0, lang, tr('Folders'),
+            paths: pair.$2);
+
+        // What is on screen, not what the widget was handed: a Text carries its
+        // whole string whatever the row does with it. Width given against width
+        // needed says whether the painted line stops short.
+        final rows = <String>[];
+        final cut = <String>[];
+        for (final tile in find.byType(ListTile).evaluate()) {
+          final parts = <String>[];
+          for (final e in find
+              .descendant(
+                  of: find.byWidget(tile.widget), matching: find.byType(Text))
+              .evaluate()) {
+            final t = e.widget as Text;
+            final rb = tester.renderObject<RenderBox>(find.byWidget(e.widget));
+            final need = rb.getMaxIntrinsicWidth(double.infinity);
+            parts.add(t.data ?? '');
+            if (need > rb.size.width + 0.5) {
+              cut.add('"${t.data}" needs ${need.toStringAsFixed(0)}, '
+                  'has ${rb.size.width.toStringAsFixed(0)}');
+            }
+          }
+          rows.add(parts.join(' | '));
+        }
+        // ignore: avoid_print
+        print('folders at the floor ${lang.name} (${pair.$1}): '
+            '${rows.join("  ///  ")}');
+
+        expect(rows.length, 2, reason: 'two folders did not draw two rows');
+        expect(rows.toSet().length, 2,
+            reason: 'the two folders read the same on screen, so the row does '
+                'not say which one it opens: ${rows.join("  ///  ")}');
+        expect(cut, isEmpty,
+            reason: 'a line that names the folder is cut short at the floor: '
+                '${cut.join("; ")}');
+      });
+    }
   }
 }

@@ -577,27 +577,43 @@ class _LibraryPageState extends State<LibraryPage> {
       itemCount: folders.length,
       itemBuilder: (_, i) {
         final f = folders[i];
+        // The row used to be the whole path in one line. At 2x in a narrow
+        // window a real path is more than twice the width it is given, and a
+        // path ellipsizes at its end - the end being the folder's own name, the
+        // one part that tells it apart from every sibling. Two folders under
+        // the same parent then read identically and the row cannot say which
+        // one it opens. So the name leads the row, and the path it came from
+        // follows it, kept short from the front: the deepest segments are the
+        // ones that separate two folders with the same name.
+        final name = _folderName(f.path);
         return ListTile(
           dense: true,
           leading: Icon(Icons.folder, color: pal.accentText),
           title: UserText(
-            f.path,
+            name,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: TextStyle(color: pal.text),
           ),
-          subtitle: Text(
-            trTracks(f.tracks.length),
-            style: TextStyle(
-              color: pal.quietText,
-              fontSize: 12,
-            ),
+          subtitle: _FolderPath(
+            count: trTracks(f.tracks.length),
+            path: f.path,
+            color: pal.quietText,
           ),
           onTap: () => _open(f.path, f.tracks),
         );
       },
     );
   }
+
+  /// The last segment of a path: the folder's own name.
+  static String _folderName(String path) {
+    final segs = _pathSegments(path);
+    return segs.isEmpty ? path : segs.last;
+  }
+
+  /// The last segment of a path, without a trailing separator.
+
 
   Widget _flat(
     List<GxEntry> entries, {
@@ -1705,6 +1721,73 @@ class _EntryListState extends State<_EntryList> {
             },
       onLongPress: () => _start(e.path),
     );
+    });
+  }
+}
+
+/// The segments of a path, separator-agnostic and without empty pieces, so a
+/// Windows path and a POSIX path are read the same way.
+List<String> _pathSegments(String path) => path
+    .split(RegExp(r'[\\/]+'))
+    .where((s) => s.isNotEmpty)
+    .toList();
+
+/// The path a folder came from, under its count, fitted to the width it is given.
+///
+/// A path is the longest string in the library that is not a track name, and at
+/// 2x in a narrow window it is more than twice the width of its row. Left to a
+/// Text, it ellipsizes at its end - which is the folder's own name, the part
+/// that tells it apart from its siblings. The name now leads the row, so this
+/// line only has to keep enough of the parent chain to separate two folders with
+/// the same name, and it drops whole leading segments until what is left fits:
+/// measured with a TextPainter against the width the row actually gives it, at
+/// the text scale in force, rather than against a character budget that would be
+/// wrong in one of the two languages.
+class _FolderPath extends StatelessWidget {
+  const _FolderPath({
+    required this.count,
+    required this.path,
+    required this.color,
+  });
+
+  final String count;
+  final String path;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    final style = TextStyle(color: color, fontSize: 12);
+    final scaler = MediaQuery.textScalerOf(context);
+    final dir = Directionality.maybeOf(context) ?? TextDirection.ltr;
+    // The name is on the row's title line, so it is not repeated here.
+    final segs = _pathSegments(path);
+    final parent = segs.length > 1 ? segs.sublist(0, segs.length - 1) : <String>[];
+    final head = '$count$trListSeparator';
+
+    double widthOf(String s) {
+      final tp = TextPainter(
+        text: TextSpan(text: s, style: style),
+        textDirection: dir,
+        maxLines: 1,
+        textScaler: scaler,
+      )..layout();
+      return tp.width;
+    }
+
+    return LayoutBuilder(builder: (context, box) {
+      var text = head;
+      for (var keep = parent.length; keep >= 1; keep--) {
+        final tail = parent.sublist(parent.length - keep).join('/');
+        final candidate = keep == parent.length ? '$head$tail' : '$head…/$tail';
+        text = candidate;
+        if (widthOf(candidate) <= box.maxWidth) break;
+      }
+      return Text(
+        text,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: style,
+      );
     });
   }
 }
