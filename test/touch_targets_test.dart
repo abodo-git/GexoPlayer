@@ -97,6 +97,23 @@ void main() {
             in find.byWidgetPredicate((w) => kind.value(w)).evaluate()) {
           final box = el.renderObject;
           if (box is! RenderBox || !box.hasSize) continue;
+          if (kind.key == 'tap area') {
+            // The same exclusion measureTargets makes, and this case went without
+            // it until now: an InkWell inside a button is that button's own ink,
+            // and counting it adds the same target a second time at the size of
+            // the glyph. It reported twelve "targets" under 44 that were all
+            // inks inside 44-square buttons - search, favourite, shuffle, repeat,
+            // mute, select and the four row menus.
+            var insideButton = false;
+            el.visitAncestorElements((a) {
+              if (a.widget is IconButton || a.widget is TextButton) {
+                insideButton = true;
+                return false;
+              }
+              return true;
+            });
+            if (insideButton) continue;
+          }
           targets.add((kind.key, box.size));
         }
       }
@@ -123,7 +140,7 @@ void main() {
               '${under24.map((t) => '${t.$1} ${t.$2}').join(", ")}');
       // Held so it can only improve: if this number falls, lower it and say so;
       // if it rises, something on this screen got smaller.
-      expect(under44.length, lessThanOrEqualTo(12),
+      expect(under44.length, lessThanOrEqualTo(0),
           reason: 'the number of targets under 44 grew to ${under44.length} in '
               '${lang.name}: '
               '${(under44..sort((a, b) => a.$2.height.compareTo(b.$2.height))).take(5).map((t) => '${t.$1} ${t.$2}').join(", ")}');
@@ -301,7 +318,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('playlist-menu-button')));
     await tester.pumpAndSettle();
-    report('playlists menu', measureTargets(tester), 1);
+    report('playlists menu', measureTargets(tester), 0);
 
     // The edit-tags dialog, opened from a queue row's menu.
     await tester.tap(find.byKey(const ValueKey('playlist-menu-button')));
@@ -310,7 +327,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text(tr('Edit tags')).last);
     await tester.pumpAndSettle();
-    report('edit-tags dialog', measureTargets(tester), 1);
+    report('edit-tags dialog', measureTargets(tester), 0);
   });
 
   testWidgets('the up-next sheet and the narrow player page', (tester) async {
@@ -378,7 +395,7 @@ void main() {
       ),
     ));
     await tester.pumpAndSettle();
-    report('player at 320', measureTargets(tester), 1);
+    report('player at 320', measureTargets(tester), 0);
   });
 
   // The three controls in the tools row by name, at the narrow floor: speed,
@@ -408,6 +425,36 @@ void main() {
           ),
         ));
         await tester.pumpAndSettle();
+        // Growing a target inside a crowded row is how a fix for one defect
+        // becomes another, so the buttons on the narrow page are also checked for
+        // sitting on top of each other: the top bar's search and the queue's row
+        // menus are the two rows where a wider target could collide.
+        final buttons = find
+            .byWidgetPredicate((w) => w is IconButton)
+            .evaluate()
+            .map((e) => (e.widget as IconButton).tooltip ?? '?')
+            .toList();
+        final rects = <String, Rect>{};
+        for (final e
+            in find.byWidgetPredicate((w) => w is IconButton).evaluate()) {
+          final w = e.widget as IconButton;
+          final r = tester.getRect(find.byWidget(w));
+          if (r.isEmpty) continue;
+          rects['${w.tooltip ?? "?"}#${rects.length}'] = r;
+        }
+        final names = rects.keys.toList();
+        for (var i = 0; i < names.length; i++) {
+          for (var j = i + 1; j < names.length; j++) {
+            expect(rects[names[i]]!.overlaps(rects[names[j]]!),
+                isFalse,
+                reason: '${names[i]} and ${names[j]} overlap at 360 wide in '
+                    '${lang.name} at ${scale}x: ${rects[names[i]]} and '
+                    '${rects[names[j]]}');
+          }
+        }
+        // ignore: avoid_print
+        print('crowded rows ${lang.name} ${scale}x: ${buttons.length} buttons, '
+            'none overlapping');
         for (final label in ['1x', tr('Sleep'), 'A-B']) {
           final f = find.text(label);
           expect(f, findsOneWidget,

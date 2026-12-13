@@ -5094,7 +5094,10 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
       onTap: onTap,
       borderRadius: BorderRadius.circular(14),
       child: ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: 44),
+        // 44 square, not 44 tall: the A-B chip's pill is 41 wide, and a target
+        // narrower than the app's floor is the same defect whichever way it is
+        // short.
+        constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
         child: Center(
           widthFactor: 1,
           heightFactor: 1,

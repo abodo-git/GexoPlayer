@@ -118,6 +118,10 @@ void main() {
     (const Size(900, 620), 2.0, GxLang.ar, false),
     (const Size(420, 820), 2.0, GxLang.ar, true),
     (const Size(420, 600), 2.0, GxLang.ar, true),
+    // The floor, where the sheet is 78% of 480 and the header, the chips and the
+    // save row are all above the list. Nothing had measured this sheet there.
+    (const Size(360, 480), 2.0, GxLang.en, false),
+    (const Size(360, 480), 2.0, GxLang.ar, false),
   ]) {
     final lang = c.$3 == GxLang.ar ? 'ar' : 'en';
     final what = c.$4 ? ' with a dirty queue' : '';
