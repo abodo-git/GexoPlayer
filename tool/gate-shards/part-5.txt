@@ -18,6 +18,7 @@ test/play_count_test.dart
 test/playlist_search_scale_test.dart
 test/restore_index_test.dart
 test/robustness_test.dart
+test/save_playlist_fit_test.dart
 test/search_bar_fit_test.dart
 test/seek_keys_test.dart
 test/sheet_dismiss_test.dart
