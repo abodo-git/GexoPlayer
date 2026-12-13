@@ -39,6 +39,19 @@ import 'support.dart';
 /// it after dragging to the end, found it unbuilt above the viewport, and reported
 /// a sheet that was drawing it as missing.
 ///
+/// The header itself is measured too, and it is a guard: a ListTile with the
+/// sheet's name and one line under it. Measured at every case, 72 tall at 1x with
+/// lines 24 and 17, and 98 at 2x with 48 and 34, in both languages and at 360 wide
+/// as well as 900 - nothing squeezed, nothing outside the header. It is measured
+/// before the drag to the end for the same reason the save row is: the header is
+/// the first thing in the scroll, and after the drag it is above the viewport and
+/// no longer built. The first version of this check measured it after the drag and
+/// found no header at all at 2x.
+///
+/// Plant, and it fired: the title in a 20-tall box. The 1x case fails with
+/// "Playlists" needs 24.0, has 20.0 and every 2x case with 48.0 against 20.0 - so
+/// the header check is one that can fail, not decoration.
+///
 /// Two plants, both fired. The make-one row's title in a 20-tall box: the 1x case
 /// still passes because 20 fits in 20, and every 2x case fails with "needs 78.0,
 /// has 20.0" in English and "needs 39.0, has 20.0" in Arabic. The empty-playlist
@@ -191,6 +204,50 @@ void main() {
             reason: 'a control runs ${r.right - sheet.right} px off the right of '
                 'the sheet at ${c.$2}x');
       }
+
+      // The header itself: a ListTile with the sheet's name and one line under
+      // it. A ListTile's height comes from its density and its content, and at 2x
+      // in Arabic the line under the name is longer than the English one - this is
+      // the shape that clips when the content outgrows the tile, and the rows
+      // below it were measured while it was not.
+      final header = find
+          .ancestor(
+              of: find.text(tr('Playlists')), matching: find.byType(ListTile))
+          .first;
+      final headerRect = tester.getRect(header);
+      final headerLines = <String>[];
+      final headerSqueezed = <String>[];
+      final headerEscaped = <String>[];
+      for (final e in find
+          .descendant(of: header, matching: find.byType(Text))
+          .evaluate()) {
+        final w = e.widget as Text;
+        final rb = tester.renderObject<RenderBox>(find.byWidget(w));
+        final r = tester.getRect(find.byWidget(w));
+        headerLines.add(r.height.toStringAsFixed(0));
+        final need = rb.getMaxIntrinsicHeight(rb.size.width);
+        if (need > rb.size.height + 0.5) {
+          headerSqueezed.add('"${w.data}" needs ${need.toStringAsFixed(1)}, '
+              'has ${rb.size.height.toStringAsFixed(1)}');
+        }
+        if (r.top < headerRect.top - 0.5 || r.bottom > headerRect.bottom + 0.5) {
+          headerEscaped.add('"${w.data}" ${r.top.toStringAsFixed(1)}..'
+              '${r.bottom.toStringAsFixed(1)} in a header '
+              '${headerRect.top.toStringAsFixed(1)}..'
+              '${headerRect.bottom.toStringAsFixed(1)}');
+        }
+      }
+      // ignore: avoid_print
+      print('header ${c.$1.width.toInt()}x${c.$1.height.toInt()} at ${c.$2}x '
+          '$lang$what: ${headerRect.height.toStringAsFixed(0)} tall '
+          '[${headerLines.join("/")}], ${headerSqueezed.length} squeezed, '
+          '${headerEscaped.length} escaped');
+      expect(headerSqueezed, isEmpty,
+          reason: 'the sheet header is cut at ${c.$2}x in $lang: '
+              '${headerSqueezed.join("; ")}');
+      expect(headerEscaped, isEmpty,
+          reason: 'a header line sits outside the header: '
+              '${headerEscaped.join("; ")}');
 
       // The save-current row sits at the top of the scroll, so it has to be
       // measured before the drag to the end: afterwards it is above the
