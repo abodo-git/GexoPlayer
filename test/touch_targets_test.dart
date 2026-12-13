@@ -309,11 +309,16 @@ void main() {
     await tester.pumpAndSettle();
     // The 18 under 44 on this sheet are not eighteen controls. Measured: they are
     // the InkWells drawn inside the nine band and preamp sliders, two per slider,
-    // each 34 thick - the slider's own box is 164 long and 33 thick, and the preamp
-    // one 44. So the debt here is nine continuous controls that are 33 thick, not
-    // eighteen discrete targets, and whether a slider's thickness has to be 44 is a
-    // decision rather than a fix: a thumb slides along the track, it does not have
-    // to land on a point. Left at 18 until that is decided.
+    // each 34 thick.
+    //
+    // Decided, with the number that decided it: the eight band sliders keep their
+    // 33-thick box. The slider's own box - not the painted track - measures 164 long
+    // and 33 thick; the preamp slider is 164x44 because it is a separate widget that
+    // already sets its own height. A 44-tall box inside the rotated band slider did
+    // not change the 33, so the constraint is somewhere else again, and the decision
+    // is that a slider is a control a thumb slides along rather than a point it has
+    // to land on: 33 across a 164-long track is not the same defect as a 33-pixel
+    // button. Recorded here so the 18 is a decision and not a debt.
     report('eq sheet', measureTargets(tester), 18);
 
     // The playlists menu, opened from the player page's top bar.
