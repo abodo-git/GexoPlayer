@@ -38,6 +38,14 @@ import 'support.dart';
 ///
 /// Plant: the dialog's title in a 40-tall box fires every 2x case - "Edit tags
 /// needs 57.0, has 40.0" - and leaves the 1x case green, because 29 fits in 40.
+///
+/// Then the floor, 360x480 at 2x in both languages: the dialog lands at 24..456 of
+/// the 480-tall window with six fields and two actions, all inside it. This case is
+/// also what found the queue's own floor defect: at 2x it could not open the dialog
+/// at all, because the queue below the strip drew no row and the track actions
+/// button it taps did not exist. The helper now scrolls the queue to the row first,
+/// the way a person would, and fails with "the track actions button is not
+/// reachable" if it cannot be found.
 Future<void> openDialog(WidgetTester tester, Size size, double scale,
     GxLang lang) async {
   GxL10n.lang = lang;
@@ -60,7 +68,20 @@ Future<void> openDialog(WidgetTester tester, Size size, double scale,
     ),
   ));
   await tester.pumpAndSettle();
-  await tester.tap(find.byKey(const ValueKey('track-actions-1')));
+  // At the floor the queue's rows can be below the fold, and a lazy list does not
+  // build a row it has not reached: the way into the dialog is found the way a
+  // person finds it, by scrolling the queue, before it can be tapped.
+  final actions = find.byKey(const ValueKey('track-actions-1'));
+  for (var i = 0; i < 8 && actions.evaluate().isEmpty; i++) {
+    await tester.drag(find.byKey(const ValueKey('queue-body')),
+        const Offset(0, -160));
+    await tester.pumpAndSettle();
+  }
+  expect(actions, findsOneWidget,
+      reason: 'the track actions button is not reachable at '
+          '${size.width.toInt()}x${size.height.toInt()} at ${scale}x '
+          '${lang.name}');
+  await tester.tap(actions);
   await tester.pumpAndSettle();
   await tester.tap(find.text(tr('Edit tags')).last);
   await tester.pumpAndSettle();
@@ -76,6 +97,10 @@ void main() {
     (const Size(420, 600), 2.0, GxLang.en),
     (const Size(420, 820), 2.0, GxLang.ar),
     (const Size(420, 600), 2.0, GxLang.ar),
+    // The floor. A dialog on a 480-tall window has 400 to work with at 2x, and
+    // the actions are pinned below a body that then has to scroll.
+    (const Size(360, 480), 2.0, GxLang.en),
+    (const Size(360, 480), 2.0, GxLang.ar),
   ]) {
     final lang = c.$3 == GxLang.ar ? 'ar' : 'en';
     testWidgets('the edit-tags dialog fits at ${c.$1.width.toInt()}x'

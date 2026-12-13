@@ -205,12 +205,16 @@ void main() {
 
   testWidgets('below the floor the same measurement fails and names them',
       (tester) async {
-    // The plant, kept in the file so the case above cannot go quiet. 260 by 380
-    // is where the page stops fitting: probed at 340, 300, 260, 240 and 200
-    // wide, it fits at 300 by 420 and throws at 260 by 380. If this ever
-    // passes, the measurement above is not measuring.
+    // The plant, kept in the file so the case above cannot go quiet. It sat at
+    // 260 by 380 until the queue learned to keep a row at the floor: with the
+    // now-playing strip giving way, the queue body is drawn at 260x380 too, so
+    // the plant found nothing missing and went quiet - not because the check is
+    // blind, but because the page got better. It moved to 220 by 300, where the
+    // same measurement again names the loss it exists to name: the queue body and
+    // its first row are not drawn. If this ever passes, the measurement above is
+    // not measuring.
     GxL10n.lang = GxLang.en;
-    const below = Size(260, 380);
+    const below = Size(220, 300);
     await pumpAt(tester, below);
     final window = tester.getRect(find.byType(MaterialApp));
     final m = measureControls(tester, window);

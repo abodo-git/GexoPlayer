@@ -3471,7 +3471,19 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
                     // the queue, the seek row and the transport still fit
                     // instead of overflowing.
                     final typing = keyboardOpen || _queueUnreadable;
-                    final main = Column(
+                    // The queue's own floor: its header plus one row, both at
+                    // the scale in force. The strip above it is the block that
+                    // gives way - at 360x480 with 2x text the strip and the page
+                    // header took all but 12 pixels, the queue fell below its own
+                    // header and drew no row at all, so every row action went
+                    // with it. Space runs out here in a fixed order, and the
+                    // cover is not the thing that keeps a track reachable.
+                    final queueFloor =
+                        _queueHeaderFloor + _queueRowFloor(context);
+                    final stripFloor = _stripFloor(context);
+                    final main = LayoutBuilder(builder: (context, box) {
+                      final stripFits = box.maxHeight - queueFloor >= stripFloor;
+                      return Column(
                       children: [
                         // Selecting is a mode with its own actions at the bottom
                         // of this column, and at 360x480 with 2x text the strip
@@ -3491,7 +3503,8 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
                             !typing &&
                             !mini &&
                             !_selecting &&
-                            pl.tracks.isNotEmpty)
+                            pl.tracks.isNotEmpty &&
+                            stripFits)
                           _nowPlaying(),
                         if (!mini && _searching) _searchBar(),
                         if (mini)
@@ -3510,7 +3523,8 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
                           Expanded(child: _playlistView(pl)),
                         if (!mini && _selecting) _selectionBar(),
                       ],
-                    );
+                      );
+                    });
                     final page = Column(
                       children: [
                         if (_loadFailed) _loadBanner(),
@@ -3992,6 +4006,9 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     return GestureDetector(
       onTap: _openNowPlaying,
       child: Container(
+        // Named so a test can say whether this block is on the page: it is the
+        // block that gives way when the queue would drop below one row.
+        key: const ValueKey('now-playing-strip'),
         width: double.infinity,
         margin: const EdgeInsets.fromLTRB(12, 10, 12, 4),
         padding: const EdgeInsets.all(8),
@@ -4674,6 +4691,21 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
   /// The chip's declared 44 for a thumb plus the 2 above it: what the queue
   /// header cannot go below, because every part of it is a target or a line.
   static const double _queueHeaderFloor = 46.0;
+
+  /// One queue row at the scale in force. The row is a tile with a declared 44
+  /// minimum, but its own content is what sets its height once the text grows -
+  /// 89 at 2x - so the floor is scaled with the text rather than fixed at 44.
+  /// 46 is the tile's minimum plus the pixel the queue's pitch test pins, which
+  /// keeps this a floor and not a fit.
+  static double _queueRowFloor(BuildContext context) =>
+      MediaQuery.textScalerOf(context).scale(46);
+
+  /// The now-playing strip at the scale in force: its cover is a declared 64,
+  /// its padding 16 and its margins 14, and its lines are what grow with the
+  /// text. 96 at 1x is that block's own minimum, and a strip given less than it
+  /// is a strip with its text cut.
+  static double _stripFloor(BuildContext context) =>
+      MediaQuery.textScalerOf(context).scale(96);
 
   Widget _playlistView(GxPlaylist pl) {
     // The page gives this panel whatever the now-playing block leaves, and at

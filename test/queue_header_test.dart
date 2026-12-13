@@ -13,6 +13,24 @@ import 'package:gexoplayer/ui/player_page.dart';
 /// what the tracks actually carry. It is asserted as rendered text, because
 /// what breaks in a header is the layout and the assembled string, not the
 /// arithmetic on its own.
+/// The queue's floor, at 360x480 at 2x in both languages.
+///
+/// At the floor with 2x text the page header and the now-playing strip took all
+/// but 12 pixels of the body: the queue panel fell below its own 46-pixel header
+/// and its list viewport came out 0 tall, so a lazy list built nothing and the
+/// queue drew no row at all. No overflow was reported anywhere. With no row there
+/// is no track to tap and no track actions button, so every row action - Edit
+/// tags among them - was unreachable at the floor at 2x.
+///
+/// Fixed in the page, not in the test: the queue keeps a hard floor of its header
+/// plus one row at the scale in force, and the now-playing strip is the block that
+/// gives way, to zero if it has to. Measured after the fix: 1x body 203..255 with
+/// the strip drawn and one row, 2x body 107..181 in English and 107..231 in Arabic
+/// with the strip given up and two rows.
+///
+/// Plant: the strip allowed to stay regardless of the room. Both 2x cases fail with
+/// "the strip is still on the page while the queue is at its floor", and the queue
+/// goes back to 203..231 - so the case measures the giving-way and not just the row.
 void main() {
   group('the queue header', () {
     test('counts what is known instead of summing nulls', () {
@@ -201,6 +219,68 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text(tr('Playlists')), findsWidgets,
           reason: 'tapping the chip on an empty queue opened no playlist switch');
+    });
+  }
+
+  // The queue's floor. At 360x480 with 2x text the page header and the
+  // now-playing strip took all but 12 pixels of the body, the queue fell below
+  // its own header and drew no row at all - so there was no track to tap and no
+  // row action to reach. The strip is the block that gives way: the queue keeps
+  // its header plus one row at the scale in force, and the strip goes to zero.
+  for (final c in <(Size, double, GxLang)>[
+    (const Size(360, 480), 1.0, GxLang.en),
+    (const Size(360, 480), 2.0, GxLang.en),
+    (const Size(360, 480), 2.0, GxLang.ar),
+  ]) {
+    testWidgets('the queue keeps a row at ${c.$1.width.toInt()}x'
+        '${c.$1.height.toInt()} at ${c.$2}x ${c.$3.name}', (tester) async {
+      GxL10n.lang = c.$3;
+      tester.view.physicalSize = c.$1;
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      tester.platformDispatcher.textScaleFactorTestValue = c.$2;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await tester.pumpWidget(MaterialApp(
+        debugShowCheckedModeBanner: false,
+        home: PlayerPage(
+          backend: FakeBackend(),
+          persist: false,
+          initialTracks: [
+            GxTrack('/m/a.mp3', 'A')..duration = const Duration(minutes: 3),
+            GxTrack('/m/b.mp3', 'B')..duration = const Duration(minutes: 4),
+          ],
+        ),
+      ));
+      await tester.pumpAndSettle();
+
+      final body = find.byKey(const ValueKey('queue-body'));
+      expect(body, findsOneWidget, reason: 'the queue panel is not drawn');
+      final rows = find.descendant(of: body, matching: find.byType(ListTile));
+      final strip = find.byKey(const ValueKey('now-playing-strip'));
+      final bodyRect = tester.getRect(body);
+      final overflow = tester.takeException();
+      // ignore: avoid_print
+      print('queue floor ${c.$1.width.toInt()}x${c.$1.height.toInt()} at '
+          '${c.$2}x ${c.$3.name}: body '
+          '${bodyRect.top.toStringAsFixed(0)}..${bodyRect.bottom.toStringAsFixed(0)}, '
+          '${rows.evaluate().length} rows, strip '
+          '${strip.evaluate().isEmpty ? "given up" : "drawn"}, '
+          'overflow ${overflow ?? "none"}');
+
+      expect(rows.evaluate(), isNotEmpty,
+          reason: 'the queue drew no row at the floor at ${c.$2}x, so no track '
+              'and no row action is reachable');
+      // At 1x there is room for both, and the strip is where the person expects
+      // it; at 2x the strip is what gives way.
+      if (c.$2 == 1.0) {
+        expect(strip, findsOneWidget,
+            reason: 'the strip gave up room it did not have to at 1x');
+      } else {
+        expect(strip, findsNothing,
+            reason: 'the strip is still on the page while the queue is at its '
+                'floor - the queue is the part that keeps a track reachable');
+      }
+      expect(overflow, isNull, reason: 'the page overflowed at the floor');
     });
   }
 }
