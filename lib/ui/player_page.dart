@@ -1794,6 +1794,29 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     );
   }
 
+  /// A colour swatch: a 32px circle with a 44px tap target around it.
+  ///
+  /// The circle is what the eye picks; the box is what the thumb has to hit. At
+  /// 2x every other control in this sheet grows and the circle does not, so the
+  /// target is held to the same 44 as the transport buttons and the library's
+  /// favourite button, and the circle stays 32 and centred. Nothing is drawn in
+  /// the extra space. Measured before this: every swatch was 32x32 at 1x and 2x
+  /// in both languages.
+  Widget _swatch({
+    required Key key,
+    required VoidCallback onTap,
+    required Widget child,
+  }) => GestureDetector(
+    key: key,
+    behavior: HitTestBehavior.opaque,
+    onTap: onTap,
+    child: SizedBox(
+      width: 44,
+      height: 44,
+      child: Center(child: child),
+    ),
+  );
+
   void _appearance() {
     showGxSheet<void>(
       context: context,
@@ -1858,11 +1881,14 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
                       ),
                     ),
                     const SizedBox(height: 8),
+                    // Spacing is zero because each swatch's own 44px tap box
+                    // already leaves 12px of clear space around its 32px
+                    // circle, which is the gap the circles had at 10.
                     Wrap(
-                      spacing: 10,
-                      runSpacing: 10,
+                      spacing: 0,
+                      runSpacing: 0,
                       children: [
-                        GestureDetector(
+                        _swatch(
                           key: const ValueKey('accent-default'),
                           onTap: () => apply(() => accentColor = null),
                           child: Container(
@@ -1885,7 +1911,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
                           ),
                         ),
                         for (final c in accentChoices)
-                          GestureDetector(
+                          _swatch(
                             key: ValueKey('accent-$c'),
                             onTap: () => apply(() => accentColor = c),
                             // A ring alone on a 32px circle reads as an edge,
