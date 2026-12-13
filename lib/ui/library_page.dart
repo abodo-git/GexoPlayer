@@ -1762,7 +1762,7 @@ class _FolderPath extends StatelessWidget {
     // The name is on the row's title line, so it is not repeated here.
     final segs = _pathSegments(path);
     final parent = segs.length > 1 ? segs.sublist(0, segs.length - 1) : <String>[];
-    final head = '$count$trListSeparator';
+    final sep = trListSeparator;
 
     double widthOf(String s) {
       final tp = TextPainter(
@@ -1774,19 +1774,37 @@ class _FolderPath extends StatelessWidget {
       return tp.width;
     }
 
+    // The count keeps its own line of text, so a reader - or a test - can still
+    // find it on its own; the path is fitted into what is left beside it.
     return LayoutBuilder(builder: (context, box) {
-      var text = head;
-      for (var keep = parent.length; keep >= 1; keep--) {
-        final tail = parent.sublist(parent.length - keep).join('/');
-        final candidate = keep == parent.length ? '$head$tail' : '$head…/$tail';
-        text = candidate;
-        if (widthOf(candidate) <= box.maxWidth) break;
+      String fit(double avail) {
+        var text = '';
+        for (var keep = parent.length; keep >= 1; keep--) {
+          final tail = parent.sublist(parent.length - keep).join('/');
+          text = keep == parent.length ? tail : '…/$tail';
+          if (widthOf(text) <= avail) break;
+        }
+        return text;
       }
-      return Text(
-        text,
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-        style: style,
+
+      final countText = Text(count, style: style);
+      if (parent.isEmpty) return countText;
+      final avail = box.maxWidth - widthOf(count) - widthOf(sep) - 2;
+      if (avail <= 0) return countText;
+      return Row(
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          countText,
+          Text(sep, style: style),
+          Flexible(
+            child: Text(
+              fit(avail),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: style,
+            ),
+          ),
+        ],
       );
     });
   }
