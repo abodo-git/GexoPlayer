@@ -28,3 +28,4 @@ test/up_next_line_fit_test.dart
 test/vanished_folder_test.dart
 test/window_size_test.dart
 test/zz_shot_test.dart
+test/library_genres_folders_fit_test.dart
