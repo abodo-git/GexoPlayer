@@ -25,10 +25,22 @@ import 'support.dart';
 /// The scale comes from the platform dispatcher rather than a MediaQuery widget
 /// with fixed data, so the whole tree is at 2x.
 ///
-/// Measured at 420x600 at 1x, at 2x and at 2x in Arabic, and 900x620 at 2x in
-/// Arabic: the bar is 48 tall, each label's box is 46, and all seven labels fit
-/// at both scales and in both languages. The strip scrolls rather than squeezing,
-/// so this is a guard.
+/// Measured at 420x600 at 1x, at 2x and at 2x in Arabic, 900x620 at 2x in Arabic,
+/// and 360x480 at 2x in both languages: the bar is 48 tall, each label's box is
+/// 46, and all seven labels fit at both scales and in both languages. The strip
+/// scrolls rather than squeezing, so this is a guard.
+///
+/// The floor cases also check that the last tab can be reached: the strip scrolls,
+/// so a tab that scrolls away in the wrong direction is a section a person cannot
+/// open. At 360x480 the last tab comes to 201..306 in English and 54..112 in
+/// Arabic after dragging the strip to its end - the drag points the way the strip
+/// scrolls, left in English and right in Arabic.
+///
+/// Plant, and it fired: isScrollable false. Every case fails at once with multiple
+/// exceptions and the bar measuring 380x100000, which is the strip refusing to
+/// lay out rather than the guard on labels catching it - so what this file proves
+/// about reach is that a strip that cannot scroll breaks loudly, not that it
+/// silently strands a tab.
 ///
 /// One plant: the tab label style set to 40. All four cases fail with every label
 /// cut - "Albums needs 114.0, has 46.0" at 2x, "needs 57.0, has 46.0" at 1x - and
@@ -74,6 +86,10 @@ void main() {
     (const Size(420, 600), 2.0, GxLang.en),
     (const Size(420, 600), 2.0, GxLang.ar),
     (const Size(900, 620), 2.0, GxLang.ar),
+    // The floor, in both languages: the strip is scrollable, so the question there
+    // is not whether the labels fit but whether the last tab can be reached.
+    (const Size(360, 480), 2.0, GxLang.en),
+    (const Size(360, 480), 2.0, GxLang.ar),
   ]) {
     testWidgets('the library tabs hold their labels at '
         '${c.$1.width.toInt()}x${c.$1.height.toInt()} at ${c.$2}x ${c.$3.name}',
@@ -113,6 +129,32 @@ void main() {
       expect(barRect.left, greaterThanOrEqualTo(window.left - 0.5));
       expect(barRect.right, lessThanOrEqualTo(window.right + 0.5),
           reason: 'the strip is wider than the window');
+      // The last tab has to be reachable: the strip scrolls, and a tab that
+      // scrolls away in the wrong direction is a section a person cannot open. The
+      // drag points the way the strip scrolls - left in English, right in Arabic.
+      final lastTab = find.text(tr('Playlists'));
+      for (var i = 0; i < 8; i++) {
+        if (lastTab.evaluate().isNotEmpty) {
+          final r = tester.getRect(lastTab);
+          if (r.left >= window.left - 0.5 && r.right <= window.right + 0.5) break;
+        }
+        await tester.drag(bar, Offset(c.$3 == GxLang.ar ? 220 : -220, 0));
+        await tester.pumpAndSettle();
+      }
+      expect(lastTab, findsOneWidget,
+          reason: 'the last tab is not drawn at ${c.$2}x in ${c.$3.name}');
+      final lastRect = tester.getRect(lastTab);
+      // ignore: avoid_print
+      print('last tab ${c.$3.name}: ${lastRect.left.toStringAsFixed(0)}..'
+          '${lastRect.right.toStringAsFixed(0)} in a window 0..'
+          '${c.$1.width.toInt()}');
+      expect(lastRect.left, greaterThanOrEqualTo(window.left - 0.5),
+          reason: 'the last tab starts ${window.left - lastRect.left} px before '
+              'the window after dragging the strip to its end');
+      expect(lastRect.right, lessThanOrEqualTo(window.right + 0.5),
+          reason: 'the last tab runs ${lastRect.right - window.right} px past the '
+              'window after dragging the strip to its end');
+
       expect(overflow, isNull, reason: 'the library page overflowed at 2x');
     });
   }
