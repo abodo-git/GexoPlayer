@@ -29,9 +29,21 @@ import 'support.dart';
 /// header 61 tall, with no overflow. So at the sizes the app allows the rule
 /// holds and this is a guard.
 ///
-/// One plant: the name put in a 40-wide box, which is what a squeeze looks like.
-/// All four cases fail with "the name is 40.0 wide but needs 168.7", which is
-/// the failure the FittedBox caused before the rule existed.
+/// Then the sizes where the header has the least room, 420x820 and the floor
+/// 360x480, at 2x in both languages: the name is given up, as the rule says it
+/// should be, and nothing is squeezed, nothing overflows, and every control the
+/// header kept is inside it - so giving everything up is enough at the floor.
+/// Four more cases, nothing found.
+///
+/// Two plants, both confirmed to fail:
+///   - the name put in a 40-wide box, which is what a squeeze looks like. All
+///     four wide cases fail with "the name is 40.0 wide but needs 168.7", which
+///     is the failure the FittedBox caused before the rule existed.
+///   - the window buttons raised from 32 to 80, taller than the header itself.
+///     Four cases fail: the 360 cases name the control outside the header
+///     (GxIconButton at 337..381 in a 360-wide window) and report the overflow,
+///     which is the point - the containment check measures where the control
+///     sits, not just that it exists.
 ///
 /// A first draft also measured an up-next line here; the player page does not
 /// draw one, so that check found nothing and was removed rather than kept as an
@@ -46,6 +58,14 @@ void main() {
     (const Size(1200, 800), GxLang.ar),
     (const Size(900, 620), GxLang.en),
     (const Size(900, 620), GxLang.ar),
+    // The sizes where the header has the least room: on a phone, and at the floor.
+    // The rule is that it gives up the name, then the search button, then the brand
+    // mark - so these are the cases that decide whether giving everything up is
+    // enough.
+    (const Size(420, 820), GxLang.en),
+    (const Size(420, 820), GxLang.ar),
+    (const Size(360, 480), GxLang.en),
+    (const Size(360, 480), GxLang.ar),
   ]) {
     testWidgets('the header name holds its width at ${c.$1.width.toInt()}x'
         '${c.$1.height.toInt()} at 2x in ${c.$2.name}', (tester) async {
@@ -100,6 +120,29 @@ void main() {
       expect(squeezed, isEmpty,
           reason: 'the header name was shrunk instead of given up: '
               '${squeezed.join("; ")}');
+      // Whatever the header gave up, the controls it kept have to be inside it:
+      // a window button half outside the header is a control a thumb cannot hit.
+      final outside = <String>[];
+      for (final e in find
+          .descendant(
+              of: header,
+              matching: find.byWidgetPredicate(
+                  (w) => w is IconButton || w is InkWell))
+          .evaluate()) {
+        final r = tester.getRect(find.byWidget(e.widget));
+        if (r.isEmpty) continue;
+        if (r.left < headerRect.left - 0.5 ||
+            r.right > headerRect.right + 0.5 ||
+            r.top < headerRect.top - 0.5 ||
+            r.bottom > headerRect.bottom + 0.5) {
+          outside.add('${e.widget.runtimeType} ${r.left.toStringAsFixed(0)},'
+              '${r.top.toStringAsFixed(0)}..${r.right.toStringAsFixed(0)},'
+              '${r.bottom.toStringAsFixed(0)}');
+        }
+      }
+      expect(outside, isEmpty,
+          reason: 'these header controls are outside the header at 2x in '
+              '${c.$2.name}: ${outside.join("; ")}');
       expect(overflow, isNull,
           reason: 'the header overflowed at 2x in ${c.$2.name}');
     });
