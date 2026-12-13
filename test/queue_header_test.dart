@@ -10,6 +10,8 @@ import 'package:gexoplayer/core/track.dart';
 import 'package:gexoplayer/ui/now_playing_page.dart';
 import 'package:gexoplayer/ui/player_page.dart';
 
+import 'support.dart';
+
 /// The queue header prints a count and a length, and the length is a sum of
 /// what the tracks actually carry. It is asserted as rendered text, because
 /// what breaks in a header is the layout and the assembled string, not the
@@ -33,6 +35,75 @@ import 'package:gexoplayer/ui/player_page.dart';
 /// "the strip is still on the page while the queue is at its floor", and the queue
 /// goes back to 203..231 - so the case measures the giving-way and not just the row.
 void main() {
+  setUpAll(loadTestFonts);
+  tearDown(() => GxL10n.lang = GxLang.en);
+
+  // The floor rule as arithmetic. A render-level case cannot reach a window one
+  // pixel short of a row - the window manager holds the app to 360x480 - so the
+  // failure lives here instead, on the function that decides, and the rendered
+  // cases above state the good state.
+  //
+  // The numbers at 2x, each one a thing the page measures: the queue header is
+  // 46, one queue row is 55 with a 4-pixel margin so the floor is 60, the whole
+  // strip is 192, and the tap row that replaces it is 60.
+  group('the queue floor is arithmetic, not a picture', () {
+    const header = 46.0;
+    const row = 55.0;
+    const margin = 4.0;
+    const queueFloor = header + row + margin; // 105
+    const stripFloor = 192.0;
+    const stripTapFloor = 60.0;
+    ({bool full, bool tapRow}) share(double room) => gxQueueShare(
+          room: room,
+          queueFloor: queueFloor,
+          stripFloor: stripFloor,
+          stripTapFloor: stripTapFloor,
+        );
+
+    test('room for the queue and the whole strip keeps the strip whole', () {
+      final s = share(queueFloor + stripFloor);
+      expect(s.full, isTrue, reason: 'the whole strip fits above the floor');
+      expect(s.tapRow, isFalse, reason: 'a tap row is not the answer when the '
+          'whole block fits');
+    });
+
+    test('room for the queue and only a tap row gives the tap row', () {
+      final s = share(queueFloor + stripTapFloor);
+      expect(s.tapRow, isTrue,
+          reason: 'a tap row fits beside the queue floor and it is the only '
+              'pointer way into the now-playing page');
+      expect(s.full, isFalse, reason: 'the whole strip does not fit');
+    });
+
+    test('one pixel less than a tap row gives the queue its margin, not the strip',
+        () {
+      final s = share(queueFloor + stripTapFloor - 1);
+      expect(s.full, isFalse, reason: 'nothing fits, so nothing is drawn');
+      expect(s.tapRow, isFalse,
+          reason: 'the strip must not be paid for out of the queue\'s margin: '
+              'the floor is the row plus the margin, and it is reserved first');
+    });
+
+    test('a body that fits exactly one row and no margin gives up the strip', () {
+      // header + row is one row with nothing to spare: 55 of room above the
+      // header, and the floor asks for 59.
+      final s = share(header + row + stripTapFloor);
+      expect(s.tapRow, isFalse,
+          reason: 'a row with no margin is below the floor, so the strip is '
+              'what goes - a viewport that exactly fills its row clips on the '
+              'next hair of rounding');
+      expect(s.full, isFalse);
+    });
+
+    test('a body one pixel short of a row still gives up the strip first', () {
+      final s = share(header + row - 1 + stripTapFloor);
+      expect(s.tapRow, isFalse);
+      expect(s.full, isFalse,
+          reason: 'short of a row the page cannot draw one, and the strip is '
+              'still the thing that goes');
+    });
+  });
+
   group('the queue header', () {
     test('counts what is known instead of summing nulls', () {
       final pl = GxPlaylist()

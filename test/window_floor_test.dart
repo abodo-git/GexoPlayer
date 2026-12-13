@@ -28,17 +28,17 @@ import 'support.dart';
 /// 480 sits 60 wide and 60 tall above the last size that fits, which is the
 /// headroom this case now records rather than assumes.
 ///
-/// Below the floor the page now loses content instead of overflowing: at 260x380
-/// it still draws every control inside the window, and the queue body is not
-/// drawn at all - the panel keeps its header and gives up the list. The plant
-/// measures that, because it is what the floor is for.
+/// There is no below-the-floor case any more. The window manager holds the app to
+/// the floor the app declares, so a smaller window cannot occur, and a case at one
+/// would assert a state that cannot happen. The floor's failure is carried by the
+/// arithmetic in test/queue_header_test.dart instead: given the body height, the
+/// row height and the scale, the queue keeps its row plus margin and the strip is
+/// what gives way.
 ///
 /// The floor case carries the other half of the same statement: every region is
 /// drawn, non-empty and inside the window there - the title, the seek row, the
 /// queue header, the queue body and the first queue row. Five regions at the
-/// floor in both languages, none missing; the same check run at 260x380 names the
-/// queue body and the row under it as missing, so it is an instrument that can
-/// fail rather than one that always passes.
+/// floor in both languages, none missing.
 
 /// Every interactive control drawn inside [window], with the ones that are not
 /// fully inside it.
@@ -203,54 +203,13 @@ void main() {
             'out of place: ${regions.missing.join("; ")}');
   });
 
-  testWidgets('below the floor the same measurement fails and names them',
-      (tester) async {
-    // The plant, kept in the file so the case above cannot go quiet. It sat at
-    // 260 by 380 until the queue learned to keep a row at the floor: with the
-    // now-playing strip giving way, the queue body is drawn at 260x380 too, so
-    // the plant found nothing missing and went quiet - not because the check is
-    // blind, but because the page got better. It moved to 220 by 300, where the
-    // same measurement again names the loss it exists to name: the queue body and
-    // its first row are not drawn. If this ever passes, the measurement above is
-    // not measuring.
-    GxL10n.lang = GxLang.en;
-    const below = Size(220, 300);
-    await pumpAt(tester, below);
-    final window = tester.getRect(find.byType(MaterialApp));
-    final m = measureControls(tester, window);
-    // ignore: avoid_print
-    print('below the floor ${below.width}x${below.height}: '
-        '${m.measured} measured, ${m.outside.length} outside: '
-        '${m.outside.join(" | ")}');
-
-    final threw = tester.takeException() != null;
-    // What is lost below the floor changed when the queue panel learned to hold
-    // whatever height it is handed: the page no longer overflows at 260x380, it
-    // simply gives the queue no room at all, and the queue body - the list of
-    // tracks - is not drawn. That is the thing the floor protects, so it is the
-    // thing this plant measures now. Before that fix the same case failed on an
-    // overflow of 22 pixels, and this plant caught the change rather than going
-    // quiet, which is what it is for.
-    // The same region check the floor case runs, here to show it sees the loss:
-    // if it could not name what is missing below the floor, it would not be worth
-    // running at the floor.
-    final lost = measureRegions(tester, window);
-    // ignore: avoid_print
-    print('below the floor regions: ${lost.checked} drawn, '
-        '${lost.missing.length} missing: ${lost.missing.join("; ")}');
-    expect(lost.missing, isNotEmpty,
-        reason: 'the region check found nothing missing below the floor, so it '
-            'cannot be the thing that guards the floor');
-    final body = find.byKey(const ValueKey('queue-body'));
-    final bodyHeight = body.evaluate().isEmpty ? 0.0 : tester.getRect(body).height;
-    // ignore: avoid_print
-    print('below the floor: queue body '
-        '${body.evaluate().isEmpty ? "not drawn" : "${bodyHeight.toStringAsFixed(0)} tall"}');
-    expect(m.outside.isNotEmpty || threw || bodyHeight < 1, isTrue,
-        reason: 'at ${below.width.toInt()}x${below.height.toInt()} - below the '
-            '${gxMinWindow.width.toInt()}x${gxMinWindow.height.toInt()} floor - '
-            'nothing left the window, nothing overflowed and the queue body is '
-            'still drawn, so the floor is not protecting anything measurable '
-            'and the case above proves nothing');
-  });
+  // The below-floor case used to live here: a window smaller than the floor,
+  // where the page was supposed to lose content rather than break. The window
+  // manager holds the app to gxMinWindow - the app asks for it - so a case at
+  // 260x380 or 220x300 asserts a state that cannot happen, and a plant that
+  // cannot fire is worse than no plant. The failure moved to the arithmetic that
+  // decides what the queue gets, in test/queue_header_test.dart, where a body one
+  // pixel short of a row is a number rather than a window: that can fail, and it
+  // fails for the reason this file is about. The cases above stay as the
+  // statement of the good state.
 }

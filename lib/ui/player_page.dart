@@ -60,6 +60,26 @@ final GxFoldCache _pathFolds = GxFoldCache();
 bool _rowMatches(GxEntry? entry, String path, String q) =>
     (entry?.folded ?? _pathFolds.of(path)).contains(q);
 
+/// What the page gives the queue and the strip, given the room it has.
+///
+/// The whole of the rule, as arithmetic rather than as a picture: the queue's
+/// floor is reserved first, then the strip is offered the whole block, then the
+/// tap row, and if neither fits it is not drawn. Top level and pure so its cases
+/// can hand it a body one pixel short of a row without needing a window the app
+/// cannot be - the window manager holds the app to 360x480, so a render-level
+/// case of that state would be asserting something that cannot happen.
+({bool full, bool tapRow}) gxQueueShare({
+  required double room,
+  required double queueFloor,
+  required double stripFloor,
+  required double stripTapFloor,
+}) {
+  final stripRoom = room - queueFloor;
+  if (stripRoom >= stripFloor) return (full: true, tapRow: false);
+  if (stripRoom >= stripTapFloor) return (full: false, tapRow: true);
+  return (full: false, tapRow: false);
+}
+
 class PlayerPage extends StatefulWidget {
   /// Inject a backend (tests, screenshots) and turn persistence off.
   final AudioBackend? backend;
@@ -3488,14 +3508,17 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
                       // asked whether it fits in what is left. Reserving rather
                       // than hoping is the difference between a row with room to
                       // spare and a row that exactly fills its viewport.
-                      final stripRoom = box.maxHeight - queueFloor;
-                      final stripFits = stripRoom >= stripFloor;
                       // When the whole strip does not fit, the row that opens the
                       // now-playing page still has to: it is the only pointer way
                       // in at the floor, so the strip shrinks to a tap row before
                       // it gives up entirely. Its height is fixed to the floor it
                       // was reserved at, so the queue keeps what it was promised.
-                      final slimFits = !stripFits && stripRoom >= stripTapFloor;
+                      final share = gxQueueShare(
+                        room: box.maxHeight,
+                        queueFloor: queueFloor,
+                        stripFloor: stripFloor,
+                        stripTapFloor: stripTapFloor,
+                      );
                       return Column(
                       children: [
                         // Selecting is a mode with its own actions at the bottom
@@ -3517,8 +3540,8 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
                             !mini &&
                             !_selecting &&
                             pl.tracks.isNotEmpty &&
-                            (stripFits || slimFits))
-                          if (stripFits) _nowPlaying() else _nowPlayingSlim(),
+                            (share.full || share.tapRow))
+                          if (share.full) _nowPlaying() else _nowPlayingSlim(),
                         if (!mini && _searching) _searchBar(),
                         if (mini)
                           // Flexible and scrollable for the same reason the
@@ -4774,6 +4797,16 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
   /// is a strip with its text cut.
   static double _stripFloor(BuildContext context) =>
       MediaQuery.textScalerOf(context).scale(96);
+
+  /// What the page gives the queue and the strip, given the room it has.
+  ///
+  /// This is the whole of the rule, as arithmetic rather than as a picture: the
+  /// queue's floor is reserved first, then the strip is offered the whole block,
+  /// then the tap row, and if neither fits it is not drawn. Kept pure so its
+  /// cases can hand it a body one pixel short of a row without needing a window
+  /// the app cannot be - the window manager will not make one, so a render-level
+  /// test of that state would be asserting something that cannot happen.
+
 
   Widget _playlistView(GxPlaylist pl) {
     // The page gives this panel whatever the now-playing block leaves, and at
