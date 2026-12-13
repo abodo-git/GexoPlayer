@@ -46,14 +46,12 @@ GxLibrary pickerLib() {
 /// lines 40-49 and 34-35, in both languages at 420x820 and 420x600. Nothing
 /// squeezed.
 ///
-/// A 360x480 case at 2x in Arabic was written, failed, and is not here: the picker
-/// was fine, and the now-playing page behind it overflowed its column by 4 pixels.
-/// That is the cover budget in now_playing_page.dart, which counts the text rows
-/// from an English measurement - at the floor with 2x text the English page lands
-/// with a zero-height cover and exactly fits, and the taller Arabic lines need four
-/// more. It is a defect in the page, not in this sheet, and it is measured: the
-/// error names the Column at now_playing_page.dart:182. The case comes back when
-/// that budget is fixed.
+/// The 360x480 case at 2x in Arabic is here because it found a page defect when it
+/// was first written: the picker was fine and the now-playing page behind it
+/// overflowed its column by four pixels. The cover was already zero and the lyrics
+/// band already empty there, so nothing was left to give except the gap under the
+/// transport, which now gives when the window cannot pay for it. This case is the
+/// one that fails if that gap goes back to a fixed 10.
 Future<void> openPicker(WidgetTester tester, Size size, double scale,
     GxLang lang) async {
   GxL10n.lang = lang;
@@ -101,6 +99,7 @@ void main() {
     (const Size(420, 600), 2.0, GxLang.en),
     (const Size(420, 820), 2.0, GxLang.ar),
     (const Size(420, 600), 2.0, GxLang.ar),
+    (const Size(360, 480), 2.0, GxLang.ar),
   ]) {
     final lang = c.$3 == GxLang.ar ? 'ar' : 'en';
     testWidgets('the playlist picker fits at ${c.$1.width.toInt()}x'

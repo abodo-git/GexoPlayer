@@ -245,7 +245,13 @@ class _NowPlayingPageState extends State<NowPlayingPage> {
           Expanded(child: _lyricsView()),
           _seek(),
           _transport(e),
-          const SizedBox(height: 10),
+          // The gap under the transport is the least load-bearing pixel in this
+          // column. At 360x480 with 2x text in Arabic the column came out four
+          // pixels over - the cover was already zero and the lyrics band already
+          // empty - and the transport row is the thing that would have been
+          // pushed off the screen. When the window cannot pay for the gap, the
+          // gap goes.
+          SizedBox(height: _hardHeight() < _lyricsRoom ? 4 : 10),
         ],
       ),
     );
@@ -661,6 +667,21 @@ class _NowPlayingPageState extends State<NowPlayingPage> {
   /// still pay for it.
   static const _minCover = 80.0;
 
+  /// The height the rows and the cover have to fit into on their own, before the
+  /// lyrics band: the window minus everything that does not follow the text, and
+  /// minus the text's own growth.
+  ///
+  /// One place, because two widgets ask the same question: the cover sizes itself
+  /// from it, and the column decides from it whether the window can still pay for
+  /// its gaps.
+  double _hardHeight() {
+    final screen = MediaQuery.sizeOf(context);
+    final scale = MediaQuery.textScalerOf(context).scale(1.0);
+    final fixed =
+        _fixedRows + ((_textRows + _skipSlot) * (scale > 1 ? scale - 1 : 0));
+    return screen.height - fixed;
+  }
+
   Widget _cover(GxTrack? t) {
     final screen = MediaQuery.sizeOf(context);
     final wanted = screen.shortestSide.clamp(160.0, 300.0) * 0.8;
@@ -668,17 +689,13 @@ class _NowPlayingPageState extends State<NowPlayingPage> {
     // they cost more than the 341 measured at the default one. A budget that
     // could not see the scale gave the cover its 80px floor on a window that had
     // 19px less than that, and the transport ran off the bottom of the screen.
-    final scale = MediaQuery.textScalerOf(context).scale(1.0);
     // The text rows and the skip notice's own line are what follow the text;
     // the app bar, level strip, seek slider and transport do not. The notice is
     // text, so its growth belongs in the same term: leaving it out would hand
-    // the cover 20 pixels the window spent on the notice.
-    final fixed =
-        _fixedRows + ((_textRows + _skipSlot) * (scale > 1 ? scale - 1 : 0));
-    // What the cover and the rows have to fit into on their own. The lyrics band
-    // yields to zero before the transport may leave the window - it already did
-    // at the floor - so it is not part of this number.
-    final hard = screen.height - fixed;
+    // the cover 20 pixels the window spent on the notice. The lyrics band yields
+    // to zero before the transport may leave the window - it already did at the
+    // floor - so it is not part of this number.
+    final hard = _hardHeight();
     final room = hard - _lyricsRoom;
     // The smaller of the two terms, then the floor: never the larger. The floor
     // is a preference and the transport is not, so the floor applies only while

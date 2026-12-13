@@ -24,7 +24,9 @@ import 'support.dart';
 /// draws is fully inside the window, nothing overflows, and the count of
 /// controls measured is above zero. The 1x case runs first as the control: if
 /// 1x failed at the floor, the measurement would be wrong and not the app.
-Future<void> open(WidgetTester tester, Size size, double scale) async {
+Future<void> open(WidgetTester tester, Size size, double scale,
+    {GxLang lang = GxLang.en}) async {
+  GxL10n.lang = lang;
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1.0;
   addTearDown(tester.view.resetPhysicalSize);
@@ -68,16 +70,22 @@ void main() {
   // what must not happen there is a control leaving the window or an overflow.
   // It says nothing about the cover or the lyrics, so the third number is null
   // and the cover is printed rather than asserted.
-  for (final c in <(Size, double, double?)>[
-    (const Size(360, 480), 1.0, 80.0),
-    (const Size(360, 480), 2.0, 0.0),
-    (const Size(420, 820), 2.0, 240.0),
-    (const Size(320, 480), 2.0, null),
+  for (final c in <(Size, double, double?, GxLang)>[
+    (const Size(360, 480), 1.0, 80.0, GxLang.en),
+    (const Size(360, 480), 2.0, 0.0, GxLang.en),
+    (const Size(420, 820), 2.0, 240.0, GxLang.en),
+    (const Size(320, 480), 2.0, null, GxLang.en),
+    // Arabic at the floor with 2x text: its lines are taller at the same size,
+    // and this is the case that found the column four pixels over - the cover
+    // and the lyrics were both already zero, so the gap under the transport is
+    // what gives.
+    (const Size(360, 480), 2.0, 0.0, GxLang.ar),
+    (const Size(420, 820), 2.0, 240.0, GxLang.ar),
   ]) {
     testWidgets('now playing fits at ${c.$1.width.toInt()}x'
-        '${c.$1.height.toInt()} at ${c.$2}x text', (tester) async {
-      GxL10n.lang = GxLang.en;
-      await open(tester, c.$1, c.$2);
+        '${c.$1.height.toInt()} at ${c.$2}x text in '
+        '${c.$4 == GxLang.ar ? "ar" : "en"}', (tester) async {
+      await open(tester, c.$1, c.$2, lang: c.$4);
 
       // The scale arrived, before anything measured under it is trusted.
       final arrived = MediaQuery.textScalerOf(
@@ -118,7 +126,8 @@ void main() {
       final cover = tester.getSize(find.byKey(const ValueKey('np-cover')));
       // ignore: avoid_print
       print('now playing ${c.$1.width.toInt()}x${c.$1.height.toInt()} '
-          'at ${c.$2}x: cover ${cover.width.toStringAsFixed(0)}, '
+          'at ${c.$2}x ${c.$4 == GxLang.ar ? "ar" : "en"}: '
+          'cover ${cover.width.toStringAsFixed(0)}, '
           '$measured controls, ${outside.length} outside, '
           'overflow ${overflow ?? "none"}');
 
