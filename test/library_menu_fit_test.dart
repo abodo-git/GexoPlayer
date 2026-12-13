@@ -46,6 +46,15 @@ import 'support.dart';
 /// Measured after the fix: three items in every case, none outside the window,
 /// labels 20 tall at 1x and 40-41 at 2x, nothing squeezed, and the items in the
 /// page's direction in both languages.
+///
+/// Then the floor, 360x480 at 2x in both languages: three items, none outside the
+/// window, nothing squeezed. Nothing found - and the honest note that this menu
+/// has no plant for its clamp, because PopupMenuButton clamps itself to the screen
+/// and the two plants recorded above moved nothing for that reason. What the floor
+/// cases did catch was the opener: the saved playlist sits under the smart lists,
+/// its actions button was built at 486..526 in a 480-tall window, and tapping it
+/// opened nothing. The opener now drags until the button is inside the window, not
+/// until it exists, and both floor cases fail without that.
 Future<void> openRowMenu(WidgetTester tester, Size size, double scale,
     GxLang lang) async {
   GxL10n.lang = lang;
@@ -83,7 +92,27 @@ Future<void> openRowMenu(WidgetTester tester, Size size, double scale,
   await tester.pumpAndSettle();
   await tester.tap(tab);
   await tester.pumpAndSettle();
-  await tester.tap(find.byTooltip(tr('Playlist actions')).first);
+  // The saved playlist sits under the smart lists, so at the floor it is below
+  // the fold and a lazy list has not built it: scroll to it the way a person
+  // would, then open its menu.
+  final actions = find.byTooltip(tr('Playlist actions'));
+  // Built is not visible: a lazy list builds a row as soon as part of it is on
+  // screen, and the button came out at 486..526 in a 480-tall window - found,
+  // tapped at a point below the window, and nothing opened. The loop drags until
+  // the button is inside the window, not until it exists.
+  for (var i = 0; i < 8; i++) {
+    if (actions.evaluate().isNotEmpty &&
+        tester.getRect(actions.first).bottom <= size.height - 4) {
+      break;
+    }
+    await tester.drag(find.byType(ListView).first, const Offset(0, -160));
+    await tester.pumpAndSettle();
+  }
+  expect(actions, findsOneWidget,
+      reason: 'the playlist actions button is not reachable at '
+          '${size.width.toInt()}x${size.height.toInt()} at ${scale}x '
+          '${lang.name}');
+  await tester.tap(actions.first);
   await tester.pumpAndSettle();
 }
 
@@ -98,6 +127,10 @@ void main() {
     (const Size(420, 820), 2.0, GxLang.ar),
     (const Size(420, 600), 2.0, GxLang.ar),
     (const Size(900, 620), 2.0, GxLang.ar),
+    // The floor, both languages. The menu is the one popup here that does not
+    // clamp itself, so the narrow window is where an item can hang off the edge.
+    (const Size(360, 480), 2.0, GxLang.en),
+    (const Size(360, 480), 2.0, GxLang.ar),
   ]) {
     final lang = c.$3 == GxLang.ar ? 'ar' : 'en';
     testWidgets('the library row menu fits at ${c.$1.width.toInt()}x'

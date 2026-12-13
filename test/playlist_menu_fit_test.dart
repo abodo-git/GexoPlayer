@@ -80,6 +80,10 @@ void main() {
     (const Size(420, 820), 2.0, GxLang.ar),
     (const Size(420, 600), 2.0, GxLang.ar),
     (const Size(900, 620), 2.0, GxLang.ar),
+    // The floor, both languages. The menu is the one popup here that does not
+    // clamp itself, so the narrow window is where an item can hang off the edge.
+    (const Size(360, 480), 2.0, GxLang.en),
+    (const Size(360, 480), 2.0, GxLang.ar),
   ]) {
     final lang = c.$3 == GxLang.ar ? 'ar' : 'en';
     testWidgets('the playlist menu fits at ${c.$1.width.toInt()}x'
