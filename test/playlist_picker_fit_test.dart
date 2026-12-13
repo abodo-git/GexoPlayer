@@ -435,4 +435,155 @@ void main() {
               'is a lost screen rather than a dismissed one');
     });
   }
+
+  // The dialog the picker opens for a new name, with the keyboard up, at the
+  // floor. It is the second half of the keyboard thread: the field is
+  // autofocused, so the keyboard is up the moment the dialog appears, and the
+  // sheet that asked for it is still underneath.
+  //
+  // Measured, at 360x480 at 2x with a 200 tall keyboard: the dialog's surface
+  // 22..258, the name field 111..175, Cancel and Save 200..248, the keyboard from
+  // 280 - so the whole dialog is above it, in both languages. Nothing found: the
+  // frame already tightens its inset padding when the keyboard is up, and these
+  // cases are here to keep it that way rather than because they caught something.
+  //
+  // Plant, and a correction worth keeping: taking the frame's tight padding away
+  // moves nothing at the floor, because Dialog applies the keyboard inset itself
+  // and the dialog is short enough to fit either way - the plant did not fire and
+  // the case is a statement of the good state rather than a trap. What does fire
+  // is the autofocus: `autofocus: false` on the name field fails these cases with
+  // "the name field did not take focus, so the keyboard this case puts on screen
+  // is not the one the dialog asked for".
+  for (final c in [
+    (const Size(360, 480), 2.0, GxLang.en, 200.0),
+    (const Size(360, 480), 2.0, GxLang.ar, 200.0),
+    (const Size(420, 820), 2.0, GxLang.en, 280.0),
+    (const Size(360, 480), 1.0, GxLang.en, 200.0),
+  ]) {
+    final lang = c.$3 == GxLang.ar ? 'ar' : 'en';
+    testWidgets('the new-playlist dialog stays above the keyboard at '
+        '${c.$1.width.toInt()}x${c.$1.height.toInt()} at ${c.$2}x text in $lang '
+        'with a ${c.$4.toInt()} tall keyboard', (tester) async {
+      await openPicker(tester, c.$1, c.$2, c.$3, keyboard: c.$4);
+      final before = tester.takeException();
+      expect(before, isNull,
+          reason: 'the picker overflowed before the dialog was even opened');
+
+      await tester.tap(find.byKey(const ValueKey('pick-new')));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull,
+          reason: 'the new-playlist dialog overflowed with the keyboard up at '
+              '${c.$2}x');
+
+      final top = c.$1.height - c.$4;
+      final surface = tester.getRect(find
+          .descendant(of: find.byType(Dialog), matching: find.byType(Material))
+          .first);
+      final field = find.byKey(const ValueKey('new-playlist-name'));
+      final save = find.widgetWithText(FilledButton, tr('Save'));
+      final cancel = find.widgetWithText(TextButton, tr('Cancel'));
+      expect(field, findsOneWidget, reason: 'the dialog drew no name field');
+      expect(save, findsOneWidget, reason: 'the dialog drew no Save button');
+      expect(cancel, findsOneWidget, reason: 'the dialog drew no Cancel button');
+      final fieldRect = tester.getRect(field);
+      final saveRect = tester.getRect(save);
+      final cancelRect = tester.getRect(cancel);
+      // ignore: avoid_print
+      print('new playlist with a keyboard ${c.$1.width.toInt()}x'
+          '${c.$1.height.toInt()} at ${c.$2}x $lang: keyboard from '
+          '${top.toStringAsFixed(0)}, dialog ${surface.top.toStringAsFixed(0)}..'
+          '${surface.bottom.toStringAsFixed(0)}, field '
+          '${fieldRect.top.toStringAsFixed(0)}..${fieldRect.bottom.toStringAsFixed(0)}, '
+          'cancel ${cancelRect.top.toStringAsFixed(0)}..'
+          '${cancelRect.bottom.toStringAsFixed(0)}, save '
+          '${saveRect.top.toStringAsFixed(0)}..${saveRect.bottom.toStringAsFixed(0)}');
+
+      // The sheet that opened this dialog is still behind it: a case that
+      // measured a dialog floating over nothing would not be this one.
+      expect(find.byType(BottomSheet), findsOneWidget,
+          reason: 'the picker is gone, so this case is not measuring the stack '
+              'a person sees');
+
+      expect(surface.top, greaterThanOrEqualTo(0.0),
+          reason: 'the dialog starts ${surface.top} px above the window');
+      expect(surface.bottom, lessThanOrEqualTo(top + 0.5),
+          reason: 'the dialog ends ${surface.bottom - top} px behind the '
+              'keyboard');
+      for (final (name, r) in [
+        ('the name field', fieldRect),
+        ('Cancel', cancelRect),
+        ('Save', saveRect),
+      ]) {
+        expect(r.bottom, lessThanOrEqualTo(top + 0.5),
+            reason: '$name is ${r.bottom - top} px behind the keyboard at '
+                '${c.$2}x $lang');
+        expect(r.top, greaterThanOrEqualTo(surface.top - 0.5),
+            reason: '$name starts above the dialog');
+        expect(r.left, greaterThanOrEqualTo(surface.left - 0.5),
+            reason: '$name starts off the left of the dialog');
+        expect(r.right, lessThanOrEqualTo(surface.right + 0.5),
+            reason: '$name runs ${r.right - surface.right} px off the right of '
+                'the dialog');
+      }
+
+      // Autofocus: the keyboard this case simulates is the one the field asked
+      // for, so the field has to be the thing that holds focus.
+      final editable = tester.state<EditableTextState>(
+          find.descendant(of: field, matching: find.byType(EditableText)));
+      expect(editable.widget.focusNode.hasFocus, isTrue,
+          reason: 'the name field did not take focus, so the keyboard this case '
+              'puts on screen is not the one the dialog asked for');
+    });
+  }
+
+  // A keyboard that is not the polite 200. At the floor at 2x a 280 tall
+  // keyboard leaves 200 above it, and the sheet's own fixed parts come to 191 -
+  // handle 24, header 55, filter field 50, gaps 7, the pinned row 55 - so a
+  // pinned row overflowed the sheet by 15 px and was drawn past the keyboard.
+  // Below 240 of room the row now scrolls with the list instead of being pinned,
+  // which keeps it reachable and keeps the header and the close button.
+  for (final lang in [GxLang.en, GxLang.ar]) {
+    final name = lang == GxLang.ar ? 'ar' : 'en';
+    testWidgets('the picker keeps the new-playlist row reachable under a 280 '
+        'tall keyboard at the floor in $name', (tester) async {
+      await openPicker(tester, const Size(360, 480), 2.0, lang, keyboard: 280);
+      const top = 480.0 - 280.0;
+      final sheetList = find.descendant(
+          of: find.byType(BottomSheet), matching: find.byType(ListView));
+      final list = tester.getRect(sheetList);
+      // ignore: avoid_print
+      print('280 keyboard $name: keyboard from $top, list '
+          '${list.top.toStringAsFixed(0)}..${list.bottom.toStringAsFixed(0)}');
+      expect(tester.takeException(), isNull,
+          reason: 'the picker overflowed with a 280 tall keyboard at the floor, '
+              'where its own fixed parts are more than the room left');
+
+      final newRow = find.byKey(const ValueKey('pick-new'));
+      // A fixed run of drags, not a drag-until-found: the row is built as soon
+      // as part of it is visible, and at 41 of list a 55 tall row is built while
+      // it is still clipped. The list is short enough that this lands at its end.
+      for (var i = 0; i < 8; i++) {
+        await tester.drag(sheetList, const Offset(0, -200));
+        await tester.pumpAndSettle();
+      }
+      expect(newRow, findsOneWidget,
+          reason: 'the new-playlist row never came into the list under a 280 '
+              'tall keyboard, so there is no way to make a playlist at all');
+      final r = tester.getRect(newRow);
+      final mid = (r.top + r.bottom) / 2;
+      // ignore: avoid_print
+      print('  new row ${r.top.toStringAsFixed(0)}..'
+          '${r.bottom.toStringAsFixed(0)}, list ${list.top.toStringAsFixed(0)}..'
+          '${list.bottom.toStringAsFixed(0)}');
+      expect(mid, inInclusiveRange(list.top - 0.5, list.bottom + 0.5),
+          reason: 'the new-playlist row\'s middle is at $mid, outside the list '
+              '${list.top}..${list.bottom}, so it cannot be tapped');
+      // The middle, not the box: the row is taller than the list under a 280
+      // tall keyboard, so it is clipped at an edge and its middle is the thing
+      // that decides whether a thumb can land on it.
+      expect(mid, lessThanOrEqualTo(top + 0.5),
+          reason: 'the new-playlist row\'s middle is ${mid - top} px behind the '
+              'keyboard');
+    });
+  }
 }

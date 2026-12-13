@@ -81,8 +81,19 @@ class GxPlaylistPicker {
           // nothing to spare.
           final insets = MediaQuery.viewInsetsOf(ctx).bottom;
           final window = MediaQuery.sizeOf(ctx).height;
-          final maxHeight =
-              insets > 0 ? window - insets - 24 : window * 0.62;
+          final avail = window - insets;
+          final maxHeight = insets > 0 ? avail - 24 : window * 0.62;
+          // The row that makes a new playlist is pinned under the list while
+          // there is room for it. At 2x its own parts come to 191 - the drag
+          // handle 24, the header 55, the filter field 50, the gaps and the
+          // divider 7, the row 55 - so a window that leaves less than 240 above
+          // the keyboard cannot hold them and a pinned row overflows the sheet
+          // instead of being reachable. Measured at the floor with a 280 tall
+          // keyboard: 200 left, and the sheet overflowed by 15 px with the row
+          // drawn past the keyboard. Below that line the row scrolls with the
+          // list, which keeps it reachable and keeps the header and the close
+          // button - the two things a full-window panel must not lose.
+          final pinNew = avail >= 240;
           return SafeArea(
             top: false,
             // The sheet's content sits above the keyboard rather than behind it.
@@ -232,30 +243,20 @@ class GxPlaylistPicker {
                                     );
                                   },
                                 ),
+                              if (!pinNew)
+                                _newRow(ctx, library, palette, paths, onChanged,
+                                    context),
                             ],
                           ),
                   ),
-                  const Divider(height: 1),
+                  if (pinNew) const Divider(height: 1),
                   // Pinned at the bottom: with a long list this is the row the
                   // user is most likely to want and least likely to find by
-                  // scrolling to the end.
-                  ListTile(
-                    key: const ValueKey('pick-new'),
-                    dense: true,
-                    leading: Icon(Icons.add, color: palette.text),
-                    title: Text(
-                      tr('New playlist'),
-                      style: TextStyle(color: palette.text),
-                    ),
-                    onTap: () => _newPlaylist(
-                      ctx,
-                      library: library,
-                      palette: palette,
-                      paths: paths,
-                      onChanged: onChanged,
-                      outer: context,
-                    ),
-                  ),
+                  // scrolling to the end. When the keyboard leaves no room to
+                  // pin it, it is the last row of the list instead - see pinNew.
+                  if (pinNew)
+                    _newRow(
+                        ctx, library, palette, paths, onChanged, context),
                 ],
               ),
             ),
@@ -264,6 +265,26 @@ class GxPlaylistPicker {
       ),
     );
   }
+
+  /// The row that makes a new playlist: pinned under the list, or the last row
+  /// of the list when the keyboard leaves no room to pin it. One widget for
+  /// both, so the two places cannot drift apart.
+  static Widget _newRow(BuildContext ctx, GxLibrary library, GxPalette palette,
+          List<String> paths, void Function()? onChanged, BuildContext outer) =>
+      ListTile(
+        key: const ValueKey('pick-new'),
+        dense: true,
+        leading: Icon(Icons.add, color: palette.text),
+        title: Text(tr('New playlist'), style: TextStyle(color: palette.text)),
+        onTap: () => _newPlaylist(
+          ctx,
+          library: library,
+          palette: palette,
+          paths: paths,
+          onChanged: onChanged,
+          outer: outer,
+        ),
+      );
 
   static Future<void> _newPlaylist(
     BuildContext ctx, {
