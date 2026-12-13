@@ -61,6 +61,15 @@ Future<void> openAppearance(
   await tester.pumpAndSettle();
 }
 
+/// Added later: the floor in English, which this file did not have - Arabic at the
+/// floor was measured and English was not, and English is the language whose words
+/// are longer. Nothing found in the controls there: 6 chips and 9 swatches, none
+/// under 44, none outside the sheet, nothing squeezed.
+///
+/// And every line in the sheet, not only the lines inside a chip. Plant: the
+/// sheet's "Theme" label put in a 10-tall box, which fails all five cases with
+/// "these lines in the sheet are cut by their box" - "Theme" needs 20 and has 10 at
+/// 1x, needs 40 at 2x, and "السمة" needs 40 in Arabic.
 void main() {
   setUpAll(() => loadTestFonts(arabic: true));
   tearDown(() => GxL10n.lang = GxLang.en);
@@ -70,6 +79,9 @@ void main() {
     (const Size(420, 820), 2.0, GxLang.en),
     (const Size(420, 820), 2.0, GxLang.ar),
     (const Size(360, 480), 2.0, GxLang.ar),
+    // The floor in English, which this file did not have: Arabic at the floor was
+    // measured and English was not, and the words that wrap are the English ones.
+    (const Size(360, 480), 2.0, GxLang.en),
   ]) {
     final lang = c.$3 == GxLang.ar ? 'ar' : 'en';
     testWidgets('the appearance sheet\'s controls hold at '
@@ -141,6 +153,26 @@ void main() {
           }
         }
       }
+      // Every line in the sheet, not only the ones inside a chip: a label given
+      // less height than it needs is cut with nothing reported, which is the
+      // shape that has found two real defects today - the lyrics hint and the
+      // Arabic chip names.
+      final cut = <String>[];
+      for (final e in find
+          .descendant(
+              of: find.byType(BottomSheet), matching: find.byType(Text))
+          .evaluate()) {
+        final t = e.widget as Text;
+        final rb = tester.renderObject<RenderBox>(find.byWidget(e.widget));
+        final need = rb.getMaxIntrinsicHeight(rb.size.width);
+        if (need > rb.size.height + 0.5) {
+          cut.add('"${t.data}" needs ${need.toStringAsFixed(1)}, has '
+              '${rb.size.height.toStringAsFixed(1)}');
+        }
+      }
+      expect(cut, isEmpty,
+          reason: 'these lines in the sheet are cut by their box: '
+              '${cut.join("; ")}');
       final overflow = tester.takeException();
       // ignore: avoid_print
       print('appearance ${c.$1.width.toInt()}x${c.$1.height.toInt()} at '
