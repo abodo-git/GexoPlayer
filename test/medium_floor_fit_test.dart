@@ -31,8 +31,9 @@ import 'support.dart';
 /// fixed 760x600 data and then resized the view, so the page laid itself out for
 /// 760 inside a 420 window. The scale now comes from the platform dispatcher, so
 /// the MediaQuery follows the view.
-Future<void> openMedium(WidgetTester tester, Size size, double scale) async {
-  GxL10n.lang = GxLang.en;
+Future<void> openMedium(WidgetTester tester, Size size, double scale,
+    {GxLang lang = GxLang.en}) async {
+  GxL10n.lang = lang;
   // Open roomy, step the mode control to medium (full -> mini -> medium), then
   // resize: the page picks its layout from its saved mode, not from the window.
   tester.view.physicalSize = const Size(760, 600);
@@ -117,6 +118,82 @@ void main() {
       expect(overflow, isNull,
           reason: 'the medium layout overflowed at its own floor with ${c.$2}x '
               'text');
+    });
+  }
+
+  // The medium column on a window that is SHORTER than the layout declares:
+  // 420x480, which the window manager allows (its own floor is 360x480) and the
+  // medium layout's declared 420x600 does not cover. This is the window where the
+  // queue's floor, the strip and the header all compete for the same pixels, and
+  // the order the page states is: the queue's floor is reserved first (its header
+  // plus one row), then the strip is offered what is left - full, then its tap row
+  // only, then nothing - and the header's own controls never give way.
+  //
+  // Measured at 420x480 at 2x in both languages: the queue body is 167..231, 64
+  // tall against a declared row floor of 60 (max(44, 28x2) + 4), the strip is the
+  // 60-tall tap row at 61..121, the queue's select control is 123..167 and its
+  // count line 130..161, every control is inside the window and nothing overflowed.
+  // Nothing found: the order holds.
+  //
+  // Two plants tried, and neither fired. Halving the strip's own floor moved
+  // nothing, because the share function reserves the queue before it offers the
+  // strip anything. Making the share offer the strip the whole room moved nothing
+  // either, because at 2x the full strip's natural height still leaves the queue
+  // 64. The rule is not binding at this window - it has 4 px of margin - so this
+  // case can only state that the good state holds, and it says so rather than
+  // claiming a trap. The window where the rule does bind is 360x480 at 2x, which
+  // the queue's own tests carry.
+  for (final c in <(Size, double, GxLang)>[
+    (const Size(420, 480), 2.0, GxLang.en),
+    (const Size(420, 480), 2.0, GxLang.ar),
+    (const Size(420, 480), 1.0, GxLang.en),
+  ]) {
+    final lang = c.$3 == GxLang.ar ? 'ar' : 'en';
+    testWidgets('the queue keeps its floor on a short medium window at '
+        '${c.$1.width.toInt()}x${c.$1.height.toInt()} at ${c.$2}x in $lang',
+        (tester) async {
+      await openMedium(tester, c.$1, c.$2, lang: c.$3);
+      final window = Offset.zero & c.$1;
+      // The page's own arithmetic, restated here so the case reads as the rule
+      // rather than as a number someone wrote down: max(44, 28 * scale) + 4.
+      final rowFloor = (44.0 > 28.0 * c.$2 ? 44.0 : 28.0 * c.$2) + 4.0;
+      final queue = tester.getRect(find.byKey(const ValueKey('queue-body')));
+      final select = tester.getRect(find.byKey(const ValueKey('queue-select')));
+      final total = tester.getRect(find.byKey(const ValueKey('queue-total')));
+      final slim = find.byKey(const ValueKey('now-playing-slim'));
+      final slimRect = slim.evaluate().isEmpty ? null : tester.getRect(slim);
+      final overflow = tester.takeException();
+      // ignore: avoid_print
+      print('short medium ${c.$1.width.toInt()}x${c.$1.height.toInt()} at '
+          '${c.$2}x $lang: queue ${queue.top.toStringAsFixed(0)}..'
+          '${queue.bottom.toStringAsFixed(0)} (${queue.height.toStringAsFixed(0)} '
+          'against a $rowFloor floor), strip '
+          '${slimRect == null ? "full or absent" : "${slimRect.top.toStringAsFixed(0)}.."
+              "${slimRect.bottom.toStringAsFixed(0)}"}, select '
+          '${select.top.toStringAsFixed(0)}..${select.bottom.toStringAsFixed(0)}, '
+          'overflow ${overflow ?? "none"}');
+
+      expect(queue.height, greaterThanOrEqualTo(rowFloor - 0.5),
+          reason: 'the queue is ${queue.height} tall, under the $rowFloor its own '
+              'rule reserves for one row - the strip above it took the room');
+      expect(queue.bottom, lessThanOrEqualTo(window.bottom + 0.5),
+          reason: 'the queue ends ${queue.bottom - window.bottom} px below the '
+              'window');
+      for (final (name, r) in [('the select control', select), ('the count', total)]) {
+        expect(r.top, greaterThanOrEqualTo(window.top - 0.5),
+            reason: '$name starts above the window');
+        expect(r.bottom, lessThanOrEqualTo(window.bottom + 0.5),
+            reason: '$name ends ${r.bottom - window.bottom} px below the window');
+      }
+      if (slimRect != null) {
+        expect(slimRect.height, greaterThanOrEqualTo(rowFloor - 0.5),
+            reason: 'the strip drew a ${slimRect.height} tap row, under the '
+                '$rowFloor it is reserved at');
+        expect(slimRect.bottom, lessThanOrEqualTo(queue.top + 0.5),
+            reason: 'the strip overlaps the queue it was told to leave room for');
+      }
+      expect(overflow, isNull,
+          reason: 'the page overflowed on a short medium window at ${c.$2}x');
     });
   }
 }
