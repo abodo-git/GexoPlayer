@@ -25,8 +25,14 @@ import 'support.dart';
 /// descriptions are longer.
 ///
 /// Measured: rows 19 tall at 1x, and 37, 74 or 111 at 2x depending on how far the
-/// description wraps, in both languages at 420x820, 420x600 and 360x480. Nothing
-/// squeezed.
+/// description wraps, in both languages at 420x820, 420x600, 360x480 and 900x620.
+/// Nothing squeezed.
+///
+/// The 900x620 cases came later, from the more menu on a wide window, and found
+/// nothing: the sheet takes 186..620 of 620, the same twelve rows come out as at
+/// 420x820, and the last shortcut ends inside the sheet after one drag. Recorded
+/// as a case that passes rather than dropped - the sheet is a share of the
+/// window's height, so a wide window is the shortest one it is built in here.
 ///
 /// Two instrument errors, both kept here because they are the traps this sheet
 /// lays. The drag first used `find.byType(ListView).first`, which is the page's
@@ -79,6 +85,11 @@ void main() {
     (const Size(420, 820), 2.0, GxLang.ar),
     (const Size(420, 600), 2.0, GxLang.ar),
     (const Size(360, 480), 2.0, GxLang.ar),
+    // Wide windows too: the sheet is a share of the window's height, so 900x620
+    // gives it less room than 420x820 does, and the more menu that opens it sits
+    // somewhere else entirely.
+    (const Size(900, 620), 2.0, GxLang.en),
+    (const Size(900, 620), 2.0, GxLang.ar),
   ]) {
     final lang = c.$3 == GxLang.ar ? 'ar' : 'en';
     testWidgets('the shortcuts sheet fits at ${c.$1.width.toInt()}x'
