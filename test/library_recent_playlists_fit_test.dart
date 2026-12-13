@@ -40,6 +40,13 @@ import 'support.dart';
 /// The Recent fixture plays four tracks first: a tab with no history draws no row,
 /// and a case that measures nothing passes every assertion here. It failed exactly
 /// that way on the first run.
+///
+/// A second Playlists case at 420x600 in Arabic adds a playlist whose name is 96
+/// characters long: the title ellipsizes and the marks under it stay inside the
+/// row. The plant for that one did not fire - a fixed 900-wide box around the title
+/// is clamped by the ListTile, so the box never leaves the row - and the file says
+/// so. What the horizontal check does catch is a Row that outgrows its parent, which
+/// is the plant above.
 Future<void> openTab(WidgetTester tester, Size size, double scale, GxLang lang,
     String tab) async {
   GxL10n.lang = lang;
@@ -75,6 +82,13 @@ Future<void> openTab(WidgetTester tester, Size size, double scale, GxLang lang,
     '/music/album01/track_0.mp3',
     '/music/album01/gone.mp3',
   ]);
+  // The longest name the row will ever be asked to draw: the title is ellipsized
+  // by design, and the marks under it are what must not move.
+  lib.savePlaylist(
+    '03 A playlist whose name is long enough to need the whole row and then '
+    'some more besides, written out in full',
+    ['/music/album02/track_0.mp3'],
+  );
   await tester.pumpWidget(MaterialApp(
     debugShowCheckedModeBanner: false,
     home: LibraryPage(
@@ -104,6 +118,7 @@ void main() {
     (const Size(420, 600), 2.0, GxLang.ar, 'Recent'),
     (const Size(420, 600), 2.0, GxLang.en, 'Playlists'),
     (const Size(900, 620), 2.0, GxLang.ar, 'Playlists'),
+    (const Size(420, 600), 2.0, GxLang.ar, 'Playlists'),
   ]) {
     testWidgets('the ${c.$4} rows hold their text at ${c.$1.width.toInt()}x'
         '${c.$1.height.toInt()} at ${c.$2}x ${c.$3.name}', (tester) async {
