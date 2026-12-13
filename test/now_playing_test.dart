@@ -241,8 +241,12 @@ void main() {
         .state<ScrollableState>(find.byType(Scrollable).first)
         .position
         .pixels;
-    // Where line 12 belongs in a forty-line list, in this band.
-    final want = (12 * 38.0 - vp / 2 + 38.0).clamp(0.0, 40 * 38.0 - vp);
+    // Where line 12 belongs in a forty-line list, in this band: the line's own
+    // middle on the viewport's middle, which is half a line. This case carried a
+    // whole line here, matching the page's own off-by-half-a-line, and the floor
+    // case in test/lyrics_lines_fit_test.dart is what found it - at 360x480 the
+    // sung line came out entirely above the band.
+    final want = (12 * 38.0 - vp / 2 + 38.0 / 2).clamp(0.0, 40 * 38.0 - vp);
     expect(want, greaterThan(0.0),
         reason: 'the instrument is wrong, not the product: this band is $vp px '
             'and line 12 cannot be centred in it');

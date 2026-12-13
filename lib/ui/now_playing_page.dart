@@ -857,9 +857,15 @@ class _NowPlayingPageState extends State<NowPlayingPage> {
           _lastLine = groupStart;
           WidgetsBinding.instance.addPostFrameCallback((_) {
             if (!_scroll.hasClients) return;
+            // The line is centred on the band: its own middle goes to the
+            // viewport's middle, which is half a line, not a whole one. With a
+            // whole line the band showed the sung line too high, and at the floor
+            // at 2x - where the band is 47 tall and a line is 49 - the sung line
+            // came out entirely above it, so the band showed the line after the
+            // one being sung.
             final target = (groupStart * lineH -
                     _scroll.position.viewportDimension / 2 +
-                    lineH)
+                    lineH / 2)
                     .clamp(0.0, _scroll.position.maxScrollExtent);
             _scroll.animateTo(
               target,

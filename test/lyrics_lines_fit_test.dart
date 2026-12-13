@@ -11,6 +11,18 @@ import 'support.dart';
 
 /// The lyric lines at a large text setting, in both languages.
 ///
+/// Then the floor, 360x480 at 2x in both languages, and what it found: the band
+/// was scrolling to the sung line with a whole line of bias, so the sung line sat
+/// above the middle of the band everywhere - visible but high on a roomy window,
+/// and at the floor, where the band is 47 tall and a line is 49, entirely above
+/// it. The band showed the line after the one being sung. Fixed in the page: the
+/// scroll centres the line's own middle on the viewport's middle, which is half a
+/// line. Measured after: at 420x820 at 2x the sung line is 577..626 in a band of
+/// 531..672 (centred, three lines around it), and at the floor it is 290..339 in a
+/// band of 291..338 - one line, the sung one, centred. Plant: the half line put
+/// back to a whole one fails both floor cases with "the line being sung sits above
+/// the band".
+///
 /// The band is a list with a fixed line extent of 38 pixels, and the line that is
 /// being sung is drawn larger and bold than the others - 17 against 14. Both of
 /// those numbers were fixed, so at 2x the text doubled inside a row that did not.
@@ -107,6 +119,10 @@ void main() {
     (const Size(900, 620), 2.0, GxLang.en),
     (const Size(420, 820), 2.0, GxLang.ar),
     (const Size(900, 620), 2.0, GxLang.ar),
+    // The floor, both languages: the band is the first thing the page gives up
+    // height to, so this is the smallest box a lyric line is ever drawn in.
+    (const Size(360, 480), 2.0, GxLang.en),
+    (const Size(360, 480), 2.0, GxLang.ar),
   ]) {
     final lang = c.$3 == GxLang.ar ? 'ar' : 'en';
     testWidgets('the lyric lines fit at ${c.$1.width.toInt()}x'
@@ -159,16 +175,46 @@ void main() {
             reason: 'the band is LTR in Arabic, so this case measures the '
                 'English one');
       }
-      // Two at 2x, not three: each row is taller, so the same band holds fewer
-      // lines. A floor of three would fail on the large text rather than on a
-      // defect.
-      expect(drawn, greaterThanOrEqualTo(2),
+      // Two at 2x on a roomy window, not three: each row is taller, so the same
+      // band holds fewer lines. At the floor the band is 47 tall and a line is 49,
+      // so one line is all there can be - and the assertion below says it is the
+      // line being sung, which is what makes one line enough.
+      final wanted = c.$1.height <= 480 ? 1 : 2;
+      expect(drawn, greaterThanOrEqualTo(wanted),
           reason: 'only $drawn lyric lines were drawn');
       expect(outside, isEmpty,
           reason: 'these lines run outside the window: ${outside.join("; ")}');
       expect(squeezed, isEmpty,
           reason: 'these lines are given less height than they need: '
               '${squeezed.join("; ")}');
+
+      // The line being sung is the tall one, and the band has to have scrolled to
+      // it: a band that fits two lines but shows the wrong two is a band the
+      // person cannot follow. Measured against the band's own viewport, at every
+      // size, so the floor is where this is tightest.
+      // The band is the list the lyric lines are in, found through them: the
+      // page has another list (the up-next one) and taking "the last ListView"
+      // picked whichever the tree happened to put last.
+      final band = tester.getRect(find
+          .ancestor(of: lines.first, matching: find.byType(ListView))
+          .first);
+      Rect? active;
+      for (final e in lines.evaluate()) {
+        final r = tester.getRect(find.byWidget(e.widget));
+        if (active == null || r.height > active.height) active = r;
+      }
+      // ignore: avoid_print
+      print('  band ${band.top.toStringAsFixed(0)}..'
+          '${band.bottom.toStringAsFixed(0)}, sung line '
+          '${active!.top.toStringAsFixed(0)}..${active.bottom.toStringAsFixed(0)}');
+      // Half in, not wholly in: the band fades its edges on purpose and a line
+      // can come to rest part way out of the viewport, which the page's own
+      // comment records. What must not happen is the sung line being off the band
+      // altogether, which is a band the person cannot follow.
+      expect(active.center.dy, greaterThanOrEqualTo(band.top),
+          reason: 'the line being sung sits above the band');
+      expect(active.center.dy, lessThanOrEqualTo(band.bottom),
+          reason: 'the line being sung sits below the band');
       expect(overflow, isNull, reason: 'the page overflowed at ${c.$2}x');
     });
   }
