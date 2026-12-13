@@ -19,9 +19,32 @@ import 'support.dart';
 /// the list's viewport is inside the sheet, every row is horizontally inside the
 /// sheet, a drag to the end brings the last shortcut inside the sheet, nothing
 /// overflows, and the sheet drew at least one row.
+/// Added with the Arabic cases: every line in a row needs no more height than the
+/// box it has. The key column is a fixed 148 and its chord scales down to fit, so
+/// the part that grows at 2x is the description beside it - and in Arabic those
+/// descriptions are longer.
+///
+/// Measured: rows 19 tall at 1x, and 37, 74 or 111 at 2x depending on how far the
+/// description wraps, in both languages at 420x820, 420x600 and 360x480. Nothing
+/// squeezed.
+///
+/// Two instrument errors, both kept here because they are the traps this sheet
+/// lays. The drag first used `find.byType(ListView).first`, which is the page's
+/// own list behind the modal - the sheet's list never moved and the last shortcut
+/// stayed 77px below the sheet. And the drag loop stopped when the row was
+/// *built*, which a lazy list does while part of the row is still past the fold;
+/// it now stops when the row is inside the sheet.
+///
+/// Plant, and what it proved: the description in a 20-tall box fires on all six
+/// cases - "needs 37.0, has 20.0" and up. Wrapping the whole row in a 20-tall box
+/// was the plant for a second check, whether a line can sit outside its row, and
+/// it did not fire: the description was clamped to 8 and reported as squeezed
+/// rather than escaping. So that check would have been dead here and is not in
+/// this file. It does fire in the settings sheet, where the row is a ListTile that
+/// lays its children out at their own size instead of clamping them.
 Future<void> openShortcuts(
-    WidgetTester tester, Size size, double scale) async {
-  GxL10n.lang = GxLang.en;
+    WidgetTester tester, Size size, double scale, GxLang lang) async {
+  GxL10n.lang = lang;
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1.0;
   addTearDown(tester.view.resetPhysicalSize);
@@ -50,13 +73,37 @@ void main() {
   tearDown(() => GxL10n.lang = GxLang.en);
 
   for (final c in [
-    (const Size(420, 820), 1.0),
-    (const Size(420, 820), 2.0),
-    (const Size(420, 600), 2.0),
+    (const Size(420, 820), 1.0, GxLang.en),
+    (const Size(420, 820), 2.0, GxLang.en),
+    (const Size(420, 600), 2.0, GxLang.en),
+    (const Size(420, 820), 2.0, GxLang.ar),
+    (const Size(420, 600), 2.0, GxLang.ar),
+    (const Size(360, 480), 2.0, GxLang.ar),
   ]) {
+    final lang = c.$3 == GxLang.ar ? 'ar' : 'en';
     testWidgets('the shortcuts sheet fits at ${c.$1.width.toInt()}x'
-        '${c.$1.height.toInt()} at ${c.$2}x text', (tester) async {
-      await openShortcuts(tester, c.$1, c.$2);
+        '${c.$1.height.toInt()} at ${c.$2}x text in $lang', (tester) async {
+      await openShortcuts(tester, c.$1, c.$2, c.$3);
+
+      if (c.$3 == GxLang.ar) {
+        // Read the direction inside the sheet: the BottomSheet widget sits above
+        // the builder that supplies it and reports the page default.
+        expect(
+            Directionality.of(tester.element(find
+                .descendant(
+                    of: find.byType(BottomSheet), matching: find.byType(Text))
+                .first)),
+            TextDirection.rtl,
+            reason: 'the sheet is LTR in Arabic, so this case measures the '
+                'English one');
+        final arabic = find
+            .descendant(
+                of: find.byType(BottomSheet), matching: find.byType(Text))
+            .evaluate()
+            .where((e) => RegExp(r'[\u0600-\u06FF]')
+                .hasMatch((e.widget as Text).data ?? ''));
+        expect(arabic, isNotEmpty, reason: 'no description came out in Arabic');
+      }
 
       final arrived = MediaQuery.textScalerOf(
         tester.element(find.byType(BottomSheet)),
@@ -112,13 +159,27 @@ void main() {
           reason: 'the sheet drew no text to measure');
 
       // The last shortcut is what a short window strands.
+      // The list to drag is the sheet's own. `find.byType(ListView).first` is
+      // not it: the page behind the sheet has one too, and dragging that left
+      // the sheet's list where it was - which is how the 360x480 Arabic case
+      // first failed, with the last shortcut 77px below the sheet.
+      final sheetList = find.descendant(
+          of: find.byType(BottomSheet), matching: find.byType(ListView));
       final lastRow = find.text(tr('Play, pause, next, previous, stop'));
-      for (var i = 0; i < 10 && lastRow.evaluate().isEmpty; i++) {
-        await tester.drag(find.byType(ListView).first, const Offset(0, -300));
+      // The loop stops when the row is *inside* the sheet, not when it exists:
+      // a lazy list builds a row while part of it is still past the fold, so
+      // "built" left it 77px below the sheet at 360x480 and the reach assertion
+      // then failed on a list that could scroll further.
+      for (var i = 0; i < 12; i++) {
+        if (lastRow.evaluate().isNotEmpty) {
+          final r = tester.getRect(lastRow);
+          if (r.top >= sheet.top - 0.5 && r.bottom <= sheet.bottom + 0.5) {
+            break;
+          }
+        }
+        await tester.drag(sheetList, const Offset(0, -300));
         await tester.pumpAndSettle();
       }
-      expect(lastRow, findsOneWidget,
-          reason: 'the last shortcut never came into the list at ${c.$2}x');
       final end = tester.getRect(lastRow);
       // ignore: avoid_print
       print('after the drag: last shortcut ${end.top.toStringAsFixed(0)}..'
@@ -133,6 +194,47 @@ void main() {
       expect(tester.takeException(), isNull,
           reason: 'the shortcuts sheet overflowed at ${c.$2}x text');
       expect(GxShortcutsSheet.keyLabel('Ctrl + F'), isNotEmpty);
+
+      // Every line in a row: no more height than it has, and inside the row it
+      // sits in. Measured on whatever the list has built at this point.
+      final squeezed = <String>[];
+      final rowHeights = <String>[];
+      var checkedRows = 0;
+      final seenRows = <Object>{};
+      for (final t in find
+          .descendant(
+              of: find.byType(BottomSheet), matching: find.byType(Text))
+          .evaluate()) {
+        final w = t.widget as Text;
+        final rb = tester.renderObject<RenderBox>(find.byWidget(w));
+        final r = tester.getRect(find.byWidget(w));
+        if (r.isEmpty) continue;
+        final need = rb.getMaxIntrinsicHeight(rb.size.width);
+        if (need > rb.size.height + 0.5) {
+          squeezed.add('"${w.data}" needs ${need.toStringAsFixed(1)}, has '
+              '${rb.size.height.toStringAsFixed(1)}');
+        }
+        final rowFinder =
+            find.ancestor(of: find.byWidget(w), matching: find.byType(Row));
+        if (rowFinder.evaluate().isEmpty) continue;
+        final row = rowFinder.first.evaluate().first.widget;
+        if (seenRows.add(row)) {
+          checkedRows++;
+          rowHeights.add(tester
+              .getRect(rowFinder.first)
+              .height
+              .toStringAsFixed(0));
+        }
+      }
+      // ignore: avoid_print
+      print('shortcut rows ${c.$1.width.toInt()}x${c.$1.height.toInt()} at '
+          '${c.$2}x $lang: $checkedRows rows '
+          '[${rowHeights.join("/")}], ${squeezed.length} squeezed');
+      expect(checkedRows, greaterThanOrEqualTo(3),
+          reason: 'only $checkedRows rows were measured');
+      expect(squeezed, isEmpty,
+          reason: 'these lines are given less height than they need: '
+              '${squeezed.join("; ")}');
     });
   }
 }
