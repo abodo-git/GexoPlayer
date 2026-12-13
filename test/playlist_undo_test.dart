@@ -14,6 +14,24 @@ import 'support.dart';
 /// Removing tracks from a playlist writes through, so the sheet can close
 /// safely - but the undo history used to close with it. One toast on the
 /// player restores the whole session's removals.
+///
+/// At a large text setting the toast is the only way back to a removal, so what
+/// matters is not its height but that the Undo action is on screen and that
+/// pressing it puts the tracks back. Measured at 2x: 420x820 gives a label 258x33
+/// and an action 66x40, in Arabic 265x59 and 59x40; at 360x480 the label wraps to
+/// three lines, 198x66, and the action is still inside the window at 246..312. The
+/// undo restores all thirteen tracks in every case.
+///
+/// Measured and not asserted: the action is 40 tall at 2x. That is Material's own
+/// SnackBarAction height rather than a box this app sets, and whether a snackbar's
+/// action has to be 44 is a decision about snackbars, not something to slip in
+/// here.
+///
+/// Plant, and it fired in the shape that matters: an eight-word action label. The
+/// label grows to 388 wide, the action is not drawn at all (0x0) and the case fails
+/// with "the undo action is not in the toast" - so when the toast runs out of room
+/// the action disappears rather than shrinking, and that is what this holds
+/// against.
 void main() {
   // The keyboard is global to the file: a test that fails with a key
   // held down would otherwise press it for every test after it.
@@ -185,6 +203,84 @@ void main() {
     expect(text.right, lessThanOrEqualTo(action.left));
     expect(action.right, lessThanOrEqualTo(320));
   });
+  // The toast at a large text setting, where it is the only way back to a
+  // removal. The threshold is not its height: it is that the Undo action is on
+  // screen and that pressing it puts the tracks back. A toast that grows to hold
+  // its text is fine; one that grows until the action leaves the window has lost
+  // the undo.
+  for (final c in <(Size, double, GxLang)>[
+    (const Size(420, 820), 2.0, GxLang.en),
+    (const Size(420, 820), 2.0, GxLang.ar),
+    (const Size(360, 480), 2.0, GxLang.en),
+    (const Size(360, 480), 2.0, GxLang.ar),
+  ]) {
+    testWidgets('the undo toast keeps its action at 2x on '
+        '${c.$1.width.toInt()}x${c.$1.height.toInt()} in ${c.$3.name}',
+        (tester) async {
+      GxL10n.lang = c.$3;
+      tester.platformDispatcher.textScaleFactorTestValue = c.$2;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      final lib = GxLibrary();
+      final paths = <String>[];
+      for (var i = 0; i < 13; i++) {
+        final path = '/m/album/$i.mp3';
+        paths.add(path);
+        lib.entries[path] = GxEntry(path, 'Track $i')..durationMs = 1000;
+      }
+      lib.createPlaylist('Long one', paths: paths, id: 'p1');
+      await openEditor(tester, lib);
+      for (var i = 0; i < 12; i++) {
+        await tester.tap(find.byTooltip(tr('Remove from playlist')).first);
+        await tester.pumpAndSettle();
+      }
+      tester.view.physicalSize = c.$1;
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip(tr('Close')));
+      await tester.pumpAndSettle();
+      await tester.tapAt(Offset(c.$1.width / 2, 30));
+      await tester.pumpAndSettle();
+
+      final window = Offset.zero & c.$1;
+      final label = find.text(trRemoved(12));
+      final action = find.text(tr('Undo'));
+      final labelRect = label.evaluate().isEmpty
+          ? Rect.zero
+          : tester.getRect(label);
+      final actionRect = action.evaluate().isEmpty
+          ? Rect.zero
+          : tester.getRect(action);
+      // ignore: avoid_print
+      print('undo toast ${c.$1.width.toInt()}x${c.$1.height.toInt()} at '
+          '${c.$2}x ${c.$3.name}: label ${labelRect.width.toStringAsFixed(0)}x'
+          '${labelRect.height.toStringAsFixed(0)}, undo '
+          '${actionRect.width.toStringAsFixed(0)}x'
+          '${actionRect.height.toStringAsFixed(0)} at '
+          '${actionRect.left.toStringAsFixed(0)}..'
+          '${actionRect.right.toStringAsFixed(0)}');
+
+      expect(label, findsOneWidget,
+          reason: 'the removal toast is not drawn at ${c.$2}x in ${c.$3.name}');
+      expect(action, findsOneWidget,
+          reason: 'the undo action is not in the toast at ${c.$2}x');
+      expect(actionRect.left, greaterThanOrEqualTo(window.left - 0.5));
+      expect(actionRect.right, lessThanOrEqualTo(window.right + 0.5),
+          reason: 'the undo action runs '
+              '${actionRect.right - window.right} px off the window, so the '
+              'removal cannot be undone');
+      expect(actionRect.bottom, lessThanOrEqualTo(window.bottom + 0.5));
+      // Measured and not asserted: the action is 40 tall at 2x, which is
+      // Material's own SnackBarAction height rather than a box this app sets.
+      // The toast's job is to be reachable and to work; whether its action has to
+      // be 44 is a decision about the snackbar, not a fix to slip in here.
+
+      // The point of the toast: pressing it puts the tracks back.
+      await tester.tap(action);
+      await tester.pumpAndSettle();
+      expect(lib.playlistById('p1')!.paths.length, 13,
+          reason: 'undo did not restore the removed tracks at ${c.$2}x');
+    });
+  }
+
   testWidgets('the two-digit toast fits at 320 wide in Arabic', (tester) async {
     GxL10n.lang = GxLang.ar;
     final lib = GxLibrary();
