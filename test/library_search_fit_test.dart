@@ -47,7 +47,7 @@ import 'support.dart';
 /// is a guard against a fixed-height wrapper, and the app-bar containment is what
 /// catches a font that outgrows the bar.
 Future<void> openLibrary(WidgetTester tester, Size size, double scale,
-    GxLang lang) async {
+    GxLang lang, {double keyboard = 0}) async {
   GxL10n.lang = lang;
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1.0;
@@ -66,7 +66,10 @@ Future<void> openLibrary(WidgetTester tester, Size size, double scale,
       )..durationMs = 200000;
     }
   }
-  await tester.pumpWidget(MaterialApp(
+  await tester.pumpWidget(MediaQuery(
+    data: MediaQueryData(
+        size: size, viewInsets: EdgeInsets.only(bottom: keyboard)),
+    child: MaterialApp(
     debugShowCheckedModeBanner: false,
     home: LibraryPage(
       library: lib,
@@ -76,7 +79,7 @@ Future<void> openLibrary(WidgetTester tester, Size size, double scale,
       onAdd: (t) async {},
       onPlayNext: (t) async {},
     ),
-  ));
+  )));
   await tester.pumpAndSettle();
 }
 
@@ -160,6 +163,94 @@ void main() {
           reason: 'the search button is outside the app bar: '
               '$closeBtn in $appBar');
       expect(overflow, isNull, reason: 'the library page overflowed at 2x');
+    });
+  }
+
+  // The search field with the keyboard up, at the floor. The field is the reason
+  // the keyboard is on screen and it sits in the app bar, so it is never the part
+  // at risk - the results are. Above them the list draws two full rows of labelled
+  // buttons at 2x (Play all with Add to queue, then Play next), which came to 100
+  // of the 200 the floor leaves above a 280 tall keyboard: measured, the results
+  // list had 11 px of window and nothing readable in it, and 91 px at a 200 tall
+  // keyboard. With the keyboard up those three actions are one row of icons, each
+  // keeping its name as its semantics label, and the list got 61 and 141.
+  //
+  // The numbers are asserted per case because they are what the change bought:
+  // minList is the floor each case must keep.
+  //
+  // Plant: compactActions forced false brings the labelled block back and every
+  // case fails on its minList - 91 against 130 at a 200 tall keyboard, 11 against
+  // 60 at a 280 tall one.
+  for (final c in <(Size, double, GxLang, double, double)>[
+    (const Size(360, 480), 2.0, GxLang.en, 200.0, 130.0),
+    (const Size(360, 480), 2.0, GxLang.ar, 200.0, 130.0),
+    (const Size(360, 480), 2.0, GxLang.en, 280.0, 60.0),
+    (const Size(360, 480), 1.0, GxLang.en, 200.0, 130.0),
+  ]) {
+    testWidgets('the library results keep their room above a '
+        '${c.$4.toInt()} tall keyboard at the floor in ${c.$3.name}',
+        (tester) async {
+      final semantics = tester.ensureSemantics();
+      await openLibrary(tester, c.$1, c.$2, c.$3, keyboard: c.$4);
+      await tester.tap(find.byKey(const ValueKey('lib-search')));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField).first, 'a');
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull,
+          reason: 'the library page overflowed with the keyboard up at ${c.$2}x');
+
+      final top = c.$1.height - c.$4;
+      final field = tester.getRect(find.byType(TextField).first);
+      final closeBtn = tester.getRect(find.byKey(const ValueKey('lib-search')));
+      final list = tester.getRect(find.byType(ListView).first);
+      final rows = find.byType(ListTile);
+      // ignore: avoid_print
+      print('library search with a ${c.$4.toInt()} tall keyboard at ${c.$2}x '
+          '${c.$3.name}: keyboard from ${top.toStringAsFixed(0)}, field '
+          '${field.top.toStringAsFixed(0)}..${field.bottom.toStringAsFixed(0)}, '
+          'close ${closeBtn.top.toStringAsFixed(0)}..'
+          '${closeBtn.bottom.toStringAsFixed(0)}, list '
+          '${list.top.toStringAsFixed(0)}..${list.bottom.toStringAsFixed(0)} '
+          '(${list.height.toStringAsFixed(0)} tall), ${rows.evaluate().length} '
+          'rows');
+
+      // The two things that must never go behind the keyboard: the field being
+      // typed into, and the button that leaves the search.
+      expect(field.bottom, lessThanOrEqualTo(top + 0.5),
+          reason: 'the field is ${field.bottom - top} px behind the keyboard');
+      expect(closeBtn.bottom, lessThanOrEqualTo(top + 0.5),
+          reason: 'the close-search button is ${closeBtn.bottom - top} px '
+              'behind the keyboard');
+      expect(list.bottom, lessThanOrEqualTo(top + 0.5),
+          reason: 'the results list ends ${list.bottom - top} px behind the '
+              'keyboard');
+      expect(list.height, greaterThanOrEqualTo(c.$5),
+          reason: 'the results list is only ${list.height} tall with the '
+              'keyboard up, under the ${c.$5} this case keeps');
+      expect(rows.evaluate(), isNotEmpty,
+          reason: 'no result row was built at all');
+
+      // Every action the labelled block offers is still there, and each keeps its
+      // name: one row of icons is a smaller shape, not a smaller set.
+      for (final label in [tr('Play all'), tr('Add to queue'), tr('Play next')]) {
+        expect(find.bySemanticsLabel(label), findsWidgets,
+            reason: '"$label" has no reachable control with the keyboard up, so '
+                'the room the results gained was bought with an action');
+      }
+      // Disposed here, not in a tearDown: the framework checks for a live handle
+      // before tearDowns run, and every case failed on that rather than on
+      // anything it was measuring.
+      semantics.dispose();
+      final playAll = tester.getRect(find.byKey(const ValueKey('lib-play-all')));
+      expect(playAll.width, greaterThanOrEqualTo(44.0),
+          reason: 'the compact action is ${playAll.width} wide, under the 44 '
+              'floor');
+      expect(playAll.height, greaterThanOrEqualTo(44.0),
+          reason: 'the compact action is ${playAll.height} tall, under the 44 '
+              'floor');
+      expect(playAll.bottom, lessThanOrEqualTo(top + 0.5),
+          reason: 'the action row is ${playAll.bottom - top} px behind the '
+              'keyboard');
     });
   }
 }

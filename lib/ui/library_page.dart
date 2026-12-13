@@ -119,6 +119,11 @@ class _LibraryPageState extends State<LibraryPage> {
 
   @override
   Widget build(BuildContext context) {
+    // Read here, above the Scaffold: a Scaffold takes the keyboard's inset away
+    // from its body, so a widget inside the body cannot tell that a keyboard is
+    // up. Measured: viewInsetsOf inside the results list read 0.0 with a 200
+    // tall keyboard on screen.
+    final keyboardUp = MediaQuery.viewInsetsOf(context).bottom > 0;
     // A pushed route is built by the navigator, above the page that opened it,
     // so it inherits neither the palette theme nor the reading direction. Both
     // have to be supplied here. Without the direction the whole page lays out
@@ -218,7 +223,7 @@ class _LibraryPageState extends State<LibraryPage> {
                 if (_target != null) _targetChip(),
                 Expanded(
                   child: _searching
-                      ? _searchResults()
+                      ? _searchResults(keyboardUp)
                       : lib.length == 0 && lib.playlists.isEmpty
                       ? GxEmptyState(
                           palette: pal,
@@ -324,7 +329,7 @@ class _LibraryPageState extends State<LibraryPage> {
   }
 
   /// Flat results across the whole library, whatever the current tab.
-  Widget _searchResults() {
+  Widget _searchResults(bool keyboardUp) {
     if (_q.trim().isEmpty) {
       return Center(
         child: Text(
@@ -375,6 +380,7 @@ class _LibraryPageState extends State<LibraryPage> {
             entries: hits,
             palette: pal,
             fmt: _fmt,
+            compactActions: keyboardUp,
             onPlay: (i) =>
                 widget.onPlay([for (final e in hits) e.toTrack()], i),
             onAdd: (es) => widget.onAdd([for (final e in es) e.toTrack()]),
@@ -1246,6 +1252,12 @@ class _EntryList extends StatefulWidget {
   /// Size to the rows instead of filling the space given: an album with one
   /// track should not open a sheet of mostly empty panel.
   final bool shrinkWrap;
+
+  /// One row of icons instead of the two rows of labelled buttons. Set while the
+  /// keyboard is up, where the labelled block takes half the room the results
+  /// have left - see the block in the state's build.
+  final bool compactActions;
+
   const _EntryList({
     required this.entries,
     this.shrinkWrap = false,
@@ -1258,6 +1270,7 @@ class _EntryList extends StatefulWidget {
     required this.onFavoriteChanged,
     this.target,
     this.inSheet = false,
+    this.compactActions = false,
   });
   @override
   State<_EntryList> createState() => _EntryListState();
@@ -1489,6 +1502,41 @@ class _EntryListState extends State<_EntryList> {
       children: [
         if (_selecting)
           _selectionBar()
+        else if (widget.compactActions)
+          // With the keyboard up the results are what the keyboard is for, and
+          // this block is two full rows at 2x - 100 of the 200 the floor leaves
+          // above a 280 tall keyboard - which left the results list 11 px of
+          // window and nothing readable in it. One row of icons, each keeping its
+          // name as its semantics label, gives the list 64 px back there and 53 at
+          // a 200 tall keyboard; no action is dropped, so nothing becomes
+          // unreachable to buy the room.
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.start,
+              children: [
+                GxIconButton(
+                  key: const ValueKey('lib-play-all'),
+                  tooltip: tr('Play all'),
+                  icon: const Icon(Icons.play_arrow),
+                  onPressed: () => widget.onPlay(0),
+                ),
+                GxIconButton(
+                  key: const ValueKey('lib-add-queue'),
+                  tooltip: tr('Add to queue'),
+                  icon: const Icon(Icons.playlist_add),
+                  onPressed: () => widget.onAdd(widget.entries),
+                ),
+                if (widget.onPlayNext != null)
+                  GxIconButton(
+                    key: const ValueKey('lib-play-next'),
+                    tooltip: tr('Play next'),
+                    icon: const Icon(Icons.playlist_play),
+                    onPressed: () => widget.onPlayNext!(widget.entries),
+                  ),
+              ],
+            ),
+          )
         else
           // Two full-width rows on purpose rather than a wrap: a wrap put the
           // third action alone on a line at 420 wide, which reads as a button
