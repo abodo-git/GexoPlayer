@@ -2,6 +2,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gexoplayer/core/backend.dart';
 import 'package:gexoplayer/core/library.dart';
+import 'package:gexoplayer/core/state.dart';
+import 'package:gexoplayer/core/state_store.dart';
 import 'package:gexoplayer/core/strings.dart';
 import 'package:gexoplayer/ui/player_page.dart';
 
@@ -18,8 +20,54 @@ import 'support.dart';
 /// the list's viewport is inside the sheet, every control is horizontally inside
 /// the sheet, a drag to the end brings the last playlist's row inside the sheet,
 /// nothing overflows, and the sheet drew at least one row.
-Future<void> openSheet(WidgetTester tester, Size size, double scale) async {
-  GxL10n.lang = GxLang.en;
+///
+/// Added with the Arabic cases: every line in the sheet's own rows - the two
+/// make-one rows, the save-current row and each playlist row - needs no more
+/// height than the box it has, and stays inside its row. The save-current row is
+/// the longest single line in the sheet: it names the playlist it would save.
+///
+/// Measured at 2x: playlist rows 89 tall with lines 39 and 34 (64 with 20 and 17
+/// at 1x), "New playlist from the queue" 94 tall in English where the title wraps
+/// to two lines and 55 in Arabic where it does not, "New empty playlist" 55, and
+/// the save-current row 55 with its single 39-tall line. Nothing clipped, nothing
+/// outside its row.
+///
+/// The save-current row is not in the sheet until a loaded playlist has drifted
+/// from the queue, so the dirty cases restore a playlist id from an injected state
+/// store while the queue holds other tracks. That row sits at the top of the
+/// scroll, which is why it is measured before the drag: the first version checked
+/// it after dragging to the end, found it unbuilt above the viewport, and reported
+/// a sheet that was drawing it as missing.
+///
+/// Two plants, both fired. The make-one row's title in a 20-tall box: the 1x case
+/// still passes because 20 fits in 20, and every 2x case fails with "needs 78.0,
+/// has 20.0" in English and "needs 39.0, has 20.0" in Arabic. The empty-playlist
+/// row wrapped in a 30-tall box: all eight cases fail, on a line reported outside
+/// its row.
+class _MemoryState extends StateStore {
+  _MemoryState(this.state) : super(file: null);
+  final GxPlayerState state;
+  @override
+  Future<GxPlayerState> load() async => state;
+  @override
+  Future<void> save(GxPlayerState s) async {}
+}
+
+class _MemoryLibrary extends GxLibraryStore {
+  _MemoryLibrary(this.lib) : super(() async => throw StateError('unused'));
+  final GxLibrary lib;
+  @override
+  Future<GxLibrary> load() async => lib;
+  @override
+  Future<GxSaveResult> save(GxLibrary l) async => GxSaveResult.saved;
+}
+
+/// [dirty] restores a saved playlist id while the queue holds other tracks, which
+/// is what makes the save-current row appear: it is not in the sheet until a
+/// loaded playlist has drifted from the queue.
+Future<void> openSheet(WidgetTester tester, Size size, double scale, GxLang lang,
+    {bool dirty = false}) async {
+  GxL10n.lang = lang;
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1.0;
   addTearDown(tester.view.resetPhysicalSize);
@@ -38,7 +86,13 @@ Future<void> openSheet(WidgetTester tester, Size size, double scale) async {
       debugShowCheckedModeBanner: false,
       home: PlayerPage(
         backend: FakeBackend(),
-        persist: false,
+        persist: dirty,
+        stateStore: dirty
+            ? _MemoryState(GxPlayerState()
+              ..playlistId = 'p0'
+              ..lang = lang)
+            : null,
+        libraryStore: dirty ? _MemoryLibrary(lib) : null,
         initialTracks: demoTracks(),
         initialLibrary: lib,
       ),
@@ -52,17 +106,24 @@ Future<void> openSheet(WidgetTester tester, Size size, double scale) async {
 }
 
 void main() {
-  setUpAll(loadTestFonts);
+  setUpAll(() => loadTestFonts(arabic: true));
   tearDown(() => GxL10n.lang = GxLang.en);
 
   for (final c in [
-    (const Size(420, 820), 1.0),
-    (const Size(420, 820), 2.0),
-    (const Size(420, 600), 2.0),
+    (const Size(420, 820), 1.0, GxLang.en, false),
+    (const Size(420, 820), 2.0, GxLang.en, false),
+    (const Size(420, 600), 2.0, GxLang.en, false),
+    (const Size(420, 820), 2.0, GxLang.ar, false),
+    (const Size(420, 600), 2.0, GxLang.ar, false),
+    (const Size(900, 620), 2.0, GxLang.ar, false),
+    (const Size(420, 820), 2.0, GxLang.ar, true),
+    (const Size(420, 600), 2.0, GxLang.ar, true),
   ]) {
+    final lang = c.$3 == GxLang.ar ? 'ar' : 'en';
+    final what = c.$4 ? ' with a dirty queue' : '';
     testWidgets('the playlists sheet fits at ${c.$1.width.toInt()}x'
-        '${c.$1.height.toInt()} at ${c.$2}x text', (tester) async {
-      await openSheet(tester, c.$1, c.$2);
+        '${c.$1.height.toInt()} at ${c.$2}x text in $lang$what', (tester) async {
+      await openSheet(tester, c.$1, c.$2, c.$3, dirty: c.$4);
 
       final arrived = MediaQuery.textScalerOf(
         tester.element(find.byType(BottomSheet)),
@@ -70,6 +131,24 @@ void main() {
       expect(arrived, closeTo(10 * c.$2, 0.01),
           reason: 'the ${c.$2}x scale never reached the sheet: $arrived for a '
               '10px unit');
+
+      if (c.$3 == GxLang.ar) {
+        // Read the direction inside the sheet: the BottomSheet widget itself
+        // sits above the builder that supplies it and reports the page default.
+        expect(
+            Directionality.of(
+                tester.element(find.byKey(const ValueKey('new-empty')))),
+            TextDirection.rtl,
+            reason: 'the sheet is LTR in Arabic, so this case measures the '
+                'English one');
+        final arabic = find
+            .descendant(
+                of: find.byType(BottomSheet), matching: find.byType(Text))
+            .evaluate()
+            .where((e) => RegExp(r'[\u0600-\u06FF]')
+                .hasMatch((e.widget as Text).data ?? ''));
+        expect(arabic, isNotEmpty, reason: 'no row came out in Arabic');
+      }
 
       final window = Offset.zero & c.$1;
       final sheet = tester.getRect(find.byType(BottomSheet));
@@ -82,7 +161,7 @@ void main() {
       final count = controls.evaluate().length;
       // ignore: avoid_print
       print('playlists sheet ${c.$1.width.toInt()}x${c.$1.height.toInt()} at '
-          '${c.$2}x: sheet ${sheet.top.toStringAsFixed(0)}..'
+          '${c.$2}x $lang$what: sheet ${sheet.top.toStringAsFixed(0)}..'
           '${sheet.bottom.toStringAsFixed(0)} of ${c.$1.height.toInt()}, '
           'list ${list.top.toStringAsFixed(0)}..${list.bottom.toStringAsFixed(0)}, '
           '$count controls');
@@ -109,6 +188,43 @@ void main() {
                 'the sheet at ${c.$2}x');
       }
 
+      // The save-current row sits at the top of the scroll, so it has to be
+      // measured before the drag to the end: afterwards it is above the
+      // viewport and no longer built. That is how the first version of this
+      // check reported it missing on a sheet that was drawing it.
+      final saveRow = find.byKey(const ValueKey('save-current'));
+      if (c.$4) {
+        expect(saveRow, findsOneWidget,
+            reason: 'the queue drifted from the loaded playlist and the sheet '
+                'did not offer to save it');
+        final rowRect = tester.getRect(saveRow);
+        final lines = <String>[];
+        for (final e in find
+            .descendant(of: saveRow, matching: find.byType(Text))
+            .evaluate()) {
+          final w = e.widget as Text;
+          final rb = tester.renderObject<RenderBox>(find.byWidget(w));
+          final r = tester.getRect(find.byWidget(w));
+          lines.add(r.height.toStringAsFixed(0));
+          final need = rb.getMaxIntrinsicHeight(rb.size.width);
+          expect(need, lessThanOrEqualTo(rb.size.height + 0.5),
+              reason: 'save-current: "${w.data}" needs '
+                  '${need.toStringAsFixed(1)}, has '
+                  '${rb.size.height.toStringAsFixed(1)}');
+          expect(r.top, greaterThanOrEqualTo(rowRect.top - 0.5),
+              reason: 'save-current: a line starts above its row');
+          expect(r.bottom, lessThanOrEqualTo(rowRect.bottom + 0.5),
+              reason: 'save-current: a line ends below its row');
+        }
+        // ignore: avoid_print
+        print('save-current ${c.$1.width.toInt()}x${c.$1.height.toInt()} at '
+            '${c.$2}x $lang: ${rowRect.height.toStringAsFixed(0)} tall '
+            '[${lines.join("/")}]');
+      } else {
+        expect(saveRow, findsNothing,
+            reason: 'the save row is drawn with nothing to save');
+      }
+
       // The last playlist is what a short window strands. The list builds its
       // rows lazily, so at 2x the last one does not exist until the list is
       // scrolled to it - which is the reachability this case is about.
@@ -133,6 +249,85 @@ void main() {
               'the sheet after dragging the list to its end');
       expect(tester.takeException(), isNull,
           reason: 'the playlists sheet overflowed at ${c.$2}x text');
+
+      // Every line in the sheet's own rows: no more height than it has, and
+      // inside the row it belongs to. The playlist rows are built lazily, so
+      // this measures the ones that exist after the drag above.
+      final squeezed = <String>[];
+      final escaped = <String>[];
+      final rowHeights = <String>[];
+      var rowsMeasured = 0;
+      for (var i = 0; i < 6; i++) {
+        final row = find.byKey(ValueKey('pl-p$i'));
+        if (row.evaluate().isEmpty) continue;
+        rowsMeasured++;
+        final rowRect = tester.getRect(row);
+        final lines = <String>[];
+        for (final e in find
+            .descendant(of: row, matching: find.byType(Text))
+            .evaluate()) {
+          final w = e.widget as Text;
+          final rb = tester.renderObject<RenderBox>(find.byWidget(w));
+          final r = tester.getRect(find.byWidget(w));
+          lines.add(r.height.toStringAsFixed(0));
+          final need = rb.getMaxIntrinsicHeight(rb.size.width);
+          if (need > rb.size.height + 0.5) {
+            squeezed.add('pl-p$i: "${w.data}" needs ${need.toStringAsFixed(1)}, '
+                'has ${rb.size.height.toStringAsFixed(1)}');
+          }
+          if (r.top < rowRect.top - 0.5 || r.bottom > rowRect.bottom + 0.5) {
+            escaped.add('pl-p$i: "${w.data}" ${r.top.toStringAsFixed(1)}..'
+                '${r.bottom.toStringAsFixed(1)} in a row '
+                '${rowRect.top.toStringAsFixed(1)}..'
+                '${rowRect.bottom.toStringAsFixed(1)}');
+          }
+        }
+        rowHeights.add('pl-p$i ${rowRect.height.toStringAsFixed(0)} '
+            '[${lines.join("/")}]');
+      }
+      for (final k in const ['new-from-queue', 'new-empty']) {
+        final row = find.byKey(ValueKey(k));
+        if (row.evaluate().isEmpty) continue;
+        rowsMeasured++;
+        final rowRect = tester.getRect(row);
+        final lines = <String>[];
+        for (final e in find
+            .descendant(of: row, matching: find.byType(Text))
+            .evaluate()) {
+          final w = e.widget as Text;
+          final rb = tester.renderObject<RenderBox>(find.byWidget(w));
+          final r = tester.getRect(find.byWidget(w));
+          lines.add(r.height.toStringAsFixed(0));
+          final need = rb.getMaxIntrinsicHeight(rb.size.width);
+          if (need > rb.size.height + 0.5) {
+            squeezed.add('$k: "${w.data}" needs ${need.toStringAsFixed(1)}, '
+                'has ${rb.size.height.toStringAsFixed(1)}');
+          }
+          if (r.top < rowRect.top - 0.5 || r.bottom > rowRect.bottom + 0.5) {
+            escaped.add('$k: "${w.data}" ${r.top.toStringAsFixed(1)}..'
+                '${r.bottom.toStringAsFixed(1)} in a row '
+                '${rowRect.top.toStringAsFixed(1)}..'
+                '${rowRect.bottom.toStringAsFixed(1)}');
+          }
+        }
+        rowHeights.add('$k ${rowRect.height.toStringAsFixed(0)} '
+            '[${lines.join("/")}]');
+      }
+      // ignore: avoid_print
+      print('rows ${c.$1.width.toInt()}x${c.$1.height.toInt()} at ${c.$2}x '
+          '$lang$what: ${rowHeights.join(", ")}');
+
+      // The two make-one rows are outside the scroll and always drawn, so a
+      // sheet that drew neither is measuring nothing.
+      expect(find.byKey(const ValueKey('new-from-queue')), findsOneWidget);
+      expect(find.byKey(const ValueKey('new-empty')), findsOneWidget);
+      expect(rowsMeasured, greaterThanOrEqualTo(3),
+          reason: 'only $rowsMeasured rows were measured');
+      expect(squeezed, isEmpty,
+          reason: 'these lines are given less height than they need: '
+              '${squeezed.join("; ")}');
+      expect(escaped, isEmpty,
+          reason: 'these lines sit outside their row: ${escaped.join("; ")}');
     });
   }
 }
