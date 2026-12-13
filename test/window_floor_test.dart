@@ -32,6 +32,13 @@ import 'support.dart';
 /// it still draws every control inside the window, and the queue body is not
 /// drawn at all - the panel keeps its header and gives up the list. The plant
 /// measures that, because it is what the floor is for.
+///
+/// The floor case carries the other half of the same statement: every region is
+/// drawn, non-empty and inside the window there - the title, the seek row, the
+/// queue header, the queue body and the first queue row. Five regions at the
+/// floor in both languages, none missing; the same check run at 260x380 names the
+/// queue body and the row under it as missing, so it is an instrument that can
+/// fail rather than one that always passes.
 
 /// Every interactive control drawn inside [window], with the ones that are not
 /// fully inside it.
@@ -67,6 +74,51 @@ import 'support.dart';
     }
   }
   return (measured: measured, outside: outside);
+}
+
+/// The regions the page draws at the floor, by a finder that names each one, with
+/// what is missing, empty or off the window.
+///
+/// A floor that only keeps controls inside the window can still be a floor where
+/// a whole region quietly disappears - the queue body did exactly that below the
+/// floor. This is the other half: at the floor every region is drawn and reachable.
+({int checked, List<String> missing}) measureRegions(
+  WidgetTester tester,
+  Rect window,
+) {
+  final missing = <String>[];
+  final regions = <String, Finder>{
+    'now playing title': find.byType(Text).first,
+    'seek row': find.byType(Slider),
+    'queue header': find.byKey(const ValueKey('queue-total')),
+    'queue body': find.byKey(const ValueKey('queue-body')),
+    'queue first row': find.descendant(
+      of: find.byKey(const ValueKey('queue-body')),
+      matching: find.byType(ListTile),
+    ),
+  };
+  var checked = 0;
+  regions.forEach((name, finder) {
+    if (finder.evaluate().isEmpty) {
+      missing.add('$name not drawn');
+      return;
+    }
+    final r = tester.getRect(finder.first);
+    checked++;
+    if (r.height < 1 || r.width < 1) {
+      missing.add('$name is ${r.width.toStringAsFixed(0)}x'
+          '${r.height.toStringAsFixed(0)}');
+    } else if (r.top < window.top - 0.5 ||
+        r.bottom > window.bottom + 0.5 ||
+        r.left < window.left - 0.5 ||
+        r.right > window.right + 0.5) {
+      missing.add('$name at ${r.left.toStringAsFixed(0)},'
+          '${r.top.toStringAsFixed(0)} '
+          '${r.width.toStringAsFixed(0)}x${r.height.toStringAsFixed(0)} '
+          'is off the window');
+    }
+  });
+  return (checked: checked, missing: missing);
 }
 
 Future<void> pumpAt(WidgetTester tester, Size size) async {
@@ -110,10 +162,18 @@ void main() {
             'window: ${m.outside.join(", ")}');
     expect(tester.takeException(), isNull,
         reason: 'the page overflowed at its own declared floor');
-    // The queue body is drawn at the floor and gone below it: that difference is
-    // what makes the plant below measure the floor rather than nothing.
-    expect(find.byKey(const ValueKey('queue-body')), findsOneWidget,
-        reason: 'the queue body is not drawn at the declared floor');
+    // Every region, not only every control: a floor where a whole region quietly
+    // disappears is not a floor. The queue body is drawn here and gone below it,
+    // which is what makes the plant below measure the floor rather than nothing.
+    final regions = measureRegions(tester, window);
+    // ignore: avoid_print
+    print('floor regions: ${regions.checked} drawn and inside, '
+        '${regions.missing.length} missing');
+    expect(regions.checked, greaterThan(0),
+        reason: 'no region was found at the floor, so this case measured nothing');
+    expect(regions.missing, isEmpty,
+        reason: 'at the declared floor these regions are missing or out of '
+            'place: ${regions.missing.join("; ")}');
   });
 
   testWidgets('the page fits the floor in Arabic too', (tester) async {
@@ -134,6 +194,13 @@ void main() {
             'window in Arabic: ${m.outside.join(", ")}');
     expect(tester.takeException(), isNull,
         reason: 'the page overflowed at its own declared floor in Arabic');
+    final regions = measureRegions(tester, window);
+    // ignore: avoid_print
+    print('floor regions in Arabic: ${regions.checked} drawn and inside, '
+        '${regions.missing.length} missing');
+    expect(regions.missing, isEmpty,
+        reason: 'at the declared floor in Arabic these regions are missing or '
+            'out of place: ${regions.missing.join("; ")}');
   });
 
   testWidgets('below the floor the same measurement fails and names them',
@@ -160,6 +227,16 @@ void main() {
     // thing this plant measures now. Before that fix the same case failed on an
     // overflow of 22 pixels, and this plant caught the change rather than going
     // quiet, which is what it is for.
+    // The same region check the floor case runs, here to show it sees the loss:
+    // if it could not name what is missing below the floor, it would not be worth
+    // running at the floor.
+    final lost = measureRegions(tester, window);
+    // ignore: avoid_print
+    print('below the floor regions: ${lost.checked} drawn, '
+        '${lost.missing.length} missing: ${lost.missing.join("; ")}');
+    expect(lost.missing, isNotEmpty,
+        reason: 'the region check found nothing missing below the floor, so it '
+            'cannot be the thing that guards the floor');
     final body = find.byKey(const ValueKey('queue-body'));
     final bodyHeight = body.evaluate().isEmpty ? 0.0 : tester.getRect(body).height;
     // ignore: avoid_print
