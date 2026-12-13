@@ -17,8 +17,22 @@ import 'support.dart';
 /// Threshold, named first: at each case every chip is vertically inside the
 /// sheet, a horizontal drag brings the last chip fully inside the sheet's width,
 /// nothing overflows, and the row drew every chip it declares.
-Future<void> openSheet(WidgetTester tester, Size size, double scale) async {
-  GxL10n.lang = GxLang.en;
+///
+/// Added with the Arabic and floor cases: measured at 2x, 4 chips at 420x820 in
+/// Arabic with the last at 12..214 in a 0..420 sheet, 3 chips at 360x480 with the
+/// last at 12..214 in 0..360 in Arabic and 102..348 in English. Nothing clipped,
+/// nothing overflowing, every chip reachable.
+///
+/// Two traps this file laid, both in the test rather than the app. The drag has to
+/// point the way the row scrolls: leftwards in English, rightwards in Arabic -
+/// dragging the English way in Arabic never moved the row, and the case reported a
+/// last chip that could not be reached. And tapping a chip is not "selecting" it:
+/// pressing one plays that smart list and closes the sheet, so an assertion that
+/// the row still holds its chips afterwards was measuring the wrong thing and was
+/// removed rather than tuned.
+Future<void> openSheet(WidgetTester tester, Size size, double scale,
+    [GxLang lang = GxLang.en]) async {
+  GxL10n.lang = lang;
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1.0;
   addTearDown(tester.view.resetPhysicalSize);
@@ -52,13 +66,18 @@ void main() {
   tearDown(() => GxL10n.lang = GxLang.en);
 
   for (final c in [
-    (const Size(420, 820), 1.0),
-    (const Size(420, 820), 2.0),
-    (const Size(420, 600), 2.0),
+    (const Size(420, 820), 1.0, GxLang.en),
+    (const Size(420, 820), 2.0, GxLang.en),
+    (const Size(420, 600), 2.0, GxLang.en),
+    // Arabic at 2x: every chip's label is a different word, and at the floor the
+    // row has the least width to scroll in.
+    (const Size(420, 820), 2.0, GxLang.ar),
+    (const Size(360, 480), 2.0, GxLang.en),
+    (const Size(360, 480), 2.0, GxLang.ar),
   ]) {
     testWidgets('the smart chips fit at ${c.$1.width.toInt()}x'
-        '${c.$1.height.toInt()} at ${c.$2}x text', (tester) async {
-      await openSheet(tester, c.$1, c.$2);
+        '${c.$1.height.toInt()} at ${c.$2}x ${c.$3.name}', (tester) async {
+      await openSheet(tester, c.$1, c.$2, c.$3);
 
       final sheet = tester.getRect(find.byType(BottomSheet));
       final chips = find.byWidgetPredicate(
@@ -93,8 +112,12 @@ void main() {
           final r = tester.getRect(last);
           if (r.left >= sheet.left - 0.5 && r.right <= sheet.right + 0.5) break;
         }
+        // The row scrolls toward its end in the reading direction: leftwards in
+        // English, rightwards in Arabic. Dragging the English way in Arabic never
+        // moved the row, which is how the first Arabic case failed - the app was
+        // fine, the gesture was pointing the wrong way.
         await tester.drag(find.byKey(const ValueKey('smart-chips')),
-            const Offset(-200, 0));
+            Offset(c.$3 == GxLang.ar ? 200 : -200, 0));
         await tester.pumpAndSettle();
       }
       expect(last, findsOneWidget,
