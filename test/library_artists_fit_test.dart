@@ -28,6 +28,23 @@ import 'support.dart';
 /// Arabic: six rows, 64 tall at 1x and 89 to 90 at 2x, eighteen lines, none
 /// clipped. The rows follow their text, so this is a guard.
 ///
+/// Then the floor, 360x480 at 2x in both languages: five rows on screen, 89 in
+/// English and 90 in Arabic, none clipped, no overflow - the same row at 60
+/// narrower does not wrap its subtitle into a taller box, because the counts are
+/// short. Five rows on screen is not five rows in the list, so the last artist
+/// has to be reachable: the list scrolls and the sixth row comes fully into the
+/// window in both languages. Nothing found at the floor.
+///
+/// The reach check has its own trap, and it caught me first: a lazy list builds
+/// a row as soon as part of it is visible, so "the row exists" fails a case whose
+/// row is still half below the fold. The loop drags until the row is fully inside
+/// the window and only then decides.
+///
+/// Two plants, both confirmed to fail: the subtitle's line height at 0.4 (see
+/// below), and the artists list given NeverScrollableScrollPhysics, which fails
+/// three cases - the last artist is not reachable at 360x480 in either language,
+/// and at 420x600 in Arabic the sixth row stops one pixel below the window.
+///
 /// One plant, and what it taught: the subtitle's line height set to 0.4. The rows
 /// drop from 89 to 65 and nothing is reported as clipped - and that is the
 /// honest result, not a pass. getMaxIntrinsicHeight measures the text with the
@@ -84,6 +101,11 @@ void main() {
     (const Size(420, 600), 2.0, GxLang.en),
     (const Size(420, 600), 2.0, GxLang.ar),
     (const Size(900, 620), 2.0, GxLang.ar),
+    // The floor. The row is the same shape but 60 narrower than the narrowest
+    // case above, and the subtitle is two counts joined by a separator - the
+    // line that has to wrap, or be cut, when the width runs out.
+    (const Size(360, 480), 2.0, GxLang.en),
+    (const Size(360, 480), 2.0, GxLang.ar),
   ]) {
     testWidgets('the artist rows hold their text at '
         '${c.$1.width.toInt()}x${c.$1.height.toInt()} at ${c.$2}x ${c.$3.name}',
@@ -130,6 +152,36 @@ void main() {
           reason: 'the shortest row is ${shortest.toStringAsFixed(1)} tall, '
               'under the 44 a thumb target needs');
       expect(overflow, isNull, reason: 'the Artists tab overflowed at 2x');
+
+      // Rows that fit are not the same as rows that are reachable: at the floor
+      // only part of the list is on screen, and the rest is only there if the
+      // list itself scrolls. Drag it the way a thumb would and look for the last
+      // artist, then check it is inside the window rather than off the bottom.
+      // A lazy list builds a row as soon as part of it is visible, so "the row
+      // exists" is not "the row is reachable": drag until it is fully inside the
+      // window, and only then say whether it is.
+      final last = find.text('Artist 05');
+      for (var i = 0; i < 12; i++) {
+        if (last.evaluate().isNotEmpty &&
+            tester.getRect(last).bottom <= c.$1.height + 0.5) {
+          break;
+        }
+        await tester.drag(find.byType(ListView), const Offset(0, -200));
+        await tester.pumpAndSettle();
+      }
+      expect(last, findsOneWidget,
+          reason: 'the last artist is not reachable at '
+              '${c.$1.width.toInt()}x${c.$1.height.toInt()} at ${c.$2}x '
+              '${c.$3.name}');
+      final lastRect = tester.getRect(last);
+      // ignore: avoid_print
+      print('  last artist at ${lastRect.top.toStringAsFixed(0)}..'
+          '${lastRect.bottom.toStringAsFixed(0)} in a '
+          '${c.$1.height.toInt()}-tall window');
+      expect(lastRect.bottom, lessThanOrEqualTo(c.$1.height + 0.5),
+          reason: 'the last artist is below the window');
+      expect(lastRect.top, greaterThanOrEqualTo(-0.5),
+          reason: 'the last artist is above the window');
     });
   }
 }
