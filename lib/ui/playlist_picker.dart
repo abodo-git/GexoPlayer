@@ -64,9 +64,29 @@ class GxPlaylistPicker {
               : all;
           // Hugs its content: three rows do not need most of the screen, and
           // a long list stops growing here and scrolls instead.
-          final maxHeight = MediaQuery.sizeOf(ctx).height * 0.62;
+          //
+          // A bottom sheet does not move for the keyboard on its own: Material
+          // leaves that inset to the sheet's own content, and this is the one
+          // sheet in the app with a text field in it. Without it the sheet
+          // stayed 134..480 of a 480-tall window while the keyboard covered
+          // 280..480, so the filter field, every row and the pinned "New
+          // playlist" row were all behind the keyboard - measured at the floor
+          // at 2x, where that row is the only way to make a playlist.
+          //
+          // The cap comes from the space above the keyboard, not from the
+          // window: 62% of 480 is 298, more than the 280 that is left, so the
+          // old cap did not bind and the sheet grew past the keyboard. With the
+          // keyboard up the sheet may use what is left (less the drag handle
+          // and a margin), because a filter sheet over a halved window has
+          // nothing to spare.
+          final insets = MediaQuery.viewInsetsOf(ctx).bottom;
+          final window = MediaQuery.sizeOf(ctx).height;
+          final maxHeight =
+              insets > 0 ? window - insets - 24 : window * 0.62;
           return SafeArea(
             top: false,
+            // The sheet's content sits above the keyboard rather than behind it.
+            minimum: EdgeInsets.only(bottom: insets),
             child: ConstrainedBox(
               constraints: BoxConstraints(maxHeight: maxHeight),
               child: Column(
@@ -75,6 +95,14 @@ class GxPlaylistPicker {
                   // Pinned: the title and the count are what tell the user
                   // what this sheet is doing once the list is scrolled.
                   ListTile(
+                    // With the keyboard up the sheet has half a window to spend
+                    // and the count is the cheapest thing in it: at the floor at
+                    // 2x the header cost 120 of the 280 left, which left the
+                    // list a 22 px sliver of one row - measured - and the row
+                    // under the finger is what the keyboard is for. The title
+                    // and the close button stay: they say what this sheet is and
+                    // how to leave it.
+                    dense: insets > 0,
                     title: Text(
                       tr('Add to playlist'),
                       style: TextStyle(
@@ -82,7 +110,7 @@ class GxPlaylistPicker {
                         fontWeight: FontWeight.bold,
                       ),
                     ),
-                    subtitle: selectOnly
+                    subtitle: selectOnly || insets > 0
                         ? null
                         : Text(
                             trTracks(paths.length),

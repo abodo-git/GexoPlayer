@@ -176,6 +176,14 @@ class _NowPlayingPageState extends State<NowPlayingPage> {
           ),
         ),
         child: Scaffold(
+          // This page has no text field, so a keyboard on screen is always one
+          // from a sheet or dialog opened above it - and a page behind a modal
+          // should not be re-laid out for it. Left on, the body gave up the
+          // keyboard's height and the column had nowhere to take it from:
+          // measured at the floor at 2x with the picker's filter focused, the
+          // page behind overflowed by 197 px, and the cover and the band
+          // collapsed and sprang back as the keyboard came and went.
+          resizeToAvoidBottomInset: false,
           appBar: AppBar(
             backgroundColor: Colors.transparent,
             elevation: 0,

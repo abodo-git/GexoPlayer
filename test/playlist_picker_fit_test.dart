@@ -53,7 +53,7 @@ GxLibrary pickerLib() {
 /// transport, which now gives when the window cannot pay for it. This case is the
 /// one that fails if that gap goes back to a fixed 10.
 Future<void> openPicker(WidgetTester tester, Size size, double scale,
-    GxLang lang) async {
+    GxLang lang, {double keyboard = 0}) async {
   GxL10n.lang = lang;
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1.0;
@@ -70,7 +70,10 @@ Future<void> openPicker(WidgetTester tester, Size size, double scale,
   // The scaler above the app: the sheet is built by the navigator, above the
   // home widget, so a scaler inside home never reaches it.
   await tester.pumpWidget(MediaQuery(
-    data: MediaQueryData(size: size, textScaler: TextScaler.linear(scale)),
+    data: MediaQueryData(
+        size: size,
+        textScaler: TextScaler.linear(scale),
+        viewInsets: EdgeInsets.only(bottom: keyboard)),
     child: MaterialApp(
       debugShowCheckedModeBanner: false,
       home: NowPlayingPage(
@@ -241,6 +244,113 @@ void main() {
       expect(squeezed, isEmpty,
           reason: 'these lines are given less height than they need: '
               '${squeezed.join("; ")}');
+    });
+  }
+
+  // With the keyboard up. This is the one sheet in the app with a text field in
+  // it, and a bottom sheet does not move for the keyboard on its own: Material
+  // leaves that inset to the sheet's own content. Without the sheet moving, at
+  // the floor at 2x the sheet stayed 134..480 of a 480-tall window while the
+  // keyboard covered 280..480 - so the filter field, every row and the pinned
+  // "New playlist" row were all behind the keyboard, and that row is the only
+  // way to make a playlist from here.
+  //
+  // Measured after the fix, at the floor at 2x with a 200 tall keyboard: the
+  // field 146..196, the first row from 202, the pinned row 225..280, and 280 is
+  // the keyboard's top edge. Before it: the same field 280..330 and the pinned
+  // row 433..472.
+  //
+  // The page behind is measured here too, because it was the other half of this
+  // defect: the now-playing page gave up the keyboard's height to a keyboard
+  // that belongs to a sheet above it, and overflowed by 197 px at the floor at
+  // 2x. A page with no text field of its own keeps its height now.
+  //
+  // Plant: the inset taken off the sheet's safe area and the cap taken from the
+  // window again. At the floor at 2x the filter field then lands 7.4 px behind
+  // the keyboard and the list 224 px behind it, and the cases fail with "the
+  // filter field is 7.399999999999977 px behind the keyboard, so what is typed
+  // cannot be seen" and "the list ends 224.0 px behind the keyboard".
+  for (final c in [
+    (const Size(360, 480), 2.0, GxLang.en, 200.0),
+    (const Size(360, 480), 2.0, GxLang.ar, 200.0),
+    (const Size(420, 820), 2.0, GxLang.en, 280.0),
+    (const Size(360, 480), 1.0, GxLang.en, 200.0),
+  ]) {
+    final lang = c.$3 == GxLang.ar ? 'ar' : 'en';
+    testWidgets('the playlist picker keeps its rows above the keyboard at '
+        '${c.$1.width.toInt()}x${c.$1.height.toInt()} at ${c.$2}x text in $lang '
+        'with a ${c.$4.toInt()} tall keyboard', (tester) async {
+      await openPicker(tester, c.$1, c.$2, c.$3, keyboard: c.$4);
+
+      // The keyboard's top edge: the last row of the window it leaves alone.
+      final top = c.$1.height - c.$4;
+      final sheet = tester.getRect(find.byType(BottomSheet));
+      final field = tester.getRect(find.byType(TextField).first);
+      final newRow = tester.getRect(find.byKey(const ValueKey('pick-new')));
+      final sheetList = find.descendant(
+          of: find.byType(BottomSheet), matching: find.byType(ListView));
+      final list = tester.getRect(sheetList);
+      final rows = find.descendant(
+        of: find.byType(BottomSheet),
+        matching: find.byType(ListTile),
+      );
+      // ignore: avoid_print
+      print('picker with a keyboard ${c.$1.width.toInt()}x'
+          '${c.$1.height.toInt()} at ${c.$2}x: keyboard from '
+          '${top.toStringAsFixed(0)}, sheet ${sheet.top.toStringAsFixed(0)}..'
+          '${sheet.bottom.toStringAsFixed(0)}, field '
+          '${field.top.toStringAsFixed(0)}..${field.bottom.toStringAsFixed(0)}, '
+          'list ${list.top.toStringAsFixed(0)}..${list.bottom.toStringAsFixed(0)}, '
+          'pinned row ${newRow.top.toStringAsFixed(0)}..'
+          '${newRow.bottom.toStringAsFixed(0)}, ${rows.evaluate().length} rows');
+
+      expect(rows.evaluate(), isNotEmpty,
+          reason: 'the picker drew no row with the keyboard up');
+      expect(tester.takeException(), isNull,
+          reason: 'the picker, or the page behind it, overflowed with the '
+              'keyboard up at ${c.$2}x');
+
+      expect(field.bottom, lessThanOrEqualTo(top + 0.5),
+          reason: 'the filter field is ${field.bottom - top} px behind the '
+              'keyboard, so what is typed cannot be seen');
+      expect(list.bottom, lessThanOrEqualTo(top + 0.5),
+          reason: 'the list ends ${list.bottom - top} px behind the keyboard, '
+              'so its rows cannot be read or tapped');
+      expect(newRow.top, greaterThanOrEqualTo(0.0),
+          reason: 'the pinned row starts ${newRow.top} px above the window');
+      expect(newRow.bottom, lessThanOrEqualTo(top + 0.5),
+          reason: 'the New playlist row is ${newRow.bottom - top} px behind the '
+              'keyboard, and it is the only way to make a playlist from this '
+              'sheet');
+
+      // The last playlist, with the keyboard up: a fixed run of drags, then
+      // measure, because a list builds a row as soon as part of it is visible.
+      final last = find.byKey(const ValueKey('pick-p12'));
+      for (var i = 0; i < 12; i++) {
+        await tester.drag(sheetList, const Offset(0, -300));
+        await tester.pumpAndSettle();
+      }
+      expect(last, findsOneWidget,
+          reason: 'the last playlist never came into the list with the keyboard '
+              'up at ${c.$2}x');
+      final end = tester.getRect(last);
+      // ignore: avoid_print
+      print('after the drag: last playlist ${end.top.toStringAsFixed(0)}..'
+          '${end.bottom.toStringAsFixed(0)}, keyboard from '
+          '${top.toStringAsFixed(0)}');
+      expect(end.bottom, lessThanOrEqualTo(top + 0.5),
+          reason: 'the last playlist is still ${end.bottom - top} px behind the '
+              'keyboard after dragging the list to its end');
+      // The row's middle, not its box: at the floor at 2x with the keyboard up
+      // the list is shorter than one row, so a row is clipped at an edge - and a
+      // row whose middle is in the list is a row that can be tapped.
+      final mid = (end.top + end.bottom) / 2;
+      expect(mid, inInclusiveRange(list.top - 0.5, list.bottom + 0.5),
+          reason: 'the last playlist\'s middle is at $mid, outside the list '
+              'viewport ${list.top}..${list.bottom}, so it cannot be tapped');
+      expect(tester.takeException(), isNull,
+          reason: 'dragging the list with the keyboard up overflowed at '
+              '${c.$2}x');
     });
   }
 }
