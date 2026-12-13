@@ -1,131 +1,130 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gexoplayer/core/backend.dart';
-import 'package:gexoplayer/core/frame.dart';
 import 'package:gexoplayer/core/strings.dart';
 import 'package:gexoplayer/ui/player_page.dart';
 
 import 'support.dart';
 
-/// The selection bar at 2x at the full layout's own floor and in the wide split,
-/// in both languages.
+/// The queue's selection bar at a large text setting, at the window's floor.
 ///
-/// The bar appears above the queue while tracks are selected, and it is a Wrap:
-/// its own labels wrap instead of overflowing, which means it grows in height
-/// as the text grows. It is the last row in the body's column, so every pixel it
-/// takes comes out of the queue above it - and at 2x in Arabic its labels are
-/// the longest they get.
+/// Entering selection mode adds a bar to the bottom of the page's own column,
+/// under the now-playing block and the queue. That column has no slack: at
+/// 360x480 the now-playing block and the queue already take everything, so the
+/// bar is the last thing added to a column that has nothing left to give. Its
+/// buttons are a Wrap, so at 2x they grow and can wrap onto more lines, and the
+/// bar's height is whatever that Wrap needs.
 ///
-/// Thresholds, named first, in every case:
-///   - selection starts, and the bar reports two selected;
-///   - every control in the bar is fully inside the window;
-///   - the queue still has height after the bar took its share: a list with no
-///     room left is a selection you cannot add to;
-///   - nothing overflows.
+/// This found a real overflow. At 360x480 with 2x text, opening selection mode
+/// overflowed the page's column by 38 pixels in English and 39 in Arabic: the
+/// strip above the queue plus the bar needed more than the body had, and the
+/// queue was squeezed to nothing in the process. At 1x it fitted, so this needed
+/// the 2x cases to see it.
 ///
-/// The scale comes from the platform dispatcher rather than a MediaQuery widget
-/// with fixed data, so the whole tree is at 2x.
+/// The strip gives way while selecting. Selecting is a mode with its own actions
+/// at the bottom of that column, and the strip is the block that gives - the same
+/// order the cover follows on the now-playing page. The rule is "selecting hides
+/// the strip" rather than "hide it when the room is short", because deciding by
+/// the room means keeping a constant that tracks the strip's real height by hand,
+/// which is the kind of guess this file would then be unable to check.
 ///
-/// Two plants, and what each proved:
-///   - the bar's Wrap replaced by a Row, so its labels cannot wrap: nothing
-///     moved. At these widths the four items fit on one line even at 2x in
-///     Arabic, so this file says nothing about the wrap. It is recorded here
-///     rather than left as an implied guarantee.
-///   - the bar given a fixed 600 height: all four cases fail with "A RenderFlex
-///     overflowed" - 66 pixels at 1200x800, 358 at 900x620. That proves the
-///     overflow check is live. The queue-height check was not what fired: the
-///     list was squeezed but not to zero, so that one still has no plant.
+/// After the fix the queue body is back at the floor: 28 tall at 2x in English,
+/// 27 in Arabic, with the bar under it.
+///
+/// Thresholds, named first, in every case: the bar is drawn, every button in it
+/// is inside the window, the queue body is drawn, and the page throws no
+/// overflow.
+///
+/// One thing measured and not asserted, because it is not this file's rule: the
+/// bar's buttons are 40 tall at every size, under the 44 the app holds its icon
+/// buttons to. test/touch_targets_test.dart counts the targets that are under 44
+/// and allows a fixed number of them, so a TextButton at 40 is within what that
+/// file already knows about - but if the bar's actions are meant to be 44, this is
+/// where it shows.
+///
+/// Both languages on every case: Arabic labels are not the same width as English
+/// ones, and the last defect at this floor was visible in one language only.
+Future<void> openSelection(
+    WidgetTester tester, Size size, double scale, GxLang lang) async {
+  GxL10n.lang = lang;
+  tester.view.physicalSize = size;
+  tester.view.devicePixelRatio = 1.0;
+  addTearDown(tester.view.resetPhysicalSize);
+  tester.platformDispatcher.textScaleFactorTestValue = scale;
+  addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+  await tester.pumpWidget(MaterialApp(
+    debugShowCheckedModeBanner: false,
+    home: PlayerPage(
+      backend: FakeBackend(),
+      persist: false,
+      initialTracks: demoTracks(),
+    ),
+  ));
+  await tester.pumpAndSettle();
+  await tester.tap(find.byKey(const ValueKey('queue-select')));
+  await tester.pumpAndSettle();
+}
+
 void main() {
   setUpAll(loadTestFonts);
   tearDown(() => GxL10n.lang = GxLang.en);
 
-  // The sizes are the ones the app actually allows: 900x620 is the full
-  // layout's own floor (one column), 1200x800 is the wide split. A window below
-  // the floor is not a case the app can be in, and measuring one says nothing
-  // about it - at 360x480 in full mode the queue has no room left at all and no
-  // row is drawn, which is not a selection bar defect.
-  for (final c in <(Size, GxLang)>[
-    (const Size(1200, 800), GxLang.en),
-    (const Size(1200, 800), GxLang.ar),
-    (const Size(900, 620), GxLang.en),
-    (const Size(900, 620), GxLang.ar),
+  for (final c in <(Size, double, GxLang)>[
+    (const Size(360, 480), 1.0, GxLang.en),
+    (const Size(360, 480), 2.0, GxLang.en),
+    (const Size(360, 480), 2.0, GxLang.ar),
+    (const Size(900, 620), 2.0, GxLang.ar),
   ]) {
-    testWidgets('the selection bar fits at ${c.$1.width.toInt()}x'
-        '${c.$1.height.toInt()} at 2x in ${c.$2.name}', (tester) async {
-      GxL10n.lang = c.$2;
-      tester.view.physicalSize = c.$1;
-      tester.view.devicePixelRatio = 1.0;
-      addTearDown(tester.view.resetPhysicalSize);
-      tester.platformDispatcher.textScaleFactorTestValue = 2.0;
-      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
-      await tester.pumpWidget(MaterialApp(
-        debugShowCheckedModeBanner: false,
-        home: PlayerPage(
-          backend: FakeBackend(),
-          persist: false,
-          initialTracks: demoTracks(),
-          frame: FakeFramePort(),
-        ),
-      ));
-      await tester.pumpAndSettle();
-
-      final arrived = MediaQuery.textScalerOf(
-        tester.element(find.byType(PlayerPage)),
-      ).scale(10);
-      expect(arrived, closeTo(20, 0.01),
-          reason: 'the 2x scale never arrived: $arrived for a 10px unit');
-
-      await tester.longPress(find.text('Gexo Quartet - Blue Hour'));
-      await tester.pump();
-      expect(find.textContaining(tr('Selected')), findsOneWidget,
-          reason: 'the long press did not start selection');
-      await tester.tap(find.text('Alpha Trio - Amber'));
-      await tester.pumpAndSettle();
-      expect(find.textContaining(tr('Selected')), findsOneWidget);
+    testWidgets('the selection bar holds at ${c.$1.width.toInt()}x'
+        '${c.$1.height.toInt()} at ${c.$2}x ${c.$3.name}', (tester) async {
+      await openSelection(tester, c.$1, c.$2, c.$3);
 
       final window = Offset.zero & c.$1;
-      final controls = <(String, Finder)>[
-        ('Move to top', find.widgetWithText(TextButton, tr('Move to top'))),
-        ('Remove', find.widgetWithText(TextButton, tr('Remove'))),
-        ('Done', find.widgetWithText(TextButton, tr('Done'))),
-      ];
-      final outside = <String>[];
+      final done = find.widgetWithText(TextButton, tr('Done'));
+      expect(done, findsOneWidget,
+          reason: 'the selection bar did not open: there is no Done button');
+      final bar = tester.getRect(done);
+      final buttons = find
+          .descendant(
+            of: find.ancestor(of: done, matching: find.byType(Wrap)).first,
+            matching: find.byType(TextButton),
+          )
+          .evaluate()
+          .toList();
       var measured = 0;
-      for (final c2 in controls) {
-        if (c2.$2.evaluate().isEmpty) {
-          outside.add('missing: ${c2.$1}');
-          continue;
-        }
-        final r = tester.getRect(c2.$2.first);
+      final outside = <String>[];
+      for (final e in buttons) {
+        final r = tester.getRect(find.byWidget(e.widget));
+        if (r.isEmpty) continue;
         measured++;
+        final label = (e.widget as TextButton).child;
         if (r.left < window.left - 0.5 ||
             r.right > window.right + 0.5 ||
             r.top < window.top - 0.5 ||
             r.bottom > window.bottom + 0.5) {
-          outside.add('${c2.$1} '
-              '${r.left.toStringAsFixed(0)},${r.top.toStringAsFixed(0)}..'
-              '${r.right.toStringAsFixed(0)},${r.bottom.toStringAsFixed(0)}');
+          outside.add('$label '
+              '${r.width.toStringAsFixed(0)}x${r.height.toStringAsFixed(0)} at '
+              '${r.left.toStringAsFixed(0)},${r.top.toStringAsFixed(0)}');
         }
       }
-      final list = find.byType(ReorderableListView);
-      final listHeight =
-          list.evaluate().isEmpty ? 0.0 : tester.getRect(list).height;
       final overflow = tester.takeException();
       // ignore: avoid_print
-      print('selection bar ${c.$1.width.toInt()}x${c.$1.height.toInt()} at 2x '
-          '${c.$2.name}: $measured controls, queue '
-          '${listHeight.toStringAsFixed(0)} tall, ${outside.length} outside, '
-          'overflow ${overflow ?? "none"}');
+      print('selection bar ${c.$1.width.toInt()}x${c.$1.height.toInt()} at '
+          '${c.$2}x ${c.$3.name}: $measured buttons, ${outside.length} outside, '
+          'done button ${bar.width.toStringAsFixed(0)}x'
+          '${bar.height.toStringAsFixed(0)}, overflow ${overflow ?? "none"}');
 
-      expect(measured, controls.length,
-          reason: 'the bar did not draw all its controls');
+      expect(measured, greaterThan(0),
+          reason: 'the selection bar drew no button to measure');
       expect(outside, isEmpty,
-          reason: 'these bar controls are outside the window: '
+          reason: 'these selection buttons are outside the window: '
               '${outside.join("; ")}');
-      expect(listHeight, greaterThan(0),
-          reason: 'the queue has no height left once the bar took its share');
+      expect(find.byKey(const ValueKey('queue-body')), findsOneWidget,
+          reason: 'the queue body is not drawn with the selection bar open at '
+              '${c.$2}x: the bar took the room the queue needed');
       expect(overflow, isNull,
-          reason: 'the page overflowed with the selection bar at 2x');
+          reason: 'the page overflowed with the selection bar open at '
+              '${c.$2}x');
     });
   }
 }

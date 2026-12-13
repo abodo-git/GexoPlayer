@@ -3473,7 +3473,15 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
                     final typing = keyboardOpen || _queueUnreadable;
                     final main = Column(
                       children: [
-                        if (!wide && !typing && !mini) _nowPlaying(),
+                        // Selecting is a mode with its own actions at the bottom
+                        // of this column, and at 360x480 with 2x text the strip
+                        // and the bar together need 38 pixels more than the body
+                        // has: the queue was squeezed to nothing and the column
+                        // still overflowed. The bar is the mode the person is in
+                        // and the strip is the block that gives way, the same
+                        // order the cover follows on the now-playing page.
+                        if (!wide && !typing && !mini && !_selecting)
+                          _nowPlaying(),
                         if (!mini && _searching) _searchBar(),
                         if (mini)
                           // Flexible and scrollable for the same reason the
