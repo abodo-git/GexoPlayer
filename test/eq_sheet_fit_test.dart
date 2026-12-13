@@ -30,8 +30,24 @@ import 'support.dart';
 /// frequency label is horizontally inside the sheet, a drag to the end brings
 /// the last control inside the sheet, nothing overflows, and the ten band labels
 /// are all there.
-Future<void> openEq(WidgetTester tester, Size size, double scale) async {
-  GxL10n.lang = GxLang.en;
+/// Added with the Arabic cases: every line in the sheet needs no more height than
+/// the box it has. The band row is a fixed 190 tall and holds ten columns of a
+/// value, a slider and a frequency; at 2x those two lines are twice as tall in a
+/// box that did not grow, so they are the part that has to be checked.
+///
+/// Measured: 44 lines in the sheet at every case, nothing squeezed, in both
+/// languages at 540x860 1x and 2x and at 520x600 2x.
+///
+/// One instrument error: the Arabic guard first read the direction off a slider,
+/// which reports LTR by design - the band row is deliberately LTR in every
+/// language, bass at the left - so it called a correct Arabic sheet English. The
+/// direction is read on the title now.
+///
+/// Plant: the band value in a 14-tall box fires both 2x cases - "needs 26.0, has
+/// 14.0" - and leaves the 1x case green, because 13 fits in 14.
+Future<void> openEq(WidgetTester tester, Size size, double scale,
+    GxLang lang) async {
+  GxL10n.lang = lang;
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1.0;
   addTearDown(tester.view.resetPhysicalSize);
@@ -60,13 +76,35 @@ void main() {
   const bands = ['60', '170', '310', '600', '1K', '3K', '6K', '12K', '14K', '16K'];
 
   for (final c in [
-    (const Size(540, 860), 1.0),
-    (const Size(540, 860), 2.0),
-    (const Size(520, 600), 2.0),
+    (const Size(540, 860), 1.0, GxLang.en),
+    (const Size(540, 860), 2.0, GxLang.en),
+    (const Size(520, 600), 2.0, GxLang.en),
+    (const Size(540, 860), 2.0, GxLang.ar),
+    (const Size(520, 600), 2.0, GxLang.ar),
   ]) {
+    final lang = c.$3 == GxLang.ar ? 'ar' : 'en';
     testWidgets('the equalizer fits at ${c.$1.width.toInt()}x'
-        '${c.$1.height.toInt()} at ${c.$2}x text', (tester) async {
-      await openEq(tester, c.$1, c.$2);
+        '${c.$1.height.toInt()} at ${c.$2}x text in $lang', (tester) async {
+      await openEq(tester, c.$1, c.$2, c.$3);
+
+      if (c.$3 == GxLang.ar) {
+        // Read the direction inside the sheet, and not on a slider: the band row
+        // is deliberately LTR in every language - a frequency axis is physical,
+        // bass at the left - so a slider reports LTR in Arabic by design and
+        // would call a correct sheet English. The title sits in the sheet's own
+        // direction.
+        expect(Directionality.of(tester.element(find.text(tr('Equalizer')))),
+            TextDirection.rtl,
+            reason: 'the sheet is LTR in Arabic, so this case measures the '
+                'English one');
+        final arabic = find
+            .descendant(
+                of: find.byType(BottomSheet), matching: find.byType(Text))
+            .evaluate()
+            .where((e) => RegExp(r'[\u0600-\u06FF]')
+                .hasMatch((e.widget as Text).data ?? ''));
+        expect(arabic, isNotEmpty, reason: 'no label came out in Arabic');
+      }
 
       final arrived = MediaQuery.textScalerOf(
         tester.element(find.byType(BottomSheet)),
@@ -150,6 +188,34 @@ void main() {
               'the sheet after dragging it to the end');
       expect(tester.takeException(), isNull,
           reason: 'the equalizer overflowed at ${c.$2}x text');
+
+      // Every line in the sheet: no more height than it has.
+      final squeezed = <String>[];
+      final heights = <String>[];
+      for (final t in find
+          .descendant(
+              of: find.byType(BottomSheet), matching: find.byType(Text))
+          .evaluate()) {
+        final w = t.widget as Text;
+        final rb = tester.renderObject<RenderBox>(find.byWidget(w));
+        final r = tester.getRect(find.byWidget(w));
+        if (r.isEmpty) continue;
+        heights.add(r.height.toStringAsFixed(0));
+        final need = rb.getMaxIntrinsicHeight(rb.size.width);
+        if (need > rb.size.height + 0.5) {
+          squeezed.add('"${w.data}" needs ${need.toStringAsFixed(1)}, has '
+              '${rb.size.height.toStringAsFixed(1)}');
+        }
+      }
+      // ignore: avoid_print
+      print('eq lines ${c.$1.width.toInt()}x${c.$1.height.toInt()} at '
+          '${c.$2}x $lang: ${heights.length} lines, '
+          '${squeezed.length} squeezed');
+      expect(heights.length, greaterThanOrEqualTo(10),
+          reason: 'only ${heights.length} lines were measured');
+      expect(squeezed, isEmpty,
+          reason: 'these lines are given less height than they need: '
+              '${squeezed.join("; ")}');
     });
   }
 }
