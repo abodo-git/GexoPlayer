@@ -18,10 +18,23 @@ import 'support.dart';
 /// layout the app actually draws there.
 ///
 /// Threshold, named first: at each case every control the mini player draws is
-/// fully inside the window, nothing overflows, and the count of controls is above
-/// zero.
-Future<void> openMini(WidgetTester tester, Size size, double scale) async {
-  GxL10n.lang = GxLang.en;
+/// fully inside the window, nothing overflows, the count of controls is above
+/// zero, and every one of them is at least 44 square - a control the strip
+/// shrinks to fit is a control a thumb cannot hit.
+///
+/// Measured, 14 controls in every case: at 560x300 at 1x and 2x and at 760x410 at
+/// 2x, in English and in Arabic, none outside the window and none under 44. The
+/// Arabic cases were added last and found nothing; the strip is the same height,
+/// the words are not the same length, and the buttons keep their size.
+///
+/// Plant, and it fired: gxCompact from -1 to -2 puts every button at 40 square,
+/// and all five cases report six controls under 44 - "Full player 40x40; Equalizer
+/// 40x40" and the rest. That is the plant that matters here, because 44 is the
+/// number the button's density was chosen for and nothing else measures it in this
+/// strip.
+Future<void> openMini(WidgetTester tester, Size size, double scale,
+    [GxLang lang = GxLang.en]) async {
+  GxL10n.lang = lang;
   // Open roomy, switch to the mini layout, then resize to the case. The page
   // picks its layout from its saved mode, not from the window's shape: pumping
   // straight into 560x300 drew the full layout squeezed into 300 tall, which is
@@ -54,13 +67,19 @@ void main() {
   tearDown(() => GxL10n.lang = GxLang.en);
 
   for (final c in [
-    (const Size(560, 300), 1.0),
-    (const Size(560, 300), 2.0),
-    (const Size(760, 410), 2.0),
+    (const Size(560, 300), 1.0, GxLang.en),
+    (const Size(560, 300), 2.0, GxLang.en),
+    (const Size(760, 410), 2.0, GxLang.en),
+    // Arabic at the floor and at the default size: the strip is the same height,
+    // the words are not the same length, and a control that has to be 44 square
+    // has less room beside them.
+    (const Size(560, 300), 2.0, GxLang.ar),
+    (const Size(760, 410), 2.0, GxLang.ar),
   ]) {
     testWidgets('the mini player fits at ${c.$1.width.toInt()}x'
-        '${c.$1.height.toInt()} at ${c.$2}x text', (tester) async {
-      await openMini(tester, c.$1, c.$2);
+        '${c.$1.height.toInt()} at ${c.$2}x text in ${c.$3.name}',
+        (tester) async {
+      await openMini(tester, c.$1, c.$2, c.$3);
 
       final arrived = MediaQuery.textScalerOf(
         tester.element(find.byType(PlayerPage)),
@@ -89,17 +108,32 @@ void main() {
               '${r.bottom.toStringAsFixed(0)}');
         }
       }
+      // A control the strip shrinks to fit is a control a thumb cannot hit. 44 is
+      // the same floor test/touch_targets_test.dart holds the rest of the app to;
+      // the tooltip carries which one, so a failure names it.
+      final small = <String>[];
+      for (final e in find.byWidgetPredicate((w) => w is GxIconButton).evaluate()) {
+        final r = tester.getRect(find.byWidget(e.widget));
+        if (r.isEmpty) continue;
+        if (r.width < 44 - 0.5 || r.height < 44 - 0.5) {
+          small.add('${(e.widget as GxIconButton).tooltip} '
+              '${r.width.toStringAsFixed(0)}x${r.height.toStringAsFixed(0)}');
+        }
+      }
       final overflow = tester.takeException();
       // ignore: avoid_print
-      print('mini ${c.$1.width.toInt()}x${c.$1.height.toInt()} at ${c.$2}x: '
-          '$measured controls, ${outside.length} outside, '
-          'overflow ${overflow ?? "none"}');
+      print('mini ${c.$1.width.toInt()}x${c.$1.height.toInt()} at ${c.$2}x '
+          '${c.$3.name}: $measured controls, ${outside.length} outside, '
+          '${small.length} under 44, overflow ${overflow ?? "none"}');
 
       expect(measured, greaterThan(0),
           reason: 'the mini player drew no control to measure');
       expect(outside, isEmpty,
           reason: 'these controls are outside the window: '
               '${outside.join("; ")}');
+      expect(small, isEmpty,
+          reason: 'these controls are under 44 square in the mini player: '
+              '${small.join("; ")}');
       expect(overflow, isNull,
           reason: 'the mini player overflowed at ${c.$1.width.toInt()}x'
               '${c.$1.height.toInt()} at ${c.$2}x text');
