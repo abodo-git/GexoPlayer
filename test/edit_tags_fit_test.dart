@@ -26,8 +26,21 @@ import 'support.dart';
 /// 360x480 window floor. At 360x480 the page is the mini layout - a short strip
 /// with no queue - so there is no track row to open this dialog from; the
 /// dialog is measured in the smallest window where it exists at all.
-Future<void> openDialog(WidgetTester tester, Size size, double scale) async {
-  GxL10n.lang = GxLang.en;
+/// Added with the Arabic cases: every line in the dialog needs no more height than
+/// the box it has, and the dialog has to come out in the page's direction with its
+/// labels in Arabic. The field labels are the part that grows: a dense TextField
+/// follows its own text, so its box grows with it, but the label inside it does
+/// not have a box of its own to grow into.
+///
+/// Measured: ten lines in the dialog at every case, nothing squeezed. The dialog
+/// itself is 158..662 at 420x820 1x and 24..796 at 2x - it takes nearly the whole
+/// window at 2x, which is why the body has to scroll there.
+///
+/// Plant: the dialog's title in a 40-tall box fires every 2x case - "Edit tags
+/// needs 57.0, has 40.0" - and leaves the 1x case green, because 29 fits in 40.
+Future<void> openDialog(WidgetTester tester, Size size, double scale,
+    GxLang lang) async {
+  GxL10n.lang = lang;
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1.0;
   addTearDown(tester.view.resetPhysicalSize);
@@ -58,13 +71,16 @@ void main() {
   tearDown(() => GxL10n.lang = GxLang.en);
 
   for (final c in [
-    (const Size(420, 820), 1.0),
-    (const Size(420, 820), 2.0),
-    (const Size(420, 600), 2.0),
+    (const Size(420, 820), 1.0, GxLang.en),
+    (const Size(420, 820), 2.0, GxLang.en),
+    (const Size(420, 600), 2.0, GxLang.en),
+    (const Size(420, 820), 2.0, GxLang.ar),
+    (const Size(420, 600), 2.0, GxLang.ar),
   ]) {
+    final lang = c.$3 == GxLang.ar ? 'ar' : 'en';
     testWidgets('the edit-tags dialog fits at ${c.$1.width.toInt()}x'
-        '${c.$1.height.toInt()} at ${c.$2}x text', (tester) async {
-      await openDialog(tester, c.$1, c.$2);
+        '${c.$1.height.toInt()} at ${c.$2}x text in $lang', (tester) async {
+      await openDialog(tester, c.$1, c.$2, c.$3);
 
       final arrived = MediaQuery.textScalerOf(
         tester.element(find.byType(Dialog)),
@@ -153,6 +169,46 @@ void main() {
               'px below the dialog after dragging it to the end');
       expect(tester.takeException(), isNull,
           reason: 'the edit-tags dialog overflowed at ${c.$2}x text');
+
+      if (c.$3 == GxLang.ar) {
+        expect(
+            Directionality.of(tester.element(fields.first)), TextDirection.rtl,
+            reason: 'the dialog is LTR in Arabic, so this case measures the '
+                'English one');
+        final arabic = find
+            .descendant(of: find.byType(Dialog), matching: find.byType(Text))
+            .evaluate()
+            .where((e) => RegExp(r'[\u0600-\u06FF]')
+                .hasMatch((e.widget as Text).data ?? ''));
+        expect(arabic, isNotEmpty, reason: 'no label came out in Arabic');
+      }
+
+      // Every line in the dialog: no more height than it has.
+      final squeezed = <String>[];
+      final heights = <String>[];
+      for (final t in find
+          .descendant(of: find.byType(Dialog), matching: find.byType(Text))
+          .evaluate()) {
+        final w = t.widget as Text;
+        final rb = tester.renderObject<RenderBox>(find.byWidget(w));
+        final r = tester.getRect(find.byWidget(w));
+        if (r.isEmpty) continue;
+        heights.add(r.height.toStringAsFixed(0));
+        final need = rb.getMaxIntrinsicHeight(rb.size.width);
+        if (need > rb.size.height + 0.5) {
+          squeezed.add('"${w.data}" needs ${need.toStringAsFixed(1)}, has '
+              '${rb.size.height.toStringAsFixed(1)}');
+        }
+      }
+      // ignore: avoid_print
+      print('edit-tags lines ${c.$1.width.toInt()}x${c.$1.height.toInt()} at '
+          '${c.$2}x $lang: ${heights.length} lines [${heights.join("/")}], '
+          '${squeezed.length} squeezed');
+      expect(heights.length, greaterThanOrEqualTo(8),
+          reason: 'only ${heights.length} lines were measured');
+      expect(squeezed, isEmpty,
+          reason: 'these lines are given less height than they need: '
+              '${squeezed.join("; ")}');
     });
   }
 }
