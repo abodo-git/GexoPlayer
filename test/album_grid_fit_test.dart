@@ -23,10 +23,21 @@ import 'support.dart';
 /// The scale comes from the platform dispatcher rather than a MediaQuery widget
 /// with fixed data, so the whole tree is at 2x.
 ///
-/// Measured at 420x600 at 1x, at 2x and at 2x in Arabic, 900x620 at 2x and
-/// 1200x800 at 2x in Arabic: 9 to 12 cells, 27 to 36 lines, none clipped, no
-/// overflow. The cells keep their two lines at every size the app allows, so this
-/// is a guard - the Expanded cover takes the loss, which is the right order.
+/// Measured at 420x600 at 1x, at 2x and at 2x in Arabic, 900x620 at 2x,
+/// 1200x800 at 2x in Arabic, and 360x480 at 2x in both languages: 4 to 12 cells,
+/// 12 to 36 lines, none clipped, no overflow. The cells keep their two lines at
+/// every size the app allows, so this is a guard - the Expanded cover takes the
+/// loss, which is the right order.
+///
+/// The narrow end was added last and found nothing: at 360x480 a cell is about
+/// 160 wide and the same two lines fit.
+///
+/// What is deliberately not measured here: how many characters of a long name
+/// survive the ellipsis. The test font is a square glyph per character, 26 wide
+/// at 2x, so a measurement of it says "4 of 8 characters" on a 900 wide window
+/// where the real font shows the whole name. It measures the test font, not the
+/// caption. The first version of this file tried it and was wrong; it was removed
+/// rather than tuned until it agreed with what the screen looks like.
 ///
 /// One plant: childAspectRatio 0.78 -> 2.5, short wide cells. Every case fails
 /// with "A RenderFlex overflowed by 24 pixels on the bottom": the two text lines
@@ -81,6 +92,11 @@ void main() {
     (const Size(420, 600), 2.0, GxLang.ar),
     (const Size(900, 620), 2.0, GxLang.en),
     (const Size(1200, 800), 2.0, GxLang.ar),
+    // The narrow end of the floor, where a cell is about 160 wide: the caption is
+    // one line with an ellipsis, so the question there is not height but how much
+    // of the name survives.
+    (const Size(360, 480), 2.0, GxLang.en),
+    (const Size(360, 480), 2.0, GxLang.ar),
   ]) {
     testWidgets('the album grid holds at ${c.$1.width.toInt()}x'
         '${c.$1.height.toInt()} at ${c.$2}x ${c.$3.name}', (tester) async {
