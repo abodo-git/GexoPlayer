@@ -3986,39 +3986,62 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
         child: LayoutBuilder(
           builder: (context, c) {
             final size = (c.maxWidth - 8).clamp(120.0, 340.0);
-            final h = c.maxHeight;
-            return SingleChildScrollView(
-              child: ConstrainedBox(
-                constraints: BoxConstraints(minHeight: h),
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    _cover(t, size),
-                    const SizedBox(height: 16),
-                    Text(
-                      t == null ? tr('GexoPlayer ready') : t.title,
+            // The cover's width budget is not a height budget, and this pane is
+            // where that showed: at 1200x480 with 2x text the pane is 456 tall
+            // and the rows under the cover come to about 200, so a 340 cover put
+            // the favourite button at 564..608 - 84 px below a 480-tall window.
+            // The pane scrolls, so it was reachable, but a control that needs a
+            // scroll on the main surface is a control that is not there, and
+            // nothing reported it: no overflow, no cut line, just a button
+            // outside the window.
+            //
+            // So the cover is the flexible part, by construction rather than by
+            // a share or a painted estimate - both of which I tried, and both of
+            // which left the button 7 to 19 px below the pane. The rows under it
+            // keep their natural height and the cover scales down to what is
+            // left, keeping its square. On a tall window there is more room than
+            // the width budget asks for, so nothing changes there.
+            return Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Flexible(
+                  // And when what is left cannot hold a cover worth the name,
+                  // there is no cover: at 1200x480 with 2x text the rows take
+                  // 183 of the 194 the pane has, and a scaled-down cover came
+                  // out 3 px square. A 3 px square is not a smaller cover, it is
+                  // a speck - the same rule the lyrics band follows when it says
+                  // nothing rather than drawing a slice of a line.
+                  child: LayoutBuilder(builder: (context, box) {
+                    if (box.maxHeight < 40) return const SizedBox.shrink();
+                    return FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: _cover(t, size),
+                    );
+                  }),
+                ),
+                const SizedBox(height: 16),
+                Text(
+                  t == null ? tr('GexoPlayer ready') : t.title,
+                  maxLines: 2,
+                  textAlign: TextAlign.center,
+                  overflow: TextOverflow.ellipsis,
+                  style: lcdStyle(palette, size: 18),
+                ),
+                if (sub.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 6),
+                    child: Text(
+                      sub,
                       maxLines: 2,
                       textAlign: TextAlign.center,
                       overflow: TextOverflow.ellipsis,
-                      style: lcdStyle(palette, size: 18),
-                    ),
-                    if (sub.isNotEmpty)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 6),
-                        child: Text(
-                          sub,
-                          maxLines: 2,
-                          textAlign: TextAlign.center,
-                          overflow: TextOverflow.ellipsis,
-                          style: lcdStyle(palette, size: 13).copyWith(
-                            color: palette.lcdText.withValues(alpha: 0.7),
-                          ),
-                        ),
+                      style: lcdStyle(palette, size: 13).copyWith(
+                        color: palette.lcdText.withValues(alpha: 0.7),
                       ),
-                    _favButton(t),
-                  ],
-                ),
-              ),
+                    ),
+                  ),
+                _favButton(t),
+              ],
             );
           },
         ),
