@@ -5054,16 +5054,28 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     VoidCallback? onTap,
     bool active = false,
   }) {
+    // The tap area is held to 44 even though the pill drawn inside it is 29 tall
+    // at the default size: 29 is half of what the app asks of a target, and these
+    // are the controls a thumb reaches for mid-song. Nothing extra is drawn - the
+    // pill keeps its size and sits centred in the taller box, the same way the
+    // playlist chip does it.
     return InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(14),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-        decoration: BoxDecoration(
-          border: Border.all(color: active ? palette.accent : palette.border),
-          borderRadius: BorderRadius.circular(14),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 44),
+        child: Center(
+          widthFactor: 1,
+          heightFactor: 1,
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+            decoration: BoxDecoration(
+              border: Border.all(color: active ? palette.accent : palette.border),
+              borderRadius: BorderRadius.circular(14),
+            ),
+            child: child,
+          ),
         ),
-        child: child,
       ),
     );
   }

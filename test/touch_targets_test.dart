@@ -123,7 +123,7 @@ void main() {
               '${under24.map((t) => '${t.$1} ${t.$2}').join(", ")}');
       // Held so it can only improve: if this number falls, lower it and say so;
       // if it rises, something on this screen got smaller.
-      expect(under44.length, lessThanOrEqualTo(23),
+      expect(under44.length, lessThanOrEqualTo(12),
           reason: 'the number of targets under 44 grew to ${under44.length} in '
               '${lang.name}: '
               '${(under44..sort((a, b) => a.$2.height.compareTo(b.$2.height))).take(5).map((t) => '${t.$1} ${t.$2}').join(", ")}');
@@ -301,7 +301,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('playlist-menu-button')));
     await tester.pumpAndSettle();
-    report('playlists menu', measureTargets(tester), 12);
+    report('playlists menu', measureTargets(tester), 1);
 
     // The edit-tags dialog, opened from a queue row's menu.
     await tester.tap(find.byKey(const ValueKey('playlist-menu-button')));
@@ -310,7 +310,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text(tr('Edit tags')).last);
     await tester.pumpAndSettle();
-    report('edit-tags dialog', measureTargets(tester), 12);
+    report('edit-tags dialog', measureTargets(tester), 1);
   });
 
   testWidgets('the up-next sheet and the narrow player page', (tester) async {
@@ -378,6 +378,53 @@ void main() {
       ),
     ));
     await tester.pumpAndSettle();
-    report('player at 320', measureTargets(tester), 12);
+    report('player at 320', measureTargets(tester), 1);
+  });
+
+  // The three controls in the tools row by name, at the narrow floor: speed,
+  // sleep and the A-B loop. They were 29 tall - the pill sized to its text - and
+  // the tap area is 44 now without the pill growing, the way the playlist chip
+  // does it. Measured on the InkWell rather than the pill, because the tap area is
+  // the thing a thumb hits.
+  testWidgets('the tools row controls are 44 tall at 360 wide', (tester) async {
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    for (final lang in [GxLang.en, GxLang.ar]) {
+      for (final scale in [1.0, 2.0]) {
+        GxL10n.lang = lang;
+        tester.view.physicalSize = const Size(360, 480);
+        await tester.pumpWidget(MaterialApp(
+          debugShowCheckedModeBanner: false,
+          home: MediaQuery(
+            data: MediaQueryData(
+              size: const Size(360, 480),
+              textScaler: TextScaler.linear(scale),
+            ),
+            child: PlayerPage(
+              backend: FakeBackend(),
+              persist: false,
+              initialTracks: demoTracks(),
+            ),
+          ),
+        ));
+        await tester.pumpAndSettle();
+        for (final label in ['1x', tr('Sleep'), 'A-B']) {
+          final f = find.text(label);
+          expect(f, findsOneWidget,
+              reason: 'the "$label" control is not drawn at 360 wide in '
+                  '${lang.name} at ${scale}x');
+          final ink =
+              find.ancestor(of: f, matching: find.byType(InkWell)).first;
+          final r = tester.getRect(ink);
+          // ignore: avoid_print
+          print('tools row ${lang.name} ${scale}x "$label": '
+              '${r.width.toStringAsFixed(0)}x${r.height.toStringAsFixed(0)}');
+          expect(r.height, greaterThanOrEqualTo(43.5),
+              reason: 'the "$label" control is only '
+                  '${r.height.toStringAsFixed(0)} tall at 360 wide in '
+                  '${lang.name} at ${scale}x');
+        }
+      }
+    }
   });
 }
