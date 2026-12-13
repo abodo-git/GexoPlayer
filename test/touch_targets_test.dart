@@ -197,6 +197,19 @@ void main() {
       // The three 40x40 "targets" an earlier reading found were the buttons'
       // own inks counted a second time at the size of their glyphs: the
       // instrument was double counting, not the screen failing.
+      // Decided, with the measurements that decided it: the remaining-time
+      // toggle stays 29 tall. It is a control - tapping it switches between the
+      // time left and the total - and its 60x29 sits under a seek row whose other
+      // part is the Slider itself, 396x24. Making the toggle 44 square grows the
+      // bottom bar by 15 pixels, and at 360x480 those 15 are exactly what the
+      // queue's list needs to be draggable to its last row: with the toggle at 44,
+      // test/scroll_reach_test.dart failed with "the queue cannot be dragged to its
+      // last row at the floor - the row is drawn but a thumb cannot get to it".
+      // There is no vertical padding on the seek row to take them from, and the
+      // Slider's own 24-tall box is a drag target, so the air above its track is
+      // not free. Reach beats target size: a control a thumb finds slightly small
+      // is an irritation; a queue row a thumb cannot drag to is content a person
+      // cannot get to at all.
       expect(under44.length, lessThanOrEqualTo(1),
           reason: 'now-playing targets under 44 grew to ${under44.length} in '
               '${lang.name}: '
