@@ -26,6 +26,20 @@ import 'support.dart';
 /// The scale comes from the platform dispatcher rather than a MediaQuery widget
 /// with fixed data, so the whole tree is at 2x.
 ///
+/// Then the floor, 360x480 at 1x and 2x in both languages, where the wrap stopped
+/// being the answer: at 2x the English chip words made the row two runs and the
+/// second run took 50 pixels out of the queue below it - the English page running
+/// out first while Arabic stayed on one run. The row now gives up its words before
+/// it wraps: the chips keep their icons, their tap areas and a name in the tree,
+/// and the row is one run of 46 at 2x in both languages. Each case asserts the row
+/// is under 96 tall, which is two runs.
+///
+/// The plant for the one-run assertion is in test/queue_header_test.dart, where the
+/// wrap was first measured: forcing the labels back on fails that case with "the
+/// tools row is 96 tall at 360 wide at 2.0x en". It was tried here first and did
+/// not fire, because this fixture never wrapped - the assertion was in the wrong
+/// file, and it moved rather than being left passing.
+///
 /// Two plants, and what each proved:
 ///   - the chips' horizontal padding 10 -> 200, the wrap left alone: nothing
 ///     moved. The wrap absorbed it, the row grew a run taller, the body gave up
@@ -56,6 +70,12 @@ void main() {
     (const Size(1200, 800), 2.0, GxLang.ar),
     (const Size(900, 620), 2.0, GxLang.en),
     (const Size(900, 620), 2.0, GxLang.ar),
+    // The floor. At 2x the chips' words did not fit in one run in English and the
+    // row wrapped onto a second run, which cost the queue 50 pixels it needed for
+    // its own row. The row now gives up its words before it wraps.
+    (const Size(360, 480), 1.0, GxLang.en),
+    (const Size(360, 480), 2.0, GxLang.en),
+    (const Size(360, 480), 2.0, GxLang.ar),
   ]) {
     testWidgets('the tools row holds at ${c.$1.width.toInt()}x'
         '${c.$1.height.toInt()} at ${c.$2}x in ${c.$3.name}', (tester) async {
@@ -115,6 +135,41 @@ void main() {
           if (a.overlaps(b)) {
             overlaps.add('chip ${keys[i]} and chip ${keys[j]}');
           }
+        }
+      }
+      // One run, always: a second run is a row that takes its height out of the
+      // queue below it. Measured on the wrap itself, so a row that grows is a
+      // row this case sees.
+      final wraps = find.descendant(
+          of: find.byType(Scaffold), matching: find.byType(Wrap));
+      final runHeights =
+          wraps.evaluate().map((e) => tester.getRect(find.byWidget(e.widget)).height).toList();
+      // ignore: avoid_print
+      print('tools ${c.$1.width.toInt()}x${c.$1.height.toInt()} at ${c.$2}x '
+          '${c.$3.name}: runs ${runHeights.map((h) => h.toStringAsFixed(0)).toList()}, '
+          '${rects.length} chips, ${outside.length} outside, '
+          '${overlaps.length} overlapping');
+      for (final h in runHeights) {
+        expect(h, lessThan(96),
+            reason: 'the tools row is ${h.toStringAsFixed(0)} tall at '
+                '${c.$1.width.toInt()} wide at ${c.$2}x ${c.$3.name}: that is '
+                'more than one run of 44-tall chips, and the extra run comes '
+                'out of the queue');
+      }
+      // With the words gone the icon is the whole chip, so the name has to be
+      // somewhere a screen reader can find it.
+      if (c.$2 == 2.0) {
+        // The label is asserted on the widget that carries it, not on the
+        // accessibility node: find.bySemanticsLabel found nothing here even with
+        // semantics enabled, and a check that cannot see the node would be a
+        // check that passes for the wrong reason. What this proves is that the
+        // name is in the tree beside the icon; proving a screen reader reads it
+        // is a separate measurement that has not been made.
+        for (final name in [tr('Playback speed'), tr('Sleep')]) {
+          final named = find.byWidgetPredicate(
+              (w) => w is Semantics && w.properties.label == name);
+          expect(named, findsWidgets,
+              reason: 'the chip whose word is gone carries no $name label');
         }
       }
       final overflow = tester.takeException();

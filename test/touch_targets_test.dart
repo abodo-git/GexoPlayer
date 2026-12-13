@@ -9,6 +9,7 @@ import 'package:gexoplayer/core/strings.dart';
 import 'package:gexoplayer/ui/now_playing_page.dart';
 import 'package:gexoplayer/ui/eq_sheet.dart';
 import 'package:gexoplayer/ui/library_page.dart';
+import 'package:gexoplayer/ui/gx_button.dart';
 import 'package:gexoplayer/ui/player_page.dart';
 import 'package:gexoplayer/ui/theme.dart';
 
@@ -486,21 +487,38 @@ void main() {
         // ignore: avoid_print
         print('crowded rows ${lang.name} ${scale}x: ${buttons.length} buttons, '
             'none overlapping');
-        for (final label in ['1x', tr('Sleep'), 'A-B']) {
-          final f = find.text(label);
+        // The three chips are found by the slot each one sits in, not by its
+        // word: at 2x at the floor the row drops its words so it does not wrap,
+        // and a case that looked for "Sleep" would fail for the change rather
+        // than for the target. The words are still asserted at 1x, where there is
+        // room for them.
+        for (final slot in const [
+          FocusSlots.playerControlSpeed,
+          FocusSlots.playerControlSleep,
+          FocusSlots.playerControlLoop,
+        ]) {
+          final f = find.byWidgetPredicate(
+              (w) => w is GxFocusSlot && w.slot == slot);
           expect(f, findsOneWidget,
-              reason: 'the "$label" control is not drawn at 360 wide in '
-                  '${lang.name} at ${scale}x');
+              reason: 'the tools row control in slot $slot is not drawn at 360 '
+                  'wide in ${lang.name} at ${scale}x');
           final ink =
-              find.ancestor(of: f, matching: find.byType(InkWell)).first;
+              find.descendant(of: f, matching: find.byType(InkWell)).first;
           final r = tester.getRect(ink);
           // ignore: avoid_print
-          print('tools row ${lang.name} ${scale}x "$label": '
+          print('tools row ${lang.name} ${scale}x slot $slot: '
               '${r.width.toStringAsFixed(0)}x${r.height.toStringAsFixed(0)}');
           expect(r.height, greaterThanOrEqualTo(43.5),
-              reason: 'the "$label" control is only '
+              reason: 'the control in slot $slot is only '
                   '${r.height.toStringAsFixed(0)} tall at 360 wide in '
                   '${lang.name} at ${scale}x');
+        }
+        if (scale == 1.0) {
+          for (final label in ['1x', tr('Sleep'), 'A-B']) {
+            expect(find.text(label), findsOneWidget,
+                reason: 'the "$label" word is gone at 360 wide in ${lang.name} '
+                    'at 1x, where there is room for it');
+          }
         }
       }
     }

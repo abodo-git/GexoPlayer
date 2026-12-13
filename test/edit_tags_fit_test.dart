@@ -71,7 +71,10 @@ Future<void> openDialog(WidgetTester tester, Size size, double scale,
   // At the floor the queue's rows can be below the fold, and a lazy list does not
   // build a row it has not reached: the way into the dialog is found the way a
   // person finds it, by scrolling the queue, before it can be tapped.
-  final actions = find.byKey(const ValueKey('track-actions-1'));
+  // The first row's button, not the second: at the floor only one row is built,
+  // and asking for the second one made this helper fail for a reason that had
+  // nothing to do with the dialog.
+  final actions = find.byKey(const ValueKey('track-actions-0'));
   for (var i = 0; i < 8 && actions.evaluate().isEmpty; i++) {
     await tester.drag(find.byKey(const ValueKey('queue-body')),
         const Offset(0, -160));

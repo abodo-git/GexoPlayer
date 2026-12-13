@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import '../core/app_log.dart';
 import '../core/async_guard.dart';
@@ -3481,8 +3482,20 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
                     final queueFloor =
                         _queueHeaderFloor + _queueRowFloor(context);
                     final stripFloor = _stripFloor(context);
+                    final stripTapFloor = _stripTapFloor(context);
                     final main = LayoutBuilder(builder: (context, box) {
-                      final stripFits = box.maxHeight - queueFloor >= stripFloor;
+                      // The queue's floor is reserved first, then the strip is
+                      // asked whether it fits in what is left. Reserving rather
+                      // than hoping is the difference between a row with room to
+                      // spare and a row that exactly fills its viewport.
+                      final stripRoom = box.maxHeight - queueFloor;
+                      final stripFits = stripRoom >= stripFloor;
+                      // When the whole strip does not fit, the row that opens the
+                      // now-playing page still has to: it is the only pointer way
+                      // in at the floor, so the strip shrinks to a tap row before
+                      // it gives up entirely. Its height is fixed to the floor it
+                      // was reserved at, so the queue keeps what it was promised.
+                      final slimFits = !stripFits && stripRoom >= stripTapFloor;
                       return Column(
                       children: [
                         // Selecting is a mode with its own actions at the bottom
@@ -3504,8 +3517,8 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
                             !mini &&
                             !_selecting &&
                             pl.tracks.isNotEmpty &&
-                            stripFits)
-                          _nowPlaying(),
+                            (stripFits || slimFits))
+                          if (stripFits) _nowPlaying() else _nowPlayingSlim(),
                         if (!mini && _searching) _searchBar(),
                         if (mini)
                           // Flexible and scrollable for the same reason the
@@ -4048,6 +4061,51 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
             ),
             // Nothing playing means nothing to favourite.
             if (t != null) _favButton(t),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// The now-playing block reduced to the one thing it must never lose: a row a
+  /// thumb can hit that opens the now-playing page.
+  ///
+  /// The full strip is the block that gives way when the queue would drop below
+  /// its floor - but giving it up entirely took the only pointer way into the
+  /// now-playing page with it at 360x480 with 2x text. The keyboard's N still
+  /// worked, and a player whose main page is only reachable from a keyboard is
+  /// not reachable. So the strip has three sizes now: whole, this row, and gone.
+  Widget _nowPlayingSlim() {
+    final t = engine.playlist.current;
+    final title = t?.title ?? tr('Nothing playing');
+    return GestureDetector(
+      onTap: _openNowPlaying,
+      child: Container(
+        key: const ValueKey('now-playing-slim'),
+        width: double.infinity,
+        // The height is the whole row, margins included: the decision above
+        // reserved exactly this much for it, and a margin outside the height
+        // would quietly take the difference back from the queue.
+        margin: const EdgeInsets.symmetric(horizontal: 12),
+        padding: const EdgeInsets.symmetric(horizontal: 8),
+        height: _stripTapFloor(context),
+        decoration: BoxDecoration(
+          color: palette.lcdBg,
+          border: Border.all(color: palette.border),
+          borderRadius: BorderRadius.circular(4),
+        ),
+        child: Row(
+          children: [
+            _cover(t, 24),
+            const SizedBox(width: 8),
+            Expanded(
+              child: UserText(
+                title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: lcdStyle(palette, size: 12).copyWith(color: palette.lcdText),
+              ),
+            ),
           ],
         ),
       ),
@@ -4692,13 +4750,23 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
   /// header cannot go below, because every part of it is a target or a line.
   static const double _queueHeaderFloor = 46.0;
 
-  /// One queue row at the scale in force. The row is a tile with a declared 44
-  /// minimum, but its own content is what sets its height once the text grows -
-  /// 89 at 2x - so the floor is scaled with the text rather than fixed at 44.
-  /// 46 is the tile's minimum plus the pixel the queue's pitch test pins, which
-  /// keeps this a floor and not a fit.
+  /// One queue row at the scale in force, plus the margin the floor keeps above
+  /// it. Measured: the row is 44 at 1x, where the tile's declared minimum
+  /// decides, and 55 at 2x, where its own lines do - so the row is
+  /// max(44, 28 scaled), and the floor is that plus [_queueRowMargin]. A floor
+  /// equal to the row itself passes today and clips by a pixel the first time a
+  /// scale lands between two integers or a font renders a hair taller.
   static double _queueRowFloor(BuildContext context) =>
-      MediaQuery.textScalerOf(context).scale(46);
+      math.max(44.0, MediaQuery.textScalerOf(context).scale(28.0)) +
+      _queueRowMargin;
+
+  static const double _queueRowMargin = 4.0;
+
+  /// The smallest the now-playing row may be and still be a thumb target: the
+  /// 44 the rest of the app holds to, or its own line when the text is larger.
+  static double _stripTapFloor(BuildContext context) =>
+      math.max(44.0, MediaQuery.textScalerOf(context).scale(28.0)) +
+      _queueRowMargin;
 
   /// The now-playing strip at the scale in force: its cover is a declared 64,
   /// its padding 16 and its margins 14, and its lines are what grow with the
@@ -5148,6 +5216,35 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
 
   Widget _toolsRow() {
     final rem = engine.sleep.remaining;
+    // Three chips, and at 2x their words do not fit in one run: English wrapped
+    // onto a second run and took 50 pixels the queue needed, while Arabic - with
+    // shorter words - stayed on one. The row gives up its words before it wraps:
+    // when the labels do not fit, the chips keep their icons and their tap areas
+    // and each one keeps its name for a screen reader, so nothing is hidden and
+    // nothing has to be scrolled to be found. At 1x and on a wider window the
+    // words stay, because a word beats a glyph and there is room for it.
+    final scaler = MediaQuery.textScalerOf(context);
+    final labelStyle = TextStyle(color: palette.text, fontSize: 12);
+    final speedLabel = _speedLabel(engine.speed);
+    final sleepLabel = rem == null ? tr('Sleep') : _fmt(rem);
+    final abLabel = engine.looping
+        ? 'A-B on'
+        : engine.loopA != null
+        ? 'A set'
+        : 'A-B';
+    double chipWidth(String? label, {required bool hasIcon}) {
+      final inner = (hasIcon ? 14 + 4 : 0.0) +
+          (label == null ? 0.0 : _textWidth(label, labelStyle, scaler));
+      return math.max(44.0, 20.0 + inner);
+    }
+
+    final abWidth = chipWidth(abLabel, hasIcon: false);
+    final withLabels = chipWidth(speedLabel, hasIcon: true) +
+        chipWidth(sleepLabel, hasIcon: true) +
+        abWidth +
+        16 /* the two gaps between three chips */;
+    final avail = MediaQuery.sizeOf(context).width - 24 /* padding */ - 8;
+    final showLabels = withLabels <= avail;
     return Padding(
       padding: const EdgeInsets.fromLTRB(12, 0, 12, 2),
       child: Row(
@@ -5181,19 +5278,25 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
                         child: Text(_speedLabel(v)),
                       ),
                   ],
-                  child: IgnorePointer(
-                    child: _chip(
-                      active: engine.speed != 1.0,
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(Icons.speed, size: 14, color: palette.text),
-                          const SizedBox(width: 4),
-                          Text(
-                            _speedLabel(engine.speed),
-                            style: TextStyle(color: palette.text, fontSize: 12),
-                          ),
-                        ],
+                  // The name sits outside the IgnorePointer: an ignoring
+                  // pointer drops the semantics under it, so a label inside
+                  // would be a label nobody can read.
+                  child: Semantics(
+                    label: tr('Playback speed'),
+                    button: true,
+                    child: IgnorePointer(
+                      child: _chip(
+                        active: engine.speed != 1.0,
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(Icons.speed, size: 14, color: palette.text),
+                            if (showLabels) ...[
+                              const SizedBox(width: 4),
+                              Text(speedLabel, style: labelStyle),
+                            ],
+                          ],
+                        ),
                       ),
                     ),
                   ),
@@ -5204,16 +5307,19 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
                   child: _chip(
                   active: engine.sleep.active,
                   onTap: _sleepMenu,
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(Icons.bedtime, size: 14, color: palette.text),
-                      const SizedBox(width: 4),
-                      Text(
-                        rem == null ? tr('Sleep') : _fmt(rem),
-                        style: TextStyle(color: palette.text, fontSize: 12),
-                      ),
-                    ],
+                  child: Semantics(
+                    label: sleepLabel,
+                    button: true,
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(Icons.bedtime, size: 14, color: palette.text),
+                        if (showLabels) ...[
+                          const SizedBox(width: 4),
+                          Text(sleepLabel, style: labelStyle),
+                        ],
+                      ],
+                    ),
                   ),
                 ),
                 ),
@@ -5225,14 +5331,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
                     engine.cycleLoop(pos);
                     setState(() {});
                   },
-                  child: Text(
-                    engine.looping
-                        ? 'A-B on'
-                        : engine.loopA != null
-                        ? 'A set'
-                        : 'A-B',
-                    style: TextStyle(color: palette.text, fontSize: 12),
-                  ),
+                  child: Text(abLabel, style: labelStyle),
                 ),
                 ),
               ],

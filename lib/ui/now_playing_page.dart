@@ -377,13 +377,23 @@ class _NowPlayingPageState extends State<NowPlayingPage> {
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
         child: Row(
-          mainAxisSize: MainAxisSize.min,
           children: [
             Icon(Icons.queue_music, size: 13, color: accentText),
             const SizedBox(width: 4),
-            Text(
-              '${tr('Up next')} · ',
-              style: TextStyle(color: quiet, fontSize: 11),
+            // The label is flexible too: at 2x in a narrow window it alone was
+            // wider than the row, and the row overflowed by 77 pixels before the
+            // title had a chance to give up anything. A label that can be cut is
+            // worse than a title that is cut - but a row that overflows loses
+            // both, so both parts can shrink now and the title goes first
+            // because it is the longer of the two.
+            Flexible(
+              child: Text(
+                '${tr('Up next')} · ',
+                maxLines: 1,
+                softWrap: false,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(color: quiet, fontSize: 11),
+              ),
             ),
             Flexible(
               child: UserText(

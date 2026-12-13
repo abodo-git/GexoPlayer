@@ -7,6 +7,7 @@ import 'package:gexoplayer/core/backend.dart';
 import 'package:gexoplayer/core/playlist.dart';
 import 'package:gexoplayer/core/strings.dart';
 import 'package:gexoplayer/core/track.dart';
+import 'package:gexoplayer/ui/now_playing_page.dart';
 import 'package:gexoplayer/ui/player_page.dart';
 
 /// The queue header prints a count and a length, and the length is a sum of
@@ -255,31 +256,98 @@ void main() {
 
       final body = find.byKey(const ValueKey('queue-body'));
       expect(body, findsOneWidget, reason: 'the queue panel is not drawn');
-      final rows = find.descendant(of: body, matching: find.byType(ListTile));
-      final strip = find.byKey(const ValueKey('now-playing-strip'));
       final bodyRect = tester.getRect(body);
+      final rows = find.descendant(of: body, matching: find.byType(ListTile));
+      final heights = <double>[];
+      var fullyInside = 0;
+      for (final e in rows.evaluate()) {
+        final r = tester.getRect(find.byWidget(e.widget));
+        heights.add(r.height);
+        if (r.top >= bodyRect.top - 0.5 && r.bottom <= bodyRect.bottom + 0.5) {
+          fullyInside++;
+        }
+      }
+      final full = find.byKey(const ValueKey('now-playing-strip'));
+      final slim = find.byKey(const ValueKey('now-playing-slim'));
       final overflow = tester.takeException();
+      // What the chrome costs, by piece: the page header, the seek row, the
+      // tools row and the transport. English and Arabic at the same window and
+      // scale should cost the same unless something wraps.
+      final header = tester.getRect(find.byKey(const ValueKey('player-header')));
+      final seek = tester.getRect(find.byKey(const ValueKey('seek-slider')));
+      final play = tester.getRect(find.byTooltip(tr('Play')).first);
+      // ignore: avoid_print
+      print('  chrome: header ${header.height.toStringAsFixed(0)}, '
+          'seek ${seek.top.toStringAsFixed(0)}..${seek.bottom.toStringAsFixed(0)}, '
+          'play button ${play.top.toStringAsFixed(0)}..${play.bottom.toStringAsFixed(0)}, '
+          'queue starts ${bodyRect.top.toStringAsFixed(0)}');
+      final mark = find.descendant(
+          of: find.byKey(const ValueKey('player-header')),
+          matching: find.byIcon(Icons.graphic_eq));
+      final name = find.descendant(
+          of: find.byKey(const ValueKey('player-header')),
+          matching: find.text('GexoPlayer'));
+      // ignore: avoid_print
+      print('  header: name ${name.evaluate().isEmpty ? "given up" : "drawn"}, '
+          'mark ${mark.evaluate().isEmpty ? "given up" : "drawn"}');
+      // One run of tools above the transport. A second run is 50 pixels out of
+      // the queue, and at 2x it was English - whose chip words are longer - that
+      // wrapped while Arabic stayed on one. This is the fixture where that was
+      // measured, so this is where the assertion belongs.
+      for (final e in find
+          .descendant(of: find.byType(Scaffold), matching: find.byType(Wrap))
+          .evaluate()) {
+        final h = tester.getRect(find.byWidget(e.widget)).height;
+        expect(h, lessThan(96),
+            reason: 'the tools row is ${h.toStringAsFixed(0)} tall at '
+                '${c.$1.width.toInt()} wide at ${c.$2}x ${c.$3.name}: more '
+                'than one run, and the extra run comes out of the queue');
+      }
+      final wraps = find.descendant(
+          of: find.byType(Scaffold), matching: find.byType(Wrap));
+      for (final e in wraps.evaluate()) {
+        final r = tester.getRect(find.byWidget(e.widget));
+        // ignore: avoid_print
+        print('  wrap at ${r.top.toStringAsFixed(0)}..${r.bottom.toStringAsFixed(0)}'
+            ' (${r.height.toStringAsFixed(0)} tall, ${r.width.toStringAsFixed(0)} wide)');
+      }
+      final stripState = full.evaluate().isNotEmpty
+          ? 'whole'
+          : slim.evaluate().isNotEmpty
+              ? 'tap row'
+              : 'gone';
       // ignore: avoid_print
       print('queue floor ${c.$1.width.toInt()}x${c.$1.height.toInt()} at '
           '${c.$2}x ${c.$3.name}: body '
-          '${bodyRect.top.toStringAsFixed(0)}..${bodyRect.bottom.toStringAsFixed(0)}, '
-          '${rows.evaluate().length} rows, strip '
-          '${strip.evaluate().isEmpty ? "given up" : "drawn"}, '
+          '${bodyRect.top.toStringAsFixed(0)}..${bodyRect.bottom.toStringAsFixed(0)} '
+          '(${bodyRect.height.toStringAsFixed(0)} tall), rows '
+          '${heights.map((h) => h.toStringAsFixed(1)).toList()}, '
+          '$fullyInside fully inside, strip $stripState, '
           'overflow ${overflow ?? "none"}');
 
-      expect(rows.evaluate(), isNotEmpty,
-          reason: 'the queue drew no row at the floor at ${c.$2}x, so no track '
-              'and no row action is reachable');
-      // At 1x there is room for both, and the strip is where the person expects
-      // it; at 2x the strip is what gives way.
-      if (c.$2 == 1.0) {
-        expect(strip, findsOneWidget,
-            reason: 'the strip gave up room it did not have to at 1x');
-      } else {
-        expect(strip, findsNothing,
-            reason: 'the strip is still on the page while the queue is at its '
-                'floor - the queue is the part that keeps a track reachable');
-      }
+      // A row, not part of one: the floor is the row's measured height plus a
+      // margin, so at the floor one row is fully inside with room to spare.
+      expect(fullyInside, greaterThanOrEqualTo(1),
+          reason: 'no queue row is fully inside the viewport at the floor at '
+              '${c.$2}x, so there is no track to tap and no row action');
+      final shortest = heights.reduce((a, b) => a < b ? a : b);
+      expect(bodyRect.height, greaterThanOrEqualTo(shortest + 4),
+          reason: 'the viewport is ${bodyRect.height.toStringAsFixed(1)} tall '
+              'and a row is ${shortest.toStringAsFixed(1)}: one row fits with '
+              'nothing to spare, so the next hair of rounding clips it');
+
+      // The way into the now-playing page. At 1x the whole strip is there; at 2x
+      // the strip gives way but the tap row that opens the same page does not -
+      // without it the only way in at the floor would be the keyboard.
+      final opener = c.$2 == 1.0 ? full : slim;
+      expect(opener, findsOneWidget,
+          reason: 'nothing on the page opens the now-playing page at the floor '
+              'at ${c.$2}x');
+      await tester.tap(opener);
+      await tester.pumpAndSettle();
+      expect(find.byType(NowPlayingPage), findsOneWidget,
+          reason: 'tapping it at the floor at ${c.$2}x did not open the '
+              'now-playing page');
       expect(overflow, isNull, reason: 'the page overflowed at the floor');
     });
   }
