@@ -37,8 +37,26 @@ GxLibrary pickerLib() {
   return l;
 }
 
-Future<void> openPicker(WidgetTester tester, Size size, double scale) async {
-  GxL10n.lang = GxLang.en;
+/// Added with the Arabic cases: every line in a picker row needs no more height
+/// than the box it has. Each row is a playlist name and a count under it, and the
+/// sheet's cap does not grow with the text, so the rows at 2x are the part that
+/// has to give.
+///
+/// Measured: rows 64-72 tall at 1x with lines 20-24 and 17, and 90-100 at 2x with
+/// lines 40-49 and 34-35, in both languages at 420x820 and 420x600. Nothing
+/// squeezed.
+///
+/// A 360x480 case at 2x in Arabic was written, failed, and is not here: the picker
+/// was fine, and the now-playing page behind it overflowed its column by 4 pixels.
+/// That is the cover budget in now_playing_page.dart, which counts the text rows
+/// from an English measurement - at the floor with 2x text the English page lands
+/// with a zero-height cover and exactly fits, and the taller Arabic lines need four
+/// more. It is a defect in the page, not in this sheet, and it is measured: the
+/// error names the Column at now_playing_page.dart:182. The case comes back when
+/// that budget is fixed.
+Future<void> openPicker(WidgetTester tester, Size size, double scale,
+    GxLang lang) async {
+  GxL10n.lang = lang;
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1.0;
   addTearDown(tester.view.resetPhysicalSize);
@@ -78,13 +96,37 @@ void main() {
   tearDown(() => GxL10n.lang = GxLang.en);
 
   for (final c in [
-    (const Size(420, 820), 1.0),
-    (const Size(420, 820), 2.0),
-    (const Size(420, 600), 2.0),
+    (const Size(420, 820), 1.0, GxLang.en),
+    (const Size(420, 820), 2.0, GxLang.en),
+    (const Size(420, 600), 2.0, GxLang.en),
+    (const Size(420, 820), 2.0, GxLang.ar),
+    (const Size(420, 600), 2.0, GxLang.ar),
   ]) {
+    final lang = c.$3 == GxLang.ar ? 'ar' : 'en';
     testWidgets('the playlist picker fits at ${c.$1.width.toInt()}x'
-        '${c.$1.height.toInt()} at ${c.$2}x text', (tester) async {
-      await openPicker(tester, c.$1, c.$2);
+        '${c.$1.height.toInt()} at ${c.$2}x text in $lang', (tester) async {
+      await openPicker(tester, c.$1, c.$2, c.$3);
+
+      if (c.$3 == GxLang.ar) {
+        // Read the direction inside the sheet, on a row: the BottomSheet widget
+        // sits above the builder that supplies the direction.
+        expect(
+            Directionality.of(tester.element(find
+                .descendant(
+                    of: find.byType(BottomSheet),
+                    matching: find.byType(ListTile))
+                .first)),
+            TextDirection.rtl,
+            reason: 'the sheet is LTR in Arabic, so this case measures the '
+                'English one');
+        final arabic = find
+            .descendant(
+                of: find.byType(BottomSheet), matching: find.byType(Text))
+            .evaluate()
+            .where((e) => RegExp(r'[\u0600-\u06FF]')
+                .hasMatch((e.widget as Text).data ?? ''));
+        expect(arabic, isNotEmpty, reason: 'no row came out in Arabic');
+      }
 
       final arrived = MediaQuery.textScalerOf(
         tester.element(find.byType(BottomSheet)),
@@ -140,9 +182,13 @@ void main() {
       // The twelfth playlist is what a short window strands. A fixed run of
       // drags, then measure: a list builds a row as soon as part of it is
       // visible, so stopping at "it exists" would leave it half below the fold.
+      // The list to drag is the sheet's own: the page behind it has a ListView
+      // too, and `find.byType(ListView).last` is a guess about which is which.
+      final sheetList = find.descendant(
+          of: find.byType(BottomSheet), matching: find.byType(ListView));
       final last = find.byKey(const ValueKey('pick-p12'));
       for (var i = 0; i < 12; i++) {
-        await tester.drag(find.byType(ListView).last, const Offset(0, -300));
+        await tester.drag(sheetList, const Offset(0, -300));
         await tester.pumpAndSettle();
       }
       expect(last, findsOneWidget,
@@ -161,6 +207,41 @@ void main() {
               'below the sheet after dragging the list to its end');
       expect(tester.takeException(), isNull,
           reason: 'the playlist picker overflowed at ${c.$2}x text');
+
+      // Every line in every picker row: no more height than it has.
+      final squeezed = <String>[];
+      final rowHeights = <String>[];
+      var checked = 0;
+      for (final e in find
+          .descendant(
+              of: find.byType(BottomSheet), matching: find.byType(ListTile))
+          .evaluate()) {
+        checked++;
+        final rowRect = tester.getRect(find.byWidget(e.widget));
+        final lines = <String>[];
+        for (final t in find
+            .descendant(of: find.byWidget(e.widget), matching: find.byType(Text))
+            .evaluate()) {
+          final w = t.widget as Text;
+          final rb = tester.renderObject<RenderBox>(find.byWidget(w));
+          lines.add(tester.getRect(find.byWidget(w)).height.toStringAsFixed(0));
+          final need = rb.getMaxIntrinsicHeight(rb.size.width);
+          if (need > rb.size.height + 0.5) {
+            squeezed.add('"${w.data}" needs ${need.toStringAsFixed(1)}, has '
+                '${rb.size.height.toStringAsFixed(1)}');
+          }
+        }
+        rowHeights.add('${rowRect.height.toStringAsFixed(0)}'
+            '[${lines.join("/")}]');
+      }
+      // ignore: avoid_print
+      print('picker rows ${c.$1.width.toInt()}x${c.$1.height.toInt()} at '
+          '${c.$2}x $lang: $checked rows [${rowHeights.join(", ")}]');
+      expect(checked, greaterThanOrEqualTo(3),
+          reason: 'only $checked picker rows were measured');
+      expect(squeezed, isEmpty,
+          reason: 'these lines are given less height than they need: '
+              '${squeezed.join("; ")}');
     });
   }
 }
