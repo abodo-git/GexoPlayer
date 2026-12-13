@@ -427,6 +427,10 @@ const _ar = <String, String>{
   'Reset': 'إعادة ضبط',
   'No lyrics found\n(add a .lrc file next to the track)':
       'لا توجد كلمات\n(أضف ملف .lrc بجانب المقطع)',
+  // The first line on its own: the band measures this one against its box and
+  // says nothing when even it does not fit, so it is a key of its own rather than
+  // a prefix of the pair above.
+  'No lyrics found': 'لا توجد كلمات',
   'No saved playlists. Use "Save playlist" in the player menu.':
       'لا توجد قوائم محفوظة. استخدم "حفظ القائمة" من قائمة المشغل.',
 };

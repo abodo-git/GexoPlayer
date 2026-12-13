@@ -288,7 +288,14 @@ class _NowPlayingPageState extends State<NowPlayingPage> {
           _nextLine(e),
           _skipNotice(e),
           const SizedBox(height: 8),
-          Expanded(child: _lyricsView()),
+          // Keyed so a test can measure the band the priority order talks about:
+          // the cover gives way first, then this band, and the transport never.
+          Expanded(
+            child: KeyedSubtree(
+              key: const ValueKey('np-lyrics-band'),
+              child: _lyricsView(),
+            ),
+          ),
           _seek(),
           _transport(e),
           // The gap under the transport is the least load-bearing pixel in this
@@ -828,6 +835,20 @@ class _NowPlayingPageState extends State<NowPlayingPage> {
           textScaler: scaler,
         )..layout(maxWidth: box.maxWidth);
         final bothFit = painter.height <= box.maxHeight + 0.5;
+        // And when not even one line fits, the band says nothing. Measured on a
+        // short window at 2x - 420x480 and 1200x480, with the track actions row
+        // on the page - the band is 3 px tall, and the one-line ellipsis below
+        // was drawn into it: three pixels of a 34-pixel line, cut with nothing
+        // reported, on a screen whose band had already given everything it had.
+        // A band that cannot hold a line says nothing, the way it already does
+        // when it is zero.
+        final one = TextPainter(
+          text: TextSpan(text: tr('No lyrics found'), style: style),
+          textDirection: Directionality.of(context),
+          textAlign: TextAlign.center,
+          textScaler: scaler,
+        )..layout(maxWidth: box.maxWidth);
+        if (one.height > box.maxHeight + 0.5) return const SizedBox.shrink();
         return Center(
           child: Text(
             full,
