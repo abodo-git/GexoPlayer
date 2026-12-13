@@ -23,10 +23,15 @@ import 'support.dart';
 ///
 /// The plant is in the file rather than in a commit: the same measurement below
 /// the floor has to fail. Probed to find where the layout actually breaks, and
-/// the answer is 260 by 380 and smaller - it still fits at 300 by 420 with no
+/// the answer was 260 by 380 and smaller - it still fits at 300 by 420 with no
 /// control outside the window and no overflow. So the declared floor of 360 by
 /// 480 sits 60 wide and 60 tall above the last size that fits, which is the
 /// headroom this case now records rather than assumes.
+///
+/// Below the floor the page now loses content instead of overflowing: at 260x380
+/// it still draws every control inside the window, and the queue body is not
+/// drawn at all - the panel keeps its header and gives up the list. The plant
+/// measures that, because it is what the floor is for.
 
 /// Every interactive control drawn inside [window], with the ones that are not
 /// fully inside it.
@@ -105,6 +110,10 @@ void main() {
             'window: ${m.outside.join(", ")}');
     expect(tester.takeException(), isNull,
         reason: 'the page overflowed at its own declared floor');
+    // The queue body is drawn at the floor and gone below it: that difference is
+    // what makes the plant below measure the floor rather than nothing.
+    expect(find.byKey(const ValueKey('queue-body')), findsOneWidget,
+        reason: 'the queue body is not drawn at the declared floor');
   });
 
   testWidgets('the page fits the floor in Arabic too', (tester) async {
@@ -144,11 +153,23 @@ void main() {
         '${m.outside.join(" | ")}');
 
     final threw = tester.takeException() != null;
-    expect(m.outside.isNotEmpty || threw, isTrue,
+    // What is lost below the floor changed when the queue panel learned to hold
+    // whatever height it is handed: the page no longer overflows at 260x380, it
+    // simply gives the queue no room at all, and the queue body - the list of
+    // tracks - is not drawn. That is the thing the floor protects, so it is the
+    // thing this plant measures now. Before that fix the same case failed on an
+    // overflow of 22 pixels, and this plant caught the change rather than going
+    // quiet, which is what it is for.
+    final body = find.byKey(const ValueKey('queue-body'));
+    final bodyHeight = body.evaluate().isEmpty ? 0.0 : tester.getRect(body).height;
+    // ignore: avoid_print
+    print('below the floor: queue body '
+        '${body.evaluate().isEmpty ? "not drawn" : "${bodyHeight.toStringAsFixed(0)} tall"}');
+    expect(m.outside.isNotEmpty || threw || bodyHeight < 1, isTrue,
         reason: 'at ${below.width.toInt()}x${below.height.toInt()} - below the '
             '${gxMinWindow.width.toInt()}x${gxMinWindow.height.toInt()} floor - '
-            'nothing left the window and nothing overflowed, so the floor is '
-            'not protecting anything measurable and the case above proves '
-            'nothing');
+            'nothing left the window, nothing overflowed and the queue body is '
+            'still drawn, so the floor is not protecting anything measurable '
+            'and the case above proves nothing');
   });
 }

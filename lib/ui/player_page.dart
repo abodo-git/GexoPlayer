@@ -4652,12 +4652,29 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     });
   }
 
+  /// The chip's declared 44 for a thumb plus the 2 above it: what the queue
+  /// header cannot go below, because every part of it is a target or a line.
+  static const double _queueHeaderFloor = 46.0;
+
   Widget _playlistView(GxPlaylist pl) {
-    return Column(
-      children: [
-        _queueHeader(pl),
-        Expanded(child: _queueBody(pl)),
-      ],
+    // The page gives this panel whatever the now-playing block leaves, and at
+    // 360x480 with 2x text that was 24 pixels - less than the header alone, so
+    // the column overflowed by 22 and drew its stripes. The header is the fixed
+    // part here, the way the actions are in a dialog: when the room left is
+    // shorter than the header, the header is what is shown and it scrolls,
+    // instead of a body that has no room and a header cut by the edge.
+    return LayoutBuilder(
+      builder: (_, c) {
+        if (c.maxHeight < _queueHeaderFloor) {
+          return SingleChildScrollView(child: _queueHeader(pl));
+        }
+        return Column(
+          children: [
+            _queueHeader(pl),
+            Expanded(child: _queueBody(pl)),
+          ],
+        );
+      },
     );
   }
 
