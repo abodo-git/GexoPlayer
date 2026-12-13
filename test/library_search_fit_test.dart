@@ -30,7 +30,18 @@ import 'support.dart';
 /// what it is given. So the toolbar has room for the field at 2x and this is a
 /// guard.
 ///
-/// One plant: the field's own text 15 -> 40. All four cases fail on "the field is
+/// Measured after the Arabic cases were added: at 360x480 at 2x in Arabic the
+/// field is 280x38 in the same 56-tall bar with its text needing 30 and having
+/// 30, and the button beside it is 48 square at every size. Nothing found there
+/// either.
+///
+/// One plant that did not fire, and what it says: constraints tightFor(32x32) on
+/// the button left it 48 square, because Material expands an IconButton back to
+/// its own minimum. So a 44 assertion on that button could never fail and was
+/// replaced with containment in the bar and no overlap with the field - the two
+/// things that can actually go wrong beside a field that grows with the text.
+///
+/// One plant that did: the field's own text 15 -> 40. All four cases fail on "the field is
 /// outside the app bar": it grows to 88 inside a bar that stays 56. The
 /// needs-versus-has check does not fire, because the field follows its text - it
 /// is a guard against a fixed-height wrapper, and the app-bar containment is what
@@ -78,6 +89,11 @@ void main() {
     (const Size(420, 600), 2.0, GxLang.en),
     (const Size(420, 600), 2.0, GxLang.ar),
     (const Size(900, 620), 2.0, GxLang.en),
+    // The narrow floor and the wide window in Arabic, added last: the field
+    // shares the app bar with the button that opened it, and in Arabic that
+    // button sits on the other side.
+    (const Size(360, 480), 2.0, GxLang.ar),
+    (const Size(900, 620), 2.0, GxLang.ar),
   ]) {
     testWidgets('the library search field holds its text at '
         '${c.$1.width.toInt()}x${c.$1.height.toInt()} at ${c.$2}x ${c.$3.name}',
@@ -104,6 +120,10 @@ void main() {
       await tester.enterText(field, 'a query long enough to need the room');
       await tester.pumpAndSettle();
       final after = tester.getRect(field);
+      // The button that opened the field stays in the bar beside it, and at 2x it
+      // has the least room of anything there: 44 square is the floor the rest of
+      // the app holds its controls to.
+      final closeBtn = tester.getRect(find.byKey(const ValueKey('lib-search')));
       final overflow = tester.takeException();
       // ignore: avoid_print
       print('library search ${c.$1.width.toInt()}x${c.$1.height.toInt()} at '
@@ -112,7 +132,10 @@ void main() {
           '${fieldRect.height.toStringAsFixed(1)}, text needs '
           '${need.toStringAsFixed(1)} has ${has.toStringAsFixed(1)}, '
           'appbar ${appBar.height.toStringAsFixed(0)}, after typing '
-          '${after.height.toStringAsFixed(1)}, overflow ${overflow ?? "none"}');
+          '${after.height.toStringAsFixed(1)}, close button '
+          '${closeBtn.width.toStringAsFixed(0)}x'
+          '${closeBtn.height.toStringAsFixed(0)}, '
+          'overflow ${overflow ?? "none"}');
 
       expect(need, lessThanOrEqualTo(has + 0.5),
           reason: 'the field gives its own text ${has.toStringAsFixed(1)} but '
@@ -123,6 +146,19 @@ void main() {
           reason: 'the field is outside the app bar: $fieldRect in $appBar');
       expect(after.height, closeTo(fieldRect.height, 0.5),
           reason: 'typing changed the field height');
+      // The button stays whole and does not end up under the field. Not a 44
+      // check: that plant was tried - constraints tightFor(32x32) on the button -
+      // and it did not fire, because Material expands an IconButton back out to
+      // its own minimum whatever constraints it is handed, so the button is 48
+      // square by construction and an assertion on it would be decoration. What
+      // can go wrong beside a growing field is the two sharing the same pixels.
+      expect(closeBtn.overlaps(fieldRect), isFalse,
+          reason: 'the field and the button that closes it overlap: '
+              '$fieldRect and $closeBtn');
+      expect(closeBtn.top, greaterThanOrEqualTo(appBar.top - 0.5));
+      expect(closeBtn.bottom, lessThanOrEqualTo(appBar.bottom + 0.5),
+          reason: 'the search button is outside the app bar: '
+              '$closeBtn in $appBar');
       expect(overflow, isNull, reason: 'the library page overflowed at 2x');
     });
   }
