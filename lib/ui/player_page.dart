@@ -3480,7 +3480,18 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
                         // still overflowed. The bar is the mode the person is in
                         // and the strip is the block that gives way, the same
                         // order the cover follows on the now-playing page.
-                        if (!wide && !typing && !mini && !_selecting)
+                        // The strip gives way in two cases, both deterministic:
+                        // while selecting, because the bar is the mode the person
+                        // is in; and when the queue is empty, because there is
+                        // nothing playing for it to show and the queue panel needs
+                        // the room - at 360x480 with 2x text in English the panel
+                        // had less than its own header, so the empty state and the
+                        // chip that reaches another playlist were both clipped.
+                        if (!wide &&
+                            !typing &&
+                            !mini &&
+                            !_selecting &&
+                            pl.tracks.isNotEmpty)
                           _nowPlaying(),
                         if (!mini && _searching) _searchBar(),
                         if (mini)
@@ -4674,7 +4685,22 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     return LayoutBuilder(
       builder: (_, c) {
         if (c.maxHeight < _queueHeaderFloor) {
-          return SingleChildScrollView(child: _queueHeader(pl));
+          // Not even the header fits. The header keeps its own scroll, and when
+          // the queue is empty the empty state scrolls with it: that state is the
+          // only thing on the screen saying how to add tracks, and at 360x480
+          // with 2x text in English it was not drawn at all - the panel was
+          // shorter than the header and the body had no room, with no overflow
+          // warning anywhere. The empty body has no list in it, so it can sit in
+          // a scroll view; the non-empty one is a list and cannot.
+          return SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                _queueHeader(pl),
+                if (pl.tracks.isEmpty) _queueBody(pl),
+              ],
+            ),
+          );
         }
         return Column(
           children: [
@@ -4756,19 +4782,24 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
             ),
           ),
           const SizedBox(width: 6),
-          Flexible(
-            flex: 4,
-            child: Text(
-              label,
-              key: const ValueKey('queue-total'),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                color: palette.quietText,
-                fontSize: 11,
+          // An empty queue has no count to report, and a count of nothing is a
+          // line of room the empty state could use. The chip stays: it is the only
+          // in-place way to another playlist, and taking it away from an empty
+          // queue would make the app worse while fixing a sliver.
+          if (n > 0)
+            Flexible(
+              flex: 4,
+              child: Text(
+                label,
+                key: const ValueKey('queue-total'),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  color: palette.quietText,
+                  fontSize: 11,
+                ),
               ),
             ),
-          ),
           if (dirty)
             GxFocusSlot(
               slot: FocusSlots.queueSave,

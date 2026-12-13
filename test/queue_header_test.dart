@@ -140,4 +140,67 @@ void main() {
           reason: 'the queue header overflowed at ${c.$2}x');
     });
   }
+
+  // An empty queue: the count goes, the chip stays, and the empty state says what
+  // is missing. The chip is the only in-place way to another playlist, which is
+  // why it is the part of the header that stays - so the last case here opens it
+  // and requires the playlist sheet to come up.
+  for (final c in <(Size, double, GxLang)>[
+    (const Size(360, 480), 1.0, GxLang.en),
+    (const Size(360, 480), 2.0, GxLang.en),
+    (const Size(360, 480), 2.0, GxLang.ar),
+    (const Size(900, 620), 2.0, GxLang.ar),
+  ]) {
+    testWidgets('an empty queue drops the count and keeps the chip at '
+        '${c.$1.width.toInt()}x${c.$1.height.toInt()} at ${c.$2}x '
+        '${c.$3.name}', (tester) async {
+      GxL10n.lang = c.$3;
+      tester.view.physicalSize = c.$1;
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      tester.platformDispatcher.textScaleFactorTestValue = c.$2;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await tester.pumpWidget(MaterialApp(
+        debugShowCheckedModeBanner: false,
+        home: PlayerPage(
+          backend: FakeBackend(),
+          persist: false,
+          initialTracks: const [],
+        ),
+      ));
+      await tester.pumpAndSettle();
+
+      final count = find.byKey(const ValueKey('queue-total'));
+      final chip = find.byKey(const ValueKey('playlist-chip'));
+      final emptyTitle = find.text(tr('Nothing queued yet.'));
+      final body = find.byKey(const ValueKey('queue-body'));
+      final bodyRect = body.evaluate().isEmpty ? Rect.zero : tester.getRect(body);
+      final overflow = tester.takeException();
+      // ignore: avoid_print
+      print('empty queue ${c.$1.width.toInt()}x${c.$1.height.toInt()} at '
+          '${c.$2}x ${c.$3.name}: count '
+          '${count.evaluate().isEmpty ? "dropped" : "drawn"}, chip '
+          '${chip.evaluate().isEmpty ? "missing" : "drawn"}, empty state '
+          '${emptyTitle.evaluate().isEmpty ? "missing" : "drawn"}, '
+          'body ${bodyRect.height.toStringAsFixed(0)} tall, '
+          'overflow ${overflow ?? "none"}');
+
+      expect(count, findsNothing,
+          reason: 'the count is still drawn on an empty queue');
+      expect(chip, findsOneWidget,
+          reason: 'the playlist chip is gone from an empty queue, so there is '
+              'no way to another playlist from here');
+      expect(emptyTitle, findsOneWidget,
+          reason: 'the queue is empty and says nothing about it');
+      expect(overflow, isNull,
+          reason: 'the page overflowed with an empty queue at ${c.$2}x');
+
+      // The thing this choice exists to protect: the chip still opens the
+      // playlist switch from an empty queue.
+      await tester.tap(chip);
+      await tester.pumpAndSettle();
+      expect(find.text(tr('Playlists')), findsWidgets,
+          reason: 'tapping the chip on an empty queue opened no playlist switch');
+    });
+  }
 }
