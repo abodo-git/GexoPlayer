@@ -19,8 +19,8 @@ import 'support.dart';
 /// Thresholds, named first, in every case:
 ///   - the row is drawn, and its favourite button measures at least 44 by 44 as
 ///     it is drawn;
-///   - the row is at least 44 tall, and its title needs no more height than it
-///     has;
+///   - the row is at least 44 tall, and its title and subtitle need no more
+///     height than their boxes give them;
 ///   - nothing overflows.
 ///
 /// The scale comes from the platform dispatcher rather than a MediaQuery widget
@@ -31,10 +31,15 @@ import 'support.dart';
 /// library tile is not the queue tile: it carries no visualDensity of its own, so
 /// its trailing gets the full 44. This is a guard.
 ///
-/// One plant, and it is the queue's old defect aimed at this tile: giving the
-/// ListTile VisualDensity.compact. All three cases fail with "the favourite
-/// button is 40.0x40.0, under the 44 the app declares" - which is what makes the
-/// difference between the two tiles visible rather than assumed.
+/// Two plants, and what each proved:
+///   - the queue's old defect aimed at this tile: giving the ListTile
+///     VisualDensity.compact. All three cases fail with "the favourite button is
+///     40.0x40.0, under the 44 the app declares", which is what makes the
+///     difference between the two tiles a measured fact rather than a guess.
+///   - the row's subtitle put in a fixed 6-pixel box. All three cases fail with
+///     "Artist 00  •  Album 00 needs 34.0, has 6.0" at 2x and "needs 17.0, has
+///     6.0" at 1x - the clipping check, on the line a library row is most likely
+///     to lose.
 Future<void> openLibrary(WidgetTester tester, Size size, double scale,
     GxLang lang) async {
   GxL10n.lang = lang;
@@ -110,13 +115,29 @@ void main() {
           )
           .first;
       final buttonRect = tester.getRect(button);
+      // The row's own text: a line given less height than it needs is cut with
+      // nothing reported, because the row does not overflow - its box is simply
+      // too short for the line.
+      final clipped = <String>[];
+      var texts = 0;
+      for (final e in find
+          .descendant(of: row, matching: find.byType(Text))
+          .evaluate()) {
+        final rb = tester.renderObject<RenderBox>(find.byWidget(e.widget));
+        final need = rb.getMaxIntrinsicHeight(rb.size.width);
+        texts++;
+        if (need > rb.size.height + 0.5) {
+          clipped.add('"${(e.widget as Text).data}" needs '
+              '${need.toStringAsFixed(1)}, has ${rb.size.height.toStringAsFixed(1)}');
+        }
+      }
       final overflow = tester.takeException();
       // ignore: avoid_print
       print('library row ${c.$1.width.toInt()}x${c.$1.height.toInt()} at '
           '${c.$2}x ${c.$3.name}: row ${rowRect.height.toStringAsFixed(1)} tall, '
           'favourite ${buttonRect.width.toStringAsFixed(1)}x'
-          '${buttonRect.height.toStringAsFixed(1)}, '
-          'overflow ${overflow ?? "none"}');
+          '${buttonRect.height.toStringAsFixed(1)}, $texts texts, '
+          '${clipped.length} clipped, overflow ${overflow ?? "none"}');
 
       expect(rowRect.height, greaterThanOrEqualTo(44),
           reason: 'the row is ${rowRect.height} tall');
@@ -125,6 +146,11 @@ void main() {
       expect(buttonRect.height, greaterThanOrEqualTo(43.5),
           reason: 'the favourite button is ${buttonRect.height} tall, under the '
               '44 the app declares');
+      expect(texts, greaterThan(0),
+          reason: 'the row drew no text to measure');
+      expect(clipped, isEmpty,
+          reason: 'these lines are cut off by their row: '
+              '${clipped.join("; ")}');
       expect(overflow, isNull, reason: 'the library page overflowed');
     });
   }
