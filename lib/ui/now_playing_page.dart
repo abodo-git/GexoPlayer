@@ -804,16 +804,32 @@ class _NowPlayingPageState extends State<NowPlayingPage> {
       // to put an .lrc beside "the track" is about something that is not there.
       // The lyrics area says nothing instead.
       if (widget.engine.playlist.current == null) return const SizedBox.shrink();
-      return Center(
-        child: Text(
-          tr('No lyrics found\n(add a .lrc file next to the track)'),
+      // The hint is two lines, and at the floor with 2x text the band is shorter
+      // than that: measured at 360x480, the line was given 47 pixels where it
+      // needed 68 in English and 46 where it needed 70 in Arabic, and it was cut
+      // with nothing reported. When both lines do not fit, it says the first one
+      // and ellipsizes rather than drawing half of each.
+      final style = TextStyle(color: pal.quietText, fontSize: 12);
+      final scaler = MediaQuery.textScalerOf(context);
+      return LayoutBuilder(builder: (context, box) {
+        final full = tr('No lyrics found\n(add a .lrc file next to the track)');
+        final painter = TextPainter(
+          text: TextSpan(text: full, style: style),
+          textDirection: Directionality.of(context),
           textAlign: TextAlign.center,
-          style: TextStyle(
-            color: pal.quietText,
-            fontSize: 12,
+          textScaler: scaler,
+        )..layout(maxWidth: box.maxWidth);
+        final bothFit = painter.height <= box.maxHeight + 0.5;
+        return Center(
+          child: Text(
+            full,
+            textAlign: TextAlign.center,
+            maxLines: bothFit ? null : 1,
+            overflow: bothFit ? null : TextOverflow.ellipsis,
+            style: style,
           ),
-        ),
-      );
+        );
+      });
     }
     // Both the position and the length decide what the band says: the position
     // picks the line, and the length decides whether a line can ever be reached.

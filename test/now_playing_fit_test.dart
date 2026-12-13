@@ -24,6 +24,18 @@ import 'support.dart';
 /// draws is fully inside the window, nothing overflows, and the count of
 /// controls measured is above zero. The 1x case runs first as the control: if
 /// 1x failed at the floor, the measurement would be wrong and not the app.
+///
+/// Added later, and it found something: every line inside the box it was given,
+/// both ways, and the up-next line drawn and inside the window when the queue has
+/// a next track. At the floor with 2x text the lyrics band's hint - "No lyrics
+/// found / (add a .lrc file next to the track)" - was given 47 pixels where it
+/// needed 68 in English and 46 where it needed 70 in Arabic, and was cut with
+/// nothing reported. The band now measures the hint against the room it has: both
+/// lines when they fit, the first line and an ellipsis when they do not.
+///
+/// Plant: the hint put back to always drawing both lines - three cases fail with
+/// "these lines are cut by the box they were given", naming the hint in each
+/// language. So the cut check reads the rendered line and not the widget.
 Future<void> open(WidgetTester tester, Size size, double scale,
     {GxLang lang = GxLang.en}) async {
   GxL10n.lang = lang;
@@ -122,6 +134,26 @@ void main() {
               '${rect.bottom.toStringAsFixed(0)}');
         }
       }
+      // Every line inside the box it was given, both ways. A control inside the
+      // window is not the same as a line that is fully drawn: a Text given less
+      // height than it needs is cut with nothing reported, and the up-next line
+      // was exactly that once at this size.
+      final cut = <String>[];
+      for (final e in find
+          .descendant(
+              of: find.byType(NowPlayingPage), matching: find.byType(Text))
+          .evaluate()) {
+        final t = e.widget as Text;
+        final rb = tester.renderObject<RenderBox>(find.byWidget(e.widget));
+        final need = rb.getMaxIntrinsicHeight(rb.size.width);
+        if (need > rb.size.height + 0.5) {
+          cut.add('"${t.data}" needs ${need.toStringAsFixed(1)}, has '
+              '${rb.size.height.toStringAsFixed(1)}');
+        }
+      }
+      final nextLine = find.byKey(const ValueKey('np-next-line'));
+      final nextRect =
+          nextLine.evaluate().isEmpty ? null : tester.getRect(nextLine);
       final overflow = tester.takeException();
       final cover = tester.getSize(find.byKey(const ValueKey('np-cover')));
       // ignore: avoid_print
@@ -141,6 +173,16 @@ void main() {
       expect(outside, isEmpty,
           reason: 'these controls are outside the window: '
               '${outside.join(", ")}');
+      expect(cut, isEmpty,
+          reason: 'these lines are cut by the box they were given: '
+              '${cut.join("; ")}');
+      // The queue has a next track, so the line that says so is part of what the
+      // page owes at this size - drawn, and inside the window.
+      expect(nextRect, isNotNull,
+          reason: 'the up-next line is not drawn with a next track in the queue');
+      expect(nextRect!.bottom, lessThanOrEqualTo(window.bottom + 0.5),
+          reason: 'the up-next line ends ${nextRect.bottom - window.bottom} px '
+              'below the window');
       expect(overflow, isNull,
           reason: 'the page overflowed at ${c.$2}x text');
     });
