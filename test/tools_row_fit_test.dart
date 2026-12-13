@@ -40,6 +40,20 @@ import 'support.dart';
 /// not fire, because this fixture never wrapped - the assertion was in the wrong
 /// file, and it moved rather than being left passing.
 ///
+/// Every case also asserts that each chip says its name to a screen reader, read
+/// with find.bySemanticsLabel after tester.ensureSemantics. That check found a
+/// real defect: the speed and sleep chips had their name in English and lost it in
+/// Arabic, because in Arabic the chips draw their words, the words merged into the
+/// chip's node, and the merge took the text - which sits under an ignoring pointer
+/// and has no semantics of its own - leaving an empty label. Measured from the
+/// page's own semantics tree: label "Playback speed" in English, empty in Arabic,
+/// with the tooltip correct in both. The names are the chip's own node now, with
+/// the pill's subtree excluded, and both languages report one node each.
+///
+/// Plant for that: excludeSemantics set back to false - all eight cases fail,
+/// naming the two chips in whichever language they were measured ("Playback speed,
+/// Sleep" in English, "سرعة التشغيل, نوم" in Arabic).
+///
 /// Two plants, and what each proved:
 ///   - the chips' horizontal padding 10 -> 200, the wrap left alone: nothing
 ///     moved. The wrap absorbed it, the row grew a run taller, the body gave up
@@ -185,6 +199,22 @@ void main() {
           reason: 'these chips are outside the window: ${outside.join("; ")}');
       expect(overlaps, isEmpty,
           reason: 'these chips overlap: ${overlaps.join("; ")}');
+      // Every chip says its name to a screen reader, in every case and in both
+      // languages. This is not decoration: the chips lost their name in Arabic
+      // and kept it in English, because the words drawn inside the chip in
+      // Arabic merged into the chip's node and the merge took the text - which
+      // sits under an ignoring pointer - leaving an empty label. The names are
+      // the chip's own node now, with the pill's subtree excluded.
+      final semantics = tester.ensureSemantics();
+      final unnamed = <String>[];
+      for (final name in [tr('Playback speed'), tr('Sleep'), 'A-B']) {
+        if (find.bySemanticsLabel(name).evaluate().isEmpty) unnamed.add(name);
+      }
+      semantics.dispose();
+      expect(unnamed, isEmpty,
+          reason: 'these tools row chips say nothing to a screen reader at '
+              '${c.$1.width.toInt()} wide at ${c.$2}x ${c.$3.name}: '
+              '${unnamed.join(", ")}');
       expect(overflow, isNull,
           reason: 'the page overflowed with the tools row at ${c.$2}x');
     });

@@ -5217,13 +5217,14 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     required Widget child,
     VoidCallback? onTap,
     bool active = false,
+    String? semanticsLabel,
   }) {
     // The tap area is held to 44 even though the pill drawn inside it is 29 tall
     // at the default size: 29 is half of what the app asks of a target, and these
     // are the controls a thumb reaches for mid-song. Nothing extra is drawn - the
     // pill keeps its size and sits centred in the taller box, the same way the
     // playlist chip does it.
-    return InkWell(
+    final pill = InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(14),
       child: ConstrainedBox(
@@ -5244,6 +5245,18 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
           ),
         ),
       ),
+    );
+    if (semanticsLabel == null) return pill;
+    // The name is the chip's own node and the pill's subtree is excluded: left
+    // to merge, the chip kept its label in English and lost it in Arabic, where
+    // the words are drawn inside the chip and the merge took the text - which
+    // sits under an ignoring pointer and has no semantics of its own. One node
+    // with one label reads the same in both languages.
+    return Semantics(
+      label: semanticsLabel,
+      button: true,
+      excludeSemantics: true,
+      child: pill,
     );
   }
 
@@ -5311,15 +5324,10 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
                         child: Text(_speedLabel(v)),
                       ),
                   ],
-                  // The name sits outside the IgnorePointer: an ignoring
-                  // pointer drops the semantics under it, so a label inside
-                  // would be a label nobody can read.
-                  child: Semantics(
-                    label: tr('Playback speed'),
-                    button: true,
-                    child: IgnorePointer(
+                  child: IgnorePointer(
                       child: _chip(
                         active: engine.speed != 1.0,
+                        semanticsLabel: tr('Playback speed'),
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
@@ -5331,7 +5339,6 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
                           ],
                         ),
                       ),
-                    ),
                   ),
                 ),
                 ),
@@ -5340,10 +5347,8 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
                   child: _chip(
                   active: engine.sleep.active,
                   onTap: _sleepMenu,
-                  child: Semantics(
-                    label: sleepLabel,
-                    button: true,
-                    child: Row(
+                  semanticsLabel: sleepLabel,
+                  child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Icon(Icons.bedtime, size: 14, color: palette.text),
@@ -5354,7 +5359,6 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
                       ],
                     ),
                   ),
-                ),
                 ),
                 GxFocusSlot(
                   slot: FocusSlots.playerControlLoop,
