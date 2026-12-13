@@ -463,14 +463,26 @@ class _NowPlayingPageState extends State<NowPlayingPage> {
                       dense: true,
                       leading: SizedBox(
                         width: 22,
-                        child: Text(
-                          '${i + 1}.',
-                          // Digits read left to right in both languages.
-                          textDirection: TextDirection.ltr,
-                          style: TextStyle(
-                            fontFamily: 'monospace',
-                            fontSize: 12,
-                            color: quiet,
+                        // The number never wraps: at 2x the monospace digits are
+                        // wider than this 22px slot, and a number that wrapped
+                        // put its full stop on a second line that the box then
+                        // cut - measured at 70 needed against 48 given. Scaling
+                        // it down keeps the slot's width, which is what lines the
+                        // titles up.
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: AlignmentDirectional.centerStart,
+                          child: Text(
+                            '${i + 1}.',
+                            maxLines: 1,
+                            softWrap: false,
+                            // Digits read left to right in both languages.
+                            textDirection: TextDirection.ltr,
+                            style: TextStyle(
+                              fontFamily: 'monospace',
+                              fontSize: 12,
+                              color: quiet,
+                            ),
                           ),
                         ),
                       ),

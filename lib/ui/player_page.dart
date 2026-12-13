@@ -4438,16 +4438,27 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
                               size: 16,
                               color: palette.playlistSelectedText,
                             )
-                          : Text(
-                              '${i + 1}.',
-                              // Digits and their full stop read left to
-                              // right even in Arabic, or it renders as ".2".
-                              textDirection: TextDirection.ltr,
-                              style: TextStyle(
-                                fontFamily: 'monospace',
-                                fontSize: 12,
-                                color: palette.playlistText.withValues(
-                                  alpha: 0.6,
+                          // The number never wraps: at 2x the monospace digits are
+                          // wider than this 22px slot, and a number that wrapped
+                          // put its full stop on a second line that the box then
+                          // cut. Scaling it down keeps the slot's width, which is
+                          // what lines the titles up.
+                          : FittedBox(
+                              fit: BoxFit.scaleDown,
+                              alignment: AlignmentDirectional.centerStart,
+                              child: Text(
+                                '${i + 1}.',
+                                maxLines: 1,
+                                softWrap: false,
+                                // Digits and their full stop read left to
+                                // right even in Arabic, or it renders as ".2".
+                                textDirection: TextDirection.ltr,
+                                style: TextStyle(
+                                  fontFamily: 'monospace',
+                                  fontSize: 12,
+                                  color: palette.playlistText.withValues(
+                                    alpha: 0.6,
+                                  ),
                                 ),
                               ),
                             ),
