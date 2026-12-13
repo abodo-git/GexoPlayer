@@ -353,4 +353,86 @@ void main() {
               '${c.$2}x');
     });
   }
+
+  // The ways out, with the keyboard up at the floor. The panel now fills the
+  // window there, which means the scrim has no exposed area and a tap outside is
+  // not an exit any more: the sheet's own controls are the whole of it. So each
+  // one gets a case, in both languages, because a way out that disappears
+  // quietly leaves a person holding a full-screen panel.
+  //
+  // Measured: the close button 44 square (Material's compact density would put
+  // it at 40, below the app's own floor for a thumb) and inside the sheet above
+  // the keyboard, a drag down closing the sheet, and the system back closing the
+  // sheet rather than the page.
+  for (final lang in [GxLang.en, GxLang.ar]) {
+    final name = lang == GxLang.ar ? 'ar' : 'en';
+
+    testWidgets('the close button leaves the picker with the keyboard up at the '
+        'floor in $name', (tester) async {
+      await openPicker(tester, const Size(360, 480), 2.0, lang, keyboard: 200);
+      const top = 480.0 - 200.0;
+      final sheet = tester.getRect(find.byType(BottomSheet));
+      // ignore: avoid_print
+      print('exits $name: sheet ${sheet.top.toStringAsFixed(0)}..'
+          '${sheet.bottom.toStringAsFixed(0)} of 480, keyboard from $top');
+      // The panel fills the window, so the barrier behind it has no exposed
+      // area. Said here rather than left to be discovered: tap-outside is not
+      // one of the ways out while the keyboard is up.
+      expect(sheet.height, greaterThanOrEqualTo(480 - 0.5),
+          reason: 'the panel no longer fills the window, so this case is no '
+              'longer measuring the state it describes');
+
+      final close = find.byTooltip(tr('Close'));
+      expect(close, findsOneWidget, reason: 'the sheet drew no close button');
+      // The button's box, not the glyph's: IconButton is a subclass, so byType
+      // would find nothing, and the tooltip's own box is the ink inside the
+      // target rather than the target - measured 40x36 inside a 48x48 button.
+      final button = find.ancestor(
+          of: close.first,
+          matching: find.byWidgetPredicate((w) => w is IconButton));
+      expect(button, findsOneWidget, reason: 'the close icon is not a button');
+      final r = tester.getRect(button);
+      // ignore: avoid_print
+      print('  close ${r.left.toStringAsFixed(0)},${r.top.toStringAsFixed(0)} '
+          '${r.width.toStringAsFixed(0)}x${r.height.toStringAsFixed(0)}');
+      expect(r.width, greaterThanOrEqualTo(44.0),
+          reason: 'the close button is ${r.width} wide, under the 44 floor');
+      expect(r.height, greaterThanOrEqualTo(44.0),
+          reason: 'the close button is ${r.height} tall, under the 44 floor');
+      expect(r.bottom, lessThanOrEqualTo(top + 0.5),
+          reason: 'the close button is ${r.bottom - top} px behind the keyboard');
+
+      await tester.tap(close);
+      await tester.pumpAndSettle();
+      expect(find.byType(BottomSheet), findsNothing,
+          reason: 'tapping close did not close the picker');
+      expect(find.byKey(const ValueKey('np-add-to-playlist')), findsOneWidget,
+          reason: 'closing the picker closed the page under it as well');
+    });
+
+    testWidgets('a drag down leaves the picker with the keyboard up at the '
+        'floor in $name', (tester) async {
+      await openPicker(tester, const Size(360, 480), 2.0, lang, keyboard: 200);
+      final sheet = find.byType(BottomSheet);
+      await tester.drag(sheet, const Offset(0, 300));
+      await tester.pumpAndSettle();
+      expect(sheet, findsNothing,
+          reason: 'dragging the sheet down did not close it, and with the panel '
+              'filling the window a drag is one of the two ways out');
+      expect(find.byKey(const ValueKey('np-add-to-playlist')), findsOneWidget,
+          reason: 'the drag closed the page under the sheet as well');
+    });
+
+    testWidgets('back leaves the picker, not the page, with the keyboard up at '
+        'the floor in $name', (tester) async {
+      await openPicker(tester, const Size(360, 480), 2.0, lang, keyboard: 200);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.byType(BottomSheet), findsNothing,
+          reason: 'back did not close the picker');
+      expect(find.byKey(const ValueKey('np-add-to-playlist')), findsOneWidget,
+          reason: 'back closed the page instead of the sheet, which on a phone '
+              'is a lost screen rather than a dismissed one');
+    });
+  }
 }
