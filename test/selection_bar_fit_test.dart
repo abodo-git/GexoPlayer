@@ -35,12 +35,12 @@ import 'support.dart';
 /// is inside the window, the queue body is drawn, and the page throws no
 /// overflow.
 ///
-/// One thing measured and not asserted, because it is not this file's rule: the
-/// bar's buttons are 40 tall at every size, under the 44 the app holds its icon
-/// buttons to. test/touch_targets_test.dart counts the targets that are under 44
-/// and allows a fixed number of them, so a TextButton at 40 is within what that
-/// file already knows about - but if the bar's actions are meant to be 44, this is
-/// where it shows.
+/// The bar's buttons were 40 tall at every size: Material's compact density
+/// subtracts 8 from the interactive minimum, and the three buttons asked for a
+/// 30 tall box under it. They are 44 now, on gxCompact - the density that leaves
+/// a target at 44 - and every button in the bar is asserted at 44 in both
+/// dimensions. The plant is the old style back: compact density and a 30 tall
+/// minimum, and every case fails with "41x40" or "57x40" against 44.
 ///
 /// Both languages on every case: Arabic labels are not the same width as English
 /// ones, and the last defect at this floor was visible in one language only.
@@ -119,6 +119,18 @@ void main() {
       expect(outside, isEmpty,
           reason: 'these selection buttons are outside the window: '
               '${outside.join("; ")}');
+      final small = <String>[];
+      for (final e in buttons) {
+        final r = tester.getRect(find.byWidget(e.widget));
+        if (r.isEmpty) continue;
+        if (r.width < 43.5 || r.height < 43.5) {
+          small.add('${(e.widget as TextButton).child} '
+              '${r.width.toStringAsFixed(0)}x${r.height.toStringAsFixed(0)}');
+        }
+      }
+      expect(small, isEmpty,
+          reason: 'these selection actions are under 44 square: '
+              '${small.join("; ")}');
       expect(find.byKey(const ValueKey('queue-body')), findsOneWidget,
           reason: 'the queue body is not drawn with the selection bar open at '
               '${c.$2}x: the bar took the room the queue needed');

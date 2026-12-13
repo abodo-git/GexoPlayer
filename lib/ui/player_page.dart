@@ -4834,18 +4834,22 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
             '${tr('Selected')}: ${_sel.length}',
             style: TextStyle(color: palette.text, fontSize: 12),
           ),
+          // 44 tall, not 40: these are the actions a thumb uses again and again
+          // while the mode is open, and gxCompact is the density that leaves a
+          // target at 44 instead of Material's compact 40. The glyphs are
+          // unchanged - the box grows around them.
           TextButton(
             style: TextButton.styleFrom(
-              visualDensity: VisualDensity.compact,
-              minimumSize: const Size(0, 30),
+              visualDensity: gxCompact,
+              minimumSize: const Size(0, 44),
             ),
             onPressed: _sel.isEmpty ? null : _moveSelectedTop,
             child: Text(tr('Move to top')),
           ),
           TextButton.icon(
             style: dangerButtonStyle(palette).copyWith(
-              visualDensity: VisualDensity.compact,
-              minimumSize: const WidgetStatePropertyAll(Size(0, 30)),
+              visualDensity: gxCompact,
+              minimumSize: const WidgetStatePropertyAll(Size(0, 44)),
             ),
             onPressed: _sel.isEmpty ? null : _removeSelected,
             icon: const Icon(Icons.remove_circle_outline, size: 16),
@@ -4853,8 +4857,8 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
           ),
           TextButton(
             style: TextButton.styleFrom(
-              visualDensity: VisualDensity.compact,
-              minimumSize: const Size(0, 30),
+              visualDensity: gxCompact,
+              minimumSize: const Size(0, 44),
             ),
             onPressed: _exitSelect,
             child: Text(tr('Done')),
