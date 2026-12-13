@@ -24,3 +24,4 @@ test/smart_chips_fit_test.dart
 test/zz_shot_ar_test.dart
 test/zz_shot_mini_ar_test.dart
 test/appearance_sheet_fit_test.dart
+test/lyrics_lines_fit_test.dart

@@ -66,7 +66,45 @@ class _NowPlayingPageState extends State<NowPlayingPage> {
   Color? _accent;
   final ScrollController _scroll = ScrollController();
   int _lastLine = -2;
+  /// A lyric line's row height at the default text size.
+  ///
+  /// The list below uses it as a fixed extent, so the row has to follow the text
+  /// scale or it cuts the line: measured at 2x, the line being sung needed 49
+  /// pixels in a 38 pixel row and every line on the screen was clipped. The band
+  /// then shows fewer lines, which is what twice the text means.
   static const _lineH = 38.0;
+
+  /// That row's height at the current text setting: the row grows by exactly as
+  /// much as the line inside it grows, so the air between lines stays the air it
+  /// had at the default size.
+  ///
+  /// Two measurements, the line at the ambient setting and the same line with no
+  /// scaling. At the default size they are equal and the row is the constant,
+  /// pixel for pixel, which keeps the band's geometry where the fade ramp was
+  /// measured; scaling the constant by the text factor instead wasted the band
+  /// (76 pixels for a 49 pixel line at 2x, one and a half lines on screen) and
+  /// adding a fixed 14 pixels of air to a measured line moved every row by a
+  /// third of a pixel at 1x, which was enough to change what the ramp sampled.
+  static double _lineHeight(BuildContext context) {
+    final style = DefaultTextStyle.of(context).style.copyWith(
+          fontSize: 17,
+          fontWeight: FontWeight.bold,
+        );
+    double lineAt(TextScaler scaler) {
+      final painter = TextPainter(
+        text: TextSpan(text: 'Xy', style: style),
+        textDirection: TextDirection.ltr,
+        textScaler: scaler,
+      )..layout();
+      final h = painter.height;
+      painter.dispose();
+      return h;
+    }
+
+    final grown = lineAt(MediaQuery.textScalerOf(context)) -
+        lineAt(TextScaler.noScaling);
+    return _lineH + (grown > 0 ? grown : 0);
+  }
 
   GxPalette get pal => widget.palette;
 
@@ -788,13 +826,14 @@ class _NowPlayingPageState extends State<NowPlayingPage> {
             l.lines[groupStart - 1].time == l.lines[cur].time) {
           groupStart--;
         }
+        final lineH = _lineHeight(context);
         if (groupStart != _lastLine && l.synced) {
           _lastLine = groupStart;
           WidgetsBinding.instance.addPostFrameCallback((_) {
             if (!_scroll.hasClients) return;
-            final target = (groupStart * _lineH -
+            final target = (groupStart * lineH -
                     _scroll.position.viewportDimension / 2 +
-                    _lineH)
+                    lineH)
                     .clamp(0.0, _scroll.position.maxScrollExtent);
             _scroll.animateTo(
               target,
@@ -812,7 +851,7 @@ class _NowPlayingPageState extends State<NowPlayingPage> {
         // 280x700 (195px, 5.13 lines) - so the fade is the one that always holds.
         final list = ListView.builder(
           controller: _scroll,
-          itemExtent: _lineH,
+          itemExtent: lineH,
           padding: const EdgeInsets.symmetric(horizontal: 24),
           itemCount: l.lines.length,
           itemBuilder: (_, i) {
