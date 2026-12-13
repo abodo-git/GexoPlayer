@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gexoplayer/core/backend.dart';
 import 'package:gexoplayer/core/strings.dart';
+import 'package:gexoplayer/ui/eq_sheet.dart';
 import 'package:gexoplayer/ui/player_page.dart';
 
 import 'support.dart';
@@ -13,9 +14,14 @@ import 'support.dart';
 /// tall and the sliders are the same width, which is the arrangement that goes
 /// wrong first on a narrow window.
 ///
-/// The smallest case is 520 wide, not the medium layout's 420 floor: the top bar
-/// hides the equalizer button below 520 (compact is width < 520), so there is no
-/// way to open this sheet in a narrower window and nothing to measure there.
+/// The smallest case was 520 wide for a while, on the reasoning that the top bar
+/// hides the equalizer button below 520 so there was nothing to open and nothing
+/// to measure. That reasoning was wrong twice over: a control that disappears
+/// below a width is unreachable functionality unless another route exists, and one
+/// does - the overflow menu. Measured at 360 wide: the top bar's button is not
+/// drawn (0 found), the menu offers "Equalizer", and tapping it opens the same
+/// sheet, in both languages. So the floor is a case like any other, reached
+/// through the menu.
 ///
 /// The reach step is a guard at these sizes, not a live constraint: at 520x600
 /// with 2x text the content ends at 590 in a 600 tall sheet, so nothing has to
@@ -65,7 +71,17 @@ Future<void> openEq(WidgetTester tester, Size size, double scale,
     ),
   ));
   await tester.pumpAndSettle();
-  await tester.tap(find.byIcon(Icons.tune));
+  // Below 520 wide the top bar hides its equalizer button, so the sheet's route
+  // there is the overflow menu. Both are tried, so a case at the floor measures
+  // the same sheet the wide cases do instead of skipping.
+  final direct = find.byIcon(Icons.tune);
+  if (direct.evaluate().isNotEmpty) {
+    await tester.tap(direct.first);
+  } else {
+    await tester.tap(find.byKey(const ValueKey('more-menu-button')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(tr('Equalizer')).last);
+  }
   await tester.pumpAndSettle();
 }
 
@@ -81,6 +97,11 @@ void main() {
     (const Size(520, 600), 2.0, GxLang.en),
     (const Size(540, 860), 2.0, GxLang.ar),
     (const Size(520, 600), 2.0, GxLang.ar),
+    // The floor, reached through the overflow menu because the top bar has no
+    // room for the button there. The sheet is the same sheet; this is the box it
+    // gets at the smallest window the app allows.
+    (const Size(360, 480), 2.0, GxLang.en),
+    (const Size(360, 480), 2.0, GxLang.ar),
   ]) {
     final lang = c.$3 == GxLang.ar ? 'ar' : 'en';
     testWidgets('the equalizer fits at ${c.$1.width.toInt()}x'
@@ -216,6 +237,55 @@ void main() {
       expect(squeezed, isEmpty,
           reason: 'these lines are given less height than they need: '
               '${squeezed.join("; ")}');
+    });
+  }
+
+  // Reach, not fit: below 520 wide the top bar hides the equalizer button, so the
+  // sheet's only route is the overflow menu. If that route is gone too, a person
+  // with a narrow window cannot reach the equalizer at all and nothing on screen
+  // says it exists. This case opens it the way a thumb would and requires the
+  // sheet itself.
+  for (final lang in <GxLang>[GxLang.en, GxLang.ar]) {
+    testWidgets('the equalizer is reachable at the floor through the menu, '
+        '${lang.name}', (tester) async {
+      GxL10n.lang = lang;
+      tester.view.physicalSize = const Size(360, 480);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      tester.platformDispatcher.textScaleFactorTestValue = 2.0;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await tester.pumpWidget(MaterialApp(
+        debugShowCheckedModeBanner: false,
+        home: PlayerPage(
+          backend: FakeBackend(),
+          persist: false,
+          initialTracks: demoTracks(),
+        ),
+      ));
+      await tester.pumpAndSettle();
+
+      // The top bar's own equalizer button is not drawn at this width, and that
+      // is the reason this case exists.
+      final direct = find.byTooltip(tr('Equalizer'));
+      // ignore: avoid_print
+      print('eq reach ${lang.name}: direct button '
+          '${direct.evaluate().length} at 360 wide');
+
+      final menu = find.byKey(const ValueKey('more-menu-button'));
+      expect(menu, findsOneWidget,
+          reason: 'the overflow menu is not drawn at 360 wide, so there is no '
+              'route to the equalizer at all');
+      await tester.tap(menu);
+      await tester.pumpAndSettle();
+      final item = find.text(tr('Equalizer')).last;
+      expect(item, findsOneWidget,
+          reason: 'the overflow menu does not offer the equalizer at 360 wide');
+      await tester.tap(item);
+      await tester.pumpAndSettle();
+      expect(find.byType(GxEqSheet), findsOneWidget,
+          reason: 'tapping the menu item did not open the equalizer sheet');
+      // ignore: avoid_print
+      print('eq reach ${lang.name}: opened through the menu');
     });
   }
 }
