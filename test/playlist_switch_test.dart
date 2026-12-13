@@ -413,6 +413,86 @@ void main() {
     expect(morning.paths, ['/demo/amber.flac', '/demo/blue_hour.mp3']);
   });
 
+  // Reordering at a large text setting: the rows are twice as tall, so the drag
+  // has twice the distance to travel, and the handle a thumb grabs is the same
+  // size. What matters is not that the gesture feels right but that the order
+  // changes and nothing is lost on the way - a drag that drops a row would be a
+  // playlist quietly shorter than it was.
+  for (final c in <(Size, double, GxLang)>[
+    (const Size(420, 820), 2.0, GxLang.en),
+    (const Size(420, 820), 2.0, GxLang.ar),
+    (const Size(360, 480), 2.0, GxLang.ar),
+  ]) {
+    testWidgets('a drag reorders at 2x on ${c.$1.width.toInt()}x'
+        '${c.$1.height.toInt()} in ${c.$3.name}', (tester) async {
+      GxL10n.lang = c.$3;
+      // The rest of this file expects English, so the language goes back with the
+      // size and the scaler - leaving it set failed the seven tests after these.
+      addTearDown(() => GxL10n.lang = GxLang.en);
+      tester.view.physicalSize = c.$1;
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      tester.platformDispatcher.textScaleFactorTestValue = c.$2;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      // Six tracks, so the last row is well below the first and the drag has real
+      // distance to cover.
+      final lib = GxLibrary();
+      final paths = <String>[];
+      for (var i = 0; i < 6; i++) {
+        final path = '/m/six/$i.mp3';
+        paths.add(path);
+        lib.entries[path] = GxEntry(path, 'Track $i')..durationMs = 1000;
+      }
+      lib.createPlaylist('Six', paths: paths, id: 'p1');
+      await tester.pumpWidget(MaterialApp(
+        debugShowCheckedModeBanner: false,
+        home: PlayerPage(
+          backend: FakeBackend(),
+          persist: false,
+          initialTracks: demoTracks(),
+          initialLibrary: lib,
+        ),
+      ));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('playlist-chip')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip(tr('Playlist actions')).last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(tr('Edit tracks')));
+      await tester.pumpAndSettle();
+
+      final playlist = lib.playlistById('p1')!;
+      final before = List<String>.from(playlist.paths);
+      final handles = find.byIcon(Icons.drag_handle);
+      final first = tester.getCenter(handles.first);
+      final second = tester.getCenter(handles.at(1));
+      final g = await tester.startGesture(second);
+      await tester.pump(const Duration(milliseconds: 100));
+      final dy = (second.dy - first.dy) / 8;
+      for (var i = 0; i < 10; i++) {
+        await g.moveBy(Offset(0, -dy));
+        await tester.pump(const Duration(milliseconds: 40));
+      }
+      await g.up();
+      await tester.pumpAndSettle();
+
+      final after = playlist.paths;
+      // ignore: avoid_print
+      print('reorder ${c.$1.width.toInt()}x${c.$1.height.toInt()} at '
+          '${c.$2}x ${c.$3.name}: ${before.join(",")} -> ${after.join(",")}');
+      expect(after.length, before.length,
+          reason: 'the drag lost or duplicated a track: ${after.length} rows '
+              'for ${before.length}');
+      expect(after.toSet(), before.toSet(),
+          reason: 'the drag changed which tracks are in the playlist');
+      expect(after.first, before[1],
+          reason: 'the second row was dragged to the top and is not there: '
+              '${after.join(",")}');
+      expect(tester.takeException(), isNull,
+          reason: 'reordering overflowed at ${c.$2}x');
+    });
+  }
+
   setUpAll(() => loadTestFonts(arabic: true));
 
   testWidgets('chip opens the sheet; tapping a playlist loads and names it', (
