@@ -41,12 +41,34 @@ import 'support.dart';
 /// and a case that measures nothing passes every assertion here. It failed exactly
 /// that way on the first run.
 ///
-/// A second Playlists case at 420x600 in Arabic adds a playlist whose name is 96
-/// characters long: the title ellipsizes and the marks under it stay inside the
-/// row. The plant for that one did not fire - a fixed 900-wide box around the title
-/// is clamped by the ListTile, so the box never leaves the row - and the file says
-/// so. What the horizontal check does catch is a Row that outgrows its parent, which
-/// is the plant above.
+/// The fixture also carries a saved playlist named in Arabic, long enough that
+/// the row cannot show all of it: the title ellipsizes and the marks under it stay
+/// inside the row. A plant for the title did not fire - a fixed 900-wide box around
+/// it is clamped by the ListTile, so the box never leaves the row - and the file
+/// says so rather than moving the plant. What the horizontal check does catch is a
+/// Row that outgrows its parent, which is the plant above.
+///
+/// Then the floor, 360x480 at 2x in both languages, and the Favorites tab, which
+/// this file never measured at all: rows 89 in English and 90 in Arabic, no line
+/// clipped, none outside its row, no overflow. Six more cases, nothing found in
+/// the rows themselves.
+///
+/// What the floor does change is reach: the saved playlists sit under four smart
+/// lists, so at 360x480 only five rows fit and the playlists are below the fold.
+/// Each Playlists case now drags until the last saved playlist is fully inside the
+/// window and says where it landed - 398..438 in a 480-tall window at the floor in
+/// both languages. Its name needs 1084 pixels and is given 216 there, so the title
+/// is ellipsized by design; the row still shows the start of the name, which in
+/// Arabic is the right-hand end and survives the same way a Latin name's start
+/// does. Plant for the reach check: the playlists list given
+/// NeverScrollableScrollPhysics, which fails all five Playlists cases with "the
+/// last saved playlist is not reachable".
+/// A saved playlist's name in Arabic, 78 characters, which is more than the row
+/// can show at the floor at 2x - the case that says what the row does with a name
+/// it cannot fit.
+const longArabicName = 'قائمة تشغيل اسمها طويل بما يكفي لأن يحتاج الصف كله '
+    'وأكثر من ذلك بكثير، مكتوبة بالكامل في سطر واحد';
+
 Future<void> openTab(WidgetTester tester, Size size, double scale, GxLang lang,
     String tab) async {
   GxL10n.lang = lang;
@@ -89,6 +111,9 @@ Future<void> openTab(WidgetTester tester, Size size, double scale, GxLang lang,
     'some more besides, written out in full',
     ['/music/album02/track_0.mp3'],
   );
+  // The same, in the language the user actually reads in: a name from the user,
+  // long enough that the row cannot show all of it, at the floor.
+  lib.savePlaylist(longArabicName, ['/music/album03/track_0.mp3']);
   await tester.pumpWidget(MaterialApp(
     debugShowCheckedModeBanner: false,
     home: LibraryPage(
@@ -119,11 +144,21 @@ void main() {
     (const Size(420, 600), 2.0, GxLang.en, 'Playlists'),
     (const Size(900, 620), 2.0, GxLang.ar, 'Playlists'),
     (const Size(420, 600), 2.0, GxLang.ar, 'Playlists'),
+    // The floor, and the tab this file never measured at all. Favorites is a
+    // track row; Recent is the same row with a history behind it; Playlists is
+    // the richest row in the library, and at 360 wide at 2x it has 60 pixels
+    // less to put its name and its marks in.
+    (const Size(360, 480), 2.0, GxLang.en, 'Favorites'),
+    (const Size(360, 480), 2.0, GxLang.ar, 'Favorites'),
+    (const Size(360, 480), 2.0, GxLang.en, 'Recent'),
+    (const Size(360, 480), 2.0, GxLang.ar, 'Recent'),
+    (const Size(360, 480), 2.0, GxLang.en, 'Playlists'),
+    (const Size(360, 480), 2.0, GxLang.ar, 'Playlists'),
   ]) {
     testWidgets('the ${c.$4} rows hold their text at ${c.$1.width.toInt()}x'
         '${c.$1.height.toInt()} at ${c.$2}x ${c.$3.name}', (tester) async {
       GxL10n.lang = c.$3;
-      final tab = c.$4 == 'Recent' ? tr('Recent') : tr('Playlists');
+      final tab = tr(c.$4);
       await openTab(tester, c.$1, c.$2, c.$3, tab);
 
       final rows = find.byType(ListTile).evaluate().toList();
@@ -176,6 +211,38 @@ void main() {
       expect(shortest, greaterThanOrEqualTo(44),
           reason: 'the shortest row is ${shortest.toStringAsFixed(1)} tall');
       expect(overflow, isNull, reason: 'the ${c.$4} tab overflowed at 2x');
+
+      if (c.$4 == 'Playlists') {
+        // The saved playlists sit under four smart lists, so at the floor they
+        // are below the fold: a row that is drawn is not a row the user can
+        // reach. Drag until the last one is fully inside the window, then say
+        // whether it is, and what its name costs at this width.
+        final last = find.text(longArabicName);
+        for (var i = 0; i < 12; i++) {
+          if (last.evaluate().isNotEmpty &&
+              tester.getRect(last).bottom <= c.$1.height + 0.5) {
+            break;
+          }
+          await tester.drag(find.byType(ListView), const Offset(0, -200));
+          await tester.pumpAndSettle();
+        }
+        expect(last, findsOneWidget,
+            reason: 'the last saved playlist is not reachable at '
+                '${c.$1.width.toInt()}x${c.$1.height.toInt()} at ${c.$2}x '
+                '${c.$3.name}');
+        final lr = tester.getRect(last);
+        final lb = tester.renderObject<RenderBox>(last);
+        final need = lb.getMaxIntrinsicWidth(double.infinity);
+        // ignore: avoid_print
+        print('  last playlist ${lr.top.toStringAsFixed(0)}..'
+            '${lr.bottom.toStringAsFixed(0)} in a ${c.$1.height.toInt()}-tall '
+            'window, name needs ${need.toStringAsFixed(0)} has '
+            '${lb.size.width.toStringAsFixed(0)}');
+        expect(lr.bottom, lessThanOrEqualTo(c.$1.height + 0.5),
+            reason: 'the last saved playlist is below the window');
+        expect(lr.top, greaterThanOrEqualTo(-0.5),
+            reason: 'the last saved playlist is above the window');
+      }
     });
   }
 }
