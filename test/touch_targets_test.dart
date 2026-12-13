@@ -249,6 +249,12 @@ void main() {
       // has one more than Arabic for that reason, which is the asymmetry worth
       // knowing about: a control can fail in one language and pass in the
       // other without its size changing at all.
+      // Decided, not outstanding: the library's rows stay 40 tall. A list row is a
+      // density choice, and 44-tall rows would cost a row of visible content on
+      // every screen to buy a target that is already a whole row wide - the height
+      // is the only dimension where 40 is small, and the row is not a control a
+      // thumb has to hit precisely. Recorded here so the number below is a
+      // decision rather than a debt.
       expect(under44.length, lessThanOrEqualTo(4),
           reason: 'library targets under 44 grew to ${under44.length} in '
               '${lang.name}: '
@@ -301,6 +307,13 @@ void main() {
       ),
     ));
     await tester.pumpAndSettle();
+    // The 18 under 44 on this sheet are not eighteen controls. Measured: they are
+    // the InkWells drawn inside the nine band and preamp sliders, two per slider,
+    // each 34 thick - the slider's own box is 164 long and 33 thick, and the preamp
+    // one 44. So the debt here is nine continuous controls that are 33 thick, not
+    // eighteen discrete targets, and whether a slider's thickness has to be 44 is a
+    // decision rather than a fix: a thumb slides along the track, it does not have
+    // to land on a point. Left at 18 until that is decided.
     report('eq sheet', measureTargets(tester), 18);
 
     // The playlists menu, opened from the player page's top bar.
