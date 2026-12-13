@@ -129,6 +129,10 @@ class _LibraryPageState extends State<LibraryPage> {
     // numbers below would be decoration without this.
     return FocusTraversalGroup(
       policy: OrderedTraversalPolicy(),
+      // The popup menus this page opens are routes built by the navigator, and a
+      // Directionality is not carried across one; this inherited theme is.
+      child: GxDirectionTheme(
+      rtl: GxL10n.rtl,
       child: Directionality(
       textDirection: GxL10n.rtl ? TextDirection.rtl : TextDirection.ltr,
       child: Theme(
@@ -265,6 +269,7 @@ class _LibraryPageState extends State<LibraryPage> {
         ),
       ),
     ),
+      ),
     );
   }
 

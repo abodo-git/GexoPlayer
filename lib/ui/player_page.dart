@@ -3422,7 +3422,9 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     // Read the keyboard inset above the Scaffold: the Scaffold consumes it for
     // its body, so inside it the value is always zero.
     final keyboardOpen = MediaQuery.viewInsetsOf(context).bottom > 0;
-    return Directionality(
+    return GxDirectionTheme(
+      rtl: GxL10n.rtl,
+      child: Directionality(
       textDirection: GxL10n.rtl ? TextDirection.rtl : TextDirection.ltr,
       child: Theme(
         data: palette.material(),
@@ -3519,6 +3521,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
           ),
         ),
         ),
+      ),
       ),
     );
   }

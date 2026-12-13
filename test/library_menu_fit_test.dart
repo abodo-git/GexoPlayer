@@ -29,8 +29,26 @@ import 'support.dart';
 /// at least the three items it always has - rename, duplicate and delete. The
 /// remove-missing and remove-duplicates items appear only when there is
 /// something to remove, so a fresh playlist shows three and that is not a fault.
-Future<void> openRowMenu(WidgetTester tester, Size size, double scale) async {
-  GxL10n.lang = GxLang.en;
+/// Added with the Arabic cases: every item's label needs no more height than the
+/// item gives it, by intrinsic height, and the Arabic cases guard the two ways
+/// they could measure the wrong thing: the menu has to come out RTL and its
+/// labels have to come out in Arabic.
+///
+/// The RTL guard found a real defect on its first run: the button's own context
+/// said rtl and every item of the menu came out ltr. A popup menu is a route, and
+/// a route is built by the navigator above the page that opened it; Directionality
+/// is not an InheritedTheme, so only inherited themes are carried across and the
+/// direction is not. Fixed with GxDirectionTheme in theme.dart, an inherited theme
+/// that wraps the captured subtree in the app's direction, put around the body of
+/// both LibraryPage and PlayerPage - which also covers the player's two popup
+/// menus, the playlist sheet's row actions and the speed menu.
+///
+/// Measured after the fix: three items in every case, none outside the window,
+/// labels 20 tall at 1x and 40-41 at 2x, nothing squeezed, and the items in the
+/// page's direction in both languages.
+Future<void> openRowMenu(WidgetTester tester, Size size, double scale,
+    GxLang lang) async {
+  GxL10n.lang = lang;
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1.0;
   addTearDown(tester.view.resetPhysicalSize);
@@ -74,16 +92,32 @@ void main() {
   tearDown(() => GxL10n.lang = GxLang.en);
 
   for (final c in [
-    (const Size(420, 820), 1.0),
-    (const Size(420, 820), 2.0),
-    (const Size(420, 600), 2.0),
+    (const Size(420, 820), 1.0, GxLang.en),
+    (const Size(420, 820), 2.0, GxLang.en),
+    (const Size(420, 600), 2.0, GxLang.en),
+    (const Size(420, 820), 2.0, GxLang.ar),
+    (const Size(420, 600), 2.0, GxLang.ar),
+    (const Size(900, 620), 2.0, GxLang.ar),
   ]) {
+    final lang = c.$3 == GxLang.ar ? 'ar' : 'en';
     testWidgets('the library row menu fits at ${c.$1.width.toInt()}x'
-        '${c.$1.height.toInt()} at ${c.$2}x text', (tester) async {
-      await openRowMenu(tester, c.$1, c.$2);
+        '${c.$1.height.toInt()} at ${c.$2}x text in $lang', (tester) async {
+      await openRowMenu(tester, c.$1, c.$2, c.$3);
 
       final items = find.byType(PopupMenuItem<String>);
       final count = items.evaluate().length;
+
+      if (c.$3 == GxLang.ar) {
+        expect(Directionality.of(tester.element(items.first)), TextDirection.rtl,
+            reason: 'the menu is LTR in Arabic, so this case measures the '
+                'English one');
+        final arabic = find
+            .descendant(of: items.first, matching: find.byType(Text))
+            .evaluate()
+            .where((e) => RegExp(r'[\u0600-\u06FF]')
+                .hasMatch((e.widget as Text).data ?? ''));
+        expect(arabic, isNotEmpty, reason: 'the first item is not in Arabic');
+      }
       expect(count, greaterThan(0),
           reason: 'the row menu drew no item to measure');
       final arrived = MediaQuery.textScalerOf(
@@ -121,11 +155,16 @@ void main() {
           expect(text.height, lessThanOrEqualTo(r.height + 0.5),
               reason: 'a label ${text.height} tall is drawn in a ${r.height} '
                   'item at ${c.$2}x');
+          final rb = tester.renderObject<RenderBox>(label.first);
+          final need = rb.getMaxIntrinsicHeight(rb.size.width);
+          expect(need, lessThanOrEqualTo(rb.size.height + 0.5),
+              reason: 'a label needs ${need.toStringAsFixed(1)} and has '
+                  '${rb.size.height.toStringAsFixed(1)} at ${c.$2}x');
         }
       }
       // ignore: avoid_print
-      print('row menu at ${c.$1.width.toInt()}x${c.$1.height.toInt()} ${c.$2}x: '
-          '$count items, ${outside.length} outside');
+      print('row menu at ${c.$1.width.toInt()}x${c.$1.height.toInt()} '
+          '${c.$2}x $lang: $count items, ${outside.length} outside');
 
       expect(count, greaterThanOrEqualTo(3),
           reason: 'the row menu drew $count items - rename, duplicate and '

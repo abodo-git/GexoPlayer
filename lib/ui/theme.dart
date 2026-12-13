@@ -421,6 +421,33 @@ Widget themedModal(GxPalette p, Widget child) => Theme(
   ),
 );
 
+/// Carries the app's reading direction into a route the navigator builds.
+///
+/// A popup menu is a route: the navigator builds it above the page that opened it,
+/// and it takes its direction from there. `Directionality` is not an
+/// `InheritedTheme`, so the button's own direction is not carried across - only
+/// inherited themes are - and in Arabic every item of the library's row menus laid
+/// out left to right under a right-to-left page. Measured: the button's context
+/// said rtl and the menu's items said ltr.
+///
+/// This is the missing piece: an inherited theme that wraps the captured subtree
+/// in the app's direction. Put it around a page's body and every popup it opens
+/// comes out in the page's direction, with no per-item work.
+class GxDirectionTheme extends InheritedTheme {
+  const GxDirectionTheme({super.key, required this.rtl, required super.child});
+
+  final bool rtl;
+
+  @override
+  Widget wrap(BuildContext context, Widget child) => Directionality(
+    textDirection: rtl ? TextDirection.rtl : TextDirection.ltr,
+    child: child,
+  );
+
+  @override
+  bool updateShouldNotify(GxDirectionTheme oldWidget) => oldWidget.rtl != rtl;
+}
+
 /// A bottom sheet that inherits the palette theme.
 ///
 /// The rule for the next sheet someone adds: a sheet that only shows
