@@ -28,3 +28,4 @@ test/unawaited_guard_test.dart
 test/wide_queue_reach_test.dart
 test/window_mode_test.dart
 test/zz_shot_seek_test.dart
+test/library_recent_playlists_fit_test.dart
