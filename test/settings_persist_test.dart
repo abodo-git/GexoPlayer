@@ -83,6 +83,20 @@ class _RecordingState extends StateStore {
   }
 }
 
+/// A store whose writes do not land: the state file is on a full disk, or a
+/// folder that was moved. The shipped store rethrows a settings write that
+/// fails, and the page is what turns that into a sentence - so a fake that
+/// always succeeds could not test the sentence at all.
+class _FailingState extends _RecordingState {
+  _FailingState([super.initial]);
+
+  @override
+  Future<void> save(GxPlayerState s) async {
+    saves++;
+    throw const FileSystemException('no space left on device');
+  }
+}
+
 class _MemoryLibrary extends GxLibraryStore {
   _MemoryLibrary() : super(() async => throw StateError('unused in tests'));
 
@@ -404,6 +418,44 @@ void main() {
         reason: 'the saved preamp has to be drawn after a restart');
   });
 
+  test('a settings write that cannot land rejects instead of swallowing',
+      () async {
+    // The store used to catch and drop this: the call site could not tell a
+    // save that landed from one that did not, which is how settings reverted on
+    // the next launch with nothing said. The rejection is what the page turns
+    // into a sentence. The queue file beside it writes fine, so the failure
+    // here is the settings file's own.
+    final dir = Directory.systemTemp.createTempSync('gxstate');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    Directory('${dir.path}/state.json').createSync();
+    final store = StateStore(file: File('${dir.path}/state.json'));
+    final s = GxPlayerState()..volume = 55;
+    await expectLater(store.save(s), throwsA(isA<FileSystemException>()));
+  });
+
+  testWidgets('a settings save that does not land says so, once', (
+    tester,
+  ) async {
+    // The person's volume, speed and EQ are on screen; the file that would
+    // bring them back is not. Saying it once is the point: a notice on every
+    // debounce is the same as none.
+    final store = _FailingState(GxPlayerState());
+    await _pumpPage(tester, store);
+    await _openSettings(tester);
+    await tester.tap(find.byKey(const ValueKey('show-remaining')));
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 700));
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(store.saves, greaterThan(0), reason: 'the write was attempted');
+    expect(
+      find.text(tr('Your settings could not be saved')),
+      findsOneWidget,
+      reason: 'a save that did not land is not allowed to be silent',
+    );
+    // The next debounce does not say it again.
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text(tr('Your settings could not be saved')), findsOneWidget);
+  });
 }
 
 /// The page as pixels, one image pixel per logical pixel.
@@ -428,4 +480,5 @@ int _count(ByteData d, Color c) {
     }
   }
   return n;
+
 }

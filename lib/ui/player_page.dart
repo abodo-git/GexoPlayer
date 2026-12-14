@@ -633,9 +633,16 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
   void _writeSnapshot() {
     if (!widget.persist) return;
     if (_store.open) {
-      // Best effort by design: _writeState logs a failure, and the next
-    // write retries the same file.
-    unawaited(_store.save(_snapshot()));
+      // A save that does not land is said once per streak: the settings on
+      // screen are not the ones that will come back, and a person is entitled
+      // to know that before they close the app. The next success re-arms it.
+      unawaited(_store.save(_snapshot()).then((_) {
+        _stateSaveFailed = false;
+      }).catchError((Object e) {
+        if (_stateSaveFailed) return;
+        _stateSaveFailed = true;
+        _notice(tr('Your settings could not be saved'));
+      }));
     } else if (_loadFailed) {
       // saveRecovery logs its own failure; the live file is the record.
     unawaited(_store.saveRecovery(_snapshot()));
@@ -673,6 +680,10 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
   GxWindowMode _mode = GxWindowMode.full;
   bool get mini => _mode == GxWindowMode.mini;
   bool showRemaining = false;
+
+  /// A failed settings save has been reported this streak, so the next
+  /// debounce does not say it again.
+  bool _stateSaveFailed = false;
 
   /// A failed library save has been reported this streak, so the next debounce
   /// does not say it again.

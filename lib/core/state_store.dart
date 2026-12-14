@@ -183,6 +183,13 @@ class StateStore with GxWriteGate {
     }
   }
 
+  /// Writes the settings, and does not swallow a failure.
+  ///
+  /// This used to be "best effort only": the exception died here, so the call
+  /// site could not tell a save that landed from one that did not, and a
+  /// person's volume, speed and EQ reverted on the next launch with nothing
+  /// said. The queue write beside it has always logged; the settings write is
+  /// the same news and now says so - in the log, and to the caller.
   Future<void> _writeState(GxPlayerState s) async {
     try {
       final f = await _target();
@@ -191,8 +198,11 @@ class StateStore with GxWriteGate {
       await writeAtomic(f, body);
       bytesWritten += body.length;
       stateWrites++;
-    } catch (_) {
-      // Best-effort only.
+    } catch (e) {
+      // write() is the log; it swallows its own failure.
+      unawaited(GxAppLog.write('STATE not saved, a restart restores the '
+          'settings from the last save that landed: $e'));
+      rethrow;
     }
   }
 

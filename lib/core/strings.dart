@@ -446,6 +446,7 @@ const _ar = <String, String>{
   'That track could not be played': 'تعذّر تشغيل هذا المقطع',
   'That lyric line is past the end of the track':
       'سطر الكلمات هذا بعد نهاية المقطع',
+  'Your settings could not be saved': 'تعذر حفظ إعداداتك',
   'Your tag edits could not be saved': 'تعذّر حفظ تعديلات الوسوم',
   'Your tag edits could not be loaded': 'تعذّر تحميل تعديلات الوسوم',
   'Language': 'اللغة',
