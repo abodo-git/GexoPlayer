@@ -41,3 +41,22 @@ true when it was written, still being said when it is not.
    notices, caches.
 3. Report the size, not the act. "2 tracks fewer" is information; "Saved" is a
    receipt for something the person already knows they did.
+
+## The other half: a claim may only change when the thing was looked at
+
+Every mark this pass added says a file is gone. Clearing one is the same kind of
+claim in the other direction, and it needs the same rule: the clearing may only
+happen for a path that was actually looked at and found.
+
+`GxLibrary.isPresent` is that rule as one function: a path is present when the
+index holds an entry for it and that entry is not marked. Not "no objection
+found", not "probably fine" - looked at, and there. It is one function rather
+than a lambda passed by the caller because a lambda is exactly where the wrong
+question gets asked, and every caller gets to answer differently.
+
+The reason is not tidiness. The moment a scan is allowed to say "probably fine",
+the whole pass inverts: the app that spent a day learning to say a file is gone
+starts saying a file is there when nobody looked. The two negative cases are
+what keep that honest - a folder that is not there at all, and a folder that is
+there and holds nothing, both leave every mark standing. "I found nothing" is
+not "everything is fine".
