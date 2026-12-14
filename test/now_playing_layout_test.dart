@@ -264,7 +264,7 @@ void main() {
         reason: 'the title runs into the right edge at ${r.right}');
     // Two lines must not cost the seek or the transport their place.
     expect(find.byKey(const ValueKey('np-seek-slider')), findsOneWidget);
-    expect(find.byTooltip(tr('Repeat')), findsOneWidget);
+    expect(find.byTooltip(tr('Repeat off (R)')), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -283,7 +283,7 @@ void main() {
     );
     // And the room came from the lyrics, not from the cover or the controls.
     expect(coverRect(tester).height, closeTo(expectedCover(const Size(320, 568)), 0.5));
-    expect(find.byTooltip(tr('Repeat')), findsOneWidget);
+    expect(find.byTooltip(tr('Repeat off (R)')), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 

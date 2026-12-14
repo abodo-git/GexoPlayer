@@ -1073,7 +1073,9 @@ class _NowPlayingPageState extends State<NowPlayingPage> {
       children: [
         GxIconButton(
           traversalOrder: FocusSlots.nowPlayingShuffle,
-          tooltip: tr('Shuffle'),
+          // The same wording as the player page's row: colour is not a label,
+          // and the screen reader reads this string in every state.
+          tooltip: tr(pl.shuffle ? 'Shuffle on (S)' : 'Shuffle off (S)'),
           icon: Icon(
             Icons.shuffle,
             color: pl.shuffle ? accentText : pal.text,
@@ -1109,7 +1111,11 @@ class _NowPlayingPageState extends State<NowPlayingPage> {
         ),
         GxIconButton(
           traversalOrder: FocusSlots.nowPlayingRepeat,
-          tooltip: tr('Repeat'),
+          tooltip: tr(switch (pl.repeat) {
+            GxRepeat.off => 'Repeat off (R)',
+            GxRepeat.all => 'Repeat all (R)',
+            GxRepeat.one => 'Repeat one (R)',
+          }),
           icon: Icon(
             pl.repeat == GxRepeat.one ? Icons.repeat_one : Icons.repeat,
             color: pl.repeat == GxRepeat.off ? pal.text : accentText,

@@ -418,6 +418,9 @@ const _ar = <String, String>{
   'Next': 'التالي',
   'Previous': 'السابق',
   'Playback speed': 'سرعة التشغيل',
+  // The shortcuts sheet still names the key this way; the buttons carry their
+  // state in their own tooltips.
+  'Shuffle': 'عشوائي',
   'Shuffle on (S)': 'العشوائي مفعّل (S)',
   'Shuffle off (S)': 'العشوائي متوقف (S)',
   'Repeat off (R)': 'التكرار متوقف (R)',
@@ -488,8 +491,6 @@ const _ar = <String, String>{
   'Add to queue': 'إضافة إلى الطابور',
   'Remove favorite': 'إزالة من المفضلة',
   'Add favorite': 'إضافة إلى المفضلة',
-  'Shuffle': 'عشوائي',
-  'Repeat': 'تكرار',
   'Albums': 'ألبومات',
   'Artists': 'فنانين',
   'Folders': 'مجلدات',
