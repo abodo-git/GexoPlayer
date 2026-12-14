@@ -62,22 +62,16 @@ class AudioEngine {
   Duration _lastPos = Duration.zero, _lastDur = Duration.zero;
   String? _playingPath;
 
-  /// The track whose file is open in the backend, or null when nothing is
-  /// loaded - nothing has played, the queue was cleared, or a run of skips gave
-  /// up because every file in it was gone.
-  ///
-  /// Not the same thing as [playlist]'s current track, and the difference shows
-  /// exactly once: after the walk gives up, the current track is one of the
-  /// missing ones while nothing is loaded. A screen that names the current track
-  /// there is naming a file it could not open.
-  GxTrack? get loadedTrack {
-    final path = _playingPath;
-    if (path == null) return null;
-    for (final t in playlist.tracks) {
-      if (t.path == path) return t;
-    }
-    return null;
-  }
+  /// True when the last run of skips gave up because every file in the list was
+  /// gone. The queue is still there, struck row by row, and nothing in it can
+  /// play.
+  bool skipsGaveUp = false;
+
+  /// The track in the deck: the current track, except when a run of skips gave
+  /// up, where the current track is one of the missing ones and nothing can
+  /// play at all. A screen that names the current track there is naming a file
+  /// it could not open.
+  GxTrack? get loadedTrack => skipsGaveUp ? null : playlist.current;
 
   /// Remember where the current track is, if it is long enough to matter;
   /// forget it once it is nearly finished.
@@ -447,6 +441,7 @@ class AudioEngine {
       lastSkipped = null;
       skippedInBurst = 0;
       skipRunEnded = false;
+      skipsGaveUp = false;
     }
     if (checkFiles && !File(t.path).existsSync()) {
       t.missing = true;
@@ -477,7 +472,10 @@ class AudioEngine {
       // track then starts at the beginning.
       unawaited(_seekWhenReady(t.path, Duration(milliseconds: at)));
     }
-    if (skippedInBurst > 0) skipRunEnded = true;
+    if (skippedInBurst > 0) {
+      skipRunEnded = true;
+      skipsGaveUp = false;
+    }
     onTrackStarted?.call(t);
     if (!t.metaLoaded) gxUnawaited(_loadMeta(t), 'TAGS read for the new track');
     if (t.metaLoaded && t.cover == null) {
@@ -495,6 +493,7 @@ class AudioEngine {
       // Every file in the list was passed over: the run ends here, with a
       // missing track still current and nothing loaded.
       skipRunEnded = true;
+      skipsGaveUp = true;
       _playingPath = null;
       await backend.stop();
       onChanged();
