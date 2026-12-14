@@ -167,10 +167,13 @@ class _LibraryPageState extends State<LibraryPage> {
                       // The count is of rows, and some of them cannot play.
                       // Saying how many is the difference between a library
                       // that shrank and one that lost its drive.
+                      // "Library tracks: 5" read like a debug label and
+                      // counted rows that cannot play. The header now says the
+                      // same thing the queue's header says, in the same shape:
+                      // the place, then how many tracks, then what is wrong.
                       lib.missingCount == 0
-                          ? tr('Library tracks: {}')
-                              .replaceFirst('{}', '${lib.length}')
-                          : '${tr('Library tracks: {}').replaceFirst('{}', '${lib.length}')}'
+                          ? '${tr('Library')} \u00b7 ${trTracks(lib.length)}'
+                          : '${tr('Library')} \u00b7 ${trTracks(lib.length)}'
                               '  \u00b7  ${lib.missingCount} ${tr('missing')}',
                       style: TextStyle(color: pal.text, fontSize: 16),
                     ),

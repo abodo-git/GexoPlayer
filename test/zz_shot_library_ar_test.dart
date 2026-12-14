@@ -82,7 +82,9 @@ void main() {
 
   testWidgets('library in Arabic: track list sheet', (tester) async {
     final key = await pump(tester);
-    expect(find.text('مقاطع المكتبة: 4'), findsOneWidget);
+    // The header reads like the queue's: the place, then how many tracks, by
+    // the same plural helper.
+    expect(find.text('${tr('Library')} \u00b7 ${trTracks(4)}'), findsOneWidget);
     await tester.tap(find.text('Tone Poems'));
     await tester.pumpAndSettle();
     expect(find.text('Blue Hour'), findsOneWidget);
