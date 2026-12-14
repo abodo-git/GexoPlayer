@@ -120,6 +120,29 @@ void main() {
     expect(fake.volume, 0);
   });
 
+  testWidgets('shuffle and repeat say which state they are in', (tester) async {
+    // Colour is not a label. The screen reader reads the tooltip, and it said
+    // "Shuffle (S)" whether the queue was being shuffled or not, and
+    // "Repeat (R)" for three different modes.
+    await pump(tester);
+    expect(find.byTooltip(tr('Shuffle off (S)')), findsOneWidget);
+    expect(find.byTooltip(tr('Repeat off (R)')), findsOneWidget);
+    await tester.tap(find.byTooltip(tr('Shuffle off (S)')));
+    await tester.pump();
+    expect(find.byTooltip(tr('Shuffle on (S)')), findsOneWidget);
+
+    await tester.tap(find.byTooltip(tr('Repeat off (R)')));
+    await tester.pump();
+    expect(find.byTooltip(tr('Repeat all (R)')), findsOneWidget);
+    await tester.tap(find.byTooltip(tr('Repeat all (R)')));
+    await tester.pump();
+    expect(find.byTooltip(tr('Repeat one (R)')), findsOneWidget);
+    await tester.tap(find.byTooltip(tr('Repeat one (R)')));
+    await tester.pump();
+    expect(find.byTooltip(tr('Repeat off (R)')), findsOneWidget,
+        reason: 'the cycle comes back to off');
+  });
+
   testWidgets('a muted player offers to unmute, not to mute', (tester) async {
     // The tooltip is the button's own account of what it will do. Saying
     // "Mute" while a press would unmute is a small lie, and the screen reader

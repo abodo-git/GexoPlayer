@@ -5933,7 +5933,10 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
           GxIconButton(
-            tooltip: tr('Shuffle (S)'),
+            // The colour of the glyph is not a label: a screen reader reads the
+            // tooltip, and "Shuffle (S)" said the same thing whether the queue
+            // was being shuffled or not.
+            tooltip: tr(pl.shuffle ? 'Shuffle on (S)' : 'Shuffle off (S)'),
             traversalOrder: FocusSlots.transportShuffle,
             visualDensity: gxCompact,
             icon: Icon(
@@ -5997,7 +6000,13 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
             },
           ),
           GxIconButton(
-            tooltip: tr('Repeat (R)'),
+            // Three states and one word: the glyph tells "one" apart from the
+            // rest, and nothing but the colour told "all" from "off".
+            tooltip: tr(switch (pl.repeat) {
+              GxRepeat.off => 'Repeat off (R)',
+              GxRepeat.all => 'Repeat all (R)',
+              GxRepeat.one => 'Repeat one (R)',
+            }),
             traversalOrder: FocusSlots.transportRepeat,
             visualDensity: gxCompact,
             icon: Icon(

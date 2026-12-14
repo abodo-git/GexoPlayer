@@ -826,8 +826,10 @@ void main() {
 
     for (final lang in [GxLang.en, GxLang.ar]) {
       await pumpPlayer(tester, lang);
-      expectNumbersFollowTheRow(
-          tester, lang, ['Shuffle (S)', 'Previous', 'Next', 'Repeat (R)']);
+      // The tooltips carry the state now: a fresh player shuffles nothing and
+      // repeats nothing.
+      expectNumbersFollowTheRow(tester, lang,
+          ['Shuffle off (S)', 'Previous', 'Next', 'Repeat off (R)']);
     }
     GxL10n.lang = GxLang.en;
   });
