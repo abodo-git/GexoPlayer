@@ -20,7 +20,8 @@ English word.
    («من A», «تكرار A-B»); the name reads the same in both languages.
 2. **`monospace`** - a font family. Never drawn.
 3. **Units: `dB`, `Hz`, `%`, `x` for speed** - read the same in both.
-4. **`Gexo Player`** - the product name, in the window title and About.
+4. **`GexoPlayer`** - the product name, one word, in the window title and About.
+   It matches its siblings (GexoCreator, GexoNet, GexoClip) and the header.
 5. **Physical key labels in the shortcuts sheet** - `Ctrl + F`, `Esc`,
    `Media keys`. The sentence beside each one is translated, and
    `test/l10n_catalogue_test.dart` checks that list.

@@ -375,7 +375,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
                 )),
               const SizedBox(height: 8),
               Text(
-                tr('Saved in Gexo Player only; the audio file is not changed.'),
+                tr('Saved in GexoPlayer only; the audio file is not changed.'),
                 style: TextStyle(
                   color: palette.quietText,
                   fontSize: 11,
@@ -1318,7 +1318,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     final want = gxWindowTitle(
       title: t?.title,
       artist: t?.artist,
-      app: 'Gexo Player',
+      app: 'GexoPlayer',
     );
     if (want == _windowTitle) return;
     _windowTitle = want;

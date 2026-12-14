@@ -367,7 +367,7 @@ void main() {
       await tester.pumpAndSettle();
       final titles = port.calls.where((c) => c.startsWith('title:')).toList();
       expect(titles, isNotEmpty, reason: 'the caption has to say the track');
-      expect(titles.last, 'title:The Artist - Amber - Gexo Player');
+      expect(titles.last, 'title:The Artist - Amber - GexoPlayer');
 
       final before = titles.length;
       backend.emitPosition(const Duration(seconds: 1));

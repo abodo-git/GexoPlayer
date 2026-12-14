@@ -484,8 +484,8 @@ const _ar = <String, String>{
   'Year': 'السنة',
   'Track number': 'رقم المقطع',
   'Reset to file tags': 'العودة لوسوم الملف',
-  'Saved in Gexo Player only; the audio file is not changed.':
-      'يُحفظ داخل Gexo Player فقط؛ ملف الصوت لا يتغير.',
+  'Saved in GexoPlayer only; the audio file is not changed.':
+      'يُحفظ داخل GexoPlayer فقط؛ ملف الصوت لا يتغير.',
   'Genres': 'أنواع',
   'Unknown genre': 'نوع غير معروف',
   'Position': 'الموضع',
