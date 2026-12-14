@@ -25,10 +25,18 @@ void main() {
     WidgetTester tester, {
     int tracks = 40,
     Map<int, Uint8List> covers = const {},
+    Size size = const Size(420, 820),
+    double scale = 1.0,
+    GxLang? lang,
   }) async {
-    tester.view.physicalSize = const Size(420, 820);
+    // Only when a case asks: the Arabic cases below set the language themselves
+    // and a default here would overwrite it.
+    if (lang != null) GxL10n.lang = lang;
+    tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.resetPhysicalSize);
+    tester.platformDispatcher.textScaleFactorTestValue = scale;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
     await tester.pumpWidget(
       MaterialApp(
         home: PlayerPage(
@@ -46,7 +54,9 @@ void main() {
 
   Future<void> next(WidgetTester tester, int times) async {
     for (var i = 0; i < times; i++) {
-      await tester.tap(find.byTooltip('Next'));
+      // Through the catalogue, not the English string: the Arabic cases below
+      // ask the same question of a translated label.
+      await tester.tap(find.byTooltip(tr('Next')));
       await tester.pump();
     }
     await tester.pumpAndSettle();
@@ -255,4 +265,47 @@ void main() {
     expect(thumb.center.dx, greaterThan(title.center.dx));
     expect(thumb.right, greaterThan(420 - 60));
   });
+
+  // The reveal on a window that is barely taller than one row. At 420x480 with 2x
+  // text the queue viewport is 50 tall and a row is 39, so the scroll has almost
+  // no room to work in: the reveal centres the playing row by subtracting half the
+  // leftover, and when the leftover is smaller than the row that arithmetic has
+  // nowhere to go. Measured: after thirty next-taps the list is 174..224 and row
+  // 31 is 179.5..218.5 - the whole row inside the viewport, top and bottom.
+  //
+  // This is a guard, not a trap: the same assertions already fail at 420x820 when
+  // the reveal is removed, and a short window changes the numbers rather than the
+  // mechanism.
+  for (final c in <(Size, double, GxLang)>[
+    (const Size(420, 480), 2.0, GxLang.en),
+    (const Size(420, 480), 2.0, GxLang.ar),
+  ]) {
+    final lang = c.$3 == GxLang.ar ? 'ar' : 'en';
+    testWidgets('a track change brings its row into a one-row viewport at '
+        '${c.$1.width.toInt()}x${c.$1.height.toInt()} at ${c.$2}x in $lang',
+        (tester) async {
+      await pumpPlayer(tester, size: c.$1, scale: c.$2, lang: c.$3);
+      final list = queueRect(tester);
+      await next(tester, 30);
+      final row = find.descendant(
+          of: find.byType(ReorderableListView),
+          matching: find.text('Track 31'));
+      expect(row, findsOneWidget,
+          reason: 'the playing row was never brought into the queue at all');
+      final r = tester.getRect(row.first);
+      // ignore: avoid_print
+      print('short reveal ${c.$1.width.toInt()}x${c.$1.height.toInt()} at '
+          '${c.$2}x $lang: list ${list.top.toStringAsFixed(0)}..'
+          '${list.bottom.toStringAsFixed(0)} (${list.height.toStringAsFixed(0)}), '
+          'row ${r.top.toStringAsFixed(0)}..${r.bottom.toStringAsFixed(0)} '
+          '(${r.height.toStringAsFixed(0)})');
+      expect(r.top, greaterThanOrEqualTo(list.top - 0.5),
+          reason: 'the playing row starts ${list.top - r.top} px above the '
+              'queue viewport');
+      expect(r.bottom, lessThanOrEqualTo(list.bottom + 0.5),
+          reason: 'the playing row ends ${r.bottom - list.bottom} px below the '
+              'queue viewport, in a viewport ${list.height} tall for a '
+              '${r.height} row');
+    });
+  }
 }
