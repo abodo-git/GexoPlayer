@@ -388,6 +388,12 @@ class AudioEngine {
     playlist.select(start.clamp(0, tracks.length - 1));
     await _play(playlist.current);
     gxUnawaited(loadAllMetadata(), 'TAGS read for the queue');
+    // The queue that just arrived has not been looked at, and the walk only
+    // finds what it happens to pass over: a playlist with two dead files in the
+    // middle showed them as playable until something played past them. The same
+    // check the restore makes, over the whole new queue, so the rows say what
+    // they are before the person presses anything.
+    gxUnawaited(markMissingFiles(), 'FILE check for the new queue');
     onChanged();
   }
 
@@ -397,6 +403,7 @@ class AudioEngine {
     playlist.add(list);
     if (first) await _play(playlist.current);
     gxUnawaited(loadAllMetadata(), 'TAGS read for the queue');
+    gxUnawaited(markMissingFiles(), 'FILE check for the new queue');
     onChanged();
   }
 

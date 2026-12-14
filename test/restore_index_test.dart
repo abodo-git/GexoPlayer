@@ -354,6 +354,31 @@ void main() {
         reason: 'the file that is there is not written down as gone');
   });
 
+  // Opening a playlist is the other way a queue arrives, and it arrived
+  // unlooked at: the walk only finds what it passes over, so two dead files in
+  // the middle of a playlist showed as playable until something played past
+  // them. The queue is checked when it arrives, the same way a restored one is.
+  test('a queue that arrives is checked before anything plays', () async {
+    final dir = Directory.systemTemp.createTempSync('gx_arrive');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final here = File('${dir.path}/here.mp3')..writeAsBytesSync([0, 1, 2]);
+    final gone = '${dir.path}/gone.mp3';
+    final e = AudioEngine(backend: FakeBackend(), onChanged: () {});
+    await e.replaceAndPlay([
+      GxTrack(here.path, 'Here'),
+      GxTrack(gone, 'Gone One'),
+      GxTrack(here.path, 'Here Again'),
+    ], 0);
+    // The check is sliced, so it lands over the next few event-loop turns.
+    for (var i = 0; i < 5; i++) {
+      await Future<void>.delayed(Duration.zero);
+    }
+    expect(e.playlist.tracks[1].missing, isTrue,
+        reason: 'the dead file in the middle is marked before it is played');
+    expect(e.playlist.tracks[0].missing, isFalse);
+    expect(e.playlist.tracks[2].missing, isFalse);
+  });
+
   // The mark has to be the disk's answer, not a paint-over: a queue whose files
   // are all there must come out clean, and a mixed queue has to mark exactly the
   // rows that are gone. One file really on disk, two really not.
