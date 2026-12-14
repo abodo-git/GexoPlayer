@@ -148,6 +148,9 @@ class WindowsWindow with WindowListener implements WindowPort, FramePort {
   }
 
   @override
+  Future<void> setTitle(String title) => windowManager.setTitle(title);
+
+  @override
   Future<void> minimize() => windowManager.minimize();
 
   @override

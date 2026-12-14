@@ -85,6 +85,25 @@ abstract class FramePort {
   /// manager that refuses leaves the native bar rather than a window with no
   /// way out.
   Future<GxFrameMode> applyMode(GxFrameMode mode);
+
+  /// The window's own caption and its taskbar entry.
+  ///
+  /// A player that shows one thing all day says the app's name in the taskbar
+  /// whatever is playing, which is the one place the person looks when the
+  /// window is behind something else.
+  Future<void> setTitle(String title);
+}
+
+/// The caption for what is playing, or the app's name when nothing is.
+///
+/// Kept out of the window code so the wording can be checked without a window:
+/// "Artist - Title" is what every other player writes, and a track with no
+/// artist does not get a leading dash.
+String gxWindowTitle({String? title, String? artist, required String app}) {
+  final t = title?.trim() ?? '';
+  final a = artist?.trim() ?? '';
+  if (t.isEmpty) return app;
+  return a.isEmpty ? '$t - $app' : '$a - $t - $app';
 }
 
 /// Test double: records what the caption asked for.
@@ -122,6 +141,9 @@ class FakeFramePort implements FramePort {
 
   @override
   Future<void> close() async => calls.add('close');
+
+  @override
+  Future<void> setTitle(String title) async => calls.add('title:$title');
 
   @override
   Future<GxFrameMode> applyMode(GxFrameMode m) async {

@@ -194,6 +194,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
       if (t != null) gxUnawaited(t.refresh(), 'TRAY menu refresh');
       _reportPlaybackError();
       _syncMissingMarks();
+      _syncWindowTitle();
     },
   );
   GxSessionBinder? _binder;
@@ -852,6 +853,9 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
       _restore();
     } else if (widget.initialTracks != null) {
       engine.playlist.add(widget.initialTracks!);
+      // A queue handed in at construction is not a change the engine signals,
+      // so the caption is set here as well as on every signal.
+      _syncWindowTitle();
     }
   }
 
@@ -903,6 +907,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
         );
         if (replace != true) {
           _store.release('restoring');
+      _syncWindowTitle();
           if (mounted) setState(() => _loadFailed = false);
           _notice(tr('Kept the queue you have now.'));
           return;
@@ -1296,6 +1301,28 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     s.resume = Map.of(engine.resume);
     s.eq.copyFrom(engine.eq);
     return s;
+  }
+
+  /// What the window says it is playing.
+  ///
+  /// The taskbar is where a person looks when the window is behind something
+  /// else, and it said the app's name whatever was playing. Written only when
+  /// the words change: the engine signals on every position tick, and a title
+  /// set ten times a second is a window manager call nobody needs.
+  String _windowTitle = '';
+
+  void _syncWindowTitle() {
+    final frame = widget.frame;
+    if (frame == null) return;
+    final t = engine.playlist.current;
+    final want = gxWindowTitle(
+      title: t?.title,
+      artist: t?.artist,
+      app: 'Gexo Player',
+    );
+    if (want == _windowTitle) return;
+    _windowTitle = want;
+    gxUnawaited(frame.setTitle(want), 'WINDOW title');
   }
 
   void _persistSoon() {

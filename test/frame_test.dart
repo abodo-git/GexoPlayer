@@ -23,6 +23,11 @@ import 'package:gexoplayer/ui/player_page.dart';
 /// the thing that would make a background drag unusable - a control losing its
 /// press to the drag underneath it.
 
+/// Everything the caption asked for except the window title: a page with a
+/// queue writes that once, and these tests are about drags.
+List<String> _notTitles(List<String> calls) =>
+    [for (final c in calls) if (!c.startsWith('title:')) c];
+
 void main() {
   tearDown(() => GxL10n.lang = GxLang.en);
 
@@ -242,7 +247,7 @@ void main() {
       final slider = find.byType(Slider).last;
       await tester.drag(slider, const Offset(80, 0));
       await tester.pumpAndSettle();
-      expect(port.calls, isEmpty,
+      expect(_notTitles(port.calls), isEmpty,
           reason: 'a slider drag is the slider\'s, not the window\'s');
     });
 
@@ -271,7 +276,7 @@ void main() {
       if (before != null && after != null) {
         expect(after, greaterThan(before));
       }
-      expect(port.calls, isEmpty,
+      expect(_notTitles(port.calls), isEmpty,
           reason: 'a scroll is the list\'s, not the window\'s');
     });
 
@@ -324,6 +329,54 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('window-drag')), findsNothing);
+    });
+  });
+
+  group('the window caption', () {
+    test('says what is playing, and the app name when nothing is', () {
+      expect(gxWindowTitle(title: 'Amber', artist: 'The Artist', app: 'Gexo'),
+          'The Artist - Amber - Gexo');
+      expect(gxWindowTitle(title: 'Amber', app: 'Gexo'), 'Amber - Gexo',
+          reason: 'a track with no artist does not get a leading dash');
+      expect(gxWindowTitle(app: 'Gexo'), 'Gexo');
+      expect(gxWindowTitle(title: '  ', app: 'Gexo'), 'Gexo',
+          reason: 'a blank title is no title');
+    });
+
+    testWidgets('the page writes it, and does not rewrite it per tick', (
+      tester,
+    ) async {
+      // The taskbar is where a person looks when the window is behind
+      // something else. It has to name the track, and it must not be set on
+      // every position tick: the engine signals ten times a second.
+      final port = FakeFramePort();
+      final backend = FakeBackend();
+      await tester.pumpWidget(
+        MaterialApp(
+          home: PlayerPage(
+            backend: backend,
+            persist: false,
+            frame: port,
+            frameMode: GxFrameMode.custom,
+            initialTracks: [
+              GxTrack('/m/a.mp3', 'Amber')..artist = 'The Artist',
+            ],
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final titles = port.calls.where((c) => c.startsWith('title:')).toList();
+      expect(titles, isNotEmpty, reason: 'the caption has to say the track');
+      expect(titles.last, 'title:The Artist - Amber - Gexo Player');
+
+      final before = titles.length;
+      backend.emitPosition(const Duration(seconds: 1));
+      backend.emitPosition(const Duration(seconds: 2));
+      await tester.pump();
+      final after =
+          port.calls.where((c) => c.startsWith('title:')).length;
+      expect(after, before,
+          reason: 'the same words are not a reason to call the window manager');
     });
   });
 }
