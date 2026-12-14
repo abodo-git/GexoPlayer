@@ -297,7 +297,7 @@ class _NowPlayingPageState extends State<NowPlayingPage> {
                 [
                   if (t?.artist != null) t!.artist!,
                   if (t?.album != null) t!.album!,
-                ].join('  \u2022  '),
+                ].join('  \u00b7  '),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(

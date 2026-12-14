@@ -62,7 +62,7 @@ void main() {
         expect(r.bottom, lessThanOrEqualTo(320));
       }
       final metadata = tester.widget<Text>(
-        find.text('Gexo Quartet  \u2022  Tone Poems'),
+        find.text('Gexo Quartet  \u00b7  Tone Poems'),
       );
       expect(metadata.textDirection, TextDirection.ltr);
       expect(metadata.overflow, TextOverflow.ellipsis);

@@ -4344,7 +4344,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     final sub = [
       if (t?.artist != null) t!.artist!,
       if (t?.album != null) t!.album!,
-    ].join('  \u2022  ');
+    ].join('  \u00b7  ');
     return GestureDetector(
       onTap: _openNowPlaying,
       child: Padding(
@@ -4542,7 +4542,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     final sub = [
       if (t?.artist != null) t!.artist!,
       if (t?.album != null) t!.album!,
-    ].join('  \u2022  ');
+    ].join('  \u00b7  ');
     return GestureDetector(
       onTap: _openNowPlaying,
       child: Container(

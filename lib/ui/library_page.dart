@@ -1774,7 +1774,7 @@ class _EntryListState extends State<_EntryList> {
         [
           if (e.artist != null) e.artist!,
           if (e.album != null) e.album!,
-        ].join('  \u2022  '),
+        ].join('  \u00b7  '),
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
         style: TextStyle(color: pal.quietText, fontSize: 12),
