@@ -1687,11 +1687,10 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
       _reportedSkips = 0;
       return;
     }
-    final current = engine.playlist.current;
-    // Still walking: the queue has not settled on a track that opens.
-    if (engine.lastSkipped != null && (current == null || current.missing)) {
-      return;
-    }
+    // Still walking: the run has not finished, so there is no count to report
+    // yet. When every file is gone the run ends with a missing track still
+    // current, and the engine says so rather than the page guessing.
+    if (!engine.skipRunEnded) return;
     if (n == _reportedSkips) return;
     _reportedSkips = n;
     final name = engine.lastSkipped?.title ?? '';

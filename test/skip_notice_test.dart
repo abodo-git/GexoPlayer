@@ -388,6 +388,42 @@ void main() {
     );
   });
 
+  testWidgets('a queue where every file is missing still says how many', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(393, 852);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    await pumpFresh(
+      tester,
+      MaterialApp(
+        debugShowCheckedModeBanner: false,
+        home: PlayerPage(
+          backend: FakeBackend(),
+          persist: false,
+          checkFiles: true,
+          initialTracks: [
+            GxTrack('/demo/gone1.mp3', 'Gone One'),
+            GxTrack('/demo/gone2.mp3', 'Gone Two'),
+          ],
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Gone One').last);
+    await tester.pumpAndSettle();
+    debugPrint('SKIP all missing: '
+        '${tester.widgetList<Text>(find.byType(Text)).map((t) => t.data).whereType<String>().where((t) => t.contains('Skipped')).join(' | ')}');
+    // The walk ends with a missing track still current, so a page that reads the
+    // current track to decide whether the run is over reports nothing at all -
+    // which is exactly the queue where the news matters most.
+    expect(
+      find.textContaining('Skipped 2 tracks'),
+      findsOneWidget,
+      reason: 'every file was passed over, and the screen has to say so',
+    );
+  });
+
   testWidgets('the notice appears on the shipped file check', (tester) async {
     // The shipped build runs with checkFiles on, and that check catches a
     // missing file before the backend ever sees it. A test that only drives the
