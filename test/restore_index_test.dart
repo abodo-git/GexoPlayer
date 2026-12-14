@@ -265,6 +265,51 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  // The now-playing screen names the same track in the largest words the app
+  // draws. The queue under it says "(file missing)"; a title that did not would
+  // deny it there, and this is the screen a person opens to look at the track.
+  testWidgets('the now-playing screen marks a track whose file is gone', (
+    tester,
+  ) async {
+    final dir = Directory.systemTemp.createTempSync('gx_restore_np');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final here = File('${dir.path}/here.mp3')..writeAsBytesSync([0, 1, 2]);
+    final gone = '${dir.path}/gone.mp3';
+    final lib = GxLibrary()
+      ..entries[here.path] = GxEntry(here.path, 'Here', durationMs: 120000)
+      ..entries[gone] = GxEntry(gone, 'Gone One', durationMs: 60000);
+    tester.view.physicalSize = const Size(360, 640);
+    tester.view.devicePixelRatio = 1.0;
+    tester.platformDispatcher.textScaleFactorTestValue = 2.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    final fake = FakeBackend();
+    await tester.pumpWidget(
+      MaterialApp(
+        home: PlayerPage(
+          backend: fake,
+          persist: true,
+          checkFiles: true,
+          stateStore: _MemoryState(
+            GxPlayerState()
+              ..tracks = [gone, here.path]
+              ..index = 0,
+          ),
+          libraryStore: _MemoryLibrary(lib),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    fake.emitError('Failed to open $gone');
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('now-playing-strip')));
+    await tester.pumpAndSettle();
+    expect(find.textContaining(tr('(file missing)')), findsWidgets,
+        reason: 'the title of the track whose file is gone says so');
+    expect(tester.takeException(), isNull,
+        reason: 'and the mark fits beside a long name at 360 with 2x text');
+  });
+
   // The mark has to be the disk's answer, not a paint-over: a queue whose files
   // are all there must come out clean, and a mixed queue has to mark exactly the
   // rows that are gone. One file really on disk, two really not.

@@ -234,20 +234,61 @@ class _NowPlayingPageState extends State<NowPlayingPage> {
           // Arabic letter were pressed against the glass.
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: UserText(
-              t?.title ?? tr('Nothing playing'),
-              // Two lines on the narrowest phones. A title is either a tag or,
-              // when there is none, the file name (GxTrack.fromPath strips the
-              // extension), and at 320 a single line cut a long one at the
-              // identifying end. The cover cap below gives the height back.
-              maxLines: MediaQuery.sizeOf(context).width <= 320 ? 2 : 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                color: pal.text,
-                fontSize: 20,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
+            // Two lines on the narrowest phones. A title is either a tag or,
+            // when there is none, the file name (GxTrack.fromPath strips the
+            // extension), and at 320 a single line cut a long one at the
+            // identifying end. The cover cap below gives the height back.
+            child: t != null && t.missing
+                // The queue below this screen says "(file missing)" for this
+                // track. A title that names it as if it could play would deny
+                // it on the largest words on the screen. The name is struck and
+                // the words are plain, the shape every other place uses.
+                ? Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Flexible(
+                        child: UserText(
+                          t.title,
+                          maxLines:
+                              MediaQuery.sizeOf(context).width <= 320 ? 2 : 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            color: Colors.redAccent,
+                            fontSize: 20,
+                            fontWeight: FontWeight.bold,
+                            decoration: TextDecoration.lineThrough,
+                          ),
+                        ),
+                      ),
+                      // At 360 with 2x text the two pieces are wider than the
+                      // screen: the name gives way and the words scale down, so
+                      // neither is drawn outside its row.
+                      Flexible(
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: AlignmentDirectional.centerStart,
+                          child: Text(
+                            '  ${tr('(file missing)')}',
+                            style: const TextStyle(
+                              color: Colors.redAccent,
+                              fontSize: 11,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  )
+                : UserText(
+                    t?.title ?? tr('Nothing playing'),
+                    maxLines:
+                        MediaQuery.sizeOf(context).width <= 320 ? 2 : 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: pal.text,
+                      fontSize: 20,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
           ),
           if (t?.artist != null || t?.album != null)
             Padding(
