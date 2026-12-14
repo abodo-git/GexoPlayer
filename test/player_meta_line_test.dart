@@ -95,4 +95,19 @@ void main() {
     await pump(tester, const Size(1280, 720), 1.0);
     expect(find.text('Gexo Quartet \u00b7 Blue Hour'), findsOneWidget);
   });
+
+  testWidgets('the strip drops the album before it leaves a dangling dot', (
+    tester,
+  ) async {
+    await pump(tester, const Size(320, 568), 1.0);
+    // One line with a one-line budget used to cut the pair to "Gexo Quartet ·"
+    // - a separator with nothing after it.
+    expect(find.text('Gexo Quartet'), findsWidgets);
+    expect(find.textContaining('\u00b7  '), findsNothing);
+  });
+
+  testWidgets('the strip keeps artist and album when they fit', (tester) async {
+    await pump(tester, const Size(1280, 720), 1.0);
+    expect(find.text('Gexo Quartet  \u00b7  Tone Poems'), findsOneWidget);
+  });
 }

@@ -4499,6 +4499,35 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     return narrow || big ? t.title : t.display;
   }
 
+  /// The strip's second line: the artist and the album when the pair fits, the
+  /// artist alone when it does not.
+  ///
+  /// Drawn as one string with a one-line budget, the pair was cut to
+  /// "Gexo Quartet \u00b7 ..." - a separator with nothing after it, which reads
+  /// as a line that was never finished. A separator is only worth drawing when
+  /// both sides of it are on the screen.
+  String _stripMeta(
+    GxTrack t,
+    double width,
+    TextStyle style,
+    BuildContext ctx,
+  ) {
+    final artist = t.artist ?? '';
+    final album = t.album ?? '';
+    if (artist.isEmpty) return album;
+    if (album.isEmpty) return artist;
+    final joined = '$artist  \u00b7  $album';
+    final painter = TextPainter(
+      text: TextSpan(text: joined, style: style),
+      maxLines: 1,
+      textDirection: userTextDirection(joined),
+      textScaler: MediaQuery.textScalerOf(ctx),
+    )..layout(maxWidth: width);
+    final fits = !painter.didExceedMaxLines;
+    painter.dispose();
+    return fits ? joined : artist;
+  }
+
   /// The loaded track's name, with the mark when its file is gone.
   ///
   /// The queue row below says "(file missing)"; a strip that named the same
@@ -4605,13 +4634,18 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
                   if (sub.isNotEmpty)
                     Padding(
                       padding: const EdgeInsets.only(top: 3),
-                      child: UserText(
-                        sub,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: lcdStyle(palette, size: 12).copyWith(
-                          color: palette.lcdText.withValues(alpha: 0.7),
-                        ),
+                      child: LayoutBuilder(
+                        builder: (_, c) {
+                          final style = lcdStyle(palette, size: 12).copyWith(
+                            color: palette.lcdText.withValues(alpha: 0.7),
+                          );
+                          return UserText(
+                            _stripMeta(t!, c.maxWidth, style, context),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: style,
+                          );
+                        },
                       ),
                     ),
                 ],
