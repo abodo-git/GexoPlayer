@@ -395,7 +395,10 @@ class AudioEngine {
     // so a count written on the way out reaches the screen one skip at a time
     // and the screen would report the first file of a run as if it were the
     // whole run.
-    lastSkipped = t;
+    // The name stays the first track the run passed over: that is what the
+    // now-playing line reports, and a nested skip must not rename it. The count
+    // is the whole run.
+    lastSkipped ??= t;
     skippedInBurst++;
     onChanged();
     try {
