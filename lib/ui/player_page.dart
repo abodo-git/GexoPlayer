@@ -584,6 +584,26 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
   /// as no notice at all.
   /// One line on screen, in the same shape as the library save notice. Used
   /// only where the person pressed something and it did not happen.
+  /// Take the rows whose files are gone out of the queue.
+  ///
+  /// Only ever from a tap: the queue is the person's, and this is the one place
+  /// the app offers to tidy it. What is left is what can play, and if that is
+  /// nothing the queue is empty and says so.
+  void _dropMissingFromQueue() {
+    final gone = engine.playlist.tracks.where((t) => t.missing).toList();
+    if (gone.isEmpty) return;
+    setState(() {
+      for (final t in gone) {
+        engine.playlist.removeAt(engine.playlist.tracks.indexOf(t));
+      }
+    });
+    engine.onChanged();
+    _persistSoon();
+    _notice(
+      tr('Removed {} tracks that could not play.').replaceFirst('{}', '${gone.length}'),
+    );
+  }
+
   void _notice(String message) {
     if (!mounted) return;
     ScaffoldMessenger.of(context)
@@ -1711,12 +1731,24 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
       // Nothing played. "Skipped" is the word for a queue that walked past a
       // track and carried on; this one stopped, and a sentence describing a
       // skip that never happened leaves the person at a wall with no
-      // explanation of the wall.
-      _notice(
-        tr(
-          'None of the {} tracks in this queue can play: their files are not '
-          'where the library says they are.',
-        ).replaceFirst('{}', '$skipped'),
+      // explanation of the wall. The wall gets the one action it has: the rows
+      // cannot play, and the app offers to take them out - from a tap, never on
+      // its own, because the queue is the person's.
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        gxActionSnackBar(
+          context,
+          content: Text(
+            tr(
+              'None of the {} tracks in this queue can play: their files are '
+              'not where the library says they are.',
+            ).replaceFirst('{}', '$skipped'),
+          ),
+          action: SnackBarAction(
+            label: tr('Remove them'),
+            onPressed: _dropMissingFromQueue,
+          ),
+        ),
       );
       return;
     }

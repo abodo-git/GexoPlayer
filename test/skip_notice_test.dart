@@ -525,6 +525,20 @@ void main() {
     );
     expect(find.textContaining(tr('Skipped 2 tracks')), findsNothing,
         reason: 'a skip that never happened is not described as one');
+
+    // The wall offers the one action it has, and only from a tap.
+    expect(find.text(tr('Remove them')), findsOneWidget);
+    await tester.tap(find.text(tr('Remove them')));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Gone One'), findsNothing,
+        reason: 'the rows that cannot play are gone from the queue');
+    expect(find.textContaining('Gone Two'), findsNothing);
+    expect(
+      find.textContaining(tr('Removed {} tracks that could not play.')
+          .replaceFirst('{}', '2')),
+      findsOneWidget,
+      reason: 'and it says what it did',
+    );
   });
 
   testWidgets('the notice appears on the shipped file check', (tester) async {
