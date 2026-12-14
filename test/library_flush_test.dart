@@ -50,13 +50,36 @@ void main() {
   // File IO needs the real zone: a write started under the test's fake clock
   // never gets its continuations run, so the lifecycle event is sent from
   // inside runAsync as well.
+  /// The order on disk, or null if nothing is there.
+  ///
+  /// With [send] the lifecycle event is delivered first and the wait then polls
+  /// for the file instead of sleeping a fixed 250 ms. The flush is
+  /// fire-and-forget - `_writeLibrary` starts it with `unawaited` - so a fixed
+  /// wait is a test that fails on a loaded machine and passes on an idle one,
+  /// which is exactly what happened: this file came back red once in a gate run
+  /// and green on the re-run of the same tree. Polling still fails when the flush
+  /// never happens, and it also means the test cannot end while a write is in
+  /// flight, so a teardown can no longer delete the directory out from under one
+  /// (the gate's log had a PathNotFoundException renaming library.json.tmp in a
+  /// directory the previous test's teardown had already removed).
+  ///
+  /// Without [send] the wait stays fixed and short: that call is the instrument
+  /// check, asserting that the debounce is still holding the edit and nothing has
+  /// been written yet.
   Future<List<String>?> savedOrder(
     WidgetTester tester, {
     AppLifecycleState? send,
   }) async {
     return tester.runAsync<List<String>?>(() async {
-      if (send != null) tester.binding.handleAppLifecycleStateChanged(send);
-      await Future<void>.delayed(const Duration(milliseconds: 250));
+      if (send != null) {
+        tester.binding.handleAppLifecycleStateChanged(send);
+        final deadline = DateTime.now().add(const Duration(seconds: 5));
+        while (!file.existsSync() && DateTime.now().isBefore(deadline)) {
+          await Future<void>.delayed(const Duration(milliseconds: 20));
+        }
+      } else {
+        await Future<void>.delayed(const Duration(milliseconds: 250));
+      }
       if (!file.existsSync()) return null;
       final j = jsonDecode(file.readAsStringSync()) as Map<String, dynamic>;
       final pls = j['playlists'] as List;
