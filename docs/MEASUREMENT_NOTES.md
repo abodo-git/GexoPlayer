@@ -712,3 +712,30 @@ The general rule, in the form the next reader needs: when the count is of things
 that must be classified, the check is a partition with every class counted, and
 the failure is the item that falls in none of them - not the item that fails a
 yes/no, which can only ever say that it failed.
+
+## A guard that cannot see the thing it guards
+
+`test/library_flush_test.dart` holds two cases about the library write gate.
+
+"An edit refused while the gate holds is written when it opens" is a trap: the
+pending flag used to be cleared before the write was known to land, so the
+second flush found nothing to write and the file stayed absent. It fails on the
+tree before the fix.
+
+"An edit made while the library is still loading is not thrown away when the
+load lands" is a guard, and it passes on the tree before the fix. It asserts
+that the editor, still open, shows the edited order after a slow load lands -
+but an open editor holds its own copy of the playlist's paths, so the page's
+library being replaced underneath it is invisible there. A green shard is not
+evidence for that half.
+
+The surface that would show it is the same list rebuilt from the page's
+library: close the sheet, open it again, read the first row. Attempts to reach
+it from a widget test each failed at a different step - `handlePopRoute`, the
+sheet's close button by tooltip, the same button by its icon, and popping the
+root navigator - and after each one the playlist chip sheet no longer offered
+the "Playlist actions" row the test needs to reopen the editor. So neither
+answer is established: it is not shown that a replaced library is visible on a
+surface a person touches, and it is not shown that it is invisible. Settle it
+before leaning on that case as proof, and if it turns out invisible, say so
+here and keep the guard named as a guard.
