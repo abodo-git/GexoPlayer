@@ -116,9 +116,15 @@ void main() {
 
   testWidgets('selection mode at 420 wide', (tester) async {
     final key = await pump(tester, const Size(420, 820));
-    await tester.longPress(find.text('Gexo Quartet \u00b7 Blue Hour'));
+    // By key: at 320 wide the row draws the title alone (the artist steps
+    // aside below 360), so the name is not an identity.
+    await tester.longPress(
+      find.byKey(const ValueKey('queue-row-/demo/blue_hour.mp3')),
+    );
     await tester.pump();
-    await tester.tap(find.text('Neon Harbor \u00b7 Night Drive'));
+    await tester.tap(
+      find.byKey(const ValueKey('queue-row-/demo/night_drive.mp3')),
+    );
     await tester.pumpAndSettle();
     if (dir.isNotEmpty) {
       await savePng(tester, key, '$dir/queue_select_420.png');
@@ -127,9 +133,15 @@ void main() {
 
   testWidgets('selection mode at 320 wide', (tester) async {
     final key = await pump(tester, const Size(320, 640));
-    await tester.longPress(find.text('Gexo Quartet \u00b7 Blue Hour'));
+    // By key: at 320 wide the row draws the title alone (the artist steps
+    // aside below 360), so the name is not an identity.
+    await tester.longPress(
+      find.byKey(const ValueKey('queue-row-/demo/blue_hour.mp3')),
+    );
     await tester.pump();
-    await tester.tap(find.text('Neon Harbor \u00b7 Night Drive'));
+    await tester.tap(
+      find.byKey(const ValueKey('queue-row-/demo/night_drive.mp3')),
+    );
     await tester.pumpAndSettle();
     if (dir.isNotEmpty) {
       await savePng(tester, key, '$dir/queue_select_320.png');
@@ -149,9 +161,15 @@ void main() {
     GxL10n.lang = GxLang.ar;
     addTearDown(() => GxL10n.lang = GxLang.en);
     final key = await pump(tester, const Size(320, 640));
-    await tester.longPress(find.text('Gexo Quartet \u00b7 Blue Hour'));
+    // By key: at 320 wide the row draws the title alone (the artist steps
+    // aside below 360), so the name is not an identity.
+    await tester.longPress(
+      find.byKey(const ValueKey('queue-row-/demo/blue_hour.mp3')),
+    );
     await tester.pump();
-    await tester.tap(find.text('Neon Harbor \u00b7 Night Drive'));
+    await tester.tap(
+      find.byKey(const ValueKey('queue-row-/demo/night_drive.mp3')),
+    );
     await tester.pumpAndSettle();
     if (dir.isNotEmpty) {
       await savePng(tester, key, '$dir/queue_select_320_ar.png');
