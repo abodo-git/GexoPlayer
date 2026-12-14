@@ -648,15 +648,53 @@ class _LibraryPageState extends State<LibraryPage> {
         // follows it, kept short from the front: the deepest segments are the
         // ones that separate two folders with the same name.
         final name = _folderName(f.path);
+        final gone = !lib.folderOnDisk(f.path);
         return ListTile(
           dense: true,
-          leading: Icon(Icons.folder, color: pal.accentText),
-          title: UserText(
-            name,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(color: pal.text),
+          leading: Icon(
+            gone ? Icons.folder_off : Icons.folder,
+            color: gone ? Colors.redAccent : pal.accentText,
           ),
+          // A folder that is not on disk says so where the name is, in the same
+          // shape the rows inside it use for a file that is gone. Opening it is
+          // still allowed: the rows are the person's library, and a folder on a
+          // drive that is not mounted comes back with them.
+          title: gone
+              ? Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Flexible(
+                      child: UserText(
+                        name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          color: Colors.redAccent,
+                          decoration: TextDecoration.lineThrough,
+                        ),
+                      ),
+                    ),
+                    Flexible(
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: AlignmentDirectional.centerStart,
+                        child: Text(
+                          '  ${tr('(folder missing)')}',
+                          style: const TextStyle(
+                            color: Colors.redAccent,
+                            fontSize: 12,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                )
+              : UserText(
+                  name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(color: pal.text),
+                ),
           subtitle: _FolderPath(
             count: trTracks(f.tracks.length),
             path: f.path,

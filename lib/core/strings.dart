@@ -232,6 +232,7 @@ const _ar = <String, String>{
       'لم يتغيّر شيء: كل ما في هذا المجلد موجود في مكتبتك بالفعل.',
   'Skipped {} tracks: their files are not where the library says they are.':
       'تم تجاوز {} مقاطع: ملفاتها ليست في مكانها الذي تعرفه المكتبة.',
+  '(folder missing)': '(المجلد غير موجود)',
   'None of the {} tracks in this queue can play: their files are not where '
           'the library says they are.':
       'لا يمكن تشغيل أي من {} مقاطع في هذه القائمة: ملفاتها ليست في مكانها الذي تعرفه المكتبة.',

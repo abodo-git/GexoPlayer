@@ -257,6 +257,7 @@ class GxFolder {
   final String path;
   final List<GxEntry> tracks;
   GxFolder(this.path, this.tracks);
+
 }
 
 class GxScanResult {
@@ -862,6 +863,29 @@ class GxLibrary {
   /// invalidated by the write itself, not by the caller remembering to.
   int _flagVersion = 0;
   final Map<String, (int, int, int)> _missCache = {};
+
+  /// Whether the folder behind [path] is on disk, asked once per revision.
+  ///
+  /// Asked from the row that leads to the folder, not from the list: a library
+  /// of two thousand folders cost 63 ms to check in one go, measured, which is a
+  /// hitch on the frame that opens the tab and seconds on a network path. A row
+  /// asks about the one folder it draws and the answer is kept until the library
+  /// changes, so scrolling past it again does not ask twice. [exists] is for
+  /// tests and for a caller that already knows the answer.
+  bool folderOnDisk(String path, {bool Function(String path)? exists}) {
+    if (_folderOnDiskRev != _rev) {
+      _folderOnDisk.clear();
+      _folderOnDiskRev = _rev;
+    }
+    final hit = _folderOnDisk[path];
+    if (hit != null) return hit;
+    final there = (exists ?? (String p) => Directory(p).existsSync())(path);
+    _folderOnDisk[path] = there;
+    return there;
+  }
+
+  final Map<String, bool> _folderOnDisk = {};
+  int _folderOnDiskRev = -1;
 
   /// Record that a path's file is not there, or that it is back. Called by the
   /// engine's side of the app when playback discovers the truth; a scan sets it

@@ -1,10 +1,15 @@
+import 'dart:io';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gexoplayer/core/backend.dart';
 import 'package:gexoplayer/core/frame.dart';
+import 'package:gexoplayer/core/library.dart';
 import 'package:gexoplayer/core/strings.dart';
 import 'package:gexoplayer/core/track.dart';
+import 'package:gexoplayer/ui/library_page.dart';
 import 'package:gexoplayer/ui/player_page.dart';
+import 'package:gexoplayer/ui/theme.dart';
 
 import 'support.dart';
 
@@ -138,4 +143,50 @@ void main() {
           reason: 'the page overflowed with a missing row at 2x');
     });
   }
+
+  // A folder that is gone from disk was drawn as an ordinary folder with
+  // ordinary tracks: the row led somewhere that no longer exists, and the only
+  // way to find out was to tap it and press play. The rows stay - they are the
+  // person's library, and a folder on a drive that is not mounted comes back -
+  // but the row that leads to them says so.
+  testWidgets('a folder that is gone from disk says so on its row', (
+    tester,
+  ) async {
+    final dir = Directory.systemTemp.createTempSync('gx_folder_row');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final goneDir = Directory('${dir.path}/Albums')..createSync();
+    final keptDir = Directory('${dir.path}/Kept')..createSync();
+    final a = File('${goneDir.path}/one.mp3')..writeAsBytesSync([0]);
+    final b = File('${keptDir.path}/two.mp3')..writeAsBytesSync([0]);
+    final lib = GxLibrary()
+      ..entries[a.path] = GxEntry(a.path, 'One', durationMs: 60000)
+      ..entries[b.path] = GxEntry(b.path, 'Two', durationMs: 60000);
+    goneDir.deleteSync(recursive: true);
+    await tester.pumpWidget(
+      MaterialApp(
+        debugShowCheckedModeBanner: false,
+        home: LibraryPage(
+          library: lib,
+          palette: modernPalette,
+          onChanged: () {},
+          onPlay: (t, s) async {},
+          onAdd: (t) async {},
+          onPlayNext: (t) async {},
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(tr('Folders')).first);
+    await tester.pumpAndSettle();
+    expect(find.textContaining(tr('(folder missing)')), findsOneWidget,
+        reason: 'one of the two folders is gone, and it says so');
+    expect(find.byIcon(Icons.folder_off), findsOneWidget);
+    expect(find.byIcon(Icons.folder), findsOneWidget,
+        reason: 'the folder that is there is drawn as a folder');
+    // Opening it still shows the rows: nothing is taken away.
+    await tester.tap(find.textContaining('Albums').first);
+    await tester.pumpAndSettle();
+    expect(find.text('One'), findsOneWidget,
+        reason: 'the tracks are still listed under it');
+  });
 }
