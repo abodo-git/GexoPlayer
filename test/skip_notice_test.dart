@@ -764,6 +764,67 @@ void main() {
     // addTracks cases, which do not need a picker at all.
   });
 
+  // The whole path a person takes: their file is gone, it comes back, and they
+  // ask for a rescan. Menu, library, the scan button - and the row they were
+  // looking at stops saying the file is gone, while they are looking at it.
+  testWidgets('a scan from the library un-strikes the row it found', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(420, 820);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    final dir = Directory.systemTemp.createTempSync('gexo-rescan-');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final gone = '${dir.path}/gone.mp3';
+    final lib = GxLibrary()
+      ..entries[gone] = GxEntry(gone, 'Gone One', durationMs: 60000);
+    final fake = FakeBackend();
+    await pumpFresh(
+      tester,
+      MaterialApp(
+        home: PlayerPage(
+          backend: fake,
+          persist: true,
+          checkFiles: true,
+          pickFolder: () async => Uri.directory(dir.path),
+          stateStore: _MemoryState(
+            GxPlayerState()
+              ..tracks = [gone]
+              ..index = 0,
+          ),
+          libraryStore: _MemoryLibrary(lib),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    fake.emitError('Failed to open $gone');
+    await tester.pumpAndSettle();
+    expect(find.textContaining(tr('(file missing)')), findsOneWidget,
+        reason: 'the launch found nothing, and the row says so');
+
+    // The file comes back, and the person asks for a rescan.
+    File(gone).writeAsBytesSync([0, 1, 2]);
+    await tester.tap(find.byIcon(Icons.more_vert));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(tr('Open the library')).first);
+    await tester.pumpAndSettle();
+    final scan = find.byTooltip(tr('Add folder to library'));
+    expect(scan, findsOneWidget, reason: 'the library offers a scan');
+    // The scan lists a real directory: begun inside the test's clock it would
+    // never advance, so the tap runs where real time does.
+    await tester.runAsync(() async {
+      await tester.tap(scan);
+      await Future<void>.delayed(const Duration(milliseconds: 600));
+    });
+    await tester.pumpAndSettle();
+    expect(lib.isPresent(gone), isTrue,
+        reason: 'the scan looked, and the index says the file is there');
+    await tester.tap(find.byIcon(Icons.arrow_back).first);
+    await tester.pumpAndSettle();
+    expect(find.textContaining(tr('(file missing)')), findsNothing,
+        reason: 'the row the person was looking at stops saying it is gone');
+  });
+
   testWidgets('the notice appears on the shipped file check', (tester) async {
     // The shipped build runs with checkFiles on, and that check catches a
     // missing file before the backend ever sees it. A test that only drives the
