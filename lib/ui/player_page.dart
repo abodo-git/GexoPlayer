@@ -890,8 +890,12 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
   }
 
   /// Try the load again. The gate opens only if it really succeeds.
+  ///
+  /// The banner stays up while the retry runs: clearing it first made it blink
+  /// out and back on a file that is still unreadable, which reads as the button
+  /// having done nothing. It comes down when the load reports success.
   Future<void> _retryRestore() async {
-    setState(() => _loadFailed = false);
+    final wasFailing = _loadFailed;
     if (_savesLibrary) {
       final editsAtLoad = _libEdits;
       final l = await _libStore.load();
@@ -909,7 +913,14 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
       if (keepSession) _flushNow();
     }
     if (widget.persist) await _restore();
-    if (mounted) setState(() {});
+    if (!mounted) return;
+    setState(() {});
+    // A second failure is news: the person pressed the button and the banner
+    // is still there, and the words have to say the try happened.
+    if (wasFailing && _loadFailed) {
+      _notice(tr('Still could not read it. The copy that was kept is still '
+          'there.'));
+    }
   }
 
   /// Start from nothing, on purpose. The files that could not be read stay on

@@ -210,6 +210,8 @@ const _ar = <String, String>{
       'تعذرت قراءة هذا المجلد. لم يُزل شيء.',
   'That folder is not there any more.': 'هذا المجلد لم يعد موجودًا.',
   'That folder has no music in it.': 'لا توجد موسيقى في هذا المجلد.',
+  'Still could not read it. The copy that was kept is still there.':
+      'تعذّرت قراءته مرة أخرى. النسخة التي تم الاحتفاظ بها ما زالت موجودة.',
   'Nothing changed: everything in that folder is already in your library.':
       'لم يتغيّر شيء: كل ما في هذا المجلد موجود في مكتبتك بالفعل.',
   'Skipped «{}»: the file is not where the library says it is.':

@@ -147,6 +147,40 @@ void main() {
     expect(store.open, isTrue, reason: 'nothing left to protect');
   });
 
+  testWidgets('a retry that fails again says so, and the banner stays', (
+    tester,
+  ) async {
+    final store = _ThrowingStore(stateFile);
+    await pump(tester, store);
+    expect(find.byKey(const ValueKey('load-banner')), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('load-retry')));
+    await tester.pumpAndSettle();
+    debugPrint('RETRY loads=${store.loads}');
+    expect(store.loads, greaterThan(1), reason: 'the retry really re-read');
+    expect(
+      find.byKey(const ValueKey('load-banner')),
+      findsOneWidget,
+      reason: 'the file is still unreadable, so the banner still applies',
+    );
+    expect(
+      find.textContaining('Still could not read it'),
+      findsOneWidget,
+      reason: 'a button that leaves the same banner with no word reads as a '
+          'button that did nothing',
+    );
+  });
+
+  testWidgets('a retry that works takes the banner down', (tester) async {
+    final store = _FlakyStore(stateFile);
+    await pump(tester, store);
+    expect(find.byKey(const ValueKey('load-banner')), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('load-retry')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('load-banner')), findsNothing);
+    expect(find.textContaining('Still could not read it'), findsNothing);
+  });
+
   testWidgets('the kept file name is copied to the clipboard, whole', (
     tester,
   ) async {
