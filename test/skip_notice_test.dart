@@ -491,11 +491,20 @@ void main() {
       findsNothing,
       reason: 'the strip names the loaded track, and none is loaded',
     );
+    // Not "GexoPlayer ready": that is the strip's sentence before anything has
+    // played, and it is the least useful thing it could say in the place a
+    // person goes to find out what happened to their queue.
+    expect(
+      find.descendant(
+        of: strip,
+        matching: find.text(tr('None of these files can play')),
+      ),
+      findsOneWidget,
+      reason: 'the queue is full of files that are not there, and it says so',
+    );
     expect(
       find.descendant(of: strip, matching: find.text(tr('GexoPlayer ready'))),
-      findsOneWidget,
-      reason: 'nothing is loaded, so the strip says what it says before '
-          'anything has played',
+      findsNothing,
     );
     // Paused with a track loaded still names it: the file is in the deck.
     expect(

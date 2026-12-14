@@ -189,4 +189,78 @@ void main() {
     expect(find.text('One'), findsOneWidget,
         reason: 'the tracks are still listed under it');
   });
+
+  // The answer about a folder is about the disk, and the disk changes without
+  // the library changing. A cache keyed on the library kept a folder saying
+  // "(folder missing)" long after it came back; this pins the lifetime, with a
+  // clock the test owns.
+  test('a folder answer is re-asked once its lifetime is up', () {
+    final lib = GxLibrary();
+    var there = false;
+    var asked = 0;
+    bool exists(String p) {
+      asked++;
+      return there;
+    }
+
+    final t0 = DateTime(2026, 12, 14, 12);
+    expect(lib.folderOnDisk('/mnt/stick', exists: exists, now: t0), isFalse);
+    expect(asked, 1);
+    // Inside the lifetime the answer stands, and the disk is not asked again.
+    expect(
+      lib.folderOnDisk('/mnt/stick', exists: exists, now: t0.add(const Duration(milliseconds: 400))),
+      isFalse,
+    );
+    expect(asked, 1);
+    // The stick is plugged back in. Once the lifetime is up the row finds out.
+    there = true;
+    expect(
+      lib.folderOnDisk('/mnt/stick', exists: exists, now: t0.add(const Duration(seconds: 1))),
+      isTrue,
+      reason: 'a folder that came back cannot stay marked missing',
+    );
+    expect(asked, 2);
+  });
+
+  // The Folders tab at 360 with 2x text: a tab a test cannot reach is a tab no
+  // test will catch a defect in, so this one scrolls the strip the way a person
+  // does rather than shrinking the window until the tab happens to fit.
+  testWidgets('the folder mark is reachable and fits at 360 with 2x text', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(360, 640);
+    tester.view.devicePixelRatio = 1.0;
+    tester.platformDispatcher.textScaleFactorTestValue = 2.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    final dir = Directory.systemTemp.createTempSync('gx_folder_narrow');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final goneDir = Directory('${dir.path}/Albums')..createSync();
+    final a = File('${goneDir.path}/one.mp3')..writeAsBytesSync([0]);
+    final lib = GxLibrary()
+      ..entries[a.path] = GxEntry(a.path, 'One', durationMs: 60000);
+    goneDir.deleteSync(recursive: true);
+    await tester.pumpWidget(
+      MaterialApp(
+        debugShowCheckedModeBanner: false,
+        home: LibraryPage(
+          library: lib,
+          palette: modernPalette,
+          onChanged: () {},
+          onPlay: (t, s) async {},
+          onAdd: (t) async {},
+          onPlayNext: (t) async {},
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.drag(find.byType(TabBar), const Offset(-420, 0));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(tr('Folders')).first);
+    await tester.pumpAndSettle();
+    expect(find.textContaining(tr('(folder missing)')), findsOneWidget,
+        reason: 'the mark is on the row at the narrowest width');
+    expect(tester.takeException(), isNull,
+        reason: 'and it shares the line with the name without overflowing');
+  });
 }

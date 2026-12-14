@@ -77,6 +77,13 @@ class AudioEngine {
     return anyPlayable ? t : null;
   }
 
+  /// True when the queue has tracks in it and not one of them can play.
+  ///
+  /// The distinction the strip needs: an empty queue and a queue whose files are
+  /// all gone both leave nothing loaded, and they are not the same news.
+  bool get nothingCanPlay =>
+      playlist.tracks.isNotEmpty && !playlist.tracks.any((t) => !t.missing);
+
   /// Remember where the current track is, if it is long enough to matter;
   /// forget it once it is nearly finished.
   void noteProgress() {

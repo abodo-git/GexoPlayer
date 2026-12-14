@@ -4296,6 +4296,11 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     // last: after a run of skips gives up there is nothing loaded, and the
     // strip has to say what it says when nothing has played.
     final t = engine.loadedTrack;
+    // Nothing loaded and nothing that could be: the queue is full of files that
+    // are not there. "GexoPlayer ready" is what the strip says before anything
+    // has played, and in this state it is the least useful sentence in the app,
+    // in the place a person goes to find out what happened.
+    final dead = t == null && engine.nothingCanPlay;
     final sub = [
       if (t?.artist != null) t!.artist!,
       if (t?.album != null) t!.album!,
@@ -4324,10 +4329,16 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
                 children: [
                   t == null
                       ? UserText(
-                          tr('GexoPlayer ready'),
+                          dead
+                              ? tr('None of these files can play')
+                              : tr('GexoPlayer ready'),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: lcdStyle(palette, size: 15),
+                          style: dead
+                              ? lcdStyle(palette, size: 15).copyWith(
+                                  color: Colors.redAccent,
+                                )
+                              : lcdStyle(palette, size: 15),
                         )
                       : _trackName(t, lcdStyle(palette, size: 15)),
                   if (sub.isNotEmpty)
@@ -4366,7 +4377,9 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     // last: after a run of skips gives up there is nothing loaded, and the
     // strip has to say what it says when nothing has played.
     final t = engine.loadedTrack;
-    final title = t?.title ?? tr('Nothing playing');
+    final dead = t == null && engine.nothingCanPlay;
+    final title = t?.title ??
+        (dead ? tr('None of these files can play') : tr('Nothing playing'));
     return GestureDetector(
       onTap: _openNowPlaying,
       child: Container(

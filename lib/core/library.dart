@@ -864,28 +864,41 @@ class GxLibrary {
   int _flagVersion = 0;
   final Map<String, (int, int, int)> _missCache = {};
 
-  /// Whether the folder behind [path] is on disk, asked once per revision.
+  /// How long an answer about a folder stays good.
+  ///
+  /// Short on purpose. The answer is about the disk, and the disk changes
+  /// without the library changing: a drive is unplugged, or plugged back in. A
+  /// cache keyed on the library's revision would keep a folder saying
+  /// "(folder missing)" for as long as nothing else touched the library, which
+  /// is a measurement outliving the thing it measured. Half a second is long
+  /// enough that scrolling does not stat the same folder on every frame, and
+  /// short enough that the row a person is looking at can change its mind while
+  /// they watch it.
+  static const folderCheckLifetime = Duration(milliseconds: 500);
+
+  /// Whether the folder behind [path] is on disk.
   ///
   /// Asked from the row that leads to the folder, not from the list: a library
   /// of two thousand folders cost 63 ms to check in one go, measured, which is a
-  /// hitch on the frame that opens the tab and seconds on a network path. A row
-  /// asks about the one folder it draws and the answer is kept until the library
-  /// changes, so scrolling past it again does not ask twice. [exists] is for
-  /// tests and for a caller that already knows the answer.
-  bool folderOnDisk(String path, {bool Function(String path)? exists}) {
-    if (_folderOnDiskRev != _rev) {
-      _folderOnDisk.clear();
-      _folderOnDiskRev = _rev;
-    }
+  /// hitch on the frame that opens the tab and seconds on a network path. One
+  /// row, one check, and the answer kept for [folderCheckLifetime]. [exists] and
+  /// [now] are for tests and for a caller that already knows the answer.
+  bool folderOnDisk(
+    String path, {
+    bool Function(String path)? exists,
+    DateTime? now,
+  }) {
+    final clock = now ?? DateTime.now();
     final hit = _folderOnDisk[path];
-    if (hit != null) return hit;
+    if (hit != null && clock.difference(hit.$1) < folderCheckLifetime) {
+      return hit.$2;
+    }
     final there = (exists ?? (String p) => Directory(p).existsSync())(path);
-    _folderOnDisk[path] = there;
+    _folderOnDisk[path] = (clock, there);
     return there;
   }
 
-  final Map<String, bool> _folderOnDisk = {};
-  int _folderOnDiskRev = -1;
+  final Map<String, (DateTime, bool)> _folderOnDisk = {};
 
   /// Record that a path's file is not there, or that it is back. Called by the
   /// engine's side of the app when playback discovers the truth; a scan sets it
