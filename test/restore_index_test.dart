@@ -146,19 +146,18 @@ void main() {
 
   // The restored track is opened without playback, so the backend's failure to
   // open it is the news that the saved track is gone - not an invitation to
-  // start the next one. Before this, the walk that answers a missing file
-  // opened the next track with playback on: the window opened, nobody touched
-  // it, and music started. The rows are already struck, so the walk is silent
-  // too: one absence, said once.
-  testWidgets('a saved track that is gone does not start the next one', (
-    tester,
-  ) async {
+  // start the next one, and not a reason to move the person's selection. They
+  // left the app on a track; at launch nothing has been asked for, so nothing
+  // gets resolved. The press resolves it.
+  testWidgets('a saved track that is gone is left where it is, and play moves it',
+      (tester) async {
     final dir = Directory.systemTemp.createTempSync('gx_restore_play');
     addTearDown(() => dir.deleteSync(recursive: true));
     final here = File('${dir.path}/here.mp3')..writeAsBytesSync([0, 1, 2]);
     final gone = '${dir.path}/gone.mp3';
     final lib = GxLibrary()
-      ..entries[here.path] = GxEntry(here.path, 'Here', durationMs: 120000);
+      ..entries[here.path] = GxEntry(here.path, 'Here', durationMs: 120000)
+      ..entries[gone] = GxEntry(gone, 'Gone One', durationMs: 60000);
     final fake = FakeBackend();
     await tester.pumpWidget(
       MaterialApp(
@@ -177,17 +176,31 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(fake.isPlaying, isFalse, reason: 'nothing was playing at launch');
+    expect(fake.openLog, [gone], reason: 'only the saved track was opened');
 
     // What a real backend does when the file it was told to open is not there.
     fake.emitError('Failed to open $gone');
     await tester.pumpAndSettle();
 
-    expect(fake.openLog.last, here.path,
-        reason: 'the queue still moves on to a row that can play');
+    expect(fake.openLog, [gone],
+        reason: 'a launch resolves nothing: no second file was opened');
     expect(fake.isPlaying, isFalse,
         reason: 'the person opened a window; they did not press play');
     expect(find.textContaining(tr('Skipped')), findsNothing,
         reason: 'the strike on the row already says the file is gone');
+    expect(find.textContaining(tr('(file missing)')), findsOneWidget,
+        reason: 'the row they left the app on is the row that is struck');
+
+    // The press is what resolves it, and the line is the answer to the press.
+    await tester.tap(find.byIcon(Icons.play_circle_fill));
+    await tester.pumpAndSettle();
+    fake.emitError('Failed to open $gone');
+    await tester.pumpAndSettle();
+    expect(fake.openLog.last, here.path,
+        reason: 'the queue moves on to a row that can play');
+    expect(fake.isPlaying, isTrue, reason: 'they pressed play; it plays');
+    expect(find.textContaining(tr('Skipped')), findsOneWidget,
+        reason: 'the notice names what the press passed over');
   });
 
   // The mark has to be the disk's answer, not a paint-over: a queue whose files

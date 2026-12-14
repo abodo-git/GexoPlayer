@@ -576,11 +576,20 @@ class AudioEngine {
     unawaited(GxAppLog.write('PLAYBACK error on ${t.path}: $message'));
     if (!File(t.path).existsSync()) {
       t.missing = true;
-      // Only carry on if something was playing. At launch the saved track is
-      // opened without playback, so an error here is the restored track being
-      // gone, and walking the queue used to start the next file by itself -
-      // music the person never asked for, on a window they had just opened.
-      await _skipMissing(t, play: _intendsPlay);
+      // Nothing was asked for, so nothing gets resolved. At launch the saved
+      // track is opened without playback: an error here says the file it was
+      // left on is gone, and that is all it says. Walking on would both start
+      // the next file by itself - music on a window nobody has touched - and
+      // move the person's selection to a track they did not choose. The row is
+      // struck and the queue stays where they left it. Resolving belongs to the
+      // press: when they press play, the walk happens and the line names what
+      // it passed.
+      if (!_intendsPlay) {
+        _playingPath = null;
+        onChanged();
+        return;
+      }
+      await _skipMissing(t);
       return;
     }
     playbackError = message.trim().isEmpty ? 'Playback failed' : message;
