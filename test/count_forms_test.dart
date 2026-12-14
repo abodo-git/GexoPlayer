@@ -68,6 +68,56 @@ void main() {
     );
   });
 
+  test('a scan report tells the three outcomes apart', () {
+    final plain = trScanReport(
+      added: 2,
+      updated: 1,
+      removed: 0,
+      failed: 0,
+      unreadable: const [],
+      rootGone: false,
+    );
+    expect(plain, contains('2 added'));
+
+    final gone = trScanReport(
+      added: 0,
+      updated: 0,
+      removed: 40,
+      failed: 0,
+      unreadable: const [],
+      rootGone: true,
+    );
+    expect(gone, contains('not there any more'));
+    expect(gone, isNot(contains('added')));
+
+    final blocked = trScanReport(
+      added: 0,
+      updated: 0,
+      removed: 0,
+      failed: 0,
+      unreadable: const [],
+      rootGone: false,
+      error: 'Permission denied',
+    );
+    expect(blocked, contains('Nothing was removed'));
+
+    final unreadable = trScanReport(
+      added: 1,
+      updated: 0,
+      removed: 0,
+      failed: 2,
+      unreadable: const ['/music/a.mp3', '/music/b.flac'],
+      rootGone: false,
+    );
+    expect(
+      unreadable,
+      contains('a.mp3'),
+      reason: 'the person has to know which files came back as file names',
+    );
+    expect(unreadable, contains('b.flac'));
+    expect(unreadable, contains('2 with no tags'));
+  });
+
   test('English keeps its two forms', () {
     expect(trTracks(0), '0 tracks');
     expect(trTracks(1), '1 track');

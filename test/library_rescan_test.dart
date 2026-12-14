@@ -29,6 +29,30 @@ void main() {
   String keyOf(GxLibrary l, String part) =>
       l.entries.keys.firstWhere((k) => k.contains(part));
 
+  test('a file whose tags cannot be read is named, and is not the same as a '
+      'file with no tags', () async {
+    final bare = File('${card.path}/bare.mp3')
+      ..writeAsBytesSync(File('test/fixtures/untagged_song.mp3').readAsBytesSync());
+    final locked = File('${card.path}/locked.mp3')
+      ..writeAsBytesSync(File('test/fixtures/tagged.mp3').readAsBytesSync());
+    final chmod = Process.runSync('chmod', ['000', locked.path]);
+    expect(chmod.exitCode, 0, reason: 'the test needs the file unreadable');
+    addTearDown(() => Process.runSync('chmod', ['644', locked.path]));
+
+    final lib = GxLibrary();
+    final r = await lib.scan(card);
+    debugPrint('RESCAN unreadable tags: ${r.unreadable} failed=${r.failed}');
+    expect(r.unreadable, contains(locked.path));
+    expect(
+      r.unreadable,
+      isNot(contains(bare.path)),
+      reason: 'a file that carries no tags is a different answer',
+    );
+    // The row that cannot be read is rebuilt from what is known, so the screen
+    // cannot keep showing tags it could not read.
+    expect(lib.entries[locked.path]!.title, 'locked');
+  });
+
   test('a scan of a folder that is there does not claim it went away',
       () async {
     final lib = GxLibrary();

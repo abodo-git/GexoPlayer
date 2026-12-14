@@ -266,6 +266,10 @@ class GxScanResult {
   /// I/O error). A folder that does not exist is not an error: it is empty. A failed listing is not an empty one: nothing was removed.
   final String? error;
 
+  /// Files whose tags could not be read at all, as paths. A file that carries
+  /// no tags is a different answer and is counted in [failed] instead.
+  final List<String> unreadable;
+
   /// True when the folder itself was not there when the scan ran. Its entries
   /// are removed, which is the decision recorded for a missing root, but the
   /// summary has to say which of the two happened: "40 removed" reads as
@@ -279,6 +283,7 @@ class GxScanResult {
     this.failed, {
     this.error,
     this.rootGone = false,
+    this.unreadable = const [],
   });
 }
 
@@ -941,6 +946,7 @@ class GxLibrary {
     if (!roots.contains(root)) roots.add(root);
     final seen = <String>{};
     var added = 0, updated = 0, failed = 0, done = 0;
+    final unreadable = <String>[];
     final now = DateTime.now().millisecondsSinceEpoch;
     // Read tags in small batches inside one isolate per batch.
     const batch = 16;
@@ -965,6 +971,7 @@ class GxLibrary {
           final path = paths[k];
           final g = tags[k];
           final old = entries[path];
+          if (g.unreadable) unreadable.add(path);
           if (g.title == null && g.artist == null && g.duration == null) {
             failed++;
           }
@@ -1007,6 +1014,7 @@ class GxLibrary {
       gone.length,
       failed,
       rootGone: rootGone,
+      unreadable: unreadable,
     );
   }
 

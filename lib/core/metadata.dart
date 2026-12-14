@@ -20,6 +20,10 @@ class GxTags {
   /// synced.
   final String? lyrics;
   final Uint8List? cover;
+
+  /// True when the file's tags could not be read at all: it is not the same
+  /// answer as a file that simply carries none, and the scan says so.
+  final bool unreadable;
   const GxTags({
     this.title,
     this.artist,
@@ -30,6 +34,7 @@ class GxTags {
     this.duration,
     this.cover,
     this.lyrics,
+    this.unreadable = false,
   });
 }
 
@@ -69,7 +74,7 @@ class GxMetadata {
       // is the one the player takes when it loads a track.
       unawaited(GxAppLog.write('TAGS unreadable for "$path", the track shows '
           'its file name instead: $e'));
-      return const GxTags();
+      return const GxTags(unreadable: true);
     }
   }
 

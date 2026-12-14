@@ -128,6 +128,12 @@ class PlayerPage extends StatefulWidget {
   /// pointing at a user file.
   final File? tagsFile;
 
+  /// Asks the platform for a folder to scan. A constructor argument for the
+  /// same reason as the tag write below: a test passes its own so the scan's
+  /// sentences can be read off the screen, and the app passes nothing and gets
+  /// the real picker.
+  final Future<Uri?> Function()? pickFolder;
+
   /// How the tag edits are written. It is a constructor argument rather than a
   /// static override so there is nothing on the shipping class that can be
   /// called to replace file IO: a test passes its own, the app passes nothing
@@ -151,6 +157,7 @@ class PlayerPage extends StatefulWidget {
     this.launchFiles = const [],
     this.tagsFile,
     this.saveTags,
+    this.pickFolder,
   });
   /// A test can take the confirm away, so the case that proves cancelling
   /// leaves the queue intact has something to fail against. It sits on the
@@ -2018,21 +2025,22 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
   // --- Library ---------------------------------------------------------------
 
   Future<String?> _scanFolder() async {
-    final picked = await FilePicker.pickDirectory();
+    final picked = await (widget.pickFolder ?? FilePicker.pickDirectory)();
     if (picked == null) return null;
     final dir = folderPathOf(picked);
     if (dir == null) return tr('Could not scan that folder');
     try {
       final r = await library.scan(Directory(dir));
-      if (r.error != null) {
-        return tr('Could not read that folder. Nothing was removed.');
-      }
-      _libChanged();
-      // A folder that is not there any more removed its rows, and the summary
-      // says so in those words: the count on its own reads as something the
-      // person chose to do.
-      if (r.rootGone) return trScanGone(r.removed);
-      return trScanResult(r.added, r.updated, r.removed, r.failed);
+      if (r.error == null) _libChanged();
+      return trScanReport(
+        added: r.added,
+        updated: r.updated,
+        removed: r.removed,
+        failed: r.failed,
+        unreadable: r.unreadable,
+        rootGone: r.rootGone,
+        error: r.error,
+      );
     } catch (e) {
       // write() is the log; it swallows its own failure.
       unawaited(GxAppLog.write('SCAN of "$dir" failed, that folder was not '
@@ -5164,7 +5172,13 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
                       const SizedBox(height: 6),
                       TextButton.icon(
                         key: const ValueKey('empty-scan-folder'),
-                        onPressed: _scanFolder,
+                        // The scan returns its sentence and this row used to
+                        // drop it: a scan started from the empty queue said
+                        // nothing at all, whatever happened.
+                        onPressed: () async {
+                          final msg = await _scanFolder();
+                          if (msg != null) _notice(msg);
+                        },
                         icon: const Icon(Icons.create_new_folder),
                         label: Text(tr('Scan a folder')),
                       ),

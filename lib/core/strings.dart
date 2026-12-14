@@ -42,9 +42,65 @@ String trScanResult(int added, int updated, int removed, int failed) {
       .replaceFirst('{}', '$updated')
       .replaceFirst('{}', '$removed');
   if (failed > 0) {
-    line += tr(', {} unreadable').replaceFirst('{}', '$failed');
+    line += tr(', {} with no tags').replaceFirst('{}', '$failed');
   }
   return line;
+}
+
+/// The name in a path, without importing path: one sentence, one split.
+String _scanFileName(String path) {
+  final cut = path.lastIndexOf(RegExp(r'[/\\]'));
+  return cut < 0 ? path : path.substring(cut + 1);
+}
+
+/// What a scan says about files whose tags could not be read at all.
+///
+/// A count is not enough: the person needs to know which files, because the
+/// answer for each is that it is listed under its file name and has to be
+/// tagged again. A file that carries no tags is a different answer and is
+/// counted in the summary instead.
+String trScanUnreadable(List<String> paths) {
+  if (paths.isEmpty) return '';
+  final names = paths.take(3).map(_scanFileName).join(trListSeparator);
+  final more = paths.length - 3;
+  final tail = more > 0
+      ? tr(', and {} more').replaceFirst('{}', '$more')
+      : '';
+  if (paths.length == 1) {
+    return tr(
+      'This file could not be read at all, so it is listed under its file '
+      'name: {}',
+    ).replaceFirst('{}', names);
+  }
+  return tr(
+    '{} files could not be read at all, so they are listed under their file '
+    'names: {}',
+  ).replaceFirst('{}', '${paths.length}').replaceFirst('{}', names + tail);
+}
+
+/// What a scan reports, in one line, from what it found.
+///
+/// The three outcomes are told apart by their words, because they are three
+/// different things: a folder that is not there any more removed rows and kept
+/// their marks, a folder that could not be listed removed nothing, and a scan
+/// that worked reports counts. Files whose tags could not be read are named
+/// after the counts; files that carry no tags are counted in them.
+String trScanReport({
+  required int added,
+  required int updated,
+  required int removed,
+  required int failed,
+  required List<String> unreadable,
+  required bool rootGone,
+  String? error,
+}) {
+  if (error != null) {
+    return tr('Could not read that folder. Nothing was removed.');
+  }
+  if (rootGone) return trScanGone(removed);
+  final counts = trScanResult(added, updated, removed, failed);
+  final named = trScanUnreadable(unreadable);
+  return named.isEmpty ? counts : '$counts. $named';
 }
 
 /// What a scan of a folder that is not there any more says.
@@ -144,6 +200,11 @@ const _ar = <String, String>{
   'Could not read that folder. Nothing was removed.':
       'تعذرت قراءة هذا المجلد. لم يُزل شيء.',
   'That folder is not there any more.': 'هذا المجلد لم يعد موجودًا.',
+  'This file could not be read at all, so it is listed under its file name: {}':
+      'تعذّرت قراءة هذا الملف كليًا، لذلك يظهر باسم ملفه: {}',
+  '{} files could not be read at all, so they are listed under their file '
+      'names: {}': 'تعذّرت قراءة {} ملفات كليًا، لذلك تظهر بأسماء ملفاتها: {}',
+  ', and {} more': '، و{} غيرها',
   'That folder is not there any more. {} were removed from the library; '
       'their marks are kept and they come back with it.':
       'هذا المجلد لم يعد موجودًا. تمت إزالة {} من المكتبة؛ العلامات محفوظة وتعود معه.',
@@ -404,7 +465,7 @@ const _ar = <String, String>{
   'Techno': 'تكنو',
   'Library: {} added, {} updated, {} removed':
       'المكتبة: {} أضيف، {} حُدّث، {} حُذف',
-  ', {} unreadable': '، {} غير مقروء',
+  ', {} with no tags': '، {} بلا وسوم',
   'Nothing queued after this track': 'لا شيء بعد هذا المقطع',
   'Repeat the list and it starts again.': 'كرّر القائمة لتعود من البداية.',
   'Repeat the list': 'كرّر القائمة',

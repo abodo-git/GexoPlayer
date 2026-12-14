@@ -348,6 +348,56 @@ void main() {
     await scanning;
     expect(store.open, isTrue);
   });
+  testWidgets('a scan names the files whose tags could not be read',
+      (tester) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.android;
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
+    tester.view.physicalSize = const Size(420, 820);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    final music = Directory('${tmp.path}/music')..createSync();
+    final locked = File('${music.path}/locked.mp3')
+      ..writeAsBytesSync(File('test/fixtures/tagged.mp3').readAsBytesSync());
+    File('test/fixtures/tagged.flac').copySync('${music.path}/Amber.flac');
+    final chmod = Process.runSync('chmod', ['000', locked.path]);
+    expect(chmod.exitCode, 0, reason: 'the test needs the file unreadable');
+    addTearDown(() => Process.runSync('chmod', ['644', locked.path]));
+
+    var asked = false;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: PlayerPage(
+          backend: FakeBackend(),
+          persist: true,
+          stateStore: StateStore(file: null),
+          initialTracks: demoTracks(),
+          initialLibrary: library(),
+          libraryStore: GxLibraryStore(() async => file),
+          pickFolder: () async {
+            asked = true;
+            return Uri.file(music.path);
+          },
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.runAsync(() async {
+      await tester.tap(find.text(tr('Scan a folder')).first);
+      // Real time, real IO: the scan reads tags in an isolate.
+      await Future<void>.delayed(const Duration(seconds: 3));
+    });
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 200));
+    final scanned =
+        find.textContaining('could not be read at all').evaluate().isNotEmpty;
+    debugPrint('SCAN named the unreadable file: $scanned (picker asked: $asked)');
+    expect(asked, isTrue, reason: 'the injected picker is the one that runs');
+    expect(
+      scanned,
+      isTrue,
+      reason: 'the scan says which file could not be read, not only how many',
+    );
+  });
 }
 
 /// A library load that takes as long as the test needs it to: a big library on
