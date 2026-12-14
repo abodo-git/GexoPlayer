@@ -6,6 +6,7 @@ import 'package:gexoplayer/core/audio_engine.dart';
 import 'package:gexoplayer/core/backend.dart';
 import 'package:gexoplayer/core/library.dart';
 import 'package:gexoplayer/core/lyrics.dart';
+import 'package:flutter/services.dart';
 import 'package:gexoplayer/core/state.dart';
 import 'package:gexoplayer/core/state_store.dart';
 import 'package:gexoplayer/core/strings.dart';
@@ -616,6 +617,68 @@ void main() {
       findsOneWidget,
       reason: 'the list got smaller and the save says so',
     );
+  });
+
+  // A snackbar action is the kind of control that is easy to leave unreachable
+  // without a pointer, and this one is the only way out of a queue where
+  // nothing can play. Nothing found: it is in the traversal, and Enter presses
+  // it. The test is the deliverable either way - a control that only a mouse
+  // can reach is invisible to everyone who does not use one.
+  testWidgets('the wall action is reachable and pressable from the keyboard', (
+    tester,
+  ) async {
+    final dir = Directory.systemTemp.createTempSync('gexo-kbd-');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final gone = '${dir.path}/gone.mp3';
+    final lib = GxLibrary()
+      ..entries[gone] = GxEntry(gone, 'Gone One', durationMs: 60000);
+    final fake = FakeBackend();
+    tester.view.physicalSize = const Size(393, 852);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    await pumpFresh(
+      tester,
+      MaterialApp(
+        home: PlayerPage(
+          backend: fake,
+          persist: true,
+          checkFiles: true,
+          stateStore: _MemoryState(
+            GxPlayerState()
+              ..tracks = [gone]
+              ..index = 0,
+          ),
+          libraryStore: _MemoryLibrary(lib),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    fake.emitError('Failed to open $gone');
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(Icons.play_circle_fill));
+    await tester.pumpAndSettle();
+    fake.emitError('Failed to open $gone');
+    await tester.pumpAndSettle();
+    expect(find.text(tr('Remove them')), findsOneWidget);
+
+    // Tab until the action holds focus, then press it. A cap rather than a
+    // fixed count: the point is that it is reachable, not how many stops away.
+    var reached = false;
+    for (var i = 0; i < 60 && !reached; i++) {
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pump();
+      final ctx = FocusManager.instance.primaryFocus?.context;
+      reached = ctx != null &&
+          (ctx.widget is SnackBarAction ||
+              ctx.findAncestorWidgetOfExactType<SnackBarAction>() != null);
+    }
+    expect(reached, isTrue,
+        reason: 'the only way out of a dead queue has to be reachable from '
+            'the keyboard, or it exists for mouse users only');
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Gone One'), findsNothing,
+        reason: 'Enter presses the action, and the dead row goes');
   });
 
   testWidgets('the notice appears on the shipped file check', (tester) async {
