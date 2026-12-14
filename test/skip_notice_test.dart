@@ -114,7 +114,7 @@ void main() {
     final lead = find.text('${tr('Skipped')}: ');
     expect(lead, findsOneWidget);
     expect(tester.widget<Text>(lead).style?.decoration, isNull);
-    final name = find.text('Nobody - Gone');
+    final name = find.text('Nobody \u00b7 Gone');
     expect(name, findsOneWidget);
     expect(
       tester.widget<Text>(name).style?.decoration,
@@ -358,7 +358,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    final name = find.text('Alpha Trio - Amber');
+    final name = find.text('Alpha Trio \u00b7 Amber');
     expect(name, findsOneWidget);
     expect(
       tester.widget<Text>(name).style?.decoration,

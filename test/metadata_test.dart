@@ -38,7 +38,7 @@ void main() {
   test('load applies tags to the track off the UI isolate', () async {
     final t = GxTrack.fromPath('test/fixtures/tagged.mp3');
     await GxMetadata.load(t);
-    expect(t.display, 'Gexo Quartet - Blue Hour');
+    expect(t.display, 'Gexo Quartet \u00b7 Blue Hour');
     expect(t.cover, isNotNull);
   });
 }

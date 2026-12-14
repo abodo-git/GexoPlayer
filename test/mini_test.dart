@@ -42,10 +42,10 @@ void main() {
         ),
       );
       await tester.pump();
-      expect(find.text('Alpha Trio - Amber'), findsOneWidget);
+      expect(find.text('Alpha Trio \u00b7 Amber'), findsOneWidget);
       await tester.tap(find.byKey(const ValueKey('mini-toggle')));
       await tester.pumpAndSettle();
-      expect(find.text('Alpha Trio - Amber'), findsNothing);
+      expect(find.text('Alpha Trio \u00b7 Amber'), findsNothing);
       expect(find.byTooltip(tr('Next')), findsOneWidget);
       expect(find.byTooltip(tr('Search (Ctrl+F)')), findsNothing);
       final dir = Platform.environment['SHOTS_DIR'];
@@ -58,7 +58,7 @@ void main() {
       }
       await tester.tap(find.byKey(const ValueKey('mini-toggle')));
       await tester.pumpAndSettle();
-      expect(find.text('Alpha Trio - Amber'), findsOneWidget);
+      expect(find.text('Alpha Trio \u00b7 Amber'), findsOneWidget);
     },
   );
 }

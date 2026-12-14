@@ -2974,7 +2974,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
                                           ? path.split('/').last
                                           : (e.artist == null
                                                 ? e.title
-                                                : '${e.artist} - ${e.title}'),
+                                                : '${e.artist} \u00b7 ${e.title}'),
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
                                       style: TextStyle(
@@ -4423,7 +4423,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
   Widget _metaLine(GxTrack t, double width, TextStyle style) {
     final artist = t.artist;
     final album = t.album;
-    final one = [?artist, ?album].join('  \u2022  ');
+    final one = [?artist, ?album].join('  \u00b7  ');
     final painter = TextPainter(
       text: TextSpan(text: one, style: style),
       maxLines: 1,

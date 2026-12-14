@@ -47,16 +47,16 @@ void main() {
     tester,
   ) async {
     await pump(tester);
-    expect(find.text('Gexo Quartet - Blue Hour'), findsOneWidget);
+    expect(find.text('Gexo Quartet \u00b7 Blue Hour'), findsOneWidget);
     expect(find.text('3:41'), findsOneWidget);
-    expect(find.text('Neon Harbor - Night Drive'), findsOneWidget);
+    expect(find.text('Neon Harbor \u00b7 Night Drive'), findsOneWidget);
     expect(find.text('untagged'), findsOneWidget);
     expect(find.text('Blue Hour'), findsOneWidget); // LCD title
   });
 
   testWidgets('tapping a row plays it; keyboard space pauses', (tester) async {
     final fake = await pump(tester);
-    await tester.tap(find.text('Alpha Trio - Amber'));
+    await tester.tap(find.text('Alpha Trio \u00b7 Amber'));
     await tester.pump();
     expect(fake.opened, '/demo/amber.flac');
     expect(fake.isPlaying, isTrue);
@@ -75,8 +75,8 @@ void main() {
     await tester.pump();
     await tester.enterText(find.byType(TextField), 'neon');
     await tester.pump();
-    expect(find.text('Neon Harbor - Night Drive'), findsOneWidget);
-    expect(find.text('Alpha Trio - Amber'), findsNothing);
+    expect(find.text('Neon Harbor \u00b7 Night Drive'), findsOneWidget);
+    expect(find.text('Alpha Trio \u00b7 Amber'), findsNothing);
     expect(find.text('1 found'), findsOneWidget);
     await tester.enterText(find.byType(TextField), 'zzz');
     await tester.pump();

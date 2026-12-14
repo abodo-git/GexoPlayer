@@ -116,9 +116,9 @@ void main() {
 
   testWidgets('selection mode at 420 wide', (tester) async {
     final key = await pump(tester, const Size(420, 820));
-    await tester.longPress(find.text('Gexo Quartet - Blue Hour'));
+    await tester.longPress(find.text('Gexo Quartet \u00b7 Blue Hour'));
     await tester.pump();
-    await tester.tap(find.text('Neon Harbor - Night Drive'));
+    await tester.tap(find.text('Neon Harbor \u00b7 Night Drive'));
     await tester.pumpAndSettle();
     if (dir.isNotEmpty) {
       await savePng(tester, key, '$dir/queue_select_420.png');
@@ -127,9 +127,9 @@ void main() {
 
   testWidgets('selection mode at 320 wide', (tester) async {
     final key = await pump(tester, const Size(320, 640));
-    await tester.longPress(find.text('Gexo Quartet - Blue Hour'));
+    await tester.longPress(find.text('Gexo Quartet \u00b7 Blue Hour'));
     await tester.pump();
-    await tester.tap(find.text('Neon Harbor - Night Drive'));
+    await tester.tap(find.text('Neon Harbor \u00b7 Night Drive'));
     await tester.pumpAndSettle();
     if (dir.isNotEmpty) {
       await savePng(tester, key, '$dir/queue_select_320.png');
@@ -149,9 +149,9 @@ void main() {
     GxL10n.lang = GxLang.ar;
     addTearDown(() => GxL10n.lang = GxLang.en);
     final key = await pump(tester, const Size(320, 640));
-    await tester.longPress(find.text('Gexo Quartet - Blue Hour'));
+    await tester.longPress(find.text('Gexo Quartet \u00b7 Blue Hour'));
     await tester.pump();
-    await tester.tap(find.text('Neon Harbor - Night Drive'));
+    await tester.tap(find.text('Neon Harbor \u00b7 Night Drive'));
     await tester.pumpAndSettle();
     if (dir.isNotEmpty) {
       await savePng(tester, key, '$dir/queue_select_320_ar.png');

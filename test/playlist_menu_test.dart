@@ -184,7 +184,7 @@ void main() {
     tester,
   ) async {
     await open(tester, libWith(1), const Size(320, 568));
-    expect(find.text('Gexo Quartet - Blue Hour'), findsWidgets);
+    expect(find.text('Gexo Quartet \u00b7 Blue Hour'), findsWidgets);
     await tester.tap(find.byKey(const ValueKey('plmenu-clear')));
     await tester.pumpAndSettle();
     // The confirm is what stands between a thumb and an empty queue.
@@ -192,7 +192,7 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('clear-cancel')));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('clear-confirm')), findsNothing);
-    expect(find.text('Gexo Quartet - Blue Hour'), findsWidgets,
+    expect(find.text('Gexo Quartet \u00b7 Blue Hour'), findsWidgets,
         reason: 'cancelling leaves the queue as it was');
     expect(find.text(tr('Playlist cleared')), findsNothing,
         reason: 'nothing was cleared, so nothing says it was');
@@ -207,11 +207,11 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('clear-yes')));
     await tester.pumpAndSettle();
-    expect(find.text('Gexo Quartet - Blue Hour'), findsNothing);
+    expect(find.text('Gexo Quartet \u00b7 Blue Hour'), findsNothing);
     expect(find.text(tr('Playlist cleared')), findsOneWidget);
     await tester.tap(find.text(tr('Undo')));
     await tester.pumpAndSettle();
-    expect(find.text('Gexo Quartet - Blue Hour'), findsWidgets,
+    expect(find.text('Gexo Quartet \u00b7 Blue Hour'), findsWidgets,
         reason: 'the undo puts the queue back');
   });
 
@@ -247,7 +247,7 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('plmenu-clear')));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('clear-confirm')), findsNothing);
-    expect(find.text('Gexo Quartet - Blue Hour'), findsNothing,
+    expect(find.text('Gexo Quartet \u00b7 Blue Hour'), findsNothing,
         reason: 'with the confirm removed the queue is gone on the first tap');
   });
 }

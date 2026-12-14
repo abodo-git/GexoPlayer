@@ -103,7 +103,7 @@ String gxWindowTitle({String? title, String? artist, required String app}) {
   final t = title?.trim() ?? '';
   final a = artist?.trim() ?? '';
   if (t.isEmpty) return app;
-  return a.isEmpty ? '$t - $app' : '$a - $t - $app';
+  return a.isEmpty ? '$t \u00b7 $app' : '$a \u00b7 $t \u00b7 $app';
 }
 
 /// Test double: records what the caption asked for.

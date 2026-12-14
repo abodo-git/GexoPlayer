@@ -66,7 +66,7 @@ void main() {
 
       final row = find
           .ancestor(
-            of: find.text('Gexo Quartet - Blue Hour'),
+            of: find.text('Gexo Quartet \u00b7 Blue Hour'),
             matching: find.byType(ListTile),
           )
           .first;

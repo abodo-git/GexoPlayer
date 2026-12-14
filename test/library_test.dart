@@ -205,7 +205,7 @@ void main() {
       artist: 'Z',
       durationMs: 90000,
     ).toTrack();
-    expect(t.display, 'Z - A');
+    expect(t.display, 'Z \u00b7 A');
     expect(t.duration, const Duration(seconds: 90));
     expect(t.metaLoaded, isTrue);
   });

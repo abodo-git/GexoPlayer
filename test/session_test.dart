@@ -190,7 +190,7 @@ void main() {
       ),
     );
     await tester.pump();
-    await tester.tap(find.text('Alpha Trio - Amber'));
+    await tester.tap(find.text('Alpha Trio \u00b7 Amber'));
     await tester.pump();
     expect(p.last['track'], '/demo/amber.flac');
     await tester.sendKeyEvent(LogicalKeyboardKey.mediaPlayPause);

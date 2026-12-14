@@ -37,7 +37,7 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  const joined = 'Gexo Quartet  \u2022  Tone Poems';
+  const joined = 'Gexo Quartet  \u00b7  Tone Poems';
 
   testWidgets('narrow, at 1.6x text, breaks at the separator, not inside a name', (
     tester,

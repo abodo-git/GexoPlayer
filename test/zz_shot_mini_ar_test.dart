@@ -44,11 +44,11 @@ void main() {
         ),
       );
       await tester.pump();
-      expect(find.text('Alpha Trio - Amber'), findsOneWidget);
+      expect(find.text('Alpha Trio \u00b7 Amber'), findsOneWidget);
       await tester.tap(find.byKey(const ValueKey('mini-toggle')));
       tester.view.physicalSize = const Size(360, 320);
       await tester.pumpAndSettle();
-      expect(find.text('Alpha Trio - Amber'), findsNothing);
+      expect(find.text('Alpha Trio \u00b7 Amber'), findsNothing);
       expect(find.byTooltip(tr('Next')), findsOneWidget);
       expect(tester.takeException(), isNull);
       final mute = tester.getRect(find.byTooltip(tr('Mute (M)')));
@@ -78,7 +78,7 @@ void main() {
       tester.view.physicalSize = const Size(420, 820);
       await tester.tap(find.byKey(const ValueKey('mini-toggle')));
       await tester.pumpAndSettle();
-      expect(find.text('Alpha Trio - Amber'), findsOneWidget);
+      expect(find.text('Alpha Trio \u00b7 Amber'), findsOneWidget);
     },
   );
 }

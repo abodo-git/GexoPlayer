@@ -112,7 +112,7 @@ void main() {
 
   testWidgets('selection bar remove: danger tone and an icon', (tester) async {
     await pumpPlayer(tester, libWithPlaylists());
-    await tester.longPress(find.text('Gexo Quartet - Blue Hour'));
+    await tester.longPress(find.text('Gexo Quartet \u00b7 Blue Hour'));
     await tester.pump();
     expect(find.byIcon(Icons.remove_circle_outline), findsOneWidget);
     expect(painted(tester, find.text('Remove')), modernPalette.dangerText);

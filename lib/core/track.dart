@@ -65,9 +65,14 @@ class GxTrack {
   factory GxTrack.fromPath(String path) =>
       GxTrack(path, p.basenameWithoutExtension(path));
 
-  /// "Artist - Title" when the artist is known, otherwise just the title.
+  /// "Artist \u00b7 Title" when the artist is known, otherwise just the title.
+  ///
+  /// The middle dot is the product's one separator between two pieces of
+  /// metadata: the queue rows, the window title, the tray and the line under
+  /// the cover all use it, and the library already did. It cannot be confused
+  /// with a hyphen inside a name ("Jay-Z").
   String get display =>
-      (artist == null || artist!.isEmpty) ? title : '$artist - $title';
+      (artist == null || artist!.isEmpty) ? title : '$artist \u00b7 $title';
 
   String get _fileName => p.basename(path);
 

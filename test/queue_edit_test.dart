@@ -146,28 +146,28 @@ void main() {
       'long press starts selection, remove drops both, undo restores',
       (tester) async {
         await pump(tester);
-        await tester.longPress(find.text('Gexo Quartet - Blue Hour'));
+        await tester.longPress(find.text('Gexo Quartet \u00b7 Blue Hour'));
         await tester.pump();
         expect(find.text('Selected: 1'), findsOneWidget);
 
-        await tester.tap(find.text('Alpha Trio - Amber'));
+        await tester.tap(find.text('Alpha Trio \u00b7 Amber'));
         await tester.pump();
         expect(find.text('Selected: 2'), findsOneWidget);
 
         await tester.tap(find.widgetWithText(TextButton, 'Remove'));
         await tester.pumpAndSettle();
-        expect(find.text('Gexo Quartet - Blue Hour'), findsNothing);
-        expect(find.text('Alpha Trio - Amber'), findsNothing);
-        expect(find.text('Neon Harbor - Night Drive'), findsOneWidget);
+        expect(find.text('Gexo Quartet \u00b7 Blue Hour'), findsNothing);
+        expect(find.text('Alpha Trio \u00b7 Amber'), findsNothing);
+        expect(find.text('Neon Harbor \u00b7 Night Drive'), findsOneWidget);
         expect(find.text('2 removed'), findsOneWidget);
 
         await tester.tap(find.text('Undo'));
         await tester.pumpAndSettle();
-        expect(find.text('Gexo Quartet - Blue Hour'), findsOneWidget);
-        expect(find.text('Alpha Trio - Amber'), findsOneWidget);
+        expect(find.text('Gexo Quartet \u00b7 Blue Hour'), findsOneWidget);
+        expect(find.text('Alpha Trio \u00b7 Amber'), findsOneWidget);
         expect(
-          dy(tester, 'Gexo Quartet - Blue Hour'),
-          lessThan(dy(tester, 'Alpha Trio - Amber')),
+          dy(tester, 'Gexo Quartet \u00b7 Blue Hour'),
+          lessThan(dy(tester, 'Alpha Trio \u00b7 Amber')),
         );
       },
     );
@@ -179,8 +179,8 @@ void main() {
       await tester.tap(find.text('Move to bottom'));
       await tester.pumpAndSettle();
       expect(
-        dy(tester, 'Gexo Quartet - Blue Hour'),
-        greaterThan(dy(tester, 'Neon Harbor - Night Drive')),
+        dy(tester, 'Gexo Quartet \u00b7 Blue Hour'),
+        greaterThan(dy(tester, 'Neon Harbor \u00b7 Night Drive')),
       );
     });
 
@@ -193,13 +193,13 @@ void main() {
       await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
       await tester.pump();
       expect(
-        dy(tester, 'Gexo Quartet - Blue Hour'),
-        greaterThan(dy(tester, 'Alpha Trio - Amber')),
+        dy(tester, 'Gexo Quartet \u00b7 Blue Hour'),
+        greaterThan(dy(tester, 'Alpha Trio \u00b7 Amber')),
       );
 
       await tester.sendKeyEvent(LogicalKeyboardKey.delete);
       await tester.pump();
-      expect(find.text('Gexo Quartet - Blue Hour'), findsNothing);
+      expect(find.text('Gexo Quartet \u00b7 Blue Hour'), findsNothing);
       expect(find.text('Removed "Blue Hour"'), findsOneWidget);
     });
 
@@ -220,7 +220,7 @@ void main() {
       tester,
     ) async {
       await pump(tester, size: const Size(320, 640));
-      await tester.longPress(find.text('Gexo Quartet - Blue Hour'));
+      await tester.longPress(find.text('Gexo Quartet \u00b7 Blue Hour'));
       await tester.pump();
       expect(find.text('Selected: 1'), findsOneWidget);
       expect(tester.takeException(), isNull);
@@ -254,7 +254,7 @@ void main() {
       GxL10n.lang = GxLang.ar;
       addTearDown(() => GxL10n.lang = GxLang.en);
       await pump(tester, size: const Size(360, 720));
-      await tester.longPress(find.text('Gexo Quartet - Blue Hour'));
+      await tester.longPress(find.text('Gexo Quartet \u00b7 Blue Hour'));
       await tester.pump();
       expect(find.text('المحدد: 1'), findsOneWidget);
       expect(find.text('تم'), findsOneWidget);

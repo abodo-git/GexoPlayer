@@ -385,7 +385,7 @@ void main() {
     await tester.tap(find.text('Edit tracks'));
     await tester.pumpAndSettle();
     // One in the queue behind the sheet, one in the editor.
-    expect(find.text('Gexo Quartet - Blue Hour'), findsNWidgets(2));
+    expect(find.text('Gexo Quartet \u00b7 Blue Hour'), findsNWidgets(2));
 
     final morning = lib.playlistById('pl-a')!;
     expect(morning.paths, ['/demo/blue_hour.mp3', '/demo/amber.flac']);
@@ -509,8 +509,8 @@ void main() {
     await tester.pumpAndSettle();
 
     // Morning has two tracks: the queue is now just those two.
-    expect(find.text('Neon Harbor - Night Drive'), findsNothing);
-    expect(find.text('Gexo Quartet - Blue Hour'), findsOneWidget);
+    expect(find.text('Neon Harbor \u00b7 Night Drive'), findsNothing);
+    expect(find.text('Gexo Quartet \u00b7 Blue Hour'), findsOneWidget);
     expect(find.text('Morning'), findsOneWidget); // the chip
     expect(find.text('2 tracks  ·  7:53'), findsOneWidget);
   });
@@ -559,8 +559,8 @@ void main() {
 
     await tester.tap(find.text('Discard'));
     await tester.pumpAndSettle();
-    expect(find.text('Neon Harbor - Night Drive'), findsOneWidget);
-    expect(find.text('Gexo Quartet - Blue Hour'), findsNothing);
+    expect(find.text('Neon Harbor \u00b7 Night Drive'), findsOneWidget);
+    expect(find.text('Gexo Quartet \u00b7 Blue Hour'), findsNothing);
   });
 
   testWidgets('a smart list plays from the sheet and belongs to no playlist', (
@@ -574,8 +574,8 @@ void main() {
     expect(find.textContaining('Most played'), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('smart-mostPlayed')));
     await tester.pumpAndSettle();
-    expect(find.text('Alpha Trio - Amber'), findsOneWidget);
-    expect(find.text('Neon Harbor - Night Drive'), findsNothing);
+    expect(find.text('Alpha Trio \u00b7 Amber'), findsOneWidget);
+    expect(find.text('Neon Harbor \u00b7 Night Drive'), findsNothing);
     expect(find.text('Queue'), findsOneWidget);
     expect(find.byKey(const ValueKey('queue-save')), findsNothing);
   });

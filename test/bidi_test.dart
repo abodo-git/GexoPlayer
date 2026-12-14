@@ -6,7 +6,7 @@ import 'package:gexoplayer/ui/bidi_text.dart';
 
 void main() {
   test('direction comes from the first strong character', () {
-    expect(userTextDirection('Gexo Quartet - Blue Hour'), TextDirection.ltr);
+    expect(userTextDirection('Gexo Quartet \u00b7 Blue Hour'), TextDirection.ltr);
     expect(userTextDirection('أغنية طويلة'), TextDirection.rtl);
     expect(userTextDirection('2024 - Gexo'), TextDirection.ltr);
     expect(userTextDirection('2024 - أغنية'), TextDirection.rtl);
@@ -27,7 +27,7 @@ void main() {
           child: Scaffold(
             body: Column(
               children: [
-                UserText('Gexo Quartet - Blue Hour', maxLines: 1),
+                UserText('Gexo Quartet \u00b7 Blue Hour', maxLines: 1),
                 UserText('أغنية طويلة بالعربية', maxLines: 1),
               ],
             ),
@@ -36,7 +36,7 @@ void main() {
       ),
     );
     final latin = tester.renderObject<RenderParagraph>(
-      find.text('Gexo Quartet - Blue Hour'),
+      find.text('Gexo Quartet \u00b7 Blue Hour'),
     );
     final arabic = tester.renderObject<RenderParagraph>(
       find.text('أغنية طويلة بالعربية'),

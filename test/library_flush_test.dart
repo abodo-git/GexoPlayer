@@ -251,7 +251,7 @@ void main() {
     expect(
       find.descendant(
         of: find.byKey(const ValueKey('queue-cursor')),
-        matching: find.text('Alpha Trio - Amber'),
+        matching: find.text('Alpha Trio \u00b7 Amber'),
       ),
       findsOneWidget,
       reason: 'the load that landed after the edit replaced the page library '

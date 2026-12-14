@@ -335,8 +335,8 @@ void main() {
   group('the window caption', () {
     test('says what is playing, and the app name when nothing is', () {
       expect(gxWindowTitle(title: 'Amber', artist: 'The Artist', app: 'Gexo'),
-          'The Artist - Amber - Gexo');
-      expect(gxWindowTitle(title: 'Amber', app: 'Gexo'), 'Amber - Gexo',
+          'The Artist \u00b7 Amber \u00b7 Gexo');
+      expect(gxWindowTitle(title: 'Amber', app: 'Gexo'), 'Amber \u00b7 Gexo',
           reason: 'a track with no artist does not get a leading dash');
       expect(gxWindowTitle(app: 'Gexo'), 'Gexo');
       expect(gxWindowTitle(title: '  ', app: 'Gexo'), 'Gexo',
@@ -367,7 +367,7 @@ void main() {
       await tester.pumpAndSettle();
       final titles = port.calls.where((c) => c.startsWith('title:')).toList();
       expect(titles, isNotEmpty, reason: 'the caption has to say the track');
-      expect(titles.last, 'title:The Artist - Amber - GexoPlayer');
+      expect(titles.last, 'title:The Artist \u00b7 Amber \u00b7 GexoPlayer');
 
       final before = titles.length;
       backend.emitPosition(const Duration(seconds: 1));
