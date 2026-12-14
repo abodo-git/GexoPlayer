@@ -155,6 +155,11 @@ class AudioEngine {
   Stream<Duration> get duration => backend.duration;
   bool get playing => backend.isPlaying;
 
+  /// Whether playback was asked for. Not the same as [playing]: a restore opens
+  /// the saved track without playing it, and the difference decides whether a
+  /// skip run may start the next file or must only move the selection.
+  bool _intendsPlay = false;
+
   bool _ended = false;
 
   /// True when the queue ran out on its own: a track played to its end and
@@ -278,6 +283,7 @@ class AudioEngine {
     if (current != null) {
       _playingPath = current.path;
       try {
+        _intendsPlay = false;
         await backend.open(current.path, play: false);
         gxUnawaited(_loadMeta(current), 'TAGS read for the restored track');
         if (resumeAt > Duration.zero) {
@@ -458,7 +464,7 @@ class AudioEngine {
   /// which of them is allowed to read it first.
   void Function(int skipped, GxTrack? first)? onSkipRunEnded;
 
-  Future<void> _skipMissing(GxTrack t, {bool forward = true}) async {
+  Future<void> _skipMissing(GxTrack t, {bool forward = true, bool play = true}) async {
     _skipping = true;
     // Counted and named before the walk, not after it: the walk is recursive,
     // so a count written on the way out reaches the screen one skip at a time
@@ -474,14 +480,14 @@ class AudioEngine {
       // The skip continues the direction the person asked for: pressing
       // previous and landing on a file that is gone must carry on backwards,
       // not turn round and play the track they were trying to leave.
-      await _skip(forward);
+      await _skip(forward, play: play);
     } finally {
       _skipping = false;
     }
     onChanged();
   }
 
-  Future<void> _play(GxTrack? t, {bool forward = true}) async {
+  Future<void> _play(GxTrack? t, {bool forward = true, bool play = true}) async {
     clearLoop();
     if (t == null) {
       await backend.stop();
@@ -500,7 +506,7 @@ class AudioEngine {
       // catches the missing file before the backend ever sees it, so nothing
       // reached the error stream that used to be the only way the screen heard
       // about a skip.
-      await _skipMissing(t, forward: forward);
+      await _skipMissing(t, forward: forward, play: play);
       return;
     }
     _skipStreak = 0;
@@ -514,7 +520,8 @@ class AudioEngine {
     // the first moment of audio is already silence rather than full volume
     // until the first position tick corrects it.
     if (_applyTrackGain(Duration.zero)) await _applyVolume();
-    await backend.open(t.path);
+    await backend.open(t.path, play: play);
+    _intendsPlay = play;
     final at = resume[t.path];
     if (at != null) {
       // The same rule as a restore: a seek waits for the backend to say the
@@ -522,7 +529,7 @@ class AudioEngine {
       // track then starts at the beginning.
       unawaited(_seekWhenReady(t.path, Duration(milliseconds: at)));
     }
-    if (skippedInBurst > 0) {
+    if (skippedInBurst > 0 && play) {
       onSkipRunEnded?.call(skippedInBurst, lastSkipped);
     }
     onTrackStarted?.call(t);
@@ -535,7 +542,7 @@ class AudioEngine {
 
   /// A file is missing or failed to play: mark it and move on, but stop
   /// when every track in the list has failed in a row.
-  Future<void> _skip(bool forward) async {
+  Future<void> _skip(bool forward, {bool play = true}) async {
     onChanged();
     if (++_skipStreak >= playlist.tracks.length) {
       _skipStreak = 0;
@@ -550,6 +557,7 @@ class AudioEngine {
     await _play(
       forward ? playlist.next(auto: true) : playlist.previous(),
       forward: forward,
+      play: play,
     );
   }
 
@@ -568,7 +576,11 @@ class AudioEngine {
     unawaited(GxAppLog.write('PLAYBACK error on ${t.path}: $message'));
     if (!File(t.path).existsSync()) {
       t.missing = true;
-      await _skipMissing(t);
+      // Only carry on if something was playing. At launch the saved track is
+      // opened without playback, so an error here is the restored track being
+      // gone, and walking the queue used to start the next file by itself -
+      // music the person never asked for, on a window they had just opened.
+      await _skipMissing(t, play: _intendsPlay);
       return;
     }
     playbackError = message.trim().isEmpty ? 'Playback failed' : message;
@@ -690,6 +702,7 @@ class AudioEngine {
   /// completed on a player that is now running.
   Future<void> toggle() async {
     await backend.playOrPause();
+    _intendsPlay = backend.isPlaying;
     if (backend.isPlaying) _ended = false;
   }
 

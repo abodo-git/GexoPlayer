@@ -155,6 +155,13 @@ void main() {
       reason: 'nothing has been skipped yet',
     );
 
+    // Playback has to be underway before an open can fail: a backend error is
+    // the answer to a file it was told to play. Without this the walk is the
+    // launch case - a restored queue nobody has pressed play on - where the
+    // rows carry the strike and the notice would say the same thing twice.
+    await tester.tap(find.byIcon(Icons.play_circle_fill));
+    await tester.pumpAndSettle();
+
     backend.emitError('Failed to open /demo/gone.mp3');
     await tester.pumpAndSettle();
     debugPrint('SKIP on the player page: '
