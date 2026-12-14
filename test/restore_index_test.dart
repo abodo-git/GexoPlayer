@@ -379,6 +379,31 @@ void main() {
     expect(e.playlist.tracks[2].missing, isFalse);
   });
 
+  // The index is written from the queue's marks, and the page needs to know
+  // when there is news without walking the queue on every position tick. The
+  // engine's own version is that signal.
+  test('the queue says when its missing flags have changed', () async {
+    final dir = Directory.systemTemp.createTempSync('gx_version');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final here = File('${dir.path}/here.mp3')..writeAsBytesSync([0, 1, 2]);
+    final e = AudioEngine(backend: FakeBackend(), onChanged: () {});
+    await e.replaceAndPlay([GxTrack(here.path, 'Here')], 0);
+    for (var i = 0; i < 5; i++) {
+      await Future<void>.delayed(Duration.zero);
+    }
+    expect(e.missingVersion, 0,
+        reason: 'a file that is there is not news for the index');
+    await e.replaceAndPlay([
+      GxTrack(here.path, 'Here'),
+      GxTrack('${dir.path}/gone.mp3', 'Gone'),
+    ], 0);
+    for (var i = 0; i < 5; i++) {
+      await Future<void>.delayed(Duration.zero);
+    }
+    expect(e.missingVersion, greaterThan(0),
+        reason: 'a mark the queue made is news the index has to hear');
+  });
+
   // The mark has to be the disk's answer, not a paint-over: a queue whose files
   // are all there must come out clean, and a mixed queue has to mark exactly the
   // rows that are gone. One file really on disk, two really not.

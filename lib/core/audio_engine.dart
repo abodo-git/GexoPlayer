@@ -77,6 +77,12 @@ class AudioEngine {
     return anyPlayable ? t : null;
   }
 
+  /// Bumped whenever a track's missing flag changes, so the page knows when the
+  /// queue has news for the index without walking the queue on every tick.
+  int missingVersion = 0;
+
+  void _noteMissingChanged() => missingVersion++;
+
   /// True when the queue has tracks in it and not one of them can play.
   ///
   /// The distinction the strip needs: an empty queue and a queue whose files are
@@ -344,6 +350,7 @@ class AudioEngine {
       if (!there) gone++;
       if (t.missing != !there) {
         t.missing = !there;
+        _noteMissingChanged();
         changed = true;
       }
       final last = i == tracks.length - 1;
@@ -518,6 +525,7 @@ class AudioEngine {
       skippedInBurst = 0;
     }
     if (checkFiles && !File(t.path).existsSync()) {
+      if (!t.missing) _noteMissingChanged();
       t.missing = true;
       // The same path as a backend error, because it is the same news. With a
       // plain skip the notice stayed dark on the build people run: this check
@@ -528,6 +536,7 @@ class AudioEngine {
       return;
     }
     _skipStreak = 0;
+    if (t.missing) _noteMissingChanged();
     t.missing = false;
     playbackError = null;
     noteProgress(); // leaving the previous track
@@ -593,6 +602,7 @@ class AudioEngine {
     // write() is the log; it swallows its own failure.
     unawaited(GxAppLog.write('PLAYBACK error on ${t.path}: $message'));
     if (!File(t.path).existsSync()) {
+      if (!t.missing) _noteMissingChanged();
       t.missing = true;
       // Nothing was asked for, so nothing gets resolved. At launch the saved
       // track is opened without playback: an error here says the file it was

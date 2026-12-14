@@ -946,21 +946,10 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
         unawaited(GxAppLog.write(
           'RESTORE notOnDisk=$n of ${restored.length}',
         ));
-        if (n == 0 || !_savesLibrary) return;
-        // The queue is not the only place that says whether a file is there.
-        // The index answers the library's rows and the missing count beside
-        // every saved playlist, and it learns a path is gone from a scan or
-        // from the engine - and the engine only ever told it about the current
-        // track and the last one it walked past. So a cold launch struck two
-        // rows in the queue and left the index believing both were fine.
-        var changed = false;
-        for (final t in engine.playlist.tracks) {
-          if (!t.missing || _flagged.contains(t.path)) continue;
-          _flagged.add(t.path);
-          library.noteMissing(t.path, missing: true);
-          changed = true;
-        }
-        if (changed) _persistSoon();
+        // The index learns from _syncMissingMarks, which runs on the engine's
+        // own change signal: the launch's marks reach the library's rows and
+        // every playlist's count the same way a mark found during playback
+        // does, so there is one place that writes them and no second copy.
       }));
       _store.release('restoring');
       // A file that existed but could not be read is a load failure even
@@ -1701,16 +1690,28 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
   /// rows - and only writes when the flag actually changes.
   final Set<String> _flagged = {};
 
+  /// Write the queue's marks into the index.
+  ///
+  /// Every track in the queue, not just the current one and the last one walked
+  /// past. The index is what the library's rows and every playlist's missing
+  /// count are drawn from, and a track marked in the queue that the index never
+  /// hears about is a row that says it can play in one place and not in the
+  /// other - the fault this pass has closed five times. Guarded by the engine's
+  /// own version so a position tick does not walk a forty thousand track queue.
+  int _missingSeen = 0;
+
   void _syncMissingMarks() {
-    final tracks = [engine.playlist.current, engine.lastSkipped];
-    for (final t in tracks) {
-      if (t == null) continue;
+    if (_missingSeen == engine.missingVersion) return;
+    _missingSeen = engine.missingVersion;
+    var changed = false;
+    for (final t in engine.playlist.tracks) {
       final want = t.missing;
       if (want == _flagged.contains(t.path)) continue;
       want ? _flagged.add(t.path) : _flagged.remove(t.path);
       library.noteMissing(t.path, missing: want);
-      _persistSoon();
+      changed = true;
     }
+    if (changed) _persistSoon();
   }
 
   /// The play counter for the track that is playing. One per page, because a
