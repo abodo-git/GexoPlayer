@@ -1439,20 +1439,33 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
       return;
     }
     try {
-      final bytes = Uint8List.fromList(utf8.encode(GxM3u.encode(tracks)));
+      final written = GxM3u.encodeReport(tracks);
+      final bytes = Uint8List.fromList(utf8.encode(written.text));
       final out = await FilePicker.saveFile(
         dialogTitle: 'Save playlist',
         fileName: 'playlist.m3u',
         bytes: bytes,
       );
       if (out != null) {
-        messenger.showSnackBar(
-          SnackBar(
-            content: Text(tr('Playlist saved: {}').replaceFirst('{}', '$out')),
-          ),
-        );
+        var said = tr('Playlist saved: {}').replaceFirst('{}', '$out');
+        if (written.unwritable > 0) {
+          // A file that goes out short and says nothing is the import defect
+          // the other way round.
+          final lost = tr('{} tracks were not written: their names contain a '
+                  'line break')
+              .replaceFirst('{}', '${written.unwritable}');
+          said = '$said $lost';
+          // write() is the log; it swallows its own failure.
+          gxUnawaited(
+              GxAppLog.write('PLAYLIST export left out '
+                  '${written.unwritable} of ${tracks.length} tracks'),
+              'PLAYLIST export');
+        }
+        messenger.showSnackBar(SnackBar(content: Text(said)));
       }
-    } catch (_) {
+    } catch (e) {
+      gxUnawaited(GxAppLog.write('PLAYLIST could not be saved: $e'),
+          'PLAYLIST export');
       messenger.showSnackBar(
         SnackBar(content: Text(tr('Could not save the playlist'))),
       );
@@ -2448,23 +2461,36 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
 
   Future<void> _exportPlaylistM3u(GxSavedPlaylist p) async {
     final messenger = ScaffoldMessenger.of(context);
+    final tracks = _tracksFor(p);
     try {
-      final bytes = Uint8List.fromList(
-        utf8.encode(GxM3u.encode(_tracksFor(p))),
-      );
+      final written = GxM3u.encodeReport(tracks);
+      final bytes = Uint8List.fromList(utf8.encode(written.text));
       final out = await FilePicker.saveFile(
         dialogTitle: 'Save playlist',
         fileName: '${p.name}.m3u',
         bytes: bytes,
       );
       if (out != null) {
-        messenger.showSnackBar(
-          SnackBar(
-            content: Text(tr('Playlist saved: {}').replaceFirst('{}', '$out')),
-          ),
-        );
+        var said = tr('Playlist saved: {}').replaceFirst('{}', '$out');
+        if (written.unwritable > 0) {
+          // Same rule as the queue export: a short file that says nothing is
+          // the import defect the other way round.
+          final lost = tr('{} tracks were not written: their names contain a '
+                  'line break')
+              .replaceFirst('{}', '${written.unwritable}');
+          said = '$said $lost';
+          // write() is the log; it swallows its own failure.
+          gxUnawaited(
+              GxAppLog.write('PLAYLIST "${p.name}" export left out '
+                  '${written.unwritable} of ${tracks.length} tracks'),
+              'PLAYLIST export');
+        }
+        messenger.showSnackBar(SnackBar(content: Text(said)));
       }
-    } catch (_) {
+    } catch (e) {
+      gxUnawaited(
+          GxAppLog.write('PLAYLIST "${p.name}" could not be saved: $e'),
+          'PLAYLIST export');
       messenger.showSnackBar(
         SnackBar(content: Text(tr('Could not save the playlist'))),
       );

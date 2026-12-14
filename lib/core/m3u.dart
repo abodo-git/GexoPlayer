@@ -7,15 +7,30 @@ import 'track.dart';
 
 /// M3U/M3U8 playlist import & export. Pure Dart, unit tested.
 class GxM3u {
-  /// Extended M3U with one #EXTINF line per track.
-  static String encode(List<GxTrack> tracks) {
+  /// Extended M3U with one #EXTINF line per track, and how many could not be
+  /// written.
+  ///
+  /// M3U has no escaping: a title or path with a line break in it would be read
+  /// back as two entries, one of them a file nobody has. Those tracks are left
+  /// out and counted, because a file that goes out short and says nothing is
+  /// the import defect the other way round.
+  static ({String text, int unwritable}) encodeReport(List<GxTrack> tracks) {
     final b = StringBuffer('#EXTM3U\n');
+    var unwritable = 0;
     for (final t in tracks) {
+      bool broken(String v) => v.contains('\n') || v.contains('\r');
+      if (broken(t.path) || broken(t.title)) {
+        unwritable++;
+        continue;
+      }
       b.writeln('#EXTINF:-1,${t.title}');
       b.writeln(t.path);
     }
-    return b.toString();
+    return (text: b.toString(), unwritable: unwritable);
   }
+
+  /// The file's text only, for callers with nowhere to report the rest.
+  static String encode(List<GxTrack> tracks) => encodeReport(tracks).text;
 
   /// Kept as a name on this class because the playlist importer has always
   /// called it here; the implementation lives in lib/core/text_decode.dart,

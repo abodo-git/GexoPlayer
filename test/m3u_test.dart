@@ -57,4 +57,18 @@ void main() {
         ['a.mp3', 'b.mp3'],
         reason: 'the paths-only answer stays what it always was');
   });
+
+  test('a track whose name carries a line break is left out and counted', () {
+    // M3U has no escaping: writing it would put a second, invented path in the
+    // file. The export says how many it left out rather than handing over a
+    // file that reads as complete.
+    final ok = GxTrack('/music/one.mp3', 'One');
+    final broken = GxTrack('/music/two\n.mp3', 'Two');
+    final report = GxM3u.encodeReport([ok, broken]);
+    expect(report.unwritable, 1);
+    expect(report.text, contains('/music/one.mp3'));
+    expect(report.text, isNot(contains('two')));
+    expect(GxM3u.encode([ok, broken]), report.text,
+        reason: 'the text-only answer stays what it always was');
+  });
 }
