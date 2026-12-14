@@ -5769,10 +5769,13 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     final labelStyle = TextStyle(color: palette.text, fontSize: 12);
     final speedLabel = _speedLabel(engine.speed);
     final sleepLabel = rem == null ? tr('Sleep') : _fmt(rem);
+    // The two states had English literals on a screen that speaks Arabic. The
+    // feature's own name stays a symbol - "A-B" reads the same either way - but
+    // what it is doing is said in the person's language.
     final abLabel = engine.looping
-        ? 'A-B on'
+        ? tr('A-B on')
         : engine.loopA != null
-        ? 'A set'
+        ? tr('A set')
         : 'A-B';
     double chipWidth(String? label, {required bool hasIcon}) {
       final inner = (hasIcon ? 14 + 4 : 0.0) +

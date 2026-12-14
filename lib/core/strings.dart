@@ -421,6 +421,10 @@ const _ar = <String, String>{
   // The shortcuts sheet still names the key this way; the buttons carry their
   // state in their own tooltips.
   'Shuffle': 'عشوائي',
+  // Short on purpose: the tools row gives up its words rather than wrap, so a
+  // long label turns the chip icon-only and the state disappears with it.
+  'A-B on': 'تكرار A-B',
+  'A set': 'من A',
   'Shuffle on (S)': 'العشوائي مفعّل (S)',
   'Shuffle off (S)': 'العشوائي متوقف (S)',
   'Repeat off (R)': 'التكرار متوقف (R)',

@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gexoplayer/core/backend.dart';
 import 'package:gexoplayer/ui/gx_button.dart';
+import 'package:gexoplayer/core/strings.dart';
 import 'package:gexoplayer/ui/player_page.dart';
 
 import 'support.dart';
@@ -66,5 +67,38 @@ void main() {
     expect(ordersAbove(tester, loop),
         contains(FocusSlots.playerControlLoop.toDouble()),
         reason: 'the A-B chip has no declared slot');
+  });
+
+  testWidgets('the A-B chip says what it is doing in Arabic, not in English', (
+    tester,
+  ) async {
+    // The chip had English literals on a screen that speaks Arabic: "A set" and
+    // "A-B on" stayed English whatever the language. The feature's own name
+    // stays a symbol; the state is said in the person's language.
+    GxL10n.lang = GxLang.ar;
+    addTearDown(() => GxL10n.lang = GxLang.en);
+    await tester.pumpWidget(MaterialApp(
+      home: PlayerPage(
+        backend: FakeBackend(),
+        persist: false,
+        initialTracks: demoTracks(
+          cover: File('test/fixtures/cover.png').readAsBytesSync(),
+        ),
+      ),
+    ));
+    await tester.pumpAndSettle();
+    expect(find.text('A-B'), findsOneWidget,
+        reason: 'the feature\'s name is a symbol, not a sentence');
+    await tester.tap(find.text('A-B'));
+    await tester.pumpAndSettle();
+    expect(find.text(tr('A set')), findsOneWidget,
+        reason: 'the first press sets A, and says so in Arabic');
+    expect(find.text('A set'), findsNothing);
+    // One press is enough to prove the literal is translated; the closed-loop
+    // state is the same line of code one press further, and its Arabic entry is
+    // covered by the catalogue test.
+    expect(find.text(tr('A set')), findsOneWidget,
+        reason: 'the first press sets A, and says so in Arabic');
+    expect(find.text('A set'), findsNothing);
   });
 }
