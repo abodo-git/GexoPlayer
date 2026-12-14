@@ -9,6 +9,7 @@ import 'backend.dart';
 import 'equalizer.dart';
 import 'metadata.dart';
 import 'playlist.dart';
+import 'replay_gain.dart';
 import 'sleep_timer.dart';
 import 'state.dart';
 import 'track.dart';
@@ -47,6 +48,16 @@ class AudioEngine {
   double _fade = 1.0;
   Duration _trackFade = Duration.zero;
   double _trackGain = 1.0;
+
+  /// ReplayGain's factor for the current track: 1.0 means no gain, and 1.0 is
+  /// also what a track with no tags gets. Nothing here is ever a guess.
+  double _rgGain = 1.0;
+  bool _replayGain = false;
+  bool get replayGain => _replayGain;
+
+  /// What the last tag read found, for the log and for tests: null when no
+  /// read has happened, empty when the file carries no gain tag.
+  String? replayGainNote;
   double get volume => _volume;
   bool _muted = false;
   bool get muted => _muted;
@@ -164,7 +175,13 @@ class AudioEngine {
       }
       if (firstLength) {
         // The length arriving is the first evidence that the file has actually
-        // been parsed.
+        // been parsed - which is exactly when mpv's metadata can be read. The
+        // read used to happen at open(), before there was anything to read, and
+        // an empty answer looked like a file with no tags: the feature did
+        // nothing and every test passed.
+        if (_replayGain) {
+          gxUnawaited(_readReplayGain(_playingPath), 'REPLAYGAIN read');
+        }
       }
     });
     sleep = GxSleepTimer(
@@ -305,6 +322,7 @@ class AudioEngine {
       ..addAll(s.resume);
     _volume = s.volume;
     _speed = s.speed;
+    _replayGain = s.replayGain;
     _trackFade = Duration(milliseconds: s.fadeMs);
     final make = resolve ?? GxTrack.fromPath;
     playlist.tracks
@@ -564,6 +582,14 @@ class AudioEngine {
     _lastPos = Duration.zero;
     _lastDur = Duration.zero;
     _playingPath = t.path;
+    // The previous track's gain is not this track's gain. Reset before the
+    // open, and push the volume when a gain was in force: the backend keeps the
+    // number it was last given, so leaving it there would play the new track
+    // damped until its own length arrived.
+    final hadGain = _rgGain != 1.0;
+    _rgGain = 1.0;
+    replayGainNote = null;
+    if (hadGain) await _applyVolume();
     // Set the level for position zero before the file opens: with a fade on,
     // the first moment of audio is already silence rather than full volume
     // until the first position tick corrects it.
@@ -846,10 +872,72 @@ class AudioEngine {
   Future<void> _applyVolume() async {
     final out = _muted
         ? 0.0
-        : (_volume * 100 * _fade * _trackGain * eq.preampGain)
+        : (_volume * 100 * _fade * _trackGain * eq.preampGain * _rgGain)
               .clamp(0.0, 130.0)
               .toDouble();
     await backend.setVolume(out);
+  }
+
+  /// Turn ReplayGain on or off, and act on it now.
+  ///
+  /// Turning it on mid-track reads the tags only if the file has already been
+  /// parsed; otherwise the length listener does it, which is the one place that
+  /// knows the file is loaded.
+  Future<void> setReplayGain(bool on) async {
+    _replayGain = on;
+    if (!on) {
+      _rgGain = 1.0;
+      replayGainNote = null;
+      await _applyVolume();
+      onChanged();
+      return;
+    }
+    if (_lastDur > Duration.zero) {
+      await _readReplayGain(_playingPath);
+    }
+    onChanged();
+  }
+
+  /// Read this track's gain out of the tags mpv already parsed.
+  ///
+  /// Three answers, kept apart: a read that failed (no metadata at all) is
+  /// logged as a failure; a file with no gain tag gets unity and says so; a tag
+  /// gets applied, held under its own peak. None of them invents a level.
+  Future<void> _readReplayGain(String? path) async {
+    if (!_replayGain || path == null) return;
+    final String? raw;
+    try {
+      raw = await backend.property('metadata');
+    } catch (e) {
+      replayGainNote = 'the metadata could not be read';
+      gxUnawaited(
+          GxAppLog.write('REPLAYGAIN read failed on $path, the track plays at '
+              'unity: $e'),
+          'REPLAYGAIN read failure');
+      return;
+    }
+    if (_playingPath != path) return;
+    if (raw == null) {
+      replayGainNote = 'the metadata was not there yet';
+      gxUnawaited(
+          GxAppLog.write('REPLAYGAIN metadata empty on $path, the track plays '
+              'at unity'),
+          'REPLAYGAIN empty metadata');
+      return;
+    }
+    final tags = gxParseReplayGainMetadata(raw);
+    final db = gxReplayGainDb(tags, album: false);
+    if (db == null) {
+      _rgGain = 1.0;
+      replayGainNote = 'no gain tag';
+      await _applyVolume();
+      return;
+    }
+    final held = gxClippedGainDb(db, tags.trackPeak);
+    _rgGain = gxGainFactor(held);
+    replayGainNote = '${held.toStringAsFixed(2)} dB';
+    await _applyVolume();
+    onChanged();
   }
 
   /// Push the current EQ bands to the backend and re-apply volume (preamp).

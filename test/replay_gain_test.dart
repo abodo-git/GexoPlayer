@@ -10,7 +10,10 @@
 // commit, so this file cannot claim the feature works on a device.
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:gexoplayer/core/audio_engine.dart';
+import 'package:gexoplayer/core/backend.dart';
 import 'package:gexoplayer/core/replay_gain.dart';
+import 'package:gexoplayer/core/track.dart';
 
 void main() {
   group('reading mpv metadata', () {
@@ -74,6 +77,95 @@ void main() {
     test('the factor is the dB, exactly', () {
       expect(gxGainFactor(0), closeTo(1.0, 1e-9));
       expect(gxGainFactor(-6.0206), closeTo(0.5, 1e-3));
+    });
+  });
+
+  group('in the engine', () {
+    late FakeBackend fake;
+    late AudioEngine engine;
+    setUp(() async {
+      fake = FakeBackend();
+      // checkFiles off: these tracks are paths, not files, and a missing-file
+      // skip would take the engine down the other path before any of this.
+      engine = AudioEngine(
+        backend: fake,
+        onChanged: () {},
+        checkFiles: false,
+      );
+      // Push a known volume first: the engine only writes a volume when
+      // something changes it, so without this the backend still holds its own
+      // default and every number below would be measuring that instead.
+      await engine.setVolume(0.8);
+    });
+
+    test('the tags are read after the length arrives, not at the open',
+        () async {
+      fake.properties['metadata'] =
+          'REPLAYGAIN_TRACK_GAIN: -6.0206 dB\nREPLAYGAIN_TRACK_PEAK: 1.0\n';
+      await engine.setReplayGain(true);
+      await engine.addTracks([GxTrack('/a.mp3', 'A')]);
+      expect(fake.propertyReads, isNot(contains('metadata')),
+          reason: 'at open there is nothing parsed to read');
+      fake.emitDuration(const Duration(minutes: 3));
+      // The read is an await chain of its own: give it real time to finish.
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      expect(fake.propertyReads, contains('metadata'));
+      expect(engine.replayGainNote, contains('dB'));
+      // Unity is 80 on the backend; half of that is the -6 dB gain.
+      expect(fake.volume, closeTo(40, 0.5));
+    });
+
+    test('a file with no gain tag plays at unity, and says so', () async {
+      fake.properties['metadata'] = 'Title: Amber\n';
+      await engine.setReplayGain(true);
+      await engine.addTracks([GxTrack('/a.mp3', 'A')]);
+      fake.emitDuration(const Duration(minutes: 3));
+      // The read is an await chain of its own: give it real time to finish.
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      expect(fake.volume, closeTo(80, 0.5), reason: 'no tag means no gain');
+      expect(engine.replayGainNote, 'no gain tag');
+    });
+
+    test('a read that has not arrived yet is a failure, not a gain of zero',
+        () async {
+      fake.properties['metadata'] = 'REPLAYGAIN_TRACK_GAIN: -6.0206 dB\n';
+      fake.notYetOnce.add('metadata');
+      await engine.setReplayGain(true);
+      await engine.addTracks([GxTrack('/a.mp3', 'A')]);
+      fake.emitDuration(const Duration(minutes: 3));
+      // The read is an await chain of its own: give it real time to finish.
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      expect(fake.volume, closeTo(80, 0.5),
+          reason: 'an empty read is not a quiet track and not a loud one');
+      expect(engine.replayGainNote, contains('not there yet'));
+    });
+
+    test('the next track does not inherit the last one\'s gain', () async {
+      fake.properties['metadata'] = 'REPLAYGAIN_TRACK_GAIN: -6.0206 dB\n';
+      await engine.setReplayGain(true);
+      await engine.addTracks([
+        GxTrack('/a.mp3', 'A'),
+        GxTrack('/b.mp3', 'B'),
+      ]);
+      fake.emitDuration(const Duration(minutes: 3));
+      // The read is an await chain of its own: give it real time to finish.
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      expect(fake.volume, closeTo(40, 0.5));
+      fake.properties.remove('metadata');
+      await engine.playIndex(1);
+      expect(engine.replayGainNote, isNull, reason: 'a new track starts clean');
+      expect(fake.volume, closeTo(80, 0.5),
+          reason: 'the previous track\'s gain is not this track\'s gain');
+    });
+
+    test('switched off, no gain is applied and nothing is read', () async {
+      fake.properties['metadata'] = 'REPLAYGAIN_TRACK_GAIN: -6.0206 dB\n';
+      await engine.addTracks([GxTrack('/a.mp3', 'A')]);
+      fake.emitDuration(const Duration(minutes: 3));
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      expect(fake.propertyReads, isNot(contains('metadata')),
+          reason: 'off is off: no read, no gain, nothing to explain');
+      expect(fake.volume, closeTo(80, 0.5));
     });
   });
 }

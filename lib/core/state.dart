@@ -23,6 +23,13 @@ class GxPlayerState {
   /// Compact player: now playing, seek bar and transport only.
   bool mini = false;
 
+  /// ReplayGain: level each track from the gain in its own tags.
+  ///
+  /// Off by default and saved, because the feature was withdrawn once for
+  /// doing nothing while every test passed. Until it has been measured on a
+  /// device, nobody should meet it switched on.
+  bool replayGain = false;
+
   /// Windows: keep the system title bar instead of drawing the app's own.
   /// The app's frame is the default; this is the way back for anyone it does
   /// not suit, and it is saved because a window that changes shape on every
@@ -61,6 +68,7 @@ class GxPlayerState {
     'theme': theme.name,
     'accent': accent,
     'showRemaining': showRemaining,
+    'replayGain': replayGain,
     'mini': mini,
     'nativeTitleBar': nativeTitleBar,
     'lang': lang.name,
@@ -89,6 +97,7 @@ class GxPlayerState {
     final ac = j['accent'];
     if (ac is int) s.accent = ac & 0xFFFFFFFF | 0xFF000000;
     s.showRemaining = j['showRemaining'] == true;
+    s.replayGain = j['replayGain'] == true;
     s.mini = j['mini'] == true;
     s.nativeTitleBar = j['nativeTitleBar'] == true;
     s.notifNoticeShown = j['notifNoticeShown'] == true;

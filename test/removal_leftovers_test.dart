@@ -52,10 +52,15 @@ void main() {
       expect(state.repeat, GxRepeat.all);
       expect(state.speed, closeTo(1.25, 1e-9));
       expect(state.showRemaining, isTrue);
-      // And the next save does not write the dead keys back.
+      // And the next save does not write the dead keys back. `replayGain`
+      // returned with the feature, and this file wrote a mode name where the
+      // field is now a switch: a string is not a true, so an old file cannot
+      // switch it on by accident.
       final again = state.toJson();
-      expect(again.containsKey('replayGain'), isFalse);
       expect(again.containsKey('meter'), isFalse);
+      expect(state.replayGain, isFalse,
+          reason: 'an old mode name is not a person turning it on');
+      expect(again['replayGain'], isFalse);
     });
   });
 

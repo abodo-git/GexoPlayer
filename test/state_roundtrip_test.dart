@@ -41,6 +41,7 @@ const knownKeys = <String>{
   'theme',
   'accent',
   'showRemaining',
+  'replayGain',
   'mini',
   'nativeTitleBar',
   'lang',
@@ -66,6 +67,7 @@ GxPlayerState stateWithEveryFieldSet() {
   s.theme = GxThemeMode.ocean;
   s.accent = 0xFF3366CC;
   s.showRemaining = true;
+  s.replayGain = true;
   s.mini = true;
   s.nativeTitleBar = true;
   s.lang = GxLang.ar;
