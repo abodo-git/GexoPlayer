@@ -72,6 +72,27 @@ void main() {
         '${tester.widgetList<Text>(find.byType(Text)).map((t) => t.data).whereType<String>().take(12).join(' | ')}');
   });
 
+  testWidgets('the tab strip scrolls, so the seventh tab is reachable', (
+    tester,
+  ) async {
+    await pumpLib(tester, filled());
+    // Seven tabs at 420 wide: Playlists is past the right edge, and the strip is
+    // the thing that reaches it. A tap on the label alone lands nowhere, which
+    // is why the first version of this could not drive the tab at all.
+    final bar = find.byType(TabBar);
+    expect(bar, findsOneWidget);
+    await tester.drag(bar, const Offset(-240, 0));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(Tab, tr('Playlists')));
+    await tester.pumpAndSettle();
+    expect(
+      find.textContaining('No saved playlists'),
+      findsOneWidget,
+      reason: 'the tab a person reaches by scrolling the strip is the tab that '
+          'says nothing is saved',
+    );
+  });
+
   testWidgets('an empty library names itself and offers the way to fill it', (
     tester,
   ) async {
