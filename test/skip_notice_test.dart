@@ -764,6 +764,86 @@ void main() {
     // begun from the test's clock, so nothing here needs real time let through.
   });
 
+  // The empty answer. A picker that comes back with nothing is the case where
+  // the one source could go quiet in the worst way: the person asked to scan,
+  // and got no folder, no sentence and no reason. Both routes must say so and
+  // index nothing - a cancelled pick that quietly added the last folder would
+  // be worse than silence.
+  testWidgets('a cancelled folder pick from the empty queue adds nothing', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(420, 820);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    final lib = GxLibrary();
+    var asked = 0;
+    await pumpFresh(
+      tester,
+      MaterialApp(
+        home: PlayerPage(
+          backend: FakeBackend(),
+          persist: true,
+          checkFiles: false,
+          initialTracks: const [],
+          libraryStore: _MemoryLibrary(lib),
+          pickFolder: () async {
+            asked++;
+            return null;
+          },
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('empty-scan-folder')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(asked, 1, reason: 'the route asked the one source, once');
+    expect(
+      find.text(tr('Could not scan that folder')),
+      findsOneWidget,
+      reason: 'a cancelled pick is said out loud, not passed off as a scan',
+    );
+    expect(lib.entries, isEmpty, reason: 'a cancelled pick indexes nothing');
+    await tester.pump(const Duration(seconds: 5));
+  });
+
+  testWidgets('a cancelled folder pick from the menu adds nothing', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(420, 820);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    final lib = GxLibrary();
+    var asked = 0;
+    await pumpFresh(
+      tester,
+      MaterialApp(
+        home: PlayerPage(
+          backend: FakeBackend(),
+          persist: true,
+          checkFiles: false,
+          initialTracks: const [],
+          libraryStore: _MemoryLibrary(lib),
+          pickFolder: () async {
+            asked++;
+            return null;
+          },
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(Icons.more_vert));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(tr('Add folder')).first);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(asked, 1, reason: 'the route asked the one source, once');
+    expect(find.text(tr('Could not scan that folder')), findsOneWidget,
+        reason: 'the menu route says the same sentence as the scan route');
+    expect(lib.entries, isEmpty, reason: 'a cancelled pick indexes nothing');
+    await tester.pump(const Duration(seconds: 5));
+  });
+
   // The whole path a person takes: their file is gone, it comes back, and they
   // ask for a rescan. Menu, library, the scan button - and the row they were
   // looking at stops saying the file is gone, while they are looking at it.
