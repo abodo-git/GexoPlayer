@@ -7,6 +7,7 @@ import 'package:gexoplayer/core/library.dart';
 import 'package:gexoplayer/core/tag_overrides.dart';
 import 'package:gexoplayer/core/track.dart';
 import 'package:gexoplayer/ui/player_page.dart';
+import 'package:gexoplayer/core/strings.dart';
 
 import 'support.dart';
 
@@ -147,7 +148,7 @@ void main() {
       ),
     );
     await tester.pump();
-    await tester.tap(find.byTooltip('Track actions').at(1));
+    await tester.tap(find.byTooltip(tr('Track actions')).at(1));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Edit tags'));
     await tester.pumpAndSettle();
@@ -187,7 +188,7 @@ void main() {
       ),
     );
     await tester.pump();
-    await tester.tap(find.byTooltip('Track actions').at(1));
+    await tester.tap(find.byTooltip(tr('Track actions')).at(1));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Edit tags'));
     await tester.pumpAndSettle();
@@ -233,7 +234,7 @@ void main() {
     await tester.pump();
     // Edit three fields, not one: the undo has to bring back every field the
     // reset replaced, not only the one the toast or the dialog shows.
-    await tester.tap(find.byTooltip('Track actions').at(1));
+    await tester.tap(find.byTooltip(tr('Track actions')).at(1));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Edit tags'));
     await tester.pumpAndSettle();
@@ -249,7 +250,7 @@ void main() {
     expect(before.album, 'Record');
 
     // Reset clears the override: the file's own tags come back.
-    await tester.tap(find.byTooltip('Track actions').at(1));
+    await tester.tap(find.byTooltip(tr('Track actions')).at(1));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Edit tags'));
     await tester.pumpAndSettle();

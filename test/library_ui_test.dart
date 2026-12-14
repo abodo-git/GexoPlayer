@@ -9,6 +9,7 @@ import 'package:gexoplayer/core/track.dart';
 import 'package:gexoplayer/ui/library_page.dart';
 import 'package:gexoplayer/ui/player_page.dart';
 import 'package:gexoplayer/ui/theme.dart';
+import 'package:gexoplayer/core/strings.dart';
 
 import 'support.dart';
 
@@ -130,7 +131,7 @@ void main() {
     await tester.tap(find.text('Tone Poems'));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.byTooltip('Song actions').first);
+    await tester.tap(find.byTooltip(tr('Song actions')).first);
     await tester.pumpAndSettle();
     final menuItem = find.widgetWithText(PopupMenuItem<String>, 'Play next');
     expect(menuItem, findsOneWidget);
@@ -275,7 +276,7 @@ void main() {
     await pumpLib(tester, lib);
     await tester.tap(find.text('Favorites'));
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Remove favorite'));
+    await tester.tap(find.byTooltip(tr('Remove favorite')));
     await tester.pumpAndSettle();
     expect(lib.favorites, isEmpty);
   });
@@ -287,7 +288,7 @@ void main() {
     await pumpLib(tester, lib);
     await tester.tap(find.text('Tone Poems'));
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Song actions').first);
+    await tester.tap(find.byTooltip(tr('Song actions')).first);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Add to playlist'));
     await tester.pumpAndSettle();
@@ -382,10 +383,10 @@ void main() {
         ),
       );
       await tester.pump();
-      await tester.tap(find.byTooltip('Add favorite'));
+      await tester.tap(find.byTooltip(tr('Add favorite')));
       await tester.pump();
       expect(lib.favorites, {'/demo/blue_hour.mp3'});
-      expect(find.byTooltip('Remove favorite'), findsOneWidget);
+      expect(find.byTooltip(tr('Remove favorite')), findsOneWidget);
       await tester.tap(find.byKey(const ValueKey('playlist-menu-button')));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Playlist library'));
@@ -418,7 +419,7 @@ void main() {
     final key = await pumpLib(tester, demoLib());
     await tester.tap(find.text('Tone Poems'));
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Song actions').first);
+    await tester.tap(find.byTooltip(tr('Song actions')).first);
     await tester.pumpAndSettle();
     await savePng(tester, key, '${dir!}/library_row_menu.png');
   }, skip: dir == null);

@@ -66,7 +66,7 @@ void main() {
     addTearDown(() => debugDefaultTargetPlatformOverride = null);
     final lib = await pump(tester);
     await openSheet(tester);
-    await tester.tap(find.byTooltip('Playlist actions').first);
+    await tester.tap(find.byTooltip(tr('Playlist actions')).first);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Edit tracks'));
     await tester.pumpAndSettle();
@@ -156,7 +156,7 @@ void main() {
     );
     await tester.pump();
     await openSheet(tester);
-    await tester.tap(find.byTooltip('Playlist actions').first);
+    await tester.tap(find.byTooltip(tr('Playlist actions')).first);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Edit tracks'));
     await tester.pumpAndSettle();
@@ -169,13 +169,13 @@ void main() {
     final lib = await pump(tester);
     final morning = lib.playlistById('pl-a')!;
     await openSheet(tester);
-    await tester.tap(find.byTooltip('Playlist actions').first);
+    await tester.tap(find.byTooltip(tr('Playlist actions')).first);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Edit tracks'));
     await tester.pumpAndSettle();
     // Empty it out with the row buttons.
     for (var i = 0; i < 2; i++) {
-      await tester.tap(find.byTooltip('Remove from playlist').first);
+      await tester.tap(find.byTooltip(tr('Remove from playlist')).first);
       await tester.pumpAndSettle();
     }
     expect(morning.paths, isEmpty);
@@ -233,7 +233,7 @@ void main() {
     addTearDown(() => debugDefaultTargetPlatformOverride = null);
     await pump(tester);
     await openSheet(tester);
-    await tester.tap(find.byTooltip('Playlist actions').first);
+    await tester.tap(find.byTooltip(tr('Playlist actions')).first);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Edit tracks'));
     await tester.pumpAndSettle();
@@ -271,7 +271,7 @@ void main() {
     await openSheet(tester);
     final pop = find.descendant(
       of: find.byKey(const ValueKey('pl-pl-empty')),
-      matching: find.byTooltip('Playlist actions'),
+      matching: find.byTooltip(tr('Playlist actions')),
     );
     await tester.ensureVisible(pop);
     await tester.pumpAndSettle();
@@ -325,7 +325,7 @@ void main() {
     await tester.pumpAndSettle();
     final pop = find.descendant(
       of: find.byKey(const ValueKey('pl-pl-long')),
-      matching: find.byTooltip('Playlist actions'),
+      matching: find.byTooltip(tr('Playlist actions')),
     );
     await tester.ensureVisible(pop);
     await tester.pumpAndSettle();
@@ -380,7 +380,7 @@ void main() {
   testWidgets('edit tracks: remove, undo, and drag to reorder', (tester) async {
     final lib = await pump(tester);
     await openSheet(tester);
-    await tester.tap(find.byTooltip('Playlist actions').first);
+    await tester.tap(find.byTooltip(tr('Playlist actions')).first);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Edit tracks'));
     await tester.pumpAndSettle();
@@ -391,7 +391,7 @@ void main() {
     expect(morning.paths, ['/demo/blue_hour.mp3', '/demo/amber.flac']);
 
     // Remove the first track, then put it back.
-    await tester.tap(find.byTooltip('Remove from playlist').first);
+    await tester.tap(find.byTooltip(tr('Remove from playlist')).first);
     await tester.pumpAndSettle();
     expect(morning.paths, ['/demo/amber.flac']);
     await tester.tap(find.byKey(const ValueKey('edit-undo')));
@@ -679,7 +679,7 @@ void main() {
     ]);
     final morning = lib.playlistById('pl-a')!;
     await openSheet(tester);
-    await tester.tap(find.byTooltip('Playlist actions').first);
+    await tester.tap(find.byTooltip(tr('Playlist actions')).first);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Edit tracks'));
     await tester.pumpAndSettle();
@@ -704,7 +704,7 @@ void main() {
     ]);
 
     // Closing ends the session and offers the undo.
-    await tester.tap(find.byTooltip('Close'));
+    await tester.tap(find.byTooltip(tr('Close')));
     await tester.pumpAndSettle();
 
     // Something else removes a track between the drag and the Undo, so the
@@ -727,7 +727,7 @@ void main() {
   ) async {
     final lib = await pump(tester);
     await openSheet(tester);
-    await tester.tap(find.byTooltip('Playlist actions').first);
+    await tester.tap(find.byTooltip(tr('Playlist actions')).first);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Edit tracks'));
     await tester.pumpAndSettle();
@@ -762,7 +762,7 @@ void main() {
       ]);
       final morning = lib.playlistById('pl-a')!;
       await openSheet(tester);
-      await tester.tap(find.byTooltip('Playlist actions').first);
+      await tester.tap(find.byTooltip(tr('Playlist actions')).first);
       await tester.pumpAndSettle();
       await tester.tap(find.text('Edit tracks'));
       await tester.pumpAndSettle();
@@ -801,7 +801,7 @@ void main() {
     ]);
     final morning = lib.playlistById('pl-a')!;
     await openSheet(tester);
-    await tester.tap(find.byTooltip('Playlist actions').first);
+    await tester.tap(find.byTooltip(tr('Playlist actions')).first);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Edit tracks'));
     await tester.pumpAndSettle();

@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:gexoplayer/core/backend.dart';
 import 'package:gexoplayer/core/frame.dart';
 import 'package:gexoplayer/ui/player_page.dart';
+import 'package:gexoplayer/core/strings.dart';
 
 import 'support.dart';
 
@@ -52,7 +53,7 @@ void main() {
     expect(tester.takeException(), isNull);
     final art = tester.getRect(find.byType(Image).first);
     final seek = tester.getRect(find.byKey(const ValueKey('seek-slider')));
-    final play = tester.getRect(find.byTooltip('Play'));
+    final play = tester.getRect(find.byTooltip(tr('Play')));
     expect(seek.top - art.bottom, lessThanOrEqualTo(16.0),
         reason: 'dead band between the track row and the seek bar');
     expect(play.bottom, lessThanOrEqualTo(height + 0.5));

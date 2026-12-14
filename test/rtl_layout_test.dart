@@ -265,7 +265,7 @@ void main() {
 
     await pumpNowPlaying(tester, GxLang.en);
     expect(Directionality.of(tester.element(slider)), TextDirection.ltr);
-    expect(Directionality.of(tester.element(find.byTooltip('Previous').first)),
+    expect(Directionality.of(tester.element(find.byTooltip(tr('Previous')).first)),
         TextDirection.ltr);
 
     await pumpNowPlaying(tester, GxLang.ar);

@@ -7,6 +7,7 @@ import 'package:gexoplayer/core/library.dart';
 import 'package:gexoplayer/ui/library_page.dart';
 import 'package:gexoplayer/ui/player_page.dart';
 import 'package:gexoplayer/ui/theme.dart';
+import 'package:gexoplayer/core/strings.dart';
 
 import 'support.dart';
 
@@ -76,7 +77,7 @@ void main() {
   testWidgets('playlist menu delete: danger tone and an icon', (tester) async {
     await pumpPlayer(tester, libWithPlaylists());
     await openSwitcher(tester);
-    await tester.tap(find.byTooltip('Playlist actions').first);
+    await tester.tap(find.byTooltip(tr('Playlist actions')).first);
     await tester.pumpAndSettle();
     expect(find.byIcon(Icons.delete_outline), findsOneWidget);
     expect(painted(tester, find.text('Delete')), modernPalette.dangerText);
@@ -122,7 +123,7 @@ void main() {
     await openSwitcher(tester);
     final pop = find.descendant(
       of: find.byKey(const ValueKey('pl-pl-empty')),
-      matching: find.byTooltip('Playlist actions'),
+      matching: find.byTooltip(tr('Playlist actions')),
     );
     await tester.ensureVisible(pop);
     await tester.pumpAndSettle();
@@ -180,7 +181,7 @@ void main() {
     expectLabelledIcons(tester, 'player');
     await openSwitcher(tester);
     expectLabelledIcons(tester, 'playlist switcher');
-    await tester.tap(find.byTooltip('Playlist actions').first);
+    await tester.tap(find.byTooltip(tr('Playlist actions')).first);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Edit tracks'));
     await tester.pumpAndSettle();

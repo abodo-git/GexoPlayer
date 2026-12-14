@@ -8,6 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:gexoplayer/core/backend.dart';
 import 'package:gexoplayer/core/library.dart';
 import 'package:gexoplayer/ui/player_page.dart';
+import 'package:gexoplayer/core/strings.dart';
 
 import 'support.dart';
 
@@ -117,7 +118,7 @@ void main() {
       await tester.pump();
       await tester.tap(find.byKey(const ValueKey('playlist-chip')));
       await tester.pumpAndSettle();
-      await tester.tap(find.byTooltip('Playlist actions').first);
+      await tester.tap(find.byTooltip(tr('Playlist actions')).first);
       await tester.pumpAndSettle();
       await tester.tap(find.text('Edit tracks'));
       await tester.pumpAndSettle();

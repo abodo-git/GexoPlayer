@@ -20,6 +20,7 @@ import 'package:gexoplayer/core/backend.dart';
 import 'package:gexoplayer/core/library.dart';
 import 'package:gexoplayer/core/tag_overrides.dart';
 import 'package:gexoplayer/ui/player_page.dart';
+import 'package:gexoplayer/core/strings.dart';
 
 import 'support.dart';
 
@@ -83,7 +84,7 @@ Future<void> _pump(WidgetTester tester, GxLibraryStore store) async {
 /// A library change, driven through the screen: the tag editor's Save calls
 /// the same _libChanged() every library edit goes through.
 Future<void> _changeTheLibrary(WidgetTester tester) async {
-  await tester.tap(find.byTooltip('Track actions').first);
+  await tester.tap(find.byTooltip(tr('Track actions')).first);
   await tester.pumpAndSettle();
   await tester.tap(find.text('Edit tags'));
   await tester.pumpAndSettle();

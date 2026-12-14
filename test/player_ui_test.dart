@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:gexoplayer/core/backend.dart';
 import 'package:gexoplayer/core/state.dart';
 import 'package:gexoplayer/ui/player_page.dart';
+import 'package:gexoplayer/core/strings.dart';
 
 import 'support.dart';
 
@@ -85,7 +86,7 @@ void main() {
 
   testWidgets('typing in search does not trigger shortcuts', (tester) async {
     final fake = await pump(tester);
-    await tester.tap(find.byTooltip('Search (Ctrl+F)'));
+    await tester.tap(find.byTooltip(tr('Search (Ctrl+F)')));
     await tester.pump();
     await tester.pump();
     final before = fake.isPlaying;
@@ -96,7 +97,7 @@ void main() {
 
   testWidgets('speed menu applies to the backend', (tester) async {
     final fake = await pump(tester);
-    await tester.tap(find.byTooltip('Playback speed'));
+    await tester.tap(find.byTooltip(tr('Playback speed')));
     await tester.pumpAndSettle();
     await tester.tap(find.text('1.5x').last);
     await tester.pumpAndSettle();
@@ -105,7 +106,7 @@ void main() {
 
   testWidgets('play next marks the row with a queue badge', (tester) async {
     await pump(tester);
-    await tester.tap(find.byTooltip('Track actions').at(2));
+    await tester.tap(find.byTooltip(tr('Track actions')).at(2));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Play next'));
     await tester.pumpAndSettle();
@@ -114,7 +115,7 @@ void main() {
 
   testWidgets('mute button silences the backend', (tester) async {
     final fake = await pump(tester);
-    await tester.tap(find.byTooltip('Mute (M)'));
+    await tester.tap(find.byTooltip(tr('Mute (M)')));
     await tester.pump();
     expect(fake.volume, 0);
   });

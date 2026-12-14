@@ -8,6 +8,7 @@ import 'package:gexoplayer/core/lyrics.dart';
 import 'package:gexoplayer/ui/now_playing_page.dart';
 import 'package:gexoplayer/ui/player_page.dart';
 import 'package:gexoplayer/ui/theme.dart';
+import 'package:gexoplayer/core/strings.dart';
 
 import 'support.dart';
 
@@ -94,10 +95,10 @@ void main() {
 
   testWidgets('play button toggles and next advances', (tester) async {
     await pump(tester);
-    await tester.tap(find.byTooltip('Play'));
+    await tester.tap(find.byTooltip(tr('Play')));
     await tester.pump();
     expect(fake.isPlaying, isTrue);
-    await tester.tap(find.byTooltip('Next'));
+    await tester.tap(find.byTooltip(tr('Next')));
     await tester.pump();
     expect(fake.opened, '/demo/amber.flac');
   });
@@ -234,7 +235,7 @@ void main() {
     // ignore: avoid_print
     print('lyrics band: viewport ${vp}px, first track offset $before');
 
-    await tester.tap(find.byTooltip('Next'));
+    await tester.tap(find.byTooltip(tr('Next')));
     await tester.pumpAndSettle();
 
     final after = tester

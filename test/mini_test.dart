@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:gexoplayer/core/backend.dart';
 import 'package:gexoplayer/core/state.dart';
 import 'package:gexoplayer/ui/player_page.dart';
+import 'package:gexoplayer/core/strings.dart';
 
 import 'support.dart';
 
@@ -45,8 +46,8 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('mini-toggle')));
       await tester.pumpAndSettle();
       expect(find.text('Alpha Trio - Amber'), findsNothing);
-      expect(find.byTooltip('Next'), findsOneWidget);
-      expect(find.byTooltip('Search (Ctrl+F)'), findsNothing);
+      expect(find.byTooltip(tr('Next')), findsOneWidget);
+      expect(find.byTooltip(tr('Search (Ctrl+F)')), findsNothing);
       final dir = Platform.environment['SHOTS_DIR'];
       if (dir != null) {
         await tester.runAsync(

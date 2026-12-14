@@ -24,7 +24,7 @@ const b = '/m/b.mp3';
 Future<void> openEditor(WidgetTester tester) async {
   await tester.tap(find.byKey(const ValueKey('playlist-chip')));
   await tester.pumpAndSettle();
-  await tester.tap(find.byTooltip('Playlist actions').first);
+  await tester.tap(find.byTooltip(tr('Playlist actions')).first);
   await tester.pumpAndSettle();
   await tester.tap(find.text('Edit tracks'));
   await tester.pumpAndSettle();

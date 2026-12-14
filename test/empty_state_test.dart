@@ -7,6 +7,7 @@ import 'package:gexoplayer/ui/empty_state.dart';
 import 'package:gexoplayer/ui/library_page.dart';
 import 'package:gexoplayer/ui/player_page.dart';
 import 'package:gexoplayer/ui/theme.dart';
+import 'package:gexoplayer/core/strings.dart';
 
 import 'support.dart';
 
@@ -64,7 +65,7 @@ void main() {
     tester,
   ) async {
     await pumpLib(tester, filled());
-    await tester.tap(find.byTooltip('Search'));
+    await tester.tap(find.byTooltip(tr('Search')));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField).first, 'zzz');
     await tester.pumpAndSettle();
@@ -128,7 +129,7 @@ void main() {
       ),
     );
     await tester.pump();
-    await tester.tap(find.byTooltip('Search (Ctrl+F)'));
+    await tester.tap(find.byTooltip(tr('Search (Ctrl+F)')));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField).first, 'zzz');
     await tester.pumpAndSettle();

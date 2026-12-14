@@ -17,6 +17,7 @@ import 'package:gexoplayer/core/backend.dart';
 import 'package:gexoplayer/core/tag_overrides.dart';
 import 'package:gexoplayer/core/track.dart';
 import 'package:gexoplayer/ui/player_page.dart';
+import 'package:gexoplayer/core/strings.dart';
 
 import 'support.dart';
 
@@ -55,7 +56,7 @@ void main() {
     await tester.pump();
     await tester.pump();
 
-    await tester.tap(find.byTooltip('Track actions').first);
+    await tester.tap(find.byTooltip(tr('Track actions')).first);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Edit tags'));
     await tester.pumpAndSettle();
@@ -99,7 +100,7 @@ void main() {
     await tester.pump();
     await tester.pump();
 
-    await tester.tap(find.byTooltip('Track actions').first);
+    await tester.tap(find.byTooltip(tr('Track actions')).first);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Edit tags'));
     await tester.pumpAndSettle();

@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gexoplayer/core/backend.dart';
 import 'package:gexoplayer/ui/player_page.dart';
+import 'package:gexoplayer/core/strings.dart';
 
 import 'menu_clamp.dart';
 import 'support.dart';
@@ -61,7 +62,7 @@ void main() {
       tester,
     ) async {
       await pump(tester, size);
-      final rowMenu = find.byTooltip('Track actions');
+      final rowMenu = find.byTooltip(tr('Track actions'));
       expect(rowMenu, findsWidgets, reason: 'no queue row menu on screen');
       await tester.tap(rowMenu.first);
       await tester.pumpAndSettle();

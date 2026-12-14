@@ -147,7 +147,7 @@ void main() {
 
   group('the queue filter', () {
     Future<void> openSearch(WidgetTester tester) async {
-      await tester.tap(find.byTooltip('Search (Ctrl+F)'));
+      await tester.tap(find.byTooltip(tr('Search (Ctrl+F)')));
       await tester.pump();
     }
 
