@@ -62,6 +62,23 @@ class AudioEngine {
   Duration _lastPos = Duration.zero, _lastDur = Duration.zero;
   String? _playingPath;
 
+  /// The track whose file is open in the backend, or null when nothing is
+  /// loaded - nothing has played, the queue was cleared, or a run of skips gave
+  /// up because every file in it was gone.
+  ///
+  /// Not the same thing as [playlist]'s current track, and the difference shows
+  /// exactly once: after the walk gives up, the current track is one of the
+  /// missing ones while nothing is loaded. A screen that names the current track
+  /// there is naming a file it could not open.
+  GxTrack? get loadedTrack {
+    final path = _playingPath;
+    if (path == null) return null;
+    for (final t in playlist.tracks) {
+      if (t.path == path) return t;
+    }
+    return null;
+  }
+
   /// Remember where the current track is, if it is long enough to matter;
   /// forget it once it is nearly finished.
   void noteProgress() {
@@ -476,8 +493,9 @@ class AudioEngine {
     if (++_skipStreak >= playlist.tracks.length) {
       _skipStreak = 0;
       // Every file in the list was passed over: the run ends here, with a
-      // missing track still current.
+      // missing track still current and nothing loaded.
       skipRunEnded = true;
+      _playingPath = null;
       await backend.stop();
       onChanged();
       return;
@@ -507,6 +525,7 @@ class AudioEngine {
       return;
     }
     playbackError = message.trim().isEmpty ? 'Playback failed' : message;
+    _playingPath = null;
     await backend.stop();
     onChanged();
   }

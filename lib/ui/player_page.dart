@@ -4134,7 +4134,10 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
   }
 
   Widget _widePane() {
-    final t = engine.playlist.current;
+    // The track whose file is actually open, not whichever row was walked
+    // last: after a run of skips gives up there is nothing loaded, and the
+    // strip has to say what it says when nothing has played.
+    final t = engine.loadedTrack;
     final sub = [
       if (t?.artist != null) t!.artist!,
       if (t?.album != null) t!.album!,
@@ -4217,7 +4220,10 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     // window chose, and the two settled 37 pixels apart with a band between
     // them. A decision that depends on the height cannot size the height.
     final compact = mini;
-    final t = engine.playlist.current;
+    // The track whose file is actually open, not whichever row was walked
+    // last: after a run of skips gives up there is nothing loaded, and the
+    // strip has to say what it says when nothing has played.
+    final t = engine.loadedTrack;
     final sub = [
       if (t?.artist != null) t!.artist!,
       if (t?.album != null) t!.album!,
@@ -4282,7 +4288,10 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
   /// worked, and a player whose main page is only reachable from a keyboard is
   /// not reachable. So the strip has three sizes now: whole, this row, and gone.
   Widget _nowPlayingSlim() {
-    final t = engine.playlist.current;
+    // The track whose file is actually open, not whichever row was walked
+    // last: after a run of skips gives up there is nothing loaded, and the
+    // strip has to say what it says when nothing has played.
+    final t = engine.loadedTrack;
     final title = t?.title ?? tr('Nothing playing');
     return GestureDetector(
       onTap: _openNowPlaying,

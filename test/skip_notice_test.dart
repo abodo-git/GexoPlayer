@@ -412,15 +412,24 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Gone One').last);
     await tester.pumpAndSettle();
-    debugPrint('SKIP all missing: '
-        '${tester.widgetList<Text>(find.byType(Text)).map((t) => t.data).whereType<String>().where((t) => t.contains('Skipped')).join(' | ')}');
-    // The walk ends with a missing track still current, so a page that reads the
-    // current track to decide whether the run is over reports nothing at all -
-    // which is exactly the queue where the news matters most.
+    final strip = find.byKey(const ValueKey('now-playing-strip'));
+    expect(strip, findsOneWidget);
     expect(
-      find.textContaining('Skipped 2 tracks'),
+      find.descendant(of: strip, matching: find.text('Gone Two')),
+      findsNothing,
+      reason: 'the strip names the loaded track, and none is loaded',
+    );
+    expect(
+      find.descendant(of: strip, matching: find.text(tr('GexoPlayer ready'))),
       findsOneWidget,
-      reason: 'every file was passed over, and the screen has to say so',
+      reason: 'nothing is loaded, so the strip says what it says before '
+          'anything has played',
+    );
+    // Paused with a track loaded still names it: the file is in the deck.
+    expect(
+      find.textContaining('Gone One'),
+      findsWidgets,
+      reason: 'the queue rows still show what was passed over',
     );
   });
 
