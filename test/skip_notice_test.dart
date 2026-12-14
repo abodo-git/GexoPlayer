@@ -421,6 +421,38 @@ void main() {
     );
   });
 
+  test('a run of skips is reported once, and a rescan does not repeat it',
+      () async {
+    final dir = Directory.systemTemp.createTempSync('gxrun');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final engine = AudioEngine(
+      backend: FakeBackend(),
+      onChanged: () {},
+      checkFiles: true,
+    );
+    var runs = 0;
+    var lastCount = 0;
+    engine.onSkipRunEnded = (n, _) {
+      runs++;
+      lastCount = n;
+    };
+    engine.playlist.add([
+      GxTrack('${dir.path}/gone1.mp3', 'Gone One'),
+      GxTrack('${dir.path}/gone2.mp3', 'Gone Two'),
+    ]);
+    await engine.playIndex(0);
+    expect(runs, 1, reason: 'one run, one line');
+    expect(lastCount, 2, reason: 'both files were passed over');
+
+    // The files come back - a rescan, a drive reconnected - with nothing played
+    // and nothing pressed. The line described a past run; it must not appear
+    // again, and it must not be needed again.
+    for (final t in engine.playlist.tracks) {
+      t.missing = false;
+    }
+    expect(runs, 1, reason: 'the queue changing is not a new run of skips');
+  });
+
   testWidgets('a queue where every file is missing still says how many', (
     tester,
   ) async {

@@ -193,7 +193,6 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
       final t = widget.tray;
       if (t != null) gxUnawaited(t.refresh(), 'TRAY menu refresh');
       _reportPlaybackError();
-      _reportSkip();
       _syncMissingMarks();
     },
   );
@@ -758,6 +757,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
       }
     };
     WidgetsBinding.instance.addObserver(this);
+    engine.onSkipRunEnded = _reportSkip;
     if (widget.persist) {
       _libEditsAtLoad = _libEdits;
       _libLoad = _libStore.load();
@@ -1671,37 +1671,24 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
   /// play belongs to the session, not to a widget rebuild.
   final GxPlayCounter _plays = GxPlayCounter();
 
-  /// The count the page last said out loud, so one run is one line.
-  int _reportedSkips = 0;
-
   /// The queue walked past tracks because their files are not there.
   ///
   /// Skipping is right - a missing file must not stop the music - but this is
   /// the screen most people are on, and it used to say nothing at all: the queue
-  /// moved on and only the row's strike said anything. The line is said once, at
-  /// the end of a run, and it counts the run: a playlist that opens with five
-  /// missing files is five tracks, not the first one and a silence.
-  void _reportSkip() {
-    final n = engine.skippedInBurst;
-    if (n == 0) {
-      _reportedSkips = 0;
-      return;
-    }
-    // Still walking: the run has not finished, so there is no count to report
-    // yet. When every file is gone the run ends with a missing track still
-    // current, and the engine says so rather than the page guessing.
-    if (!engine.skipRunEnded) return;
-    if (n == _reportedSkips) return;
-    _reportedSkips = n;
-    final name = engine.lastSkipped?.title ?? '';
+  /// moved on and only the row's strike said anything. The engine calls this
+  /// once per run, so one run is one line, and the line counts the run: a
+  /// playlist that opens with five missing files is five tracks, not the first
+  /// one and a silence.
+  void _reportSkip(int skipped, GxTrack? first) {
+    if (skipped <= 0) return;
     _notice(
-      n == 1
+      skipped == 1
           ? tr('Skipped «{}»: the file is not where the library says it is.')
-                .replaceFirst('{}', name)
+                .replaceFirst('{}', first?.title ?? '')
           : tr(
               'Skipped {} tracks: their files are not where the library says '
               'they are.',
-            ).replaceFirst('{}', '$n'),
+            ).replaceFirst('{}', '$skipped'),
     );
   }
 

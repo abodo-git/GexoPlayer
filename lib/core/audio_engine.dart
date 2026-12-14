@@ -404,11 +404,14 @@ class AudioEngine {
   /// a playlist that opens on five missing files is five, not the last one.
   int skippedInBurst = 0;
 
-  /// True once the current run of skips has finished: either a track opened, or
-  /// the walk gave up because every file in the list was gone. The screen reads
-  /// this instead of guessing from the track that is current, which in the
-  /// give-up case is one of the missing ones.
-  bool skipRunEnded = false;
+  /// Called once when a run of skips finishes, with how many files it passed
+  /// over and the first of them. It ends either when a track opens or when the
+  /// walk gives up because every file in the list was gone.
+  ///
+  /// An event rather than a flag: a stored "the run ended" goes stale the moment
+  /// the queue changes without the person, and its readers would have to know
+  /// which of them is allowed to read it first.
+  void Function(int skipped, GxTrack? first)? onSkipRunEnded;
 
   Future<void> _skipMissing(GxTrack t, {bool forward = true}) async {
     _skipping = true;
@@ -444,7 +447,6 @@ class AudioEngine {
     if (!_skipping) {
       lastSkipped = null;
       skippedInBurst = 0;
-      skipRunEnded = false;
     }
     if (checkFiles && !File(t.path).existsSync()) {
       t.missing = true;
@@ -475,7 +477,9 @@ class AudioEngine {
       // track then starts at the beginning.
       unawaited(_seekWhenReady(t.path, Duration(milliseconds: at)));
     }
-    if (skippedInBurst > 0) skipRunEnded = true;
+    if (skippedInBurst > 0) {
+      onSkipRunEnded?.call(skippedInBurst, lastSkipped);
+    }
     onTrackStarted?.call(t);
     if (!t.metaLoaded) gxUnawaited(_loadMeta(t), 'TAGS read for the new track');
     if (t.metaLoaded && t.cover == null) {
@@ -492,9 +496,9 @@ class AudioEngine {
       _skipStreak = 0;
       // Every file in the list was passed over: the run ends here, with a
       // missing track still current and nothing loaded.
-      skipRunEnded = true;
       _playingPath = null;
       await backend.stop();
+      onSkipRunEnded?.call(skippedInBurst, lastSkipped);
       onChanged();
       return;
     }
