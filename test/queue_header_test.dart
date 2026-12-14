@@ -121,6 +121,33 @@ void main() {
       expect(pl.totalDuration, const Duration(minutes: 7));
     });
 
+    testWidgets('a length still being read is not printed as the length', (
+      tester,
+    ) async {
+      // The header is the first thing read at launch, and the tags are still
+      // arriving: two tracks where only one has a length summed to 3:00 and
+      // called it the queue's length. The count alone is the honest answer
+      // until the whole sum is known.
+      await tester.pumpWidget(
+        MaterialApp(
+          home: PlayerPage(
+            backend: FakeBackend(),
+            persist: false,
+            initialTracks: [
+              GxTrack('/m/a.mp3', 'A')..duration = const Duration(minutes: 3),
+              GxTrack('/m/b.mp3', 'B'),
+            ],
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final header =
+          tester.widget<Text>(find.byKey(const ValueKey('queue-total')));
+      expect(header.data, trTracks(2),
+          reason: 'a partial sum is not the queue\'s length');
+      expect(header.data, isNot(contains('3:00')));
+    });
+
     testWidgets('renders the count and the summed length', (tester) async {
       await tester.pumpWidget(
         MaterialApp(

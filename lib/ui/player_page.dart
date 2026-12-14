@@ -5306,10 +5306,18 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     // reads as three zero-length tracks rather than three unknown ones, and the
     // header is the first thing read. So a queue with anything missing says how
     // many are missing and gives no duration at all.
+    // A sum of the lengths that are known, printed as the queue's length, is a
+    // wrong number in the first second of every launch: the tags are still
+    // being read, so a queue of twelve summed 4:10 and said so. The count is
+    // shown alone until every length is known - the same rule as a queue with
+    // rows that cannot play, and it fills in as the lengths arrive.
+    final known = pl.knownDurations;
     final label = filtering
         ? '$found / $n'
         : missing > 0
         ? '${trTracks(n)}  ·  $missing ${tr('missing')}'
+        : known < n
+        ? trTracks(n)
         : '${trTracks(n)}  ·  ${_fmt(total)}';
     final current = _currentPlaylist;
     final dirty = _queueDirty;

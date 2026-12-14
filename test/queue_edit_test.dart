@@ -207,8 +207,13 @@ void main() {
       tester,
     ) async {
       await pump(tester);
-      // 3:41 + 4:12 + 5:03 = 12:56 (untagged has no length)
-      expect(find.text('4 tracks  ·  12:56'), findsOneWidget);
+      // 3:41 + 4:12 + 5:03 = 12:56, and the fourth has no length at all. That
+      // sum is not the queue's length, so the header shows the count alone
+      // until every length is known - the time fills in when it is the whole
+      // truth. queue_header_test asserts the filled-in form.
+      expect(find.text('4 tracks'), findsOneWidget);
+      expect(find.text('4 tracks  ·  12:56'), findsNothing,
+          reason: 'a partial sum is not the queue\'s length');
     });
 
     testWidgets('selection bar fits a 320 px phone without overflow', (
