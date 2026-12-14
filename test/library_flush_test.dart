@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -7,6 +8,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gexoplayer/core/backend.dart';
 import 'package:gexoplayer/core/library.dart';
+import 'package:gexoplayer/core/state_store.dart';
 import 'package:gexoplayer/ui/player_page.dart';
 import 'package:gexoplayer/core/strings.dart';
 
@@ -70,10 +72,16 @@ void main() {
   Future<List<String>?> savedOrder(
     WidgetTester tester, {
     AppLifecycleState? send,
+    bool poll = false,
   }) async {
     return tester.runAsync<List<String>?>(() async {
       if (send != null) {
         tester.binding.handleAppLifecycleStateChanged(send);
+        final deadline = DateTime.now().add(const Duration(seconds: 5));
+        while (!file.existsSync() && DateTime.now().isBefore(deadline)) {
+          await Future<void>.delayed(const Duration(milliseconds: 20));
+        }
+      } else if (poll) {
         final deadline = DateTime.now().add(const Duration(seconds: 5));
         while (!file.existsSync() && DateTime.now().isBefore(deadline)) {
           await Future<void>.delayed(const Duration(milliseconds: 20));
@@ -147,5 +155,185 @@ void main() {
       debugPrint('FLUSH ${state.name}: on disk = $onDisk');
       expect(onDisk, moved, reason: 'saved on leaving the app');
     });
+  }
+
+  testWidgets('an edit made while the library is still loading is not thrown '
+      'away when the load lands', (tester) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.android;
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
+    tester.view.physicalSize = const Size(420, 820);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    final lib = library();
+    // The load the page starts at launch, still in flight: the store holds the
+    // write gate for the whole of it, which is what makes the flush below a
+    // write that is refused rather than a write that happens.
+    final store = _SlowLoad(() async => file, library());
+    await tester.pumpWidget(
+      MaterialApp(
+        home: PlayerPage(
+          backend: FakeBackend(),
+          persist: true,
+          stateStore: StateStore(file: null),
+          initialTracks: demoTracks(),
+          initialLibrary: lib,
+          libraryStore: store,
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('playlist-chip')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip(tr('Playlist actions')).first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Edit tracks'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('edit-0-/demo/blue_hour.mp3')));
+    await tester.pumpAndSettle();
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.arrowDown);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.arrowDown);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+    final moved = ['/demo/amber.flac', '/demo/blue_hour.mp3'];
+    await waitFor(
+      tester,
+      () => _samePaths(lib.playlistById('pl-a')!.paths, moved),
+      reason: 'the keyboard move to reach the playlist',
+    );
+
+    // Leaving the app while the file is being read: the write is refused, and
+    // the edit is still only in memory.
+    expect(
+      await savedOrder(tester, send: AppLifecycleState.paused),
+      isNull,
+      reason: 'nothing may be written while the file is still being read',
+    );
+
+    // The load lands. On the tree before this test the loaded library replaced
+    // the session's copy and the pending flag was already cleared, so the
+    // reorder stayed on screen until the next rebuild and then vanished.
+    store.finish();
+    await tester.pump();
+    await tester.pump();
+    // The editor is still open on the same playlist: the first row is the one
+    // the keyboard moved up, which is only true if the session's copy survived.
+    expect(
+      find.byKey(const ValueKey('edit-0-/demo/amber.flac')),
+      findsOneWidget,
+      reason: 'the load that landed after the edit replaced the edited '
+          'library with the one it started reading',
+    );
+  });
+
+  testWidgets('an edit refused while the gate holds is written when it opens',
+      (tester) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.android;
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
+    tester.view.physicalSize = const Size(420, 820);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    final lib = library();
+    // The same gate, held by hand: a load is in flight and the write is
+    // refused rather than attempted. What matters is that the refusal leaves
+    // the edit pending instead of counting it as written.
+    final store = GxLibraryStore(() async => file)..hold('loading');
+    await tester.pumpWidget(
+      MaterialApp(
+        home: PlayerPage(
+          backend: FakeBackend(),
+          persist: false,
+          initialTracks: demoTracks(),
+          initialLibrary: lib,
+          libraryStore: store,
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('playlist-chip')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip(tr('Playlist actions')).first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Edit tracks'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('edit-0-/demo/blue_hour.mp3')));
+    await tester.pumpAndSettle();
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.arrowDown);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.arrowDown);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+    final moved = ['/demo/amber.flac', '/demo/blue_hour.mp3'];
+    await waitFor(
+      tester,
+      () => _samePaths(lib.playlistById('pl-a')!.paths, moved),
+      reason: 'the keyboard move to reach the playlist',
+    );
+    expect(
+      await savedOrder(tester, send: AppLifecycleState.paused),
+      isNull,
+      reason: 'nothing may be written while the gate is shut',
+    );
+
+    // The gate opens, and the app is left again: the ordinary trigger the
+    // person has anyway. Before this change the refusal had already cleared
+    // the pending flag, so this second flush found nothing to write.
+    final after = await tester.runAsync<List<String>?>(() async {
+      store.release('loading');
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+      final deadline = DateTime.now().add(const Duration(seconds: 5));
+      while (!file.existsSync() && DateTime.now().isBefore(deadline)) {
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+      }
+      if (!file.existsSync()) return null;
+      final j = jsonDecode(file.readAsStringSync()) as Map<String, dynamic>;
+      final pls = (j['playlists'] as List).cast<Map<String, dynamic>>();
+      return (pls.firstWhere((p) => p['id'] == 'pl-a')['paths'] as List)
+          .cast<String>();
+    });
+    debugPrint('FLUSH after a refused write: on disk = $after');
+    expect(
+      after,
+      moved,
+      reason: 'the edit refused while the gate held was dropped: the flush '
+          'after the gate opened had nothing left to write',
+    );
+  });
+
+  test('a scan does not hold the library write gate', () async {
+    final store = GxLibraryStore(() async => file);
+    final lib = await store.load();
+    final dir = Directory('${tmp.path}/music')..createSync();
+    for (final f in ['tagged.mp3', 'untagged_song.mp3', 'tagged.flac']) {
+      File('test/fixtures/$f')
+          .copySync('${dir.path}/$f');
+    }
+    final scanning = lib.scan(dir);
+    expect(
+      store.open,
+      isTrue,
+      reason: 'a scan is not a load: the library can be written while it runs',
+    );
+    await scanning;
+    expect(store.open, isTrue);
+  });
+}
+
+/// A library load that takes as long as the test needs it to: a big library on
+/// a slow disk. The gate is held for the whole of it, exactly as the real store
+/// holds it.
+class _SlowLoad extends GxLibraryStore {
+  _SlowLoad(super.target, this.result);
+  final GxLibrary result;
+  final Completer<void> _gate = Completer<void>();
+  void finish() => _gate.complete();
+
+  @override
+  Future<GxLibrary> load() async {
+    hold('loading');
+    try {
+      await _gate.future;
+      return result;
+    } finally {
+      release('loading');
+    }
   }
 }

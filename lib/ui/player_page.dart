@@ -506,6 +506,14 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
   /// True from an edit until the library has been written. A flush with
   /// nothing dirty writes nothing.
   bool _libDirty = false;
+
+  /// How many edits this session has made, and what the count was when the
+  /// running load started. A load that lands after the count moved is older
+  /// than what is on screen, and replacing the session's copy with it would
+  /// throw those edits away. Counted rather than read off [_libDirty] because a
+  /// flush clears that flag while the edit itself is still the newer state.
+  int _libEdits = 0;
+  int _libEditsAtLoad = 0;
   bool _snapDirty = false;
 
   /// Write what is pending now. Android can kill a backgrounded app without
@@ -515,7 +523,6 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
   void _flushNow() {
     if (_savesLibrary && _libDirty) {
       _libSaveTimer?.cancel();
-      _libDirty = false;
       _writeLibrary();
     }
     if (widget.persist && _snapDirty) {
@@ -530,11 +537,22 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
   void _writeLibrary() {
     if (!_savesLibrary) return;
     if (_libStore.open) {
+      // Pending only until the bytes land: _saveLibrary puts the flag back when
+      // they do not.
+      _libDirty = false;
       // _saveLibrary shows the notice when a save fails.
-    unawaited(_saveLibrary());
+      unawaited(_saveLibrary());
     } else if (_loadFailed) {
+      _libDirty = false;
       // saveRecovery logs its own failure; the live file is the record.
-    unawaited(_libStore.saveRecovery(library));
+      unawaited(_libStore.saveRecovery(library));
+    } else {
+      // The gate is holding, so nothing was attempted and the edit is still
+      // only in memory. This used to be cleared before the write was known to
+      // happen, and a write refused while a load was in flight was never
+      // retried: the edit was then on screen and on the disk nowhere. Keeping
+      // it pending is what lets the load's own completion write it out.
+      _libDirty = true;
     }
   }
 
@@ -559,6 +577,9 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
       _libSaveNoticeShown = false;
       return;
     }
+    // The bytes did not land, so the edit is in memory only: pending again, and
+    // the next flush or lifecycle change tries it once more.
+    _libDirty = true;
     // A refused write was never attempted - routine while a load is holding
     // the gate - so it is not something to put on screen. Only a write that
     // tried and failed is.
@@ -595,15 +616,12 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
 
   void _libChanged() {
     if (!_savesLibrary) return;
+    _libEdits++;
     _libDirty = true;
     _libSaveTimer?.cancel();
     _libSaveTimer = Timer(
       const Duration(seconds: 1),
-      () {
-        _libDirty = false;
-        // _saveLibrary shows the notice when a save fails.
-    unawaited(_saveLibrary());
-      },
+      _writeLibrary,
     );
   }
 
@@ -721,16 +739,23 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     };
     WidgetsBinding.instance.addObserver(this);
     if (widget.persist) {
+      _libEditsAtLoad = _libEdits;
       _libLoad = _libStore.load();
       _libLoad!.then((l) {
         if (!mounted) return;
+        // A load that lands after the person has edited must not throw the edit
+        // away: the session's copy is the newer one, the same rule the recovery
+        // file follows when a load fails. The write then catches the file up
+        // with what is on screen.
+        final keepSession = _libEdits != _libEditsAtLoad;
         setState(() {
-          library = l;
+          if (!keepSession) library = l;
           if (_libStore.loadError != null) {
             _loadFailed = true;
             _asidePath = _libStore.asidePath ?? _asidePath;
           }
         });
+        if (keepSession) _flushNow();
       });
     }
     if (widget.initialTheme != null) themeMode = widget.initialTheme!;
@@ -802,7 +827,9 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
         final pending = _libLoad;
         if (pending != null) {
           final l = await pending;
-          if (mounted) library = l;
+          // Same rule as the load handler: an edit already made outranks the
+          // bytes the load started with.
+          if (mounted && _libEdits == _libEditsAtLoad) library = l;
         }
       }
       await engine.restore(
@@ -858,15 +885,20 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
   Future<void> _retryRestore() async {
     setState(() => _loadFailed = false);
     if (_savesLibrary) {
+      final editsAtLoad = _libEdits;
       final l = await _libStore.load();
       if (!mounted) return;
+      // An edit made while the retry was reading is the newer state: it stays,
+      // and the flush after this writes it.
+      final keepSession = _libEdits != editsAtLoad;
       setState(() {
-        library = l;
+        if (!keepSession) library = l;
         if (_libStore.loadError != null) {
           _loadFailed = true;
           _asidePath = _libStore.asidePath ?? _asidePath;
         }
       });
+      if (keepSession) _flushNow();
     }
     if (widget.persist) await _restore();
     if (mounted) setState(() {});
