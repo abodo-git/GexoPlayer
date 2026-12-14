@@ -973,11 +973,19 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
         _queueUnreadable = unreadable != null;
         _asidePath = _store.asidePath;
       });
-      if (unreadable != null) debugPrint('LOAD problem: $unreadable');
+      if (unreadable != null) {
+        // The banner offers the log's path as the one thing to send. A reason
+        // that only reached debugPrint is a reason that is not in that file, so
+        // the person would send an empty answer.
+        gxUnawaited(GxAppLog.write('LOAD problem: $unreadable'),
+            'LOAD problem line');
+      }
     } catch (e) {
       // The hold stays: while the saved state is unknown, the live files are
       // not this session's to overwrite.
-      debugPrint('RESTORE failed: $e');
+      // Same rule as the line above: this is the reason behind the banner, and
+      // the banner sends the person to the log.
+      gxUnawaited(GxAppLog.write('RESTORE failed: $e'), 'RESTORE failure line');
       if (!mounted) return;
       setState(() {
         _loadFailed = true;

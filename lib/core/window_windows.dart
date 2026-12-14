@@ -7,6 +7,7 @@ import 'package:screen_retriever/screen_retriever.dart';
 import 'package:window_manager/window_manager.dart';
 
 import 'app_log.dart';
+import 'async_guard.dart';
 import 'frame.dart';
 import 'tray.dart';
 import 'window_size.dart';
@@ -142,7 +143,7 @@ class WindowsWindow with WindowListener implements WindowPort, FramePort {
     } catch (e) {
       // A window manager that will not take a floor leaves a window that can
       // be dragged too small, which is where it already was.
-      debugPrint('FLOOR not taken: $e');
+      gxUnawaited(GxAppLog.write('FLOOR not taken: $e'), 'window floor');
     }
   }
 
@@ -182,14 +183,18 @@ class WindowsWindow with WindowListener implements WindowPort, FramePort {
     } catch (e) {
       // A window with no caption and no working window manager is a window
       // with no way out, so a refusal falls back to the bar Windows draws.
-      debugPrint('FRAME fell back to the native title bar: $e');
+      gxUnawaited(GxAppLog.write('FRAME fell back to the native title bar: $e'),
+          'window frame fallback');
       try {
         await windowManager.setTitleBarStyle(TitleBarStyle.normal);
       } catch (e) {
         // Both the custom frame and the way back to the native one failed. The
         // window may then have no caption at all, which is the one case here
         // that costs the person a way to close it - so it says what was lost.
-        debugPrint('FRAME neither frame applied, window may have no caption: $e');
+        gxUnawaited(
+            GxAppLog.write(
+                'FRAME neither frame applied, window may have no caption: $e'),
+            'window frame, neither applied');
       }
       return GxFrameMode.native;
     }

@@ -1,8 +1,8 @@
-import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 
 import 'app_log.dart';
+import 'async_guard.dart';
 
 /// A store writes through a gate. While anything holds the gate (a load or a
 /// restore still in flight) the store's state is not the saved state yet, and
@@ -28,9 +28,12 @@ mixin GxWriteGate {
     // is not a sentence for the person. It is not nothing either: a refusal
     // that keeps happening is a save that never lands, and the file is where
     // that gets noticed. debugPrint would be gone in a shipped build.
-    final line = 'SAVE refused: $what is not ready (${_holds.join(', ')})';
-    debugPrint(line);
-    unawaited(GxAppLog.write(line));
+    // GxAppLog.write prints to the console too, so this is one line in two
+    // places rather than a console line that a shipped build drops.
+    gxUnawaited(
+        GxAppLog.write(
+            'SAVE refused: $what is not ready (${_holds.join(', ')})'),
+        'SAVE refused for $what');
     return false;
   }
 }

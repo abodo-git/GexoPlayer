@@ -80,6 +80,32 @@ void main() {
     });
   });
 
+  test('the store and session failures report through the log, not the console',
+      () {
+    // debugPrint is written to nowhere in a shipped Windows build, and these
+    // files' failure lines are the ones a person is asked to send us: the
+    // recovery copies, the settings write, the load and restore reasons, the
+    // session and the window frame. Each was converted; this keeps the next
+    // one from going back to the console, where nobody can read it.
+    const reporting = [
+      'lib/core/state_store.dart',
+      'lib/core/library.dart',
+      'lib/core/write_gate.dart',
+      'lib/core/audio_service_port.dart',
+      'lib/core/window_windows.dart',
+    ];
+    final offenders = <String>[];
+    for (final path in reporting) {
+      final source = File(path).readAsStringSync();
+      final lines = source.split('\n');
+      for (var i = 0; i < lines.length; i++) {
+        if (lines[i].contains('debugPrint(')) offenders.add('$path:${i + 1}');
+      }
+    }
+    expect(offenders, isEmpty,
+        reason: 'these lines reach a console a shipped build does not have');
+  });
+
   test('lib/ has no unawaited that drops a rejection without a word', () {
     final files = <String, String>{};
     for (final e in Directory('lib').listSync(recursive: true)) {
