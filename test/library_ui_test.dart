@@ -235,6 +235,12 @@ void main() {
     // way the app learns it: the engine found these two files gone.
     lib.noteMissing('/m/b/1.mp3');
     lib.noteMissing('/m/b/2.mp3');
+    // A playlist whose second file is in the index but has no length yet: the
+    // row must not print the sum of the ones it does know and call it the
+    // playlist's length. The demo library is used as it is - one of its own
+    // entries loses its length - so the tabs above see the same library.
+    lib.entries['/m/a/1.mp3']!.durationMs = null;
+    lib.savePlaylist('Half indexed', ['/m/a/1.mp3', '/m/a/2.mp3']);
     await pumpLib(tester, lib, played: played);
     await tester.tap(find.text('Genres'));
     await tester.pumpAndSettle();
@@ -268,6 +274,19 @@ void main() {
         matching: find.textContaining(RegExp(r'^[0-9]+ tracks? \u00b7')),
       ),
       findsOneWidget,
+    );
+    final half = find.ancestor(
+      of: find.text('Half indexed'),
+      matching: find.byType(ListTile),
+    );
+    expect(
+      find.descendant(of: half, matching: find.textContaining('2 tracks')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: half, matching: find.textContaining('\u00b7')),
+      findsNothing,
+      reason: 'a partial sum is not the playlist\'s length',
     );
   });
 

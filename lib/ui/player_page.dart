@@ -2677,12 +2677,39 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
                             final total = ms(
                               Iterable<int>.generate(p.paths.length),
                             );
+                            // How many of these lengths are actually known.
+                            // A playlist of twelve whose files have not been
+                            // indexed yet summed to the two that had and called
+                            // that the playlist's length, which is a wrong
+                            // number rather than a short one - the same rule as
+                            // the queue header.
+                            final known = [
+                              for (final path in p.paths)
+                                if ((library.entries[path]?.durationMs ??
+                                        liveMs[path]) !=
+                                    null)
+                                  path,
+                            ].length;
                             if (!filtering) {
+                              if (known < p.length) return trTracks(p.length);
                               return '${trTracks(p.length)} · '
                                   '${_fmt(Duration(milliseconds: total))}';
                             }
                             // Follows the filter, so it never disagrees with
                             // the count in the search field beside it.
+                            var hitsKnown = 0;
+                            for (var i = 0; i < hits.rows; i++) {
+                              if (!hits.matches(i)) continue;
+                              if ((library.entries[p.paths[i]]?.durationMs ??
+                                      liveMs[p.paths[i]]) !=
+                                  null) {
+                                hitsKnown++;
+                              }
+                            }
+                            if (hitsKnown < hits.length) {
+                              return '${trTracks(hits.length)} ${tr('of')} '
+                                  '${p.length}';
+                            }
                             return '${trTracks(hits.length)} ${tr('of')} '
                                 '${p.length} · '
                                 '${_fmt(Duration(milliseconds: hits.weightTotal(msAt)))}';
