@@ -147,8 +147,9 @@ class AudioEngine {
       final finished = playlist.current;
       if (finished != null) onTrackCompleted?.call(finished);
       // _play reports its own failure through the same path as a backend
-      // error, so the notice lands where a skip lands.
-      unawaited(_play(next));
+      // error, so the notice lands where a skip lands - and an open that is
+      // refused rethrows, so this call cannot be the one that drops it.
+      gxUnawaited(_play(next), 'PLAY next after a track finished');
     });
     this.backend.playingStream.listen((_) => onChanged());
     this.backend.position.listen((p) {
@@ -567,8 +568,20 @@ class AudioEngine {
     // the first moment of audio is already silence rather than full volume
     // until the first position tick corrects it.
     if (_applyTrackGain(Duration.zero)) await _applyVolume();
-    await backend.open(t.path, play: play);
+    // What was asked for, recorded before the open: an open that fails has to
+    // know whether a person pressed play or the app was only restoring a track,
+    // and after a throw there is no second chance to ask.
     _intendsPlay = play;
+    try {
+      await backend.open(t.path, play: play);
+    } catch (e) {
+      // A backend can refuse the open itself, and that is the same news as an
+      // error on its stream: mark it, log it, skip what is gone - the work the
+      // escape used to skip entirely. Then rethrow, because the press still
+      // failed and the call site is what turns that into a sentence on screen.
+      await _onPlayError('$e');
+      rethrow;
+    }
     final at = resume[t.path];
     if (at != null) {
       // The same rule as a restore: a seek waits for the backend to say the

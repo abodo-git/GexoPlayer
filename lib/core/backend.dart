@@ -282,10 +282,21 @@ class FakeBackend implements AudioBackend {
   Stream<bool> get completed => _done.stream;
   @override
   bool get isPlaying => _isPlaying;
+  /// Planted backend refusal of the open itself, not only of playback.
+  ///
+  /// mpv can fail the open - a file it will not parse, a device it cannot
+  /// reach - and that arrives as a throw, not as a message on [errors]. A fake
+  /// that could only report through the stream could not produce that state,
+  /// so the engine's handling of it would be untested and the exception would
+  /// leave `_play` with nothing said.
+  Object? failOpen;
+
   @override
   Future<void> open(String path, {bool play = true}) async {
     opened = path;
     openLog.add(path);
+    final refusal = failOpen;
+    if (refusal != null) throw refusal;
     _isPlaying = play;
     _playing.add(play);
   }

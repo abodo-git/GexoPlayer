@@ -105,6 +105,28 @@ void main() {
     expect(fake.opened, good);
   });
 
+  test('a backend that refuses the open is the same news as a stream error',
+      () async {
+    // The shipped backend can throw from open - a file mpv will not parse, a
+    // device it cannot reach - and the fake could not do that until now, so the
+    // engine's handling of it was never reached. Without the catch the throw
+    // left _play: no mark, no skip, no sentence, and the queue left sitting on
+    // a track that would never play.
+    await e.addTracks([GxTrack.fromPath(good), GxTrack.fromPath(good2)]);
+    fake.failOpen = StateError('mpv refused the file');
+    // The press failed, and the caller is told: the engine does its bookkeeping
+    // and still rejects, so the sentence on screen keeps coming from the place
+    // that can show it.
+    await expectLater(e.playIndex(1), throwsA(isA<StateError>()));
+    expect(e.playbackError, contains('refused'),
+        reason: 'the person is told, in the words the backend gave');
+    expect(e.playlist.tracks[1].missing, isFalse,
+        reason: 'a refusal is not the same news as a file that is gone');
+    expect(fake.isPlaying, isFalse);
+    expect(e.playlist.current?.path, good2,
+        reason: 'the queue stays where the person put it');
+  });
+
   test('the failure clears when a track does open', () async {
     await e.addTracks([GxTrack.fromPath(good), GxTrack.fromPath(good2)]);
     fake.emitError('unsupported');
