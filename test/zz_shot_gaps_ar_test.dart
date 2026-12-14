@@ -64,7 +64,11 @@ void main() {
     return key;
   }
 
-  for (final label in ['Settings', 'Appearance', 'Save playlist']) {
+  // "Save playlist" was in this list and is not a route from this menu any
+  // more: the menu offers settings, shortcuts, the library, adding files and
+  // sorting, and the save dialog opens from the playlist chip. The audit now
+  // walks a route that exists.
+  for (final label in ['Settings', 'Appearance', 'Open the library']) {
     testWidgets('route audit: $label', (tester) async {
       GxL10n.lang = GxLang.ar;
       final key = await pumpPlayer(tester);

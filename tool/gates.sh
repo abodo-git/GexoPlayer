@@ -323,7 +323,14 @@ run_shard() {
     analyze_gate || fail=1
   fi
 
-  if flutter test "${mine[@]}" >"/tmp/gx-shard-${n}.txt" 2>&1; then
+  # The screenshot tests are skipped unless SHOTS_DIR is set, and a test that
+  # only runs when someone remembers to ask for it stops being true without
+  # saying so: two of them were pressing a queue row by a name the row had
+  # stopped drawing, and the gate stayed green for two days. The directory is
+  # set here, so every shard runs them, and the pictures land in the state
+  # directory where a render pass can look at them afterwards.
+  if SHOTS_DIR="$STATE/shots" \
+    flutter test "${mine[@]}" >"/tmp/gx-shard-${n}.txt" 2>&1; then
     local st=pass
   else
     local st=fail
