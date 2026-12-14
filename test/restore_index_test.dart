@@ -188,8 +188,19 @@ void main() {
         reason: 'the person opened a window; they did not press play');
     expect(find.textContaining(tr('Skipped')), findsNothing,
         reason: 'the strike on the row already says the file is gone');
-    expect(find.textContaining(tr('(file missing)')), findsOneWidget,
-        reason: 'the row they left the app on is the row that is struck');
+    expect(find.textContaining(tr('(file missing)')), findsNWidgets(2),
+        reason: 'the row they left the app on is struck, and the strip that '
+            'names the same track carries the same mark');
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('now-playing-strip')),
+        matching: find.textContaining(tr('(file missing)')),
+      ),
+      findsOneWidget,
+      reason: 'the strip is the largest line on the screen and it names the '
+          'same track: it cannot say the file is fine while the row below '
+          'says it is gone',
+    );
 
     // The press is what resolves it, and the line is the answer to the press.
     await tester.tap(find.byIcon(Icons.play_circle_fill));
@@ -201,6 +212,57 @@ void main() {
     expect(fake.isPlaying, isTrue, reason: 'they pressed play; it plays');
     expect(find.textContaining(tr('Skipped')), findsOneWidget,
         reason: 'the notice names what the press passed over');
+  });
+
+  // The mark adds words to the widest line of the screen, at the narrowest
+  // window the app allows and the largest text it supports. The name is the
+  // part that gives way: it ellipsizes, the mark stays whole.
+  testWidgets('the mark fits the strip at 360 with 2x text', (tester) async {
+    final dir = Directory.systemTemp.createTempSync('gx_restore_fit');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final gone = '${dir.path}/gone.mp3';
+    // The queue needs something that can play, or the strip says the app is
+    // ready instead of naming the track that is gone.
+    final other = File('${dir.path}/other.mp3')..writeAsBytesSync([0, 1, 2]);
+    const long =
+        'A Very Long Track Name That Has No Intention Of Fitting In One Line';
+    final lib = GxLibrary()..entries[gone] = GxEntry(gone, long);
+    tester.view.physicalSize = const Size(360, 640);
+    tester.view.devicePixelRatio = 1.0;
+    tester.platformDispatcher.textScaleFactorTestValue = 2.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    final fake = FakeBackend();
+    await tester.pumpWidget(
+      MaterialApp(
+        home: PlayerPage(
+            backend: fake,
+            persist: true,
+            checkFiles: true,
+            stateStore: _MemoryState(
+              GxPlayerState()
+                ..tracks = [gone, other.path]
+                ..index = 0,
+            ),
+          libraryStore: _MemoryLibrary(lib),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    fake.emitError('Failed to open $gone');
+    await tester.pumpAndSettle();
+    final strip = find.byKey(const ValueKey('now-playing-strip'));
+    expect(strip, findsOneWidget, reason: 'the narrow window keeps the strip');
+    expect(
+      find.descendant(
+        of: strip,
+        matching: find.textContaining(tr('(file missing)')),
+      ),
+      findsOneWidget,
+    );
+    // An overflow in a widget test is a thrown exception, so reaching here is
+    // the assertion that the mark and the name share the line at 360 and 2x.
+    expect(tester.takeException(), isNull);
   });
 
   // The mark has to be the disk's answer, not a paint-over: a queue whose files

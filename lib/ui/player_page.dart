@@ -4210,6 +4210,52 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     );
   }
 
+  /// The loaded track's name, with the mark when its file is gone.
+  ///
+  /// The queue row below says "(file missing)"; a strip that named the same
+  /// track as if it could play would deny it on the largest line of the screen,
+  /// and the strip is what a person reads first. The name is struck and the
+  /// words are plain - the shape the queue row and the now-playing notice
+  /// already use, so one fact looks the same wherever it is said.
+  Widget _trackName(GxTrack t, TextStyle style) {
+    if (!t.missing) {
+      return UserText(
+        t.title,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: style,
+      );
+    }
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Flexible(
+          child: UserText(
+            t.title,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: style.copyWith(
+              color: Colors.redAccent,
+              decoration: TextDecoration.lineThrough,
+            ),
+          ),
+        ),
+        // The words shrink with the name rather than overflow it: at 360 with
+        // 2x text both pieces together are wider than the strip.
+        Flexible(
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: AlignmentDirectional.centerStart,
+            child: Text(
+              '  ${tr('(file missing)')}',
+              style: const TextStyle(color: Colors.redAccent, fontSize: 11),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
   Widget _nowPlaying() {
     // Mini is a strip: a wide, short frame left at the edge of a screen while
     // something else is in front, so it shows the compact row and nothing more.
@@ -4248,12 +4294,14 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  UserText(
-                    t == null ? tr('GexoPlayer ready') : t.title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: lcdStyle(palette, size: 15),
-                  ),
+                  t == null
+                      ? UserText(
+                          tr('GexoPlayer ready'),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: lcdStyle(palette, size: 15),
+                        )
+                      : _trackName(t, lcdStyle(palette, size: 15)),
                   if (sub.isNotEmpty)
                     Padding(
                       padding: const EdgeInsets.only(top: 3),
@@ -4312,12 +4360,19 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
             _cover(t, 24),
             const SizedBox(width: 8),
             Expanded(
-              child: UserText(
-                title,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: lcdStyle(palette, size: 12).copyWith(color: palette.lcdText),
-              ),
+              child: t == null
+                  ? UserText(
+                      title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: lcdStyle(palette, size: 12)
+                          .copyWith(color: palette.lcdText),
+                    )
+                  : _trackName(
+                      t,
+                      lcdStyle(palette, size: 12)
+                          .copyWith(color: palette.lcdText),
+                    ),
             ),
           ],
         ),
@@ -4800,11 +4855,20 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
                       ),
                     ),
                   ),
-                  Text(
-                    '  ${tr('(file missing)')}',
-                    style: const TextStyle(
-                      color: Colors.redAccent,
-                      fontSize: 12,
+                  // At 360 with 2x text the two pieces together are wider than
+                  // the row: the name ellipsizes and the words scale down,
+                  // rather than the row drawing its overflow stripes.
+                  Flexible(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: AlignmentDirectional.centerStart,
+                      child: Text(
+                        '  ${tr('(file missing)')}',
+                        style: const TextStyle(
+                          color: Colors.redAccent,
+                          fontSize: 12,
+                        ),
+                      ),
                     ),
                   ),
                 ],
