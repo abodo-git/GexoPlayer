@@ -94,7 +94,8 @@ void main() {
       found: 0,
       error: 'Permission denied',
     );
-    expect(none, 'Could not read that folder. Nothing was removed.');
+    expect(none, contains('allowed to open it'));
+    expect(none, contains('nothing was removed'));
   });
 
   test('a scan report tells the three outcomes apart', () {
@@ -131,7 +132,9 @@ void main() {
       found: 0,
       error: 'Permission denied',
     );
-    expect(blocked, contains('Nothing was removed'));
+    expect(blocked, contains('nothing was removed'));
+    expect(blocked, contains('allowed to open it'),
+        reason: 'the sentence says what to do about it: permissions');
 
     final unreadable = trScanReport(
       added: 1,

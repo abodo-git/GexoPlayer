@@ -1328,13 +1328,18 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     final messenger = ScaffoldMessenger.of(context);
     // The same folder source the scan uses: one answer to "which folder" and
     // "what is in it", so a test can drive this route without a disk.
-    final picked = await (widget.pickFolder ?? gxPickFolder)();
-    if (picked == null) {
+    GxFolderPick? picked;
+    try {
+      picked = await (widget.pickFolder ?? gxPickFolder)();
+    } on GxFolderUnwalkable {
       messenger.showSnackBar(
-        SnackBar(content: Text(tr('Could not scan that folder'))),
+        SnackBar(content: Text(tr('That folder cannot be opened from here. '
+            'Choose one on this device.'))),
       );
       return;
     }
+    // Cancelled: nothing was chosen, so nothing was added and nothing is wrong.
+    if (picked == null) return;
     final found = [for (final f in picked.files) GxTrack.fromPath(f)];
     if (found.isEmpty) {
       messenger.showSnackBar(
@@ -2156,8 +2161,17 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
   // --- Library ---------------------------------------------------------------
 
   Future<String?> _scanFolder() async {
-    final picked = await (widget.pickFolder ?? gxPickFolder)();
-    if (picked == null) return tr('Could not scan that folder');
+    GxFolderPick? picked;
+    try {
+      picked = await (widget.pickFolder ?? gxPickFolder)();
+    } on GxFolderUnwalkable {
+      return tr('That folder cannot be opened from here. Choose one on this '
+          'device.');
+    }
+    // Cancelled. The person chose nothing, so nothing went wrong and there is
+    // nothing to say; a sentence here would report a failure that did not
+    // happen.
+    if (picked == null) return null;
     final dir = picked.path;
     try {
       // The source already walked the folder, so the scan does not walk it

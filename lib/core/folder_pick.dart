@@ -23,6 +23,19 @@ String? folderPathOf(Uri? picked) {
   }
 }
 
+/// A folder the platform handed back that has no path we can walk.
+///
+/// On Android a picked folder can arrive as `content://`, which is a real
+/// choice with no filesystem path. That is not a cancellation: the person
+/// chose something, and the app has to say it cannot open that kind of folder
+/// rather than pretend nothing happened.
+class GxFolderUnwalkable implements Exception {
+  GxFolderUnwalkable(this.uri);
+  final Uri uri;
+  @override
+  String toString() => 'that folder has no path to walk: $uri';
+}
+
 /// A folder the person chose, and the audio files in it.
 ///
 /// One answer to two questions that are one operation: which folder, and what
@@ -67,8 +80,11 @@ Future<GxFolderPick?> gxPickFolder({
   Future<GxFolderListing> Function(String path)? list,
 }) async {
   final picked = await (pick ?? FilePicker.pickDirectory)();
+  // Nothing picked is the person cancelling: not an error, and not something to
+  // report. A picked folder with no path is a different answer and throws.
+  if (picked == null) return null;
   final path = folderPathOf(picked);
-  if (path == null) return null;
+  if (path == null) throw GxFolderUnwalkable(picked);
   final listed = await (list ?? _listAudio)(path);
   return GxFolderPick(path, listed.files, error: listed.error);
 }
@@ -87,5 +103,9 @@ Future<GxFolderListing> _listAudio(String path) async {
       out.add(e.path);
     }
   }
+  // A root that is not there is not a read failure: the scan asks the disk
+  // itself and says the folder went away, which is a different sentence with a
+  // different thing to do about it.
+  if (error != null && !Directory(path).existsSync()) error = null;
   return (files: out, error: error);
 }

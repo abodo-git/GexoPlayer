@@ -100,7 +100,8 @@ String trScanReport({
     // be read, so the person is not told "nothing" about files the app saw.
     final indexed = added + updated;
     if (indexed == 0) {
-      return tr('Could not read that folder. Nothing was removed.');
+      return tr('Could not read that folder. Check that the app is allowed to '
+          'open it; nothing was removed.');
     }
     return tr(
       'Could not read all of that folder. {} were indexed from what could be '
@@ -218,8 +219,11 @@ const _ar = <String, String>{
   'Could not read all of that folder. {} were indexed from what could be '
           'read, and nothing was removed.':
       'تعذرت قراءة المجلد كله. فُهرس {} مما أمكن قراءته، ولم يُحذف شيء.',
-  'Could not read that folder. Nothing was removed.':
-      'تعذرت قراءة هذا المجلد. لم يُزل شيء.',
+  'That folder cannot be opened from here. Choose one on this device.':
+      'لا يمكن فتح هذا المجلد من هنا. اختر مجلدًا على هذا الجهاز.',
+  'Could not read that folder. Check that the app is allowed to open it; '
+          'nothing was removed.':
+      'تعذرت قراءة هذا المجلد. تحقق من أن التطبيق مسموح له بفتحه، ولم يُحذف شيء.',
   'That folder is not there any more.': 'هذا المجلد لم يعد موجودًا.',
   'That folder has no music in it.': 'لا توجد موسيقى في هذا المجلد.',
   'No albums yet.': 'لا توجد ألبومات بعد.',

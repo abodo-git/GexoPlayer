@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gexoplayer/core/audio_engine.dart';
 import 'package:gexoplayer/core/backend.dart';
+import 'package:gexoplayer/core/folder_pick.dart';
 import 'support/folder_listing.dart';
 import 'package:gexoplayer/core/library.dart';
 import 'package:gexoplayer/core/lyrics.dart';
@@ -763,12 +764,12 @@ void main() {
     // begun from the test's clock, so nothing here needs real time let through.
   });
 
-  // The empty answer. A picker that comes back with nothing is the case where
-  // the one source could go quiet in the worst way: the person asked to scan,
-  // and got no folder, no sentence and no reason. Both routes must say so and
-  // index nothing - a cancelled pick that quietly added the last folder would
-  // be worse than silence.
-  testWidgets('a cancelled folder pick from the empty queue adds nothing', (
+  // The empty answer, told apart. A cancelled pick is not a failure: the person
+  // chose nothing, so nothing was added and nothing is wrong - a sentence here
+  // would report a problem that did not happen. A folder with no path is a
+  // different answer and gets its own sentence, because the thing to do about
+  // it is different too.
+  testWidgets('a cancelled folder pick adds nothing and says nothing', (
     tester,
   ) async {
     tester.view.physicalSize = const Size(420, 820);
@@ -798,15 +799,15 @@ void main() {
     await tester.pump(const Duration(milliseconds: 400));
     expect(asked, 1, reason: 'the route asked the one source, once');
     expect(
-      find.text(tr('Could not scan that folder')),
-      findsOneWidget,
-      reason: 'a cancelled pick is said out loud, not passed off as a scan',
+      find.byType(SnackBar),
+      findsNothing,
+      reason: 'cancelling is not an error, and nothing happened to report',
     );
     expect(lib.entries, isEmpty, reason: 'a cancelled pick indexes nothing');
     await tester.pump(const Duration(seconds: 5));
   });
 
-  testWidgets('a cancelled folder pick from the menu adds nothing', (
+  testWidgets('a cancelled folder pick from the menu says nothing either', (
     tester,
   ) async {
     tester.view.physicalSize = const Size(420, 820);
@@ -837,9 +838,43 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
     expect(asked, 1, reason: 'the route asked the one source, once');
-    expect(find.text(tr('Could not scan that folder')), findsOneWidget,
-        reason: 'the menu route says the same sentence as the scan route');
-    expect(lib.entries, isEmpty, reason: 'a cancelled pick indexes nothing');
+    expect(find.byType(SnackBar), findsNothing);
+    expect(lib.entries, isEmpty);
+    await tester.pump(const Duration(seconds: 5));
+  });
+
+  testWidgets('a folder with no path gets its own sentence', (tester) async {
+    // A content:// folder is a real choice with nothing to walk. It is not a
+    // cancellation and not a permission problem: the app has to say which of
+    // the three it is, because the next thing the person does depends on it.
+    tester.view.physicalSize = const Size(420, 820);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    final lib = GxLibrary();
+    await pumpFresh(
+      tester,
+      MaterialApp(
+        home: PlayerPage(
+          backend: FakeBackend(),
+          persist: true,
+          checkFiles: false,
+          initialTracks: const [],
+          libraryStore: _MemoryLibrary(lib),
+          pickFolder: () async =>
+              throw GxFolderUnwalkable(Uri.parse('content://tree/1')),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('empty-scan-folder')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(
+      find.text(tr('That folder cannot be opened from here. Choose one on this '
+          'device.')),
+      findsOneWidget,
+    );
+    expect(lib.entries, isEmpty);
     await tester.pump(const Duration(seconds: 5));
   });
 
