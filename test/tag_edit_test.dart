@@ -45,6 +45,41 @@ void main() {
   // second, so this drives the file: set an edit, save it the way the app
   // saves it, load it back into a fresh instance the way the app loads it on
   // the next start, and read the title off a track built from the entry.
+  test('every field of an edit comes back from the file', () async {
+    // The round trip above proves a title survives. A save that keeps the title
+    // and drops the year, the album or the track number is the same defect with
+    // a smaller footprint, so this compares the whole set, read from the file.
+    final tmp = Directory.systemTemp.createTempSync('gxtagsfull');
+    addTearDown(() => tmp.deleteSync(recursive: true));
+    final f = File('${tmp.path}/tags.json');
+
+    final before = GxTagOverrides()
+      ..set(
+        '/m/one.mp3',
+        const GxTagEdit(
+          title: 'Title',
+          artist: 'Artist',
+          album: 'Album',
+          genre: 'Jazz',
+          year: 1999,
+          trackNumber: 4,
+        ),
+      )
+      ..set('/m/two.mp3', const GxTagEdit(artist: 'Only the artist'));
+    expect(await before.save(f), isNull, reason: 'the save reported no error');
+
+    final after = await GxTagOverrides.load(f);
+    expect(after.unreadable, isFalse);
+    expect(after.toJson(), before.toJson(),
+        reason: 'what the file gives back has to be what went in');
+    final e = after.of('/m/one.mp3')!;
+    expect([e.title, e.artist, e.album, e.genre, e.year, e.trackNumber],
+        ['Title', 'Artist', 'Album', 'Jazz', 1999, 4]);
+    expect(after.of('/m/two.mp3')!.title, isNull,
+        reason: 'a field the person did not set stays unset, not blank');
+    expect(after.of('/m/two.mp3')!.artist, 'Only the artist');
+  });
+
   test('a tag edit survives a save and a restart', () async {
     final tmp = Directory.systemTemp.createTempSync('gxtags');
     addTearDown(() => tmp.deleteSync(recursive: true));
