@@ -4,7 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gexoplayer/core/audio_engine.dart';
 import 'package:gexoplayer/core/backend.dart';
-import 'package:gexoplayer/core/folder_pick.dart';
+import 'support/folder_listing.dart';
 import 'package:gexoplayer/core/library.dart';
 import 'package:gexoplayer/core/lyrics.dart';
 import 'package:flutter/services.dart';
@@ -746,8 +746,7 @@ void main() {
           checkFiles: false,
           pickFolder: () async {
             asked++;
-            return GxFolderPick(dir.path,
-                [for (final f in dir.listSync().whereType<File>()) f.path]);
+            return listedFolder(dir);
           },
         ),
       ),
@@ -866,8 +865,7 @@ void main() {
           backend: fake,
           persist: true,
           checkFiles: true,
-          pickFolder: () async => GxFolderPick(dir.path,
-              [for (final f in dir.listSync().whereType<File>()) f.path]),
+          pickFolder: () async => listedFolder(dir),
           stateStore: _MemoryState(
             GxPlayerState()
               ..tracks = [gone]

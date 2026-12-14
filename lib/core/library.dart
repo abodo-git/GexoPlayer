@@ -982,9 +982,13 @@ class GxLibrary {
     Directory dir, {
     void Function(int done, int total)? onProgress,
     List<String>? listed,
+    String? listedError,
   }) async {
     final root = p.normalize(dir.path);
-    String? error;
+    // What the walk could not read, if the caller did the walking. A partial
+    // listing is a result: index what it holds, and decide nothing about the
+    // rest.
+    String? error = listedError;
     // Read once, before the listing: the answer is what the summary says.
     //
     // Asked whoever did the listing. The report names this folder, so the
@@ -1010,9 +1014,14 @@ class GxLibrary {
         }
       }
     }
-    // A listing that failed says nothing about what is in the folder: keep
-    // every entry, remove nothing, and say so.
-    if (error != null) return GxScanResult(0, 0, 0, 0, error: error);
+    // A listing that found nothing and failed says nothing about the folder:
+    // keep every entry, remove nothing, and say so. A listing that failed but
+    // still holds files is a half-read folder - those files are indexed, and
+    // the removal below is skipped because an incomplete listing cannot say
+    // what is gone.
+    if (error != null && files.isEmpty) {
+      return GxScanResult(0, 0, 0, 0, error: error);
+    }
     if (!roots.contains(root)) roots.add(root);
     final seen = <String>{};
     var added = 0, updated = 0, failed = 0, done = 0;
@@ -1068,9 +1077,11 @@ class GxLibrary {
       onProgress?.call(done, files.length);
     }
     final prefix = root.endsWith(p.separator) ? root : root + p.separator;
-    final gone = entries.keys
-        .where((k) => k.startsWith(prefix) && !seen.contains(k))
-        .toList();
+    final gone = error != null
+        ? const <String>[]
+        : entries.keys
+            .where((k) => k.startsWith(prefix) && !seen.contains(k))
+            .toList();
     for (final k in gone) {
       entries.remove(k);
     }
@@ -1086,6 +1097,9 @@ class GxLibrary {
       rootGone: rootGone,
       unreadable: unreadable,
       found: files.length,
+      // Carried out with the counts: a half-read folder reports both what it
+      // indexed and what it could not read, so the sentence cannot deny either.
+      error: error,
     );
   }
 

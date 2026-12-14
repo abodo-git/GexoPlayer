@@ -68,6 +68,35 @@ void main() {
     );
   });
 
+  test('a half-read folder is not reported as nothing', () {
+    // The app saw files; telling the person "could not read that folder" and
+    // nothing else would deny what it indexed.
+    final half = trScanReport(
+      added: 2,
+      updated: 0,
+      removed: 0,
+      failed: 0,
+      unreadable: const [],
+      rootGone: false,
+      found: 2,
+      error: 'Permission denied',
+    );
+    expect(half, contains('indexed'));
+    expect(half, contains('2 tracks'));
+    expect(half, contains('nothing was removed'));
+    final none = trScanReport(
+      added: 0,
+      updated: 0,
+      removed: 0,
+      failed: 0,
+      unreadable: const [],
+      rootGone: false,
+      found: 0,
+      error: 'Permission denied',
+    );
+    expect(none, 'Could not read that folder. Nothing was removed.');
+  });
+
   test('a scan report tells the three outcomes apart', () {
     final plain = trScanReport(
       added: 2,

@@ -32,38 +32,60 @@ String? folderPathOf(Uri? picked) {
 /// A folder source answers both, so a test can drive the whole route without a
 /// disk, and the shipped one walks the real folder.
 class GxFolderPick {
-  const GxFolderPick(this.path, this.files);
+  const GxFolderPick(this.path, this.files, {this.error});
 
   /// The folder's path, as the picker gave it.
   final String path;
 
   /// The audio files inside it, recursively.
   final List<String> files;
+
+  /// What the walk could not read, when part of the folder was unreadable.
+  ///
+  /// The files it did find are still here. A folder half read is a result, not
+  /// a failure: one unreadable subfolder must not throw away the hundred files
+  /// that could be read, and it must not let the scan decide the rest are gone.
+  final String? error;
 }
+
+/// The files a walk found, and what it could not read.
+typedef GxFolderListing = ({List<String> files, String? error});
 
 /// Ask the platform for a folder and list it.
 ///
 /// [pick] and [list] are there for tests and for a caller that already has the
 /// answer; the defaults are the platform picker and a real directory walk.
+///
+/// The rule this seam was built to: when a path becomes a seam, count what the
+/// old path could do, not only what it returned. The walk that used to live
+/// inside the scan could say "this part of the folder could not be read" while
+/// still returning the files it found; a seam that returned a bare list would
+/// have lost that ability silently - nothing fails, the state simply becomes
+/// unreachable - so the listing carries its own error instead.
 Future<GxFolderPick?> gxPickFolder({
   Future<Uri?> Function()? pick,
-  Future<List<String>> Function(String path)? list,
+  Future<GxFolderListing> Function(String path)? list,
 }) async {
   final picked = await (pick ?? FilePicker.pickDirectory)();
   final path = folderPathOf(picked);
   if (path == null) return null;
-  final files = await (list ?? _listAudio)(path);
-  return GxFolderPick(path, files);
+  final listed = await (list ?? _listAudio)(path);
+  return GxFolderPick(path, listed.files, error: listed.error);
 }
 
-/// Every audio file under [path], recursively.
-Future<List<String>> _listAudio(String path) async {
+/// Every audio file under [path], recursively, and what it could not read.
+///
+/// One unreadable subfolder is recorded and the walk goes on: the files beside
+/// it are still the answer to the question the person asked.
+Future<GxFolderListing> _listAudio(String path) async {
   final out = <String>[];
-  await for (final e
-      in Directory(path).list(recursive: true, followLinks: false)) {
+  String? error;
+  await for (final e in Directory(path)
+      .list(recursive: true, followLinks: false)
+      .handleError((Object x) => error ??= '$x')) {
     if (e is File && gxAudioExts.contains(p.extension(e.path).toLowerCase())) {
       out.add(e.path);
     }
   }
-  return out;
+  return (files: out, error: error);
 }

@@ -98,6 +98,23 @@ void main() {
     expect(lib.length, 0);
   });
 
+  test('a folder half read is indexed, and nothing is removed', () async {
+    // One unreadable subfolder must not throw away the files beside it, and an
+    // incomplete listing cannot say what is gone: index what was read, remove
+    // nothing, and say which of the two happened.
+    final lib = GxLibrary();
+    await lib.scan(card);
+    final blue = '${card.path}/Blue Hour.mp3';
+    final r = await lib.scan(card,
+        listed: [blue], listedError: 'Permission denied: ${card.path}/sub');
+    debugPrint('RESCAN half read: error=${r.error != null} found=${r.found} '
+        'added=${r.added} removed=${r.removed} entries=${lib.length}');
+    expect(r.found, 1, reason: 'the file that could be read is still a result');
+    expect(r.error, isNotNull, reason: 'and the part that could not is said');
+    expect(r.removed, 0, reason: 'an incomplete listing says nothing is gone');
+    expect(lib.length, 2, reason: 'the rows that were not in the listing stay');
+  });
+
   test('a scan indexes the listing it is given, not the disk', () async {
     // The listing is the answer to "what is in it". A scan that walked anyway
     // would be a second answer to a question already answered - and the one a

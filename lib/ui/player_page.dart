@@ -2163,7 +2163,8 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
       // The source already walked the folder, so the scan does not walk it
       // again: the files it found are the answer to both halves of the one
       // question the person asked.
-      final r = await library.scan(Directory(dir), listed: picked.files);
+      final r = await library.scan(Directory(dir),
+          listed: picked.files, listedError: picked.error);
       if (r.error == null) {
         // The scan looked at the disk; the queue did not. A file that came back
         // is on disk now and the queue still has it struck, and that older flag

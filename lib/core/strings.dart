@@ -96,7 +96,16 @@ String trScanReport({
   String? error,
 }) {
   if (error != null) {
-    return tr('Could not read that folder. Nothing was removed.');
+    // A half-read folder is not a failure: say what was indexed from what could
+    // be read, so the person is not told "nothing" about files the app saw.
+    final indexed = added + updated;
+    if (indexed == 0) {
+      return tr('Could not read that folder. Nothing was removed.');
+    }
+    return tr(
+      'Could not read all of that folder. {} were indexed from what could be '
+      'read, and nothing was removed.',
+    ).replaceFirst('{}', trTracks(indexed));
   }
   if (rootGone) return trScanGone(removed);
   // Zero counts are two different answers: a folder with no music in it, and a
@@ -206,6 +215,9 @@ const _ar = <String, String>{
   'Could not read that playlist file': 'تعذر قراءة ملف القائمة',
   'Could not save the playlist': 'تعذر حفظ القائمة',
   'Could not scan that folder': 'تعذر فحص هذا المجلد',
+  'Could not read all of that folder. {} were indexed from what could be '
+          'read, and nothing was removed.':
+      'تعذرت قراءة المجلد كله. فُهرس {} مما أمكن قراءته، ولم يُحذف شيء.',
   'Could not read that folder. Nothing was removed.':
       'تعذرت قراءة هذا المجلد. لم يُزل شيء.',
   'That folder is not there any more.': 'هذا المجلد لم يعد موجودًا.',
