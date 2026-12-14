@@ -265,6 +265,8 @@ const _passThroughs = <String, String>{
   'other': 'a plural form, passed in by trTracks / trAlbums / trResults',
   'labels[k]!': 'the tag editor\'s field labels, a map literal in the method',
   'paletteFor(m).name': 'the theme names, checked below through GxThemeMode',
+  'palette.name':
+      'the theme name in the header, the same names checked through GxThemeMode',
   'name': 'the equalizer preset names, checked below through GxEq.presets',
   'r[1]': 'the shortcut sheet\'s second column, checked below through rows',
   'g.name': 'a genre tag read from the file, so it falls back to the tag',

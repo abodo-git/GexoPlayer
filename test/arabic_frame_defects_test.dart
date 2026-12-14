@@ -152,6 +152,31 @@ void main() {
     expect('.'.allMatches(body).length, 3, reason: 'three complete sentences');
   });
 
+  testWidgets('the header names the theme in Arabic, like the sheet does', (
+    tester,
+  ) async {
+    GxL10n.lang = GxLang.ar;
+    tester.view.physicalSize = const Size(1280, 720);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    await tester.pumpWidget(
+      MaterialApp(
+        debugShowCheckedModeBanner: false,
+        home: PlayerPage(
+          backend: FakeBackend(),
+          persist: false,
+          initialTracks: demoTracks(),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    // The header carries the palette's name; it used to carry the palette's
+    // internal English name, so the app introduced itself in Arabic and then
+    // said "Modern".
+    expect(find.text(tr('Modern')), findsOneWidget);
+    expect(find.text('Modern'), findsNothing);
+  });
+
   testWidgets('the chosen accent shows a check on its own colour', (
     tester,
   ) async {

@@ -4036,7 +4036,12 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
       nameStyle,
       scaler,
     );
-    final subWidth = _textWidth(palette.name, subStyle, scaler);
+    // The name in the person's language, measured as it is drawn: the header
+    // said "Modern" in Arabic while the appearance sheet two taps away said
+    // «حديث», and a width taken from the English word would have sized the
+    // Arabic one wrongly anyway.
+    final paletteName = tr(palette.name);
+    final subWidth = _textWidth(paletteName, subStyle, scaler);
     final avail = MediaQuery.sizeOf(context).width -
         24 /* the container's horizontal padding */;
     // The row gives things up in order when it runs out of width: the name
@@ -4087,7 +4092,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
             ),
           if (showPalette) ...[
             SizedBox(width: 8),
-            Text(palette.name, maxLines: 1, softWrap: false, style: subStyle),
+            Text(paletteName, maxLines: 1, softWrap: false, style: subStyle),
           ],
           const Spacer(flex: 1),
           GxIconButton(
