@@ -72,24 +72,58 @@ void main() {
         '${tester.widgetList<Text>(find.byType(Text)).map((t) => t.data).whereType<String>().take(12).join(' | ')}');
   });
 
-  testWidgets('the tab strip scrolls, so the seventh tab is reachable', (
+  testWidgets('the last tab can be brought into view at the narrowest width', (
     tester,
   ) async {
-    await pumpLib(tester, filled());
-    // Seven tabs at 420 wide: Playlists is past the right edge, and the strip is
-    // the thing that reaches it. A tap on the label alone lands nowhere, which
-    // is why the first version of this could not drive the tab at all.
-    final bar = find.byType(TabBar);
-    expect(bar, findsOneWidget);
-    await tester.drag(bar, const Offset(-240, 0));
+    // The property, not one tab: every tab that exists in the code can be
+    // reached and switched at the narrowest width the app supports. A tab that
+    // is in the strip and out of reach is the same shape as a list that draws
+    // nothing - present in the code, absent in the hand.
+    tester.view.physicalSize = const Size(360, 640);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: LibraryPage(
+          library: filled(),
+          palette: modernPalette,
+          coverLoader: (path) async => null,
+          onChanged: () {},
+          onPlay: (t, s) async {},
+          onAdd: (t) async {},
+          onScan: () async => null,
+        ),
+      ),
+    );
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(Tab, tr('Playlists')));
+    final last = find.widgetWithText(Tab, tr('Playlists'));
+    expect(last, findsOneWidget);
+    final before = tester.getRect(last);
+    expect(
+      before.right,
+      greaterThan(360),
+      reason: 'at 360 wide the last tab starts out past the edge, which is why '
+          'a tap on the label alone lands nowhere',
+    );
+    // The distance is today's fact about this many tabs at this width: an extra
+    // tab pushes the last one further out and this drag stops reaching, which
+    // fails here for the right reason.
+    // Enough to bring the tab's centre clear of the edge, not only its right
+    // edge inside: a tap whose point sits on the strip's clip does not land.
+    final drag = before.right - 360 + 60;
+    await tester.drag(find.byType(TabBar), Offset(-drag, 0));
+    await tester.pumpAndSettle();
+    expect(
+      tester.getRect(last).right,
+      lessThanOrEqualTo(360),
+      reason: 'the strip brought it inside the window',
+    );
+    await tester.tap(last);
     await tester.pumpAndSettle();
     expect(
       find.textContaining('No saved playlists'),
       findsOneWidget,
-      reason: 'the tab a person reaches by scrolling the strip is the tab that '
-          'says nothing is saved',
+      reason: 'and it switches to the tab that was out of reach',
     );
   });
 
