@@ -85,6 +85,18 @@ void main() {
     (const Size(420, 820), 2.0, GxLang.ar),
     (const Size(420, 600), 2.0, GxLang.ar),
     (const Size(360, 480), 2.0, GxLang.ar),
+    // The sheet on a window that is SHORT at a width the sheet was never measured
+    // at, and the floor in English, which had only the Arabic case: 420x480 and
+    // 360x480 at 2x. The order on this surface is that the sheet's own header and
+    // its list share the height and the list is the part that scrolls, so the one
+    // thing that must not happen is a list with no whole row in it.
+    //
+    // Measured at 420x480 at 2x: sheet 134..480, list 388..480 - 92 tall against
+    // an 89-tall row, so exactly one whole row; at 360x480 the same. Nothing
+    // found, and the sheet's header keeps its place at both.
+    (const Size(420, 480), 2.0, GxLang.en),
+    (const Size(420, 480), 2.0, GxLang.ar),
+    (const Size(360, 480), 2.0, GxLang.en),
   ]) {
     final lang = c.$3 == GxLang.ar ? 'ar' : 'en';
     testWidgets('the album sheet fits at ${c.$1.width.toInt()}x'
