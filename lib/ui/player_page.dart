@@ -181,6 +181,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
       final t = widget.tray;
       if (t != null) gxUnawaited(t.refresh(), 'TRAY menu refresh');
       _reportPlaybackError();
+      _reportSkip();
       _syncMissingMarks();
     },
   );
@@ -1597,6 +1598,33 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
   /// The play counter for the track that is playing. One per page, because a
   /// play belongs to the session, not to a widget rebuild.
   final GxPlayCounter _plays = GxPlayCounter();
+
+  /// The last skip the player page has said out loud, so one skip is one line.
+  GxTrack? _reportedSkip;
+
+  /// The queue walked past a track because its file is not there.
+  ///
+  /// Skipping is right - a missing file must not stop the music - but this is
+  /// the screen most people are on, and it used to say nothing at all: the
+  /// queue simply moved on and only the row's strike said anything. The
+  /// now-playing screen has its own line for the same event; this one names the
+  /// track, because the row that was passed is no longer the one on screen.
+  void _reportSkip() {
+    final skipped = engine.lastSkipped;
+    if (skipped == null) {
+      _reportedSkip = null;
+      return;
+    }
+    // One line per burst: a queue that walks past ten missing files must not
+    // put ten snackbars on top of each other. The strikes on the rows carry the
+    // rest of the story.
+    if (_reportedSkip != null) return;
+    _reportedSkip = skipped;
+    _notice(
+      tr('Skipped «{}»: the file is not where the library says it is.')
+          .replaceFirst('{}', skipped.title),
+    );
+  }
 
   void _reportPlaybackError() {
     final err = engine.playbackError;

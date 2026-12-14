@@ -126,6 +126,52 @@ void main() {
     );
   });
 
+  testWidgets('the player page says a track was skipped, and names it', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(393, 852);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    final backend = FakeBackend();
+    final gone = GxTrack('/demo/gone.mp3', 'Gone')
+      ..artist = 'Nobody'
+      ..duration = const Duration(minutes: 2);
+    final tracks = demoTracks();
+    await pumpFresh(
+      tester,
+      MaterialApp(
+        debugShowCheckedModeBanner: false,
+        home: PlayerPage(
+          backend: backend,
+          persist: false,
+          initialTracks: [gone, ...tracks],
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(
+      find.textContaining('is not where the library says it is'),
+      findsNothing,
+      reason: 'nothing has been skipped yet',
+    );
+
+    backend.emitError('Failed to open /demo/gone.mp3');
+    await tester.pumpAndSettle();
+    debugPrint('SKIP on the player page: '
+        '${tester.widgetList<Text>(find.byType(Text)).map((t) => t.data).whereType<String>().where((t) => t.contains('Skipped')).join(' | ')}');
+    expect(
+      find.textContaining('Gone'),
+      findsWidgets,
+      reason: 'the sentence names the track the queue walked past',
+    );
+    expect(
+      find.textContaining('is not where the library says it is'),
+      findsOneWidget,
+      reason: 'the player page used to say nothing at all when a file was '
+          'missing and the queue moved on',
+    );
+  });
+
   testWidgets('a missing row in up next is marked and cannot be tapped', (
     tester,
   ) async {

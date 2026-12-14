@@ -200,6 +200,8 @@ const _ar = <String, String>{
   'Could not read that folder. Nothing was removed.':
       'تعذرت قراءة هذا المجلد. لم يُزل شيء.',
   'That folder is not there any more.': 'هذا المجلد لم يعد موجودًا.',
+  'Skipped «{}»: the file is not where the library says it is.':
+      'تم تجاوز «{}»: الملف ليس في مكانه الذي تعرفه المكتبة.',
   'This file could not be read at all, so it is listed under its file name: {}':
       'تعذّرت قراءة هذا الملف كليًا، لذلك يظهر باسم ملفه: {}',
   '{} files could not be read at all, so they are listed under their file '
