@@ -221,6 +221,8 @@ const _ar = <String, String>{
       'تعذّرت قراءته مرة أخرى. النسخة التي تم الاحتفاظ بها ما زالت موجودة.',
   'Nothing changed: everything in that folder is already in your library.':
       'لم يتغيّر شيء: كل ما في هذا المجلد موجود في مكتبتك بالفعل.',
+  'Skipped {} tracks: their files are not where the library says they are.':
+      'تم تجاوز {} مقاطع: ملفاتها ليست في مكانها الذي تعرفه المكتبة.',
   'Skipped «{}»: the file is not where the library says it is.':
       'تم تجاوز «{}»: الملف ليس في مكانه الذي تعرفه المكتبة.',
   'This file could not be read at all, so it is listed under its file name: {}':
