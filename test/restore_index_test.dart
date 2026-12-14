@@ -310,6 +310,50 @@ void main() {
         reason: 'and the mark fits beside a long name at 360 with 2x text');
   });
 
+  // The index is the other place that answers "is this file there": it draws
+  // the library's rows and the missing count beside every saved playlist. A
+  // launch that marked two rows in the queue and left the index believing both
+  // were fine made the two disagree, and the library was the one that was
+  // wrong.
+  testWidgets('a launch writes what it found into the index too', (
+    tester,
+  ) async {
+    final dir = Directory.systemTemp.createTempSync('gx_restore_index2');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final here = File('${dir.path}/here.mp3')..writeAsBytesSync([0, 1, 2]);
+    final gone1 = '${dir.path}/gone-1.mp3';
+    final gone2 = '${dir.path}/gone-2.mp3';
+    final lib = GxLibrary()
+      ..entries[here.path] = GxEntry(here.path, 'Here', durationMs: 120000)
+      ..entries[gone1] = GxEntry(gone1, 'Gone One', durationMs: 60000)
+      ..entries[gone2] = GxEntry(gone2, 'Gone Two', durationMs: 60000);
+    final fake = FakeBackend();
+    await tester.pumpWidget(
+      MaterialApp(
+        home: PlayerPage(
+          backend: fake,
+          persist: true,
+          checkFiles: true,
+          stateStore: _MemoryState(
+            GxPlayerState()
+              ..tracks = [gone1, gone2, here.path]
+              ..index = 0,
+          ),
+          libraryStore: _MemoryLibrary(lib),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    fake.emitError('Failed to open $gone1');
+    await tester.pumpAndSettle();
+    expect(lib.entries[gone1]!.missing, isTrue,
+        reason: 'the track the backend failed on');
+    expect(lib.entries[gone2]!.missing, isTrue,
+        reason: 'the one the launch found and nobody played');
+    expect(lib.entries[here.path]!.missing, isFalse,
+        reason: 'the file that is there is not written down as gone');
+  });
+
   // The mark has to be the disk's answer, not a paint-over: a queue whose files
   // are all there must come out clean, and a mixed queue has to mark exactly the
   // rows that are gone. One file really on disk, two really not.

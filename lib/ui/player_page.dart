@@ -926,6 +926,21 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
         unawaited(GxAppLog.write(
           'RESTORE notOnDisk=$n of ${restored.length}',
         ));
+        if (n == 0 || !_savesLibrary) return;
+        // The queue is not the only place that says whether a file is there.
+        // The index answers the library's rows and the missing count beside
+        // every saved playlist, and it learns a path is gone from a scan or
+        // from the engine - and the engine only ever told it about the current
+        // track and the last one it walked past. So a cold launch struck two
+        // rows in the queue and left the index believing both were fine.
+        var changed = false;
+        for (final t in engine.playlist.tracks) {
+          if (!t.missing || _flagged.contains(t.path)) continue;
+          _flagged.add(t.path);
+          library.noteMissing(t.path, missing: true);
+          changed = true;
+        }
+        if (changed) _persistSoon();
       }));
       _store.release('restoring');
       // A file that existed but could not be read is a load failure even
