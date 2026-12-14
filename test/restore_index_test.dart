@@ -433,10 +433,7 @@ void main() {
         reason: 'the scan looked at the disk and found it');
     final before = e.missingVersion;
     // What the page does after a successful scan.
-    e.clearMarksWhere((path) {
-      final entry = lib.entries[path];
-      return entry != null && !entry.missing;
-    });
+    e.clearMarksWhere(lib.isPresent);
     expect(e.playlist.tracks[0].missing, isFalse,
         reason: 'the queue adopts what the scan found');
     expect(e.playlist.tracks[1].missing, isTrue,
@@ -444,6 +441,45 @@ void main() {
     expect(e.missingVersion, greaterThan(before),
         reason: 'the index hears about it, or the next change overwrites the '
             'newer truth with the older flag');
+  });
+
+  // The negative case, and the one that matters more than the fix it guards: a
+  // scan that finds nothing at all - a drive that is not plugged in, a folder on
+  // a network share that dropped - must leave every mark standing. An optimistic
+  // scan would make the app forget a file that really is gone, which is worse
+  // than the defect it fixed: saying everything is fine because nothing was
+  // looked at.
+  test('a scan that finds nothing leaves every mark standing', () async {
+    final dir = Directory.systemTemp.createTempSync('gx_scan_nothing');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final a = '${dir.path}/a.mp3';
+    final b = '${dir.path}/b.mp3';
+    final lib = GxLibrary()
+      ..entries[a] = GxEntry(a, 'A', durationMs: 60000)
+      ..entries[b] = GxEntry(b, 'B', durationMs: 60000);
+    lib.entries[a]!.missing = true;
+    lib.entries[b]!.missing = true;
+    final e = AudioEngine(backend: FakeBackend(), onChanged: () {});
+    await e.restore(
+      GxPlayerState()..tracks = [a, b],
+      resolve: (p) => lib.entries[p]?.toTrack() ?? GxTrack.fromPath(p),
+    );
+    e.playlist.tracks[0].missing = true;
+    e.playlist.tracks[1].missing = true;
+
+    // A folder that is not there at all.
+    await lib.scan(Directory('${dir.path}/not-mounted'));
+    e.clearMarksWhere(lib.isPresent);
+    expect(e.playlist.tracks[0].missing, isTrue,
+        reason: 'a scan of a folder that is not there proves nothing');
+    expect(e.playlist.tracks[1].missing, isTrue);
+
+    // A folder that is there and holds nothing.
+    await lib.scan(dir);
+    e.clearMarksWhere(lib.isPresent);
+    expect(e.playlist.tracks[0].missing, isTrue,
+        reason: 'a scan that found nothing is not a scan that found them');
+    expect(e.playlist.tracks[1].missing, isTrue);
   });
 
   // The mark has to be the disk's answer, not a paint-over: a queue whose files

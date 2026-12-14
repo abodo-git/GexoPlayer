@@ -900,6 +900,19 @@ class GxLibrary {
 
   final Map<String, (DateTime, bool)> _folderOnDisk = {};
 
+  /// Whether the index says this path is on disk right now.
+  ///
+  /// One place, because it is the predicate the queue adopts after a scan: a
+  /// path the index has no entry for has not been found, and an entry that is
+  /// still marked has not been found either. Written as one method so an
+  /// optimistic caller cannot clear a real mark by asking a different question -
+  /// the scan's answer is only ever "found" for a path the index holds and does
+  /// not have marked.
+  bool isPresent(String path) {
+    final e = entries[path];
+    return e != null && !e.missing;
+  }
+
   /// Record that a path's file is not there, or that it is back. Called by the
   /// engine's side of the app when playback discovers the truth; a scan sets it
   /// the other way by re-indexing the file.
