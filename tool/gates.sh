@@ -532,6 +532,25 @@ aggregate() {
 
   say 'result'
   echo "measured ${measured} tests, failed ${failed}, not-run ${notrun} (${shards} shards, ${files} files)"
+  # The count of tests that actually ran, against the last gate run, so a drop
+  # is a line rather than a feeling. Sixty-six screenshot tests were skipped
+  # quietly for as long as they existed and no line ever said so; a number that
+  # is printed with its own history cannot go quiet without being seen.
+  local last_ran delta
+  delta=''
+  if [ -f .gates/last-ran.txt ]; then
+    last_ran=$(tr -dc '0-9' < .gates/last-ran.txt)
+    if [ -n "$last_ran" ] && [ "$last_ran" -gt 0 ]; then
+      if [ "$measured" -gt "$last_ran" ]; then
+        delta=" (+$((measured - last_ran)) since the last gate run)"
+      elif [ "$measured" -lt "$last_ran" ]; then
+        delta=" (-$((last_ran - measured)) since the last gate run - tests went quiet: find them before this lands)"
+      else
+        delta=' (same as the last gate run)'
+      fi
+    fi
+  fi
+  echo "ran ${measured} tests${delta}"
   if [ "$fail" != 0 ] || [ "$failed" != 0 ] || [ "$notrun" != 0 ]; then
     echo 'GATES FAILED - do not push'
     exit 1
@@ -553,6 +572,9 @@ aggregate() {
   carries=$(grep -r 'error carries nothing:' lib --include=*.dart 2>/dev/null | wc -l)
   echo "catches whose error carries nothing: ${carries} (each says why, at the catch)"
 
+  if [ "$fail" = 0 ] && [ "$failed" = 0 ] && [ "$notrun" = 0 ]; then
+    mkdir -p .gates && printf '%s\n' "$measured" > .gates/last-ran.txt
+  fi
   unstable_note
   if [ -f "$STATE/unstable.txt" ] || [ -f "$STATE/unstable-shards.txt" ]; then
     echo 'gates passed, with an unstable reading recorded - see the UNSTABLE line above'
