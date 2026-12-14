@@ -681,6 +681,11 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
   bool get mini => _mode == GxWindowMode.mini;
   bool showRemaining = false;
 
+  /// ReplayGain: level each track from the gain in its own tags. Off by
+  /// default, and saved, because the feature was withdrawn once for doing
+  /// nothing while every test passed. Nothing switches it on but a person.
+  bool replayGain = false;
+
   /// A failed settings save has been reported this streak, so the next
   /// debounce does not say it again.
   bool _stateSaveFailed = false;
@@ -913,6 +918,8 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
       _lang = s.lang;
       GxL10n.lang = _lang;
       showRemaining = s.showRemaining;
+      replayGain = s.replayGain;
+      gxUnawaited(engine.setReplayGain(replayGain), 'REPLAYGAIN setting');
       fadeMs = s.fadeMs;
       gxUnawaited(engine.setTrackFade(Duration(milliseconds: s.fadeMs)),
           'FADE setting');
@@ -1280,6 +1287,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
       ..mini = mini
       ..lang = _lang
       ..showRemaining = showRemaining
+      ..replayGain = replayGain
       ..fadeMs = fadeMs
       ..nativeTitleBar = _nativeTitleBar
       ..notifNoticeShown = _notifNoticeShown
@@ -1906,6 +1914,23 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
                         ),
                         value: showRemaining,
                         onChanged: (v) => apply(() => showRemaining = v),
+                      ),
+                      SwitchListTile(
+                        key: const ValueKey('replay-gain'),
+                        contentPadding: EdgeInsets.zero,
+                        title: Text(
+                          tr('ReplayGain (from the file tags)'),
+                          style: TextStyle(color: palette.text),
+                        ),
+                        value: replayGain,
+                        onChanged: (v) {
+                          apply(() => replayGain = v);
+                          // The engine applies or drops the gain at once; a
+                          // switch that only took effect on the next track
+                          // would look broken on the track it was pressed on.
+                          gxUnawaited(engine.setReplayGain(v),
+                              'REPLAYGAIN switch');
+                        },
                       ),
                       const SizedBox(height: 6),
                       Text(

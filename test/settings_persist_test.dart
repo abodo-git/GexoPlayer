@@ -252,6 +252,41 @@ void main() {
     );
   });
 
+  testWidgets('the replay gain switch is off, and the choice survives', (
+    tester,
+  ) async {
+    // The feature was withdrawn once for doing nothing while every test
+    // passed. It comes back off, with a switch a person has to find, and the
+    // choice is saved like every other setting - the switch on screen after a
+    // restart is the only place anyone can tell it survived.
+    final store = _RecordingState();
+    await _pumpPage(tester, store);
+    await _openSettings(tester);
+    final sw = find.byKey(const ValueKey('replay-gain'));
+    expect(sw, findsOneWidget, reason: 'the switch has to be reachable');
+    expect(tester.widget<SwitchListTile>(sw).value, isFalse,
+        reason: 'off until it is measured on a device');
+
+    await tester.tap(sw);
+    await tester.pumpAndSettle();
+    expect(tester.widget<SwitchListTile>(sw).value, isTrue);
+    await tester.pump(const Duration(milliseconds: 700));
+    expect(store.state.replayGain, isTrue,
+        reason: 'the choice has to reach the saved state');
+
+    // Restart: a new page, the same store.
+    await tester.pumpWidget(const SizedBox());
+    await tester.pumpAndSettle();
+    await _pumpPage(tester, store);
+    await _openSettings(tester);
+    expect(
+      tester.widget<SwitchListTile>(find.byKey(const ValueKey('replay-gain')))
+          .value,
+      isTrue,
+      reason: 'a setting the person turned on comes back on',
+    );
+  });
+
   testWidgets('the language chip changes the screen, and a restart restores it',
       (tester) async {
     // GxL10n.lang is a global the snapshot reads, so the chip can set the
