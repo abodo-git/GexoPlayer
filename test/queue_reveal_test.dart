@@ -308,4 +308,46 @@ void main() {
               '${r.height} row');
     });
   }
+
+  // The reveal while it is still moving. Two changes in quick succession: the
+  // first starts an animation, the second arrives mid-flight. The guarantee is
+  // one sentence - the queue ends on the row that is playing now, not the one the
+  // first animation was heading for - and it is the thing a person would notice
+  // as "the queue jumped to the wrong track" if it broke.
+  //
+  // Measured at 420x820: one tap, a 40 ms pump so the animation is running, then
+  // thirty taps 20 ms apart, then settle. The playing row (Track 32) ends at
+  // 389..409 inside the list 210..588, and Track 2 is not built at all. Nothing
+  // found; the case is here because "does the second change win" is a question
+  // nobody had asked.
+  //
+  // Plant: `if (_queueScroll.position.isScrollingNotifier.value) return;` at the
+  // top of _revealCurrent - a reveal that refuses to interrupt itself - and this
+  // case fails with the playing row outside the list.
+  testWidgets('a change during the reveal animation lands on the row that is '
+      'playing', (tester) async {
+    await pumpPlayer(tester);
+    final list = queueRect(tester);
+    await tester.tap(find.byTooltip(tr('Next')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 40));
+    for (var i = 0; i < 30; i++) {
+      await tester.tap(find.byTooltip(tr('Next')));
+      await tester.pump(const Duration(milliseconds: 20));
+    }
+    await tester.pumpAndSettle();
+    final playing = queueRow('Track 32');
+    expect(playing, findsOneWidget,
+        reason: 'the row that is playing was not in the queue at all');
+    final r = tester.getRect(playing.first);
+    // ignore: avoid_print
+    print('in-flight reveal: list ${list.top.toStringAsFixed(0)}..'
+        '${list.bottom.toStringAsFixed(0)}, playing row '
+        '${r.top.toStringAsFixed(0)}..${r.bottom.toStringAsFixed(0)}');
+    expect(r.top, greaterThanOrEqualTo(list.top - 0.5),
+        reason: 'the playing row starts ${list.top - r.top} px above the queue');
+    expect(r.bottom, lessThanOrEqualTo(list.bottom + 0.5),
+        reason: 'the playing row ends ${r.bottom - list.bottom} px below the '
+            'queue: the animation that was already running won');
+  });
 }
