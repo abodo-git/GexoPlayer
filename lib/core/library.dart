@@ -4,7 +4,6 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:isolate';
 
-import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
 
 import 'app_log.dart';
@@ -1239,11 +1238,16 @@ class GxLibraryStore with GxWriteGate {
       final f = await _target();
       final dest = File('${f.path}.recovery');
       await writeAtomic(dest, jsonEncode(l.toJson()));
-      debugPrint('RECOVERY library written: ${dest.path}');
+      // write() is the log; it swallows its own failure. A debugPrint went to
+      // nowhere in a shipped build, and this write only happens when the live
+      // library could not be read: the session holds the only copy of the
+      // playlists and tag edits.
+      unawaited(GxAppLog.write('RECOVERY library written: ${dest.path}'));
     } catch (e) {
       // The live library could not be read and the recovery copy could not be
       // written: this session's playlist and tag edits exist only in memory.
-      debugPrint('RECOVERY library not written, edits are memory only: $e');
+      unawaited(GxAppLog.write(
+          'RECOVERY library not written, edits are memory only: $e'));
     }
   }
 

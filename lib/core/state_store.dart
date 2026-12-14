@@ -213,11 +213,15 @@ class StateStore with GxWriteGate {
       final f = await _target();
       final dest = File('${f.path}.recovery');
       await writeAtomic(dest, jsonEncode(s.toJson()));
-      debugPrint('RECOVERY state written: ${dest.path}');
+      // write() is the log; it swallows its own failure. debugPrint here went
+      // to nowhere in a shipped build, and this is the write that only happens
+      // when the live file could not be read - the session is the only copy.
+      unawaited(GxAppLog.write('RECOVERY state written: ${dest.path}'));
     } catch (e) {
       // The live file could not be read and now the recovery copy could not be
       // written either: this session's position and queue are only in memory.
-      debugPrint('RECOVERY state not written, this session is memory only: $e');
+      unawaited(GxAppLog.write(
+          'RECOVERY state not written, this session is memory only: $e'));
     }
   }
 

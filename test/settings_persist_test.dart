@@ -45,6 +45,7 @@ import 'dart:ui' as ui;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:gexoplayer/core/app_log.dart';
 import 'package:gexoplayer/core/backend.dart';
 import 'package:gexoplayer/core/equalizer.dart';
 import 'package:gexoplayer/core/library.dart';
@@ -416,6 +417,34 @@ void main() {
         reason: 'the saved equalizer has to be drawn after a restart');
     expect(_drawnPreamp(tester), preamp,
         reason: 'the saved preamp has to be drawn after a restart');
+  });
+
+  test('a recovery write that does not land reaches the log', () async {
+    // The recovery file only exists for the case where the live file could not
+    // be read, so the session is the only copy. It used to say so with a
+    // debugPrint, which a shipped Windows build writes to nowhere.
+    final dir = Directory.systemTemp.createTempSync('gxrec');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final log = File('${dir.path}/gexoplayer.log');
+    GxAppLog.useForTesting(log);
+    addTearDown(() => GxAppLog.file = null);
+
+    // A file where the folder should be: the parent is not a directory, so the
+    // write cannot land however deep the path goes.
+    File('${dir.path}/gone').writeAsStringSync('not a folder');
+    final state = StateStore(file: File('${dir.path}/gone/state.json'));
+    await state.saveRecovery(GxPlayerState());
+    final lib = GxLibraryStore(
+      () async => File('${dir.path}/gone/gexoplayer_library.json'),
+    );
+    await lib.saveRecovery(GxLibrary());
+    await Future<void>.delayed(const Duration(milliseconds: 100));
+
+    final text = log.readAsStringSync();
+    expect(text, contains('RECOVERY state not written'),
+        reason: 'the settings copy is memory only, and the log says so');
+    expect(text, contains('RECOVERY library not written'),
+        reason: 'the edits are memory only, and the log says so');
   });
 
   test('a settings write that cannot land rejects instead of swallowing',

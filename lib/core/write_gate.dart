@@ -1,4 +1,8 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
+
+import 'app_log.dart';
 
 /// A store writes through a gate. While anything holds the gate (a load or a
 /// restore still in flight) the store's state is not the saved state yet, and
@@ -20,7 +24,13 @@ mixin GxWriteGate {
   @protected
   bool admitWrite(String what) {
     if (_holds.isEmpty) return true;
-    debugPrint('SAVE refused: $what is not ready (${_holds.join(', ')})');
+    // Refused writes are routine while a load or restore is in flight, so this
+    // is not a sentence for the person. It is not nothing either: a refusal
+    // that keeps happening is a save that never lands, and the file is where
+    // that gets noticed. debugPrint would be gone in a shipped build.
+    final line = 'SAVE refused: $what is not ready (${_holds.join(', ')})';
+    debugPrint(line);
+    unawaited(GxAppLog.write(line));
     return false;
   }
 }
