@@ -6,6 +6,12 @@ import 'gx_button.dart';
 
 import '../core/strings.dart';
 
+/// What the right-hand readout says before the length is known.
+///
+/// Not 0:00: a length nobody has measured yet is not a length of zero, and the
+/// difference is visible on every track start.
+const gxUnknownTime = '--:--';
+
 /// "3:20", "1:02:03", "-0:12". One formatter for every time readout, so the
 /// player and the now-playing page cannot disagree about how a duration reads.
 String fmtTime(Duration d) {
@@ -156,6 +162,10 @@ class GxSeekSliderState extends State<GxSeekSlider> {
     final right = widget.showRemaining
         ? -(widget.duration - shown)
         : widget.duration;
+    // An unknown length is not a length of zero. On every track start the
+    // right-hand readout used to say 0:00 until mpv answered, which reads as a
+    // file with no length rather than as one not measured yet.
+    final rightText = _known ? fmtTime(right) : gxUnknownTime;
     final maxMs = _known ? widget.duration.inMilliseconds.toDouble() : 1.0;
     final accent = Theme.of(context).colorScheme.primary;
     // A timeline is physical: it runs left to right and the playhead moves
@@ -202,13 +212,13 @@ class GxSeekSliderState extends State<GxSeekSlider> {
                 widget.label(fmtTime(shown), preview),
                 const Spacer(),
                 if (widget.onToggleRemaining == null)
-                  widget.label(fmtTime(right), false)
+                  widget.label(rightText, false)
                 else
                   GxTapTarget(
                     key: const ValueKey('remaining-toggle'),
                     slot: FocusSlots.playerControlRemaining,
                     onTap: widget.onToggleRemaining!,
-                    child: widget.label(fmtTime(right), false),
+                    child: widget.label(rightText, false),
                   ),
               ],
             ),

@@ -44,7 +44,10 @@ import 'support.dart';
 /// Scoping note: the first draft matched time-shaped text anywhere on the page
 /// and found five labels - the three queue rows show their durations in the same
 /// shape. The labels are matched inside GxSeekSlider only.
-final timeLabel = RegExp(r'^-?\d+:\d\d$');
+/// A time readout, or the placeholder that stands where the length goes before
+/// it is known. Both are the row's labels; a row that draws neither has lost
+/// one of the two.
+final timeLabel = RegExp(r'^(-?\d+:\d\d|--:--)$');
 
 void main() {
   setUpAll(loadTestFonts);
@@ -148,4 +151,30 @@ void main() {
       expect(overflow, isNull, reason: 'the seek row overflowed at 2x');
     });
   }
+
+  testWidgets('an unknown length reads as unknown, not as zero', (
+    tester,
+  ) async {
+    // On every track start the right-hand readout used to say 0:00 until mpv
+    // answered, which reads as a file with no length rather than as one not
+    // measured yet.
+    Widget build(Duration duration) => MaterialApp(
+          home: Scaffold(
+            body: GxSeekSlider(
+              position: Duration.zero,
+              duration: duration,
+              onSeek: (_) {},
+              label: (text, preview) => Text(text),
+            ),
+          ),
+        );
+    await tester.pumpWidget(build(Duration.zero));
+    await tester.pump();
+    expect(find.text('--:--'), findsOneWidget,
+        reason: 'a length nobody has measured yet is not 0:00');
+    await tester.pumpWidget(build(const Duration(minutes: 3, seconds: 20)));
+    await tester.pump();
+    expect(find.text('3:20'), findsOneWidget);
+    expect(find.text('--:--'), findsNothing);
+  });
 }
