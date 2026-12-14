@@ -2028,6 +2028,10 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
         return tr('Could not read that folder. Nothing was removed.');
       }
       _libChanged();
+      // A folder that is not there any more removed its rows, and the summary
+      // says so in those words: the count on its own reads as something the
+      // person chose to do.
+      if (r.rootGone) return trScanGone(r.removed);
       return trScanResult(r.added, r.updated, r.removed, r.failed);
     } catch (e) {
       // write() is the log; it swallows its own failure.

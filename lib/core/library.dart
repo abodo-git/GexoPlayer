@@ -265,12 +265,20 @@ class GxScanResult {
   /// Set when the folder exists but could not be listed (no permission, an
   /// I/O error). A folder that does not exist is not an error: it is empty. A failed listing is not an empty one: nothing was removed.
   final String? error;
+
+  /// True when the folder itself was not there when the scan ran. Its entries
+  /// are removed, which is the decision recorded for a missing root, but the
+  /// summary has to say which of the two happened: "40 removed" reads as
+  /// something the person did, and a folder that went away is not.
+  final bool rootGone;
+
   const GxScanResult(
     this.added,
     this.updated,
     this.removed,
     this.failed, {
     this.error,
+    this.rootGone = false,
   });
 }
 
@@ -910,6 +918,8 @@ class GxLibrary {
     final files = <File>[];
     final root = p.normalize(dir.path);
     String? error;
+    // Read once, before the listing: the answer is what the summary says.
+    final rootGone = !dir.existsSync();
     // A root that does not exist means its tracks are gone: that is a
     // successful, empty listing, and its entries go (the marks and addedAt are
     // path-keyed and come back with them). A root that exists but cannot be
@@ -991,7 +1001,13 @@ class GxLibrary {
     // back and drops the entry of one that went), so it invalidates the count
     // it just changed.
     _flagVersion++;
-    return GxScanResult(added, updated, gone.length, failed);
+    return GxScanResult(
+      added,
+      updated,
+      gone.length,
+      failed,
+      rootGone: rootGone,
+    );
   }
 
   // --- JSON ------------------------------------------------------------------

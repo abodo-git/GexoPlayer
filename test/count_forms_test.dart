@@ -46,6 +46,28 @@ void main() {
     });
   });
 
+  test('a folder that went away says so, and says where the marks went', () {
+    final gone = trScanGone(3);
+    expect(gone, contains('not there any more'));
+    expect(gone, contains('3 tracks'));
+    expect(
+      gone,
+      contains('marks are kept'),
+      reason: 'the rows go, the favourites and plays do not: the sentence has '
+          'to say so or it reads as lost work',
+    );
+    expect(
+      trScanGone(0),
+      'That folder is not there any more.',
+      reason: 'nothing was removed, so there is no count to report',
+    );
+    expect(
+      trScanGone(1),
+      contains('1 track '),
+      reason: 'one track is not "1 tracks"',
+    );
+  });
+
   test('English keeps its two forms', () {
     expect(trTracks(0), '0 tracks');
     expect(trTracks(1), '1 track');

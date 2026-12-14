@@ -47,6 +47,20 @@ String trScanResult(int added, int updated, int removed, int failed) {
   return line;
 }
 
+/// What a scan of a folder that is not there any more says.
+///
+/// A missing root removes its rows - that is the recorded decision, and the
+/// marks are path-keyed so they come back with the folder - but "40 removed"
+/// on its own reads as something the person did. The sentence says which of
+/// the two happened, and says where the marks went.
+String trScanGone(int removed) {
+  if (removed == 0) return tr('That folder is not there any more.');
+  return tr(
+    'That folder is not there any more. {} were removed from the library; '
+    'their marks are kept and they come back with it.',
+  ).replaceFirst('{}', trTracks(removed));
+}
+
 /// Arabic counts inflect four ways and the number is part of the phrasing:
 /// zero is named, two is a dual, three to ten take the broken plural, and
 /// eleven and up take the singular accusative. Hundreds follow their last two
@@ -129,6 +143,10 @@ const _ar = <String, String>{
   'Could not scan that folder': 'تعذر فحص هذا المجلد',
   'Could not read that folder. Nothing was removed.':
       'تعذرت قراءة هذا المجلد. لم يُزل شيء.',
+  'That folder is not there any more.': 'هذا المجلد لم يعد موجودًا.',
+  'That folder is not there any more. {} were removed from the library; '
+      'their marks are kept and they come back with it.':
+      'هذا المجلد لم يعد موجودًا. تمت إزالة {} من المكتبة؛ العلامات محفوظة وتعود معه.',
   'Edit tracks': 'تعديل المقطوعات',
   'No audio files found in that folder': 'لا توجد ملفات صوتية في هذا المجلد',
   'PRE': 'مسبق',

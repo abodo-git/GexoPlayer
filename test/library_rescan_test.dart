@@ -29,6 +29,14 @@ void main() {
   String keyOf(GxLibrary l, String part) =>
       l.entries.keys.firstWhere((k) => k.contains(part));
 
+  test('a scan of a folder that is there does not claim it went away',
+      () async {
+    final lib = GxLibrary();
+    final r = await lib.scan(card);
+    expect(r.rootGone, isFalse);
+    expect(r.added, 2);
+  });
+
   test('a folder that does not exist: its rows go, the marks wait for it',
       () async {
     // Decision (Main, 2026-12-06): a missing root means the tracks are gone,
@@ -54,6 +62,12 @@ void main() {
         'entries=${lib.length}');
     expect(r.error, isNull);
     expect(r.removed, 2);
+    expect(
+      r.rootGone,
+      isTrue,
+      reason: 'the summary has to say the folder went away, not only how many '
+          'rows it took with it',
+    );
     expect(lib.entries, isEmpty, reason: 'no rows that cannot play');
     expect(lib.favorites, contains(blue));
     expect(lib.plays[blue], plays);
