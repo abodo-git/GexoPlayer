@@ -1477,7 +1477,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
       final written = GxM3u.encodeReport(tracks);
       final bytes = Uint8List.fromList(utf8.encode(written.text));
       final out = await FilePicker.saveFile(
-        dialogTitle: 'Save playlist',
+        dialogTitle: tr('Save playlist'),
         fileName: 'playlist.m3u',
         bytes: bytes,
       );
@@ -2518,7 +2518,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
       final written = GxM3u.encodeReport(tracks);
       final bytes = Uint8List.fromList(utf8.encode(written.text));
       final out = await FilePicker.saveFile(
-        dialogTitle: 'Save playlist',
+        dialogTitle: tr('Save playlist'),
         fileName: '${p.name}.m3u',
         bytes: bytes,
       );

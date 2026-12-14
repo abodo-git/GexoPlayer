@@ -16,7 +16,7 @@ class LiteralScan {
     r"\?\s*'((?:[^'\\\n]|\\.)*)'\s*:\s*'((?:[^'\\\n]|\\.)*)'",
   );
   static final _namedParam = RegExp(
-    r"(?:tooltip|labelText|hintText|helperText|semanticLabel|message|title|label):\s*'((?:[^'\\\n]|\\.)*)'",
+    r"(?:tooltip|labelText|hintText|helperText|semanticLabel|message|title|label|dialogTitle):\s*'((?:[^'\\\n]|\\.)*)'",
   );
   static final _letters = RegExp(r'[A-Za-z]{2,}');
 
