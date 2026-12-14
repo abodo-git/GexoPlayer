@@ -329,7 +329,15 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
         textDirection: GxL10n.rtl ? TextDirection.rtl : TextDirection.ltr,
         child: GxDialogFrame(
           palette: palette,
-          title: Text(tr('Edit tags')),
+          // The title names the track, because Save writes to the track this
+          // dialog was opened for and nothing else on screen says which one that
+          // is. The name is the only answer to "which file am I about to edit",
+          // and it is the difference between editing the track you meant and
+          // editing the one next to it.
+          title: Text(
+            tr('Edit tags: {}').replaceFirst('{}', t.title),
+            key: const ValueKey('tag-dialog-title'),
+          ),
           body: FocusTraversalGroup(
             policy: OrderedTraversalPolicy(),
             child: Column(

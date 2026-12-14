@@ -322,6 +322,7 @@ const _ar = <String, String>{
   'Light': 'فاتح',
   'Off': 'إيقاف',
   'Edit tags': 'تعديل الوسوم',
+  'Edit tags: {}': 'تعديل الوسوم: {}',
   'Title': 'العنوان',
   'Artist': 'الفنان',
   'Genre': 'النوع',

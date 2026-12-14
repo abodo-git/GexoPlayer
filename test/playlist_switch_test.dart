@@ -733,8 +733,9 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('edit-tags-0')));
     await tester.pumpAndSettle();
-    // The dialog is up, over the page rather than over the sheet.
-    expect(find.text('Edit tags'), findsOneWidget);
+    // The dialog is up, over the page rather than over the sheet - and its title
+    // names the track it will write to.
+    expect(find.byKey(const ValueKey('tag-dialog-title')), findsOneWidget);
     await tester.enterText(
       find.byKey(const ValueKey('tag-title')),
       'Edited from the playlist',

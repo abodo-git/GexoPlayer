@@ -117,6 +117,21 @@ void main() {
           reason: 'the ${c.$2}x scale never reached the dialog: $arrived for a '
               '10px unit');
 
+      // The title names the track this dialog will write to. Nothing else on
+      // screen does: the fields hold its values and the save goes to the track
+      // captured when the dialog opened, so the name is the answer to "which
+      // file am I about to edit".
+      final titleText = tester.widget<Text>(
+          find.byKey(const ValueKey('tag-dialog-title')));
+      final title = titleText.data ?? '';
+      // ignore: avoid_print
+      print('edit-tags title at ${c.$2}x $lang: "$title"');
+      expect(title, startsWith(tr('Edit tags')),
+          reason: 'the dialog title is not the catalogue\'s: "$title"');
+      expect(title, contains('Blue Hour'),
+          reason: 'the dialog title does not name the track it will write to: '
+              '"$title"');
+
       final window = Offset.zero & c.$1;
       // The Dialog widget is the whole route, so its box is the screen. The
       // surface a person sees is the Material the dialog draws inside it, which
