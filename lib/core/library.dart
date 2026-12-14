@@ -972,20 +972,27 @@ class GxLibrary {
   /// Index every audio file under [dir]. Unchanged files (same mtime) are
   /// skipped; entries for files that vanished from [dir] are removed.
   /// [onProgress] gets (done, total).
+  /// Index what is in [dir].
+  ///
+  /// [listed] is the listing, when the caller already has it - the folder source
+  /// walks the folder once and answers both "which folder" and "what is in it",
+  /// and a scan that walked it again would be the second half of an operation
+  /// no test could fake. Left out, the folder is walked here.
   Future<GxScanResult> scan(
     Directory dir, {
     void Function(int done, int total)? onProgress,
+    List<String>? listed,
   }) async {
-    final files = <File>[];
+    final files = <File>[for (final f in listed ?? const <String>[]) File(f)];
     final root = p.normalize(dir.path);
     String? error;
     // Read once, before the listing: the answer is what the summary says.
-    final rootGone = !dir.existsSync();
+    final rootGone = listed == null && !dir.existsSync();
     // A root that does not exist means its tracks are gone: that is a
     // successful, empty listing, and its entries go (the marks and addedAt are
     // path-keyed and come back with them). A root that exists but cannot be
     // listed is unknown, so nothing is touched.
-    if (dir.existsSync()) {
+    if (listed == null && dir.existsSync()) {
       await for (final e
           in dir
               .list(recursive: true, followLinks: false)

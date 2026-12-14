@@ -142,7 +142,7 @@ class PlayerPage extends StatefulWidget {
   /// same reason as the tag write below: a test passes its own so the scan's
   /// sentences can be read off the screen, and the app passes nothing and gets
   /// the real picker.
-  final Future<Uri?> Function()? pickFolder;
+  final Future<GxFolderPick?> Function()? pickFolder;
 
   /// How the tag edits are written. It is a constructor argument rather than a
   /// static override so there is nothing on the shipping class that can be
@@ -1323,57 +1323,19 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     }
   }
 
-  static const _audioExts = {
-    '.mp3',
-    '.flac',
-    '.wav',
-    '.ogg',
-    '.oga',
-    '.m4a',
-    '.aac',
-    '.opus',
-    '.wma',
-    '.aiff',
-    '.aif',
-    '.ape',
-    '.mka',
-    '.wv',
-    '.mpc',
-    '.tta',
-  };
 
   Future<void> _addFolder() async {
     final messenger = ScaffoldMessenger.of(context);
-    // The same injectable hook the scan uses. Called directly, this was the one
-    // folder route no test could reach - and the route that would therefore be
-    // the one to break unnoticed.
-    final picked = await (widget.pickFolder ?? FilePicker.pickDirectory)();
-    if (picked == null) return;
-    // A content:// folder has no path to walk, so it gets the same answer as a
-    // folder we cannot read rather than an exception out of toFilePath.
-    final dir = folderPathOf(picked);
-    if (dir == null) {
+    // The same folder source the scan uses: one answer to "which folder" and
+    // "what is in it", so a test can drive this route without a disk.
+    final picked = await (widget.pickFolder ?? gxPickFolder)();
+    if (picked == null) {
       messenger.showSnackBar(
         SnackBar(content: Text(tr('Could not scan that folder'))),
       );
       return;
     }
-    final found = <GxTrack>[];
-    try {
-      await for (final e in Directory(
-        dir,
-      ).list(recursive: true, followLinks: false)) {
-        if (e is File &&
-            _audioExts.contains(p.extension(e.path).toLowerCase())) {
-          found.add(GxTrack.fromPath(e.path));
-        }
-      }
-    } catch (_) {
-      messenger.showSnackBar(
-        SnackBar(content: Text(tr('Could not scan that folder'))),
-      );
-      return;
-    }
+    final found = [for (final f in picked.files) GxTrack.fromPath(f)];
     if (found.isEmpty) {
       messenger.showSnackBar(
         SnackBar(content: Text(tr('No audio files found in that folder'))),
@@ -2194,12 +2156,14 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
   // --- Library ---------------------------------------------------------------
 
   Future<String?> _scanFolder() async {
-    final picked = await (widget.pickFolder ?? FilePicker.pickDirectory)();
-    if (picked == null) return null;
-    final dir = folderPathOf(picked);
-    if (dir == null) return tr('Could not scan that folder');
+    final picked = await (widget.pickFolder ?? gxPickFolder)();
+    if (picked == null) return tr('Could not scan that folder');
+    final dir = picked.path;
     try {
-      final r = await library.scan(Directory(dir));
+      // The source already walked the folder, so the scan does not walk it
+      // again: the files it found are the answer to both halves of the one
+      // question the person asked.
+      final r = await library.scan(Directory(dir), listed: picked.files);
       if (r.error == null) {
         // The scan looked at the disk; the queue did not. A file that came back
         // is on disk now and the queue still has it struck, and that older flag

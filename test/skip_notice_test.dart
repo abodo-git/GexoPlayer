@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gexoplayer/core/audio_engine.dart';
 import 'package:gexoplayer/core/backend.dart';
+import 'package:gexoplayer/core/folder_pick.dart';
 import 'package:gexoplayer/core/library.dart';
 import 'package:gexoplayer/core/lyrics.dart';
 import 'package:flutter/services.dart';
@@ -745,7 +746,8 @@ void main() {
           checkFiles: false,
           pickFolder: () async {
             asked++;
-            return Uri.directory(dir.path);
+            return GxFolderPick(dir.path,
+                [for (final f in dir.listSync().whereType<File>()) f.path]);
           },
         ),
       ),
@@ -756,12 +758,10 @@ void main() {
     await tester.tap(find.text(tr('Add folder')).first);
     await tester.pump();
     expect(asked, 1, reason: 'the folder came from the hook, not the platform');
-    // What the route does with the folder it is given - walking it, adding what
-    // it finds - is real file I/O started from the test's clock, and a listing
-    // begun in that zone does not advance when the test lets real time through
-    // afterwards. So this test proves the half that was broken: the route takes
-    // the injectable picker. The other half is covered by the engine's own
-    // addTracks cases, which do not need a picker at all.
+    // The folder and its listing now come from the one source, so this route is
+    // reachable end to end: the picker answers "which folder", the same answer
+    // says "what is in it", and the tracks are built from that. No listing is
+    // begun from the test's clock, so nothing here needs real time let through.
   });
 
   // The whole path a person takes: their file is gone, it comes back, and they
@@ -786,7 +786,8 @@ void main() {
           backend: fake,
           persist: true,
           checkFiles: true,
-          pickFolder: () async => Uri.directory(dir.path),
+          pickFolder: () async => GxFolderPick(dir.path,
+              [for (final f in dir.listSync().whereType<File>()) f.path]),
           stateStore: _MemoryState(
             GxPlayerState()
               ..tracks = [gone]
@@ -810,8 +811,8 @@ void main() {
     await tester.pumpAndSettle();
     final scan = find.byTooltip(tr('Add folder to library'));
     expect(scan, findsOneWidget, reason: 'the library offers a scan');
-    // The scan lists a real directory: begun inside the test's clock it would
-    // never advance, so the tap runs where real time does.
+    // The listing is injected, but the tags are still read for real, and I/O
+    // begun inside the test's clock never advances: the tap runs in real time.
     await tester.runAsync(() async {
       await tester.tap(scan);
       await Future<void>.delayed(const Duration(milliseconds: 600));

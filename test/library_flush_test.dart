@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gexoplayer/core/backend.dart';
+import 'package:gexoplayer/core/folder_pick.dart';
 import 'package:gexoplayer/core/library.dart';
 import 'package:gexoplayer/core/state_store.dart';
 import 'package:gexoplayer/ui/player_page.dart';
@@ -375,7 +376,8 @@ void main() {
           libraryStore: GxLibraryStore(() async => file),
           pickFolder: () async {
             asked = true;
-            return Uri.file(music.path);
+            return GxFolderPick(music.path,
+                [for (final f in music.listSync().whereType<File>()) f.path]);
           },
         ),
       ),
