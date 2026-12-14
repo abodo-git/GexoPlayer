@@ -77,6 +77,43 @@ void main() {
     expect(r.added, 2);
   });
 
+  test('a scan given the listing still says the folder went away', () async {
+    // The one folder source hands the scan its listing, so the scan no longer
+    // walks the folder itself. What it must not lose is the answer about the
+    // folder it names: rows taken by a vanished root have to say so, whoever
+    // did the listing - "2 removed" on its own reads as something the person
+    // did.
+    final lib = GxLibrary();
+    await lib.scan(card);
+    final blue = keyOf(lib, 'Blue Hour');
+    final amber = keyOf(lib, 'Amber');
+    card.renameSync(away.path);
+    final r = await lib.scan(card, listed: [blue, amber]);
+    debugPrint('RESCAN listed away: error=${r.error} gone=${r.rootGone} '
+        'removed=${r.removed}');
+    expect(r.error, isNull);
+    expect(r.rootGone, isTrue,
+        reason: 'the folder it names is not there, and the summary says it');
+    expect(r.removed, 2);
+    expect(lib.length, 0);
+  });
+
+  test('a scan indexes the listing it is given, not the disk', () async {
+    // The listing is the answer to "what is in it". A scan that walked anyway
+    // would be a second answer to a question already answered - and the one a
+    // test could not fake.
+    final lib = GxLibrary();
+    final blue = '${card.path}/Blue Hour.mp3';
+    final r = await lib.scan(card, listed: [blue]);
+    debugPrint('RESCAN listed one: found=${r.found} added=${r.added} '
+        'keys=${lib.entries.keys.toList()}');
+    expect(r.found, 1, reason: 'one file was listed, so one file was indexed');
+    expect(r.added, 1);
+    expect(lib.entries.keys, contains(blue));
+    expect(lib.entries.keys.where((k) => k.endsWith('.flac')), isEmpty,
+        reason: 'the disk holds an .flac too, and it was not in the listing');
+  });
+
   test('a folder that does not exist: its rows go, the marks wait for it',
       () async {
     // Decision (Main, 2026-12-06): a missing root means the tracks are gone,

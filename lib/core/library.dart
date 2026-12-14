@@ -983,16 +983,23 @@ class GxLibrary {
     void Function(int done, int total)? onProgress,
     List<String>? listed,
   }) async {
-    final files = <File>[for (final f in listed ?? const <String>[]) File(f)];
     final root = p.normalize(dir.path);
     String? error;
     // Read once, before the listing: the answer is what the summary says.
-    final rootGone = listed == null && !dir.existsSync();
+    //
+    // Asked whoever did the listing. The report names this folder, so the
+    // answer about it cannot depend on which half of the operation ran: a
+    // folder that went away between the walk and the scan must still be
+    // reported as gone, not as "N removed" with no reason.
+    final rootGone = !dir.existsSync();
     // A root that does not exist means its tracks are gone: that is a
     // successful, empty listing, and its entries go (the marks and addedAt are
     // path-keyed and come back with them). A root that exists but cannot be
     // listed is unknown, so nothing is touched.
-    if (listed == null && dir.existsSync()) {
+    final files = <File>[
+      if (!rootGone) for (final f in listed ?? const <String>[]) File(f),
+    ];
+    if (listed == null && !rootGone) {
       await for (final e
           in dir
               .list(recursive: true, followLinks: false)
