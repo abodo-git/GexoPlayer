@@ -128,6 +128,16 @@ class PlayerPage extends StatefulWidget {
   /// pointing at a user file.
   final File? tagsFile;
 
+  /// Whether a track's file is checked before it is opened. Null means the
+  /// app's own rule: check when the real backend is the one playing. A test sets
+  /// it to true with a fake backend to reach the skip the app does without
+  /// waiting for an error.
+  final bool? checkFiles;
+
+  /// Asks the platform for files to add. Same reason as the folder picker: a
+  /// test passes its own so the path a person takes can be driven.
+  final Future<List<String>> Function()? pickFiles;
+
   /// Asks the platform for a folder to scan. A constructor argument for the
   /// same reason as the tag write below: a test passes its own so the scan's
   /// sentences can be read off the screen, and the app passes nothing and gets
@@ -158,6 +168,8 @@ class PlayerPage extends StatefulWidget {
     this.tagsFile,
     this.saveTags,
     this.pickFolder,
+    this.checkFiles,
+    this.pickFiles,
   });
   /// A test can take the confirm away, so the case that proves cancelling
   /// leaves the queue intact has something to fail against. It sits on the
@@ -173,7 +185,7 @@ class PlayerPage extends StatefulWidget {
 class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
   late final AudioEngine engine = AudioEngine(
     backend: widget.backend,
-    checkFiles: widget.backend == null,
+    checkFiles: widget.checkFiles ?? widget.backend == null,
     onChanged: () {
       if (mounted) setState(() {});
       _tick.value++;
@@ -807,11 +819,59 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     }
   }
 
-  Future<void> _restore() async {
+  /// Whether the saved queue is different from the one on screen.
+  bool _savedQueueDiffers(GxPlayerState s) {
+    final live = engine.playlist.tracks.map((t) => t.path).toList();
+    if (live.isEmpty) return false;
+    if (s.tracks.length != live.length) return true;
+    for (var i = 0; i < live.length; i++) {
+      if (s.tracks[i] != live[i]) return true;
+    }
+    return false;
+  }
+
+  Future<void> _restore({bool askAboutQueue = false}) async {
     _store.hold('restoring');
     try {
       final s = await _store.load();
       if (!mounted) return;
+      // Retry means "try that again", not "discard what I built since it
+      // failed". The queue is the collateral: the saved state replaces it, so a
+      // queue the person made after the failure is asked about first. Settings
+      // and the library are what the saved state is for, and go through.
+      if (askAboutQueue && _savedQueueDiffers(s)) {
+        final replace = await showGxDialog<bool>(
+          context: context,
+          palette: palette,
+          builder: (ctx) => AlertDialog(
+            title: Text(tr('Replace the queue you have now?')),
+            content: Text(
+              tr(
+                'The saved file has a different queue. Loading it replaces the '
+                'one on screen, and this session\'s queue is not saved '
+                'anywhere else.',
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(ctx).pop(false),
+                child: Text(tr('Keep mine')),
+              ),
+              FilledButton(
+                key: const ValueKey('retry-replace-queue'),
+                onPressed: () => Navigator.of(ctx).pop(true),
+                child: Text(tr('Replace it')),
+              ),
+            ],
+          ),
+        );
+        if (replace != true) {
+          _store.release('restoring');
+          if (mounted) setState(() => _loadFailed = false);
+          _notice(tr('Kept the queue you have now.'));
+          return;
+        }
+      }
       themeMode = s.theme;
       accentColor = s.accent;
       _mode = s.mini ? GxWindowMode.mini : GxWindowMode.full;
@@ -912,7 +972,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
       });
       if (keepSession) _flushNow();
     }
-    if (widget.persist) await _restore();
+    if (widget.persist) await _restore(askAboutQueue: true);
     if (!mounted) return;
     setState(() {});
     // A second failure is news: the person pressed the button and the banner
@@ -1193,13 +1253,14 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
 
   Future<void> _addFiles() async {
     final messenger = ScaffoldMessenger.of(context);
-    final r = await FilePicker.pickFiles(type: FileType.audio);
-    if (r.isEmpty) return;
-    final tracks = r
-        .map((f) => f.path)
-        .whereType<String>()
-        .map(GxTrack.fromPath)
-        .toList();
+    final paths = widget.pickFiles != null
+        ? await widget.pickFiles!()
+        : (await FilePicker.pickFiles(type: FileType.audio))
+              .map((f) => f.path)
+              .whereType<String>()
+              .toList();
+    if (paths.isEmpty) return;
+    final tracks = paths.map(GxTrack.fromPath).toList();
     if (tracks.isEmpty) {
       messenger.showSnackBar(SnackBar(content: Text(tr('No files selected'))));
       return;
@@ -1610,30 +1671,38 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
   /// play belongs to the session, not to a widget rebuild.
   final GxPlayCounter _plays = GxPlayCounter();
 
-  /// The last skip the player page has said out loud, so one skip is one line.
-  GxTrack? _reportedSkip;
+  /// The count the page last said out loud, so one run is one line.
+  int _reportedSkips = 0;
 
-  /// The queue walked past a track because its file is not there.
+  /// The queue walked past tracks because their files are not there.
   ///
   /// Skipping is right - a missing file must not stop the music - but this is
-  /// the screen most people are on, and it used to say nothing at all: the
-  /// queue simply moved on and only the row's strike said anything. The
-  /// now-playing screen has its own line for the same event; this one names the
-  /// track, because the row that was passed is no longer the one on screen.
+  /// the screen most people are on, and it used to say nothing at all: the queue
+  /// moved on and only the row's strike said anything. The line is said once, at
+  /// the end of a run, and it counts the run: a playlist that opens with five
+  /// missing files is five tracks, not the first one and a silence.
   void _reportSkip() {
-    final skipped = engine.lastSkipped;
-    if (skipped == null) {
-      _reportedSkip = null;
+    final n = engine.skippedInBurst;
+    if (n == 0) {
+      _reportedSkips = 0;
       return;
     }
-    // One line per burst: a queue that walks past ten missing files must not
-    // put ten snackbars on top of each other. The strikes on the rows carry the
-    // rest of the story.
-    if (_reportedSkip != null) return;
-    _reportedSkip = skipped;
+    final current = engine.playlist.current;
+    // Still walking: the queue has not settled on a track that opens.
+    if (engine.lastSkipped != null && (current == null || current.missing)) {
+      return;
+    }
+    if (n == _reportedSkips) return;
+    _reportedSkips = n;
+    final name = engine.lastSkipped?.title ?? '';
     _notice(
-      tr('Skipped «{}»: the file is not where the library says it is.')
-          .replaceFirst('{}', skipped.title),
+      n == 1
+          ? tr('Skipped «{}»: the file is not where the library says it is.')
+                .replaceFirst('{}', name)
+          : tr(
+              'Skipped {} tracks: their files are not where the library says '
+              'they are.',
+            ).replaceFirst('{}', '$n'),
     );
   }
 

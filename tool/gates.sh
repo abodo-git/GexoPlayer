@@ -541,10 +541,32 @@ aggregate() {
   fi
 }
 
+# A commit that changes no files cannot be shipped.
+#
+# One did: the changes were measured in the working tree, the commit was written
+# without staging them, and the tree it recorded was its parent's. Every signal
+# afterwards - a green gate, a confirmed remote hash - described the previous
+# commit while the report said a fix had landed. A habit would not have caught it
+# at that hour; this does.
+empty_commit() {
+  git rev-parse --verify -q HEAD >/dev/null || return 0
+  git rev-parse --verify -q HEAD^ >/dev/null || return 0
+  local here parent
+  here=$(git rev-parse 'HEAD^{tree}')
+  parent=$(git rev-parse 'HEAD^^{tree}')
+  if [ "$here" = "$parent" ]; then
+    echo "REFUSED: $(git rev-parse --short HEAD) changes no files against $(git rev-parse --short HEAD^) - an empty commit cannot be shipped"
+    return 1
+  fi
+  return 0
+}
+
 if [ -n "$shard_arg" ]; then
+  empty_commit || exit 1
   run_shard "$shard_arg"
   exit $?
 fi
 
+empty_commit || exit 1
 analyze_gate || fail=1
 aggregate

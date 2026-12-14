@@ -10,6 +10,7 @@ import 'package:gexoplayer/core/backend.dart';
 import 'package:gexoplayer/core/library.dart';
 import 'package:gexoplayer/core/state.dart';
 import 'package:gexoplayer/core/state_store.dart';
+import 'package:gexoplayer/core/strings.dart';
 import 'package:gexoplayer/ui/player_page.dart';
 
 import 'support.dart';
@@ -68,6 +69,19 @@ class _LongAsideStore extends StateStore {
     loadError = 'FormatException: unexpected end of input';
     asidePath = long;
     return GxPlayerState();
+  }
+}
+
+/// The first read fails, the second one has a queue in it: the state a person
+/// is in when they press Retry after the app has been usable for a while.
+class _FlakyQueueStore extends StateStore {
+  _FlakyQueueStore(File f) : super(file: f);
+  int loads = 0;
+  @override
+  Future<GxPlayerState> load() async {
+    loads++;
+    if (loads == 1) throw const FileSystemException('first read fails');
+    return GxPlayerState()..tracks = ['/saved/old.mp3'];
   }
 }
 
@@ -169,6 +183,60 @@ void main() {
       reason: 'a button that leaves the same banner with no word reads as a '
           'button that did nothing',
     );
+  });
+
+  testWidgets('a retry that would replace a queue built since the failure asks '
+      'first', (tester) async {
+    tester.view.physicalSize = const Size(420, 820);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    final store = _FlakyQueueStore(stateFile);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: PlayerPage(
+          backend: FakeBackend(),
+          persist: true,
+          libraryStore: _MemoryLibrary(),
+          stateStore: store,
+          // The person adds files through the picker after the failure: this is
+          // the queue the saved file would replace.
+          pickFiles: () async => ['/demo/mine.mp3'],
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('load-banner')), findsOneWidget);
+    await tester.tap(find.text(tr('Add files')).first);
+    await tester.pumpAndSettle();
+    expect(find.text('mine'), findsWidgets, reason: 'the queue has the file');
+
+    await tester.tap(find.byKey(const ValueKey('load-retry')));
+    await tester.pumpAndSettle();
+    expect(
+      find.text(tr('Replace the queue you have now?')),
+      findsOneWidget,
+      reason: 'the saved queue is different, and the one on screen is not '
+          'saved anywhere else',
+    );
+    await tester.tap(find.text(tr('Keep mine')));
+    await tester.pumpAndSettle();
+    debugPrint('RETRY kept: '
+        '${tester.widgetList<Text>(find.byType(Text)).map((t) => t.data).whereType<String>().where((t) => t.contains('mine')).join(' | ')}');
+    expect(
+      find.text('mine'),
+      findsWidgets,
+      reason: 'a cancel keeps the queue the person built',
+    );
+    expect(find.byKey(const ValueKey('load-banner')), findsNothing,
+        reason: 'the file was read this time, so the banner is done');
+  });
+
+  testWidgets('a retry with nothing to lose asks nothing', (tester) async {
+    final store = _FlakyStore(stateFile);
+    await pump(tester, store);
+    await tester.tap(find.byKey(const ValueKey('load-retry')));
+    await tester.pumpAndSettle();
+    expect(find.text(tr('Replace the queue you have now?')), findsNothing);
   });
 
   testWidgets('a retry that works takes the banner down', (tester) async {

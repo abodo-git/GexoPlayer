@@ -210,6 +210,13 @@ const _ar = <String, String>{
       'تعذرت قراءة هذا المجلد. لم يُزل شيء.',
   'That folder is not there any more.': 'هذا المجلد لم يعد موجودًا.',
   'That folder has no music in it.': 'لا توجد موسيقى في هذا المجلد.',
+  'Replace the queue you have now?': 'أتريد استبدال قائمة التشغيل الحالية؟',
+  'The saved file has a different queue. Loading it replaces the one on screen, '
+      'and this session\'s queue is not saved anywhere else.':
+      'الملف المحفوظ يحتوي على قائمة تشغيل مختلفة. تحميله يستبدل القائمة المعروضة، وقائمة هذه الجلسة غير محفوظة في مكان آخر.',
+  'Keep mine': 'أبقِ قائمتي',
+  'Replace it': 'استبدلها',
+  'Kept the queue you have now.': 'تم الاحتفاظ بقائمة التشغيل الحالية.',
   'Still could not read it. The copy that was kept is still there.':
       'تعذّرت قراءته مرة أخرى. النسخة التي تم الاحتفاظ بها ما زالت موجودة.',
   'Nothing changed: everything in that folder is already in your library.':

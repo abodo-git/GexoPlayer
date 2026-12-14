@@ -383,8 +383,21 @@ class AudioEngine {
   /// transition rather than a permanent mark.
   GxTrack? lastSkipped;
 
+  /// How many tracks the current run of skips has passed over. Reset when a
+  /// play starts that the person asked for, so the run is the whole walk from a
+  /// press to the first track that opens - which is what the screen reports:
+  /// a playlist that opens on five missing files is five, not the last one.
+  int skippedInBurst = 0;
+
   Future<void> _skipMissing(GxTrack t, {bool forward = true}) async {
     _skipping = true;
+    // Counted and named before the walk, not after it: the walk is recursive,
+    // so a count written on the way out reaches the screen one skip at a time
+    // and the screen would report the first file of a run as if it were the
+    // whole run.
+    lastSkipped = t;
+    skippedInBurst++;
+    onChanged();
     try {
       // The skip continues the direction the person asked for: pressing
       // previous and landing on a file that is gone must carry on backwards,
@@ -393,7 +406,6 @@ class AudioEngine {
     } finally {
       _skipping = false;
     }
-    lastSkipped = t;
     onChanged();
   }
 
@@ -405,7 +417,10 @@ class AudioEngine {
       return;
     }
     _ended = false;
-    if (!_skipping) lastSkipped = null;
+    if (!_skipping) {
+      lastSkipped = null;
+      skippedInBurst = 0;
+    }
     if (checkFiles && !File(t.path).existsSync()) {
       t.missing = true;
       // The same path as a backend error, because it is the same news. With a
