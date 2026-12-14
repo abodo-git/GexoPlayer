@@ -1344,7 +1344,10 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
 
   Future<void> _addFolder() async {
     final messenger = ScaffoldMessenger.of(context);
-    final picked = await FilePicker.pickDirectory();
+    // The same injectable hook the scan uses. Called directly, this was the one
+    // folder route no test could reach - and the route that would therefore be
+    // the one to break unnoticed.
+    final picked = await (widget.pickFolder ?? FilePicker.pickDirectory)();
     if (picked == null) return;
     // A content:// folder has no path to walk, so it gets the same answer as a
     // folder we cannot read rather than an exception out of toFilePath.

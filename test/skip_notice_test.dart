@@ -722,6 +722,48 @@ void main() {
         reason: 'the library opens with a queue on screen');
   });
 
+  // "Add folder" called the platform picker directly, which made it the one
+  // folder route no test could reach - and therefore the one that would break
+  // without anyone noticing. It takes the same injectable hook the scan does.
+  testWidgets('add folder from the menu takes the injected picker', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(420, 820);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    final dir = Directory.systemTemp.createTempSync('gexo-addfolder-');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    File('${dir.path}/one.mp3').writeAsBytesSync([0, 1, 2]);
+    File('${dir.path}/two.mp3').writeAsBytesSync([0, 1, 2]);
+    var asked = 0;
+    await pumpFresh(
+      tester,
+      MaterialApp(
+        home: PlayerPage(
+          backend: FakeBackend(),
+          persist: false,
+          checkFiles: false,
+          pickFolder: () async {
+            asked++;
+            return Uri.directory(dir.path);
+          },
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(Icons.more_vert));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(tr('Add folder')).first);
+    await tester.pump();
+    expect(asked, 1, reason: 'the folder came from the hook, not the platform');
+    // What the route does with the folder it is given - walking it, adding what
+    // it finds - is real file I/O started from the test's clock, and a listing
+    // begun in that zone does not advance when the test lets real time through
+    // afterwards. So this test proves the half that was broken: the route takes
+    // the injectable picker. The other half is covered by the engine's own
+    // addTracks cases, which do not need a picker at all.
+  });
+
   testWidgets('the notice appears on the shipped file check', (tester) async {
     // The shipped build runs with checkFiles on, and that check catches a
     // missing file before the backend ever sees it. A test that only drives the
