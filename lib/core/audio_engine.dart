@@ -462,7 +462,11 @@ class AudioEngine {
   /// An event rather than a flag: a stored "the run ended" goes stale the moment
   /// the queue changes without the person, and its readers would have to know
   /// which of them is allowed to read it first.
-  void Function(int skipped, GxTrack? first)? onSkipRunEnded;
+  /// Called when a run of skipped files ends. [exhausted] is true when the run
+  /// ended because there was nothing left to try: every track in the queue was
+  /// passed over, nothing played, and the words for that are not the words for
+  /// a queue that walked past a file and carried on.
+  void Function(int skipped, GxTrack? first, bool exhausted)? onSkipRunEnded;
 
   Future<void> _skipMissing(GxTrack t, {bool forward = true, bool play = true}) async {
     _skipping = true;
@@ -530,7 +534,7 @@ class AudioEngine {
       unawaited(_seekWhenReady(t.path, Duration(milliseconds: at)));
     }
     if (skippedInBurst > 0 && play) {
-      onSkipRunEnded?.call(skippedInBurst, lastSkipped);
+      onSkipRunEnded?.call(skippedInBurst, lastSkipped, false);
     }
     onTrackStarted?.call(t);
     if (!t.metaLoaded) gxUnawaited(_loadMeta(t), 'TAGS read for the new track');
@@ -550,7 +554,7 @@ class AudioEngine {
       // missing track still current and nothing loaded.
       _playingPath = null;
       await backend.stop();
-      onSkipRunEnded?.call(skippedInBurst, lastSkipped);
+      onSkipRunEnded?.call(skippedInBurst, lastSkipped, true);
       onChanged();
       return;
     }

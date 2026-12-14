@@ -1705,8 +1705,21 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
   /// once per run, so one run is one line, and the line counts the run: a
   /// playlist that opens with five missing files is five tracks, not the first
   /// one and a silence.
-  void _reportSkip(int skipped, GxTrack? first) {
+  void _reportSkip(int skipped, GxTrack? first, bool exhausted) {
     if (skipped <= 0) return;
+    if (exhausted) {
+      // Nothing played. "Skipped" is the word for a queue that walked past a
+      // track and carried on; this one stopped, and a sentence describing a
+      // skip that never happened leaves the person at a wall with no
+      // explanation of the wall.
+      _notice(
+        tr(
+          'None of the {} tracks in this queue can play: their files are not '
+          'where the library says they are.',
+        ).replaceFirst('{}', '$skipped'),
+      );
+      return;
+    }
     _notice(
       skipped == 1
           ? tr('Skipped «{}»: the file is not where the library says it is.')

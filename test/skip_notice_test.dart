@@ -439,7 +439,7 @@ void main() {
     );
     var runs = 0;
     var lastCount = 0;
-    engine.onSkipRunEnded = (n, _) {
+    engine.onSkipRunEnded = (n, _, exhausted) {
       runs++;
       lastCount = n;
     };
@@ -503,6 +503,19 @@ void main() {
       findsWidgets,
       reason: 'the queue rows still show what was passed over',
     );
+    // Nothing played, so the sentence is not the one for a queue that walked
+    // past a file and carried on. "Skipped 2 tracks" describes playback that
+    // moved on; here it stopped, and the person is at a wall.
+    expect(
+      find.textContaining(tr(
+        'None of the {} tracks in this queue can play: their files are not '
+        'where the library says they are.',
+      ).replaceFirst('{}', '2')),
+      findsOneWidget,
+      reason: 'the wall case says nothing played, in those words',
+    );
+    expect(find.textContaining(tr('Skipped 2 tracks')), findsNothing,
+        reason: 'a skip that never happened is not described as one');
   });
 
   testWidgets('the notice appears on the shipped file check', (tester) async {
