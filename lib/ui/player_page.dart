@@ -911,17 +911,22 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
       // queue rebuilt from paths is the thing that went wrong, and a number
       // here beats a screenshot of the header.
       final restored = engine.playlist.tracks;
-      // Nothing has opened a file yet, so the queue has come back drawn as it
-      // was the last time it played. Look once at the disk, without playing
-      // anything: a row whose file went while the window was closed is marked
-      // rather than offered as playable and skipped the moment play is pressed.
-      final notOnDisk = engine.markMissingFiles();
       unawaited(GxAppLog.write(
         'RESTORE queue=${restored.length} '
         'fromIndex=${restored.where((t) => t.metaLoaded).length} '
-        'withDuration=${restored.where((t) => t.duration != null).length} '
-        'notOnDisk=$notOnDisk',
+        'withDuration=${restored.where((t) => t.duration != null).length}',
       ));
+      // Nothing has opened a file yet, so the queue has come back drawn as it
+      // was the last time it played. Look at the disk, without playing anything
+      // and without waiting for the answer: a row whose file went while the
+      // window was closed is marked rather than offered as playable and skipped
+      // the moment play is pressed. Not awaited, because a queue on a network
+      // path answers slowly and the window must not open late for it.
+      unawaited(engine.markMissingFiles().then((n) {
+        unawaited(GxAppLog.write(
+          'RESTORE notOnDisk=$n of ${restored.length}',
+        ));
+      }));
       _store.release('restoring');
       // A file that existed but could not be read is a load failure even
       // though the restore itself went through: without the banner an empty
@@ -5033,13 +5038,22 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
   Widget _queueHeader(GxPlaylist pl) {
     final total = pl.totalDuration;
     final n = pl.tracks.length;
+    final missing = pl.tracks.where((t) => t.missing).length;
     final filtering = _query.trim().isNotEmpty;
     final found = filtering ? pl.search(_query).length : 0;
     // The count and the summed length, exactly as the queue has them. An
     // unknown length is being removed at its source - the queue is rebuilt
     // from the index now - rather than hidden here.
+    //
+    // A total that leaves the rows that cannot play out of it is the same lie in
+    // a smaller font: a queue of three files that are gone summed to 0:00, which
+    // reads as three zero-length tracks rather than three unknown ones, and the
+    // header is the first thing read. So a queue with anything missing says how
+    // many are missing and gives no duration at all.
     final label = filtering
         ? '$found / $n'
+        : missing > 0
+        ? '${trTracks(n)}  ·  $missing ${tr('missing')}'
         : '${trTracks(n)}  ·  ${_fmt(total)}';
     final current = _currentPlaylist;
     final dirty = _queueDirty;

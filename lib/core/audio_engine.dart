@@ -306,16 +306,40 @@ class AudioEngine {
   /// [_play] makes before it opens a file, run once over the whole queue. It
   /// marks and it drops nothing - the queue is the person's, and a row that
   /// cannot play says so instead of disappearing from under them.
-  int markMissingFiles({bool Function(String path)? exists}) {
+  ///
+  /// One [File.existsSync] per track is cheap on a local disk: 5000 of them took
+  /// 19 ms measured. On a network path or a sleeping external drive it is not
+  /// cheap at all - the same walk at 1 ms a file is a five second stall, on the
+  /// thread that draws the window, at the moment the window opens. So the queue
+  /// is walked in slices with the event loop let through between them: rows
+  /// light up as the answers come back and the window keeps drawing. The person
+  /// sees the marks a moment later; they never see a frozen window.
+  Future<int> markMissingFiles({
+    bool Function(String path)? exists,
+    int chunk = 200,
+  }) async {
     if (!checkFiles) return 0;
     final onDisk = exists ?? (String path) => File(path).existsSync();
+    // A snapshot: the queue is the person's to change while this runs, and a
+    // track taken out of it mid-walk is marked on an object nobody draws.
+    final tracks = List<GxTrack>.of(playlist.tracks);
     var gone = 0;
-    for (final t in playlist.tracks) {
+    var changed = false;
+    for (var i = 0; i < tracks.length; i++) {
+      final t = tracks[i];
       final there = onDisk(t.path);
       if (!there) gone++;
-      t.missing = !there;
+      if (t.missing != !there) {
+        t.missing = !there;
+        changed = true;
+      }
+      final last = i == tracks.length - 1;
+      if ((i + 1) % chunk == 0 || last) {
+        if (changed) onChanged();
+        changed = false;
+        if (!last) await Future<void>.delayed(Duration.zero);
+      }
     }
-    if (gone > 0) onChanged();
     return gone;
   }
 

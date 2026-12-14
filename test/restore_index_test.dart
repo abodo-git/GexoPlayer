@@ -1,6 +1,9 @@
 // The Material library this app is built on is itself marked deprecated in
 // the newest SDK; the whole app still imports it, so the test does too.
 // ignore: deprecated_member_use
+import 'dart:async';
+import 'dart:io';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gexoplayer/core/audio_engine.dart';
@@ -36,6 +39,7 @@ class _MemoryLibrary extends GxLibraryStore {
 }
 
 void main() {
+  var notifies = 0;
   const a = '/library/Blue Hour.mp3';
   const b = '/library/Amber.flac';
 
@@ -90,7 +94,7 @@ void main() {
       GxPlayerState()..tracks = [a, b, gonePath],
       resolve: (p) => lib.entries[p]?.toTrack() ?? GxTrack.fromPath(p),
     );
-    final gone = e.markMissingFiles(exists: (p) => p != gonePath);
+    final gone = await e.markMissingFiles(exists: (p) => p != gonePath);
     expect(gone, 1);
     expect(e.playlist.tracks[0].missing, isFalse);
     expect(e.playlist.tracks[1].missing, isFalse);
@@ -106,7 +110,7 @@ void main() {
       onChanged: () {},
     );
     await e.restore(GxPlayerState()..tracks = [a]);
-    final gone = e.markMissingFiles(
+    final gone = await e.markMissingFiles(
       exists: (p) => throw StateError('asked the disk with the check off'),
     );
     expect(gone, 0);
@@ -134,5 +138,66 @@ void main() {
       findsNWidgets(2),
       reason: 'nothing has been played, and the queue already says it',
     );
+    final header =
+        tester.widget<Text>(find.byKey(const ValueKey('queue-total')));
+    expect(header.data, '${trTracks(2)}  \u00b7  2 ${tr('missing')}',
+        reason: 'a total of 0:00 would read as two zero-length tracks');
+  });
+
+  // The mark has to be the disk's answer, not a paint-over: a queue whose files
+  // are all there must come out clean, and a mixed queue has to mark exactly the
+  // rows that are gone. One file really on disk, two really not.
+  testWidgets('only the rows whose files are gone are marked', (tester) async {
+    final dir = Directory.systemTemp.createTempSync('gx_restore_mixed');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final here = File('${dir.path}/here.mp3')..writeAsBytesSync([0, 1, 2]);
+    final lib = GxLibrary()..entries[here.path] = GxEntry(here.path, 'Here');
+    await tester.pumpWidget(
+      MaterialApp(
+        home: PlayerPage(
+          backend: FakeBackend(),
+          persist: true,
+          checkFiles: true,
+          stateStore: _MemoryState(
+            GxPlayerState()
+              ..tracks = [
+                here.path,
+                '${dir.path}/gone-1.mp3',
+                '${dir.path}/gone-2.mp3',
+              ],
+          ),
+          libraryStore: _MemoryLibrary(lib),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(
+      find.textContaining(tr('(file missing)')),
+      findsNWidgets(2),
+      reason: 'the file that is there is not marked, and the two that are not '
+          'are - a mark on every row would be a paint-over',
+    );
+    final header =
+        tester.widget<Text>(find.byKey(const ValueKey('queue-total')));
+    expect(header.data, '${trTracks(3)}  \u00b7  2 ${tr('missing')}');
+  });
+
+  // A walk of one existsSync per track is a stall on a slow path, so it is
+  // sliced with the event loop let through between slices. Counted by the
+  // notifications: a single-shot walk reports once, a sliced one reports per
+  // slice, which is also what makes the rows light up as answers come back.
+  test('the walk is sliced and lets the event loop through', () async {
+    final e = AudioEngine(backend: FakeBackend(), onChanged: () => notifies++);
+    await e.restore(
+      GxPlayerState()..tracks = List.generate(450, (i) => '/q/t$i.mp3'),
+    );
+    notifies = 0;
+    var turned = false;
+    Timer.run(() => turned = true);
+    final gone = await e.markMissingFiles(exists: (p) => false, chunk: 200);
+    expect(gone, 450);
+    expect(notifies, 3, reason: '450 tracks in slices of 200 is three slices');
+    expect(turned, isTrue,
+        reason: 'a slice that never yields is the stall it was sliced to avoid');
   });
 }
