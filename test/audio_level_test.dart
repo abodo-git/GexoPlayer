@@ -135,6 +135,29 @@ void main() {
       await sub.cancel();
     });
 
+    test('a reading that has not arrived yet is not a reading of silence',
+        () async {
+      // The first poll after a track starts can come back empty, because mpv
+      // answers before it has parsed anything. The meter has to record that as
+      // a failed read and keep falling rather than treat it as a number - and
+      // the fake had to be able to say "not yet" before this could be checked.
+      await engine.addTracks([GxTrack('/a.mp3', 'A')]);
+      fake.properties[AudioEngine.levelProperty()] = '-6.0';
+      fake.notYetOnce.add(AudioEngine.levelProperty());
+      final seen = <double>[];
+      final sub = engine.level.listen(seen.add);
+      await Future<void>.delayed(AudioEngine.levelPoll * 1.5);
+      expect(fake.propertyReads, contains(AudioEngine.levelProperty()));
+      expect(engine.meter.lastReadFailed, isTrue,
+          reason: 'an empty answer is a failed read, not silence');
+      await Future<void>.delayed(AudioEngine.levelPoll * 1.5);
+      expect(engine.meter.lastReadFailed, isFalse,
+          reason: 'the next read answers, and the meter says so');
+      expect(engine.meter.level, greaterThan(0),
+          reason: 'and the bar has a height to draw');
+      await sub.cancel();
+    });
+
     test('the label in the path is the label in the chain', () async {
       await engine.addTracks([GxTrack('/a.mp3', 'A')]);
       final sub = engine.level.listen((_) {});

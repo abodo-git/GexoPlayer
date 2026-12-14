@@ -336,9 +336,19 @@ class FakeBackend implements AudioBackend {
     volume = v;
   }
 
+  /// Names that answer null once before they answer from [properties].
+  ///
+  /// The real backend can be asked before mpv has parsed the file, and an empty
+  /// read is indistinguishable from a file that has nothing to say - the shape
+  /// that made ReplayGain silently do nothing while every test passed
+  /// (docs/MEASUREMENT_NOTES.md). A fake that always answers cannot produce
+  /// that state, so the path stays untested.
+  final Set<String> notYetOnce = {};
+
   @override
   Future<String?> property(String name) async {
     propertyReads.add(name);
+    if (notYetOnce.remove(name)) return null;
     return properties[name];
   }
   @override
