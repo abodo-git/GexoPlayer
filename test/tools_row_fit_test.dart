@@ -90,6 +90,13 @@ void main() {
     (const Size(360, 480), 1.0, GxLang.en),
     (const Size(360, 480), 2.0, GxLang.en),
     (const Size(360, 480), 2.0, GxLang.ar),
+    // The short axis at two widths the row had never been measured at: 420x480,
+    // where the window is 60 wider than the floor and just as short, and
+    // 1200x480, where the row sits in the wide layout's right column above a
+    // queue that is also competing for the height.
+    (const Size(420, 480), 2.0, GxLang.en),
+    (const Size(420, 480), 2.0, GxLang.ar),
+    (const Size(1200, 480), 2.0, GxLang.en),
   ]) {
     testWidgets('the tools row holds at ${c.$1.width.toInt()}x'
         '${c.$1.height.toInt()} at ${c.$2}x in ${c.$3.name}', (tester) async {

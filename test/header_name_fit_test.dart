@@ -66,6 +66,10 @@ void main() {
     (const Size(420, 820), GxLang.ar),
     (const Size(360, 480), GxLang.en),
     (const Size(360, 480), GxLang.ar),
+    // And the short axis at a width between those two, where the header has 60
+    // more pixels than the floor and no more height.
+    (const Size(420, 480), GxLang.en),
+    (const Size(420, 480), GxLang.ar),
   ]) {
     testWidgets('the header name holds its width at ${c.$1.width.toInt()}x'
         '${c.$1.height.toInt()} at 2x in ${c.$2.name}', (tester) async {
