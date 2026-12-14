@@ -4476,6 +4476,29 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     );
   }
 
+  /// A queue row's name: "artist \u00b7 title", or the title alone in a row too
+  /// narrow to hold both.
+  ///
+  /// At 320 wide with 1.6x text the joined name was cut to "Gexo..." - the
+  /// artist's first word, and nothing that names the track. A whole title is
+  /// worth more than an artist beside a cut title.
+  ///
+  /// The boundary is written down, not judged: below 360 wide, or above 1.3x
+  /// text, the artist steps aside. Outside those two numbers nothing changes,
+  /// because on an ordinary phone the artist is what tells two recordings of
+  /// the same song apart, and there the joined name fits. docs/MEASUREMENT_NOTES
+  /// carries the same two numbers.
+  static const double queueNarrowWidth = 360;
+  static const double queueBigText = 1.3;
+
+  String _queueName(GxTrack t, BuildContext ctx) {
+    final narrow = MediaQuery.sizeOf(ctx).width < queueNarrowWidth;
+    // The scaler is read at the row's own size, so a non-linear scaler is
+    // measured where the text is drawn rather than at an arbitrary 1.
+    final big = MediaQuery.textScalerOf(ctx).scale(13) / 13 > queueBigText;
+    return narrow || big ? t.title : t.display;
+  }
+
   /// The loaded track's name, with the mark when its file is gone.
   ///
   /// The queue row below says "(file missing)"; a strip that named the same
@@ -5030,6 +5053,10 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
         // dense look and gains the four pixels the guideline asks for.
         constraints: const BoxConstraints(minHeight: 44),
         child: ListTile(
+        // A stable handle for tests and for anything that needs to point at a
+        // row: the name drawn on it changes with the width (the artist steps
+        // aside below 360 or above 1.3x text), so the name is not an identity.
+        key: ValueKey('queue-row-${t.path}'),
         // Out of the Tab order and never focused: the queue's own node is the
         // stop, and the row under the cursor is drawn from _queueAt.
         focusNode: _rowTabNode(t.path),
@@ -5159,7 +5186,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
                 ],
               )
             : UserText(
-                t.display,
+                _queueName(t, context),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(

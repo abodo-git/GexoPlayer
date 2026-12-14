@@ -227,7 +227,7 @@ void main() {
             ),
           );
           await tester.pumpAndSettle();
-          await tester.longPress(find.text('Gexo Quartet \u00b7 Blue Hour'));
+          await tester.longPress(find.byKey(const ValueKey('queue-row-/demo/blue_hour.mp3')));
           await tester.pump();
           // The bar has to render at this size; which rows are on screen
           // varies, so only its presence is asserted here.

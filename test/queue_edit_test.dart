@@ -146,7 +146,7 @@ void main() {
       'long press starts selection, remove drops both, undo restores',
       (tester) async {
         await pump(tester);
-        await tester.longPress(find.text('Gexo Quartet \u00b7 Blue Hour'));
+        await tester.longPress(find.byKey(const ValueKey('queue-row-/demo/blue_hour.mp3')));
         await tester.pump();
         expect(find.text('Selected: 1'), findsOneWidget);
 
@@ -220,7 +220,7 @@ void main() {
       tester,
     ) async {
       await pump(tester, size: const Size(320, 640));
-      await tester.longPress(find.text('Gexo Quartet \u00b7 Blue Hour'));
+      await tester.longPress(find.byKey(const ValueKey('queue-row-/demo/blue_hour.mp3')));
       await tester.pump();
       expect(find.text('Selected: 1'), findsOneWidget);
       expect(tester.takeException(), isNull);
@@ -254,7 +254,7 @@ void main() {
       GxL10n.lang = GxLang.ar;
       addTearDown(() => GxL10n.lang = GxLang.en);
       await pump(tester, size: const Size(360, 720));
-      await tester.longPress(find.text('Gexo Quartet \u00b7 Blue Hour'));
+      await tester.longPress(find.byKey(const ValueKey('queue-row-/demo/blue_hour.mp3')));
       await tester.pump();
       expect(find.text('المحدد: 1'), findsOneWidget);
       expect(find.text('تم'), findsOneWidget);

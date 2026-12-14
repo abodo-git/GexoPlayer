@@ -184,7 +184,10 @@ void main() {
     tester,
   ) async {
     await open(tester, libWith(1), const Size(320, 568));
-    expect(find.text('Gexo Quartet \u00b7 Blue Hour'), findsWidgets);
+    expect(
+      find.byKey(const ValueKey('queue-row-/demo/blue_hour.mp3')),
+      findsOneWidget,
+    );
     await tester.tap(find.byKey(const ValueKey('plmenu-clear')));
     await tester.pumpAndSettle();
     // The confirm is what stands between a thumb and an empty queue.
@@ -192,10 +195,16 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('clear-cancel')));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('clear-confirm')), findsNothing);
-    expect(find.text('Gexo Quartet \u00b7 Blue Hour'), findsWidgets,
-        reason: 'cancelling leaves the queue as it was');
-    expect(find.text(tr('Playlist cleared')), findsNothing,
-        reason: 'nothing was cleared, so nothing says it was');
+    expect(
+      find.byKey(const ValueKey('queue-row-/demo/blue_hour.mp3')),
+      findsOneWidget,
+      reason: 'cancelling leaves the queue as it was',
+    );
+    expect(
+      find.text(tr('Playlist cleared')),
+      findsNothing,
+      reason: 'nothing was cleared, so nothing says it was',
+    );
     expect(tester.takeException(), isNull);
   });
 
@@ -207,12 +216,18 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('clear-yes')));
     await tester.pumpAndSettle();
-    expect(find.text('Gexo Quartet \u00b7 Blue Hour'), findsNothing);
+    expect(
+      find.byKey(const ValueKey('queue-row-/demo/blue_hour.mp3')),
+      findsNothing,
+    );
     expect(find.text(tr('Playlist cleared')), findsOneWidget);
     await tester.tap(find.text(tr('Undo')));
     await tester.pumpAndSettle();
-    expect(find.text('Gexo Quartet \u00b7 Blue Hour'), findsWidgets,
-        reason: 'the undo puts the queue back');
+    expect(
+      find.byKey(const ValueKey('queue-row-/demo/blue_hour.mp3')),
+      findsOneWidget,
+      reason: 'the undo puts the queue back',
+    );
   });
 
   testWidgets('the confirm speaks Arabic, not the English key it is looked '
@@ -226,12 +241,17 @@ void main() {
     final dialog = find.byKey(const ValueKey('clear-confirm'));
     Finder inDialog(String s) =>
         find.descendant(of: dialog, matching: find.text(s));
-    expect(inDialog('كل مقطع هيخرج من القائمة. تقدر ترجّعه مرة واحدة.'),
-        findsOneWidget);
+    expect(
+      inDialog('كل مقطع هيخرج من القائمة. تقدر ترجّعه مرة واحدة.'),
+      findsOneWidget,
+    );
     expect(inDialog('تفريغ'), findsOneWidget);
     expect(inDialog('إلغاء'), findsOneWidget);
-    expect(inDialog('Every track leaves the queue. You can undo this once.'),
-        findsNothing, reason: 'the English key is a fallback, not the copy');
+    expect(
+      inDialog('Every track leaves the queue. You can undo this once.'),
+      findsNothing,
+      reason: 'the English key is a fallback, not the copy',
+    );
     expect(inDialog('Clear'), findsNothing);
     expect(inDialog('Cancel'), findsNothing);
     expect(tester.takeException(), isNull);
@@ -247,7 +267,10 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('plmenu-clear')));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('clear-confirm')), findsNothing);
-    expect(find.text('Gexo Quartet \u00b7 Blue Hour'), findsNothing,
-        reason: 'with the confirm removed the queue is gone on the first tap');
+    expect(
+      find.text('Gexo Quartet \u00b7 Blue Hour'),
+      findsNothing,
+      reason: 'with the confirm removed the queue is gone on the first tap',
+    );
   });
 }

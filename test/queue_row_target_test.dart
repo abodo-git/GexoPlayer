@@ -64,12 +64,11 @@ void main() {
       ));
       await tester.pumpAndSettle();
 
-      final row = find
-          .ancestor(
-            of: find.text('Gexo Quartet \u00b7 Blue Hour'),
-            matching: find.byType(ListTile),
-          )
-          .first;
+      // By key: at 2x text the row draws the title alone, so its name is not
+      // an identity (see queueNarrowWidth / queueBigText in player_page).
+      final row = find.byKey(
+        const ValueKey('queue-row-/demo/blue_hour.mp3'),
+      );
       final rowRect = tester.getRect(row);
       final button = find
           .descendant(

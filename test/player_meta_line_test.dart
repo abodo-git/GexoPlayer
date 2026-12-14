@@ -73,4 +73,26 @@ void main() {
     expect(find.text('Tone'), findsNothing);
     expect(find.text('Poems'), findsNothing);
   });
+
+  testWidgets('a queue row drops the artist below 360 wide', (tester) async {
+    await pump(tester, const Size(320, 568), 1.0);
+    expect(find.text('Gexo Quartet \u00b7 Blue Hour'), findsNothing);
+    expect(find.text('Blue Hour'), findsWidgets);
+  });
+
+  testWidgets('a queue row drops the artist above 1.3x text', (tester) async {
+    await pump(tester, const Size(420, 820), 1.6);
+    expect(find.text('Gexo Quartet \u00b7 Blue Hour'), findsNothing);
+    expect(find.text('Blue Hour'), findsWidgets);
+  });
+
+  testWidgets('an ordinary phone keeps the artist', (tester) async {
+    await pump(tester, const Size(420, 820), 1.0);
+    expect(find.text('Gexo Quartet \u00b7 Blue Hour'), findsOneWidget);
+  });
+
+  testWidgets('a wide window keeps the artist', (tester) async {
+    await pump(tester, const Size(1280, 720), 1.0);
+    expect(find.text('Gexo Quartet \u00b7 Blue Hour'), findsOneWidget);
+  });
 }

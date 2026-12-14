@@ -754,3 +754,25 @@ user-visible defect, and the fix that keeps the session's copy is measured by
 it. The other half of the same commit, a refused write keeping the edit
 pending, is trapped by "an edit refused while the gate holds is written when it
 opens", which fails on the pre-fix tree as well.
+
+## A name that gives way has two numbers, not a judgement
+
+At 320 wide with 1.6x text a queue row drew "Gexo..." - the artist's first
+word and nothing that names the track. The fix is not to measure the row and
+decide case by case: at 420 wide with normal text the joined name "Neon
+Harbor · Night Drive" does not fit either, and dropping the artist there would
+remove it from an ordinary phone, where the artist is what tells two
+recordings of the same song apart.
+
+So the boundary is written down in `player_page.dart` as two constants:
+
+- `queueNarrowWidth = 360` - below this width the row shows the title alone.
+- `queueBigText = 1.3` - above this text scale the row shows the title alone,
+  read at the row's own font size so a non-linear scaler is measured where the
+  text is drawn.
+
+Outside those two numbers the joined name is drawn exactly as before, and the
+tests that assert the artist on an ordinary phone stay green. A whole title is
+worth more than an artist beside a cut title; an artist beside a whole title is
+worth more than a title alone. Which of the two you are in is a number, not a
+matter of taste, and this is the second of them.
