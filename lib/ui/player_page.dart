@@ -911,10 +911,16 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
       // queue rebuilt from paths is the thing that went wrong, and a number
       // here beats a screenshot of the header.
       final restored = engine.playlist.tracks;
+      // Nothing has opened a file yet, so the queue has come back drawn as it
+      // was the last time it played. Look once at the disk, without playing
+      // anything: a row whose file went while the window was closed is marked
+      // rather than offered as playable and skipped the moment play is pressed.
+      final notOnDisk = engine.markMissingFiles();
       unawaited(GxAppLog.write(
         'RESTORE queue=${restored.length} '
         'fromIndex=${restored.where((t) => t.metaLoaded).length} '
-        'withDuration=${restored.where((t) => t.duration != null).length}',
+        'withDuration=${restored.where((t) => t.duration != null).length} '
+        'notOnDisk=$notOnDisk',
       ));
       _store.release('restoring');
       // A file that existed but could not be read is a load failure even

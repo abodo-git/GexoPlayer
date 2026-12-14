@@ -298,6 +298,27 @@ class AudioEngine {
     onChanged();
   }
 
+  /// Marks the queue's rows whose files are not on disk, and says how many.
+  ///
+  /// At launch nothing has tried to open a file, so a queue that came back from
+  /// the saved state draws every row as playable: the last good state, on a
+  /// disk that has moved on while the window was closed. This is the same check
+  /// [_play] makes before it opens a file, run once over the whole queue. It
+  /// marks and it drops nothing - the queue is the person's, and a row that
+  /// cannot play says so instead of disappearing from under them.
+  int markMissingFiles({bool Function(String path)? exists}) {
+    if (!checkFiles) return 0;
+    final onDisk = exists ?? (String path) => File(path).existsSync();
+    var gone = 0;
+    for (final t in playlist.tracks) {
+      final there = onDisk(t.path);
+      if (!there) gone++;
+      t.missing = !there;
+    }
+    if (gone > 0) onChanged();
+    return gone;
+  }
+
   /// Resume seeks only once the backend says the file can take one.
   ///
   /// This used to be a fixed 400ms delay: a guess at when mpv had finished

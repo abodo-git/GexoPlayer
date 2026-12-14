@@ -77,4 +77,62 @@ void main() {
     expect(header.data, '${trTracks(2)}  \u00b7  7:00',
         reason: 'both lengths are in the index; neither needs a file read');
   });
+
+  // The saved queue is the last good state. The disk can move on while the
+  // window is closed, and a queue drawn as playable that skips every row the
+  // moment play is pressed is that old state presented as the current one.
+  test('a restored queue marks the rows whose files are gone, and drops none',
+      () async {
+    const gonePath = '/library/gone.mp3';
+    final lib = indexed();
+    final e = AudioEngine(backend: FakeBackend(), onChanged: () {});
+    await e.restore(
+      GxPlayerState()..tracks = [a, b, gonePath],
+      resolve: (p) => lib.entries[p]?.toTrack() ?? GxTrack.fromPath(p),
+    );
+    final gone = e.markMissingFiles(exists: (p) => p != gonePath);
+    expect(gone, 1);
+    expect(e.playlist.tracks[0].missing, isFalse);
+    expect(e.playlist.tracks[1].missing, isFalse);
+    expect(e.playlist.tracks[2].missing, isTrue);
+    expect(e.playlist.tracks, hasLength(3),
+        reason: 'a row that cannot play is marked, not taken away');
+  });
+
+  test('the disk is not asked when the platform has no file check', () async {
+    final e = AudioEngine(
+      backend: FakeBackend(),
+      checkFiles: false,
+      onChanged: () {},
+    );
+    await e.restore(GxPlayerState()..tracks = [a]);
+    final gone = e.markMissingFiles(
+      exists: (p) => throw StateError('asked the disk with the check off'),
+    );
+    expect(gone, 0);
+    expect(e.playlist.tracks.single.missing, isFalse);
+  });
+
+  testWidgets('a queue whose files went while it was closed says so at launch',
+      (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: PlayerPage(
+          backend: FakeBackend(),
+          persist: true,
+          checkFiles: true,
+          stateStore: _MemoryState(
+            GxPlayerState()..tracks = ['/library/gone-1.mp3', '/library/gone-2.mp3'],
+          ),
+          libraryStore: _MemoryLibrary(indexed()),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(
+      find.textContaining(tr('(file missing)')),
+      findsNWidgets(2),
+      reason: 'nothing has been played, and the queue already says it',
+    );
+  });
 }
