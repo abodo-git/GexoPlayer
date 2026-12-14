@@ -22,8 +22,17 @@ class GxM3u {
   /// shared with the lyrics reader, which meets the same files.
   static ({String text, bool utf8, bool cp1256}) decodeBytes(List<int> bytes) =>
       GxTextDecode.decodeBytes(bytes);
-  static List<String> decode(String content, {String? baseDir}) {
+  /// The paths in [content], and how many lines could not be turned into one.
+  ///
+  /// A playlist that names ten files and yields seven is a fact about the file,
+  /// not something to pass on silently: the importer's sentence says "imported
+  /// 7", which reads as complete unless the other three are counted here.
+  static ({List<String> paths, int unreadable}) decodeReport(
+    String content, {
+    String? baseDir,
+  }) {
     final out = <String>[];
+    var unreadable = 0;
     if (content.startsWith('\uFEFF')) content = content.substring(1);
     for (final raw in const LineSplitter().convert(content)) {
       var line = raw.trim();
@@ -31,9 +40,10 @@ class GxM3u {
         try {
           line = Uri.parse(line).toFilePath();
         } catch (_) {
-          // error carries nothing: a file:// line that will not parse as a path
-          // is not a path, and it is skipped by the same rule as a comment; the
-          // exception names an offset in a string the caller cannot repair.
+          // The exception names an offset in a string the caller cannot
+          // repair, so the error carries nothing - but the line itself does:
+          // it is counted, and the importer says how many were lost.
+          unreadable++;
           continue;
         }
       }
@@ -48,6 +58,10 @@ class GxM3u {
         out.add(line);
       }
     }
-    return out;
+    return (paths: out, unreadable: unreadable);
   }
+
+  /// The paths only, for callers that have nowhere to report the rest.
+  static List<String> decode(String content, {String? baseDir}) =>
+      decodeReport(content, baseDir: baseDir).paths;
 }

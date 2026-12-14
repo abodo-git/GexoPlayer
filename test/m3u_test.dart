@@ -40,4 +40,21 @@ void main() {
     final decoded = GxM3u.decode(GxM3u.encode(tracks));
     expect(decoded, tracks.map((t) => t.path).toList());
   });
+
+  test('a line that cannot become a path is counted, not passed over', () {
+    // The importer's sentence says "imported N tracks", which reads as the
+    // whole file unless the lines that were dropped are counted somewhere. They
+    // are counted here; the screen says the number.
+    // A file URI with an authority has no path on this platform: that is the
+    // shape of line the parser drops, and it is the one a shared playlist from
+    // Windows carries.
+    final report =
+        GxM3u.decodeReport('a.mp3\nfile://host/x.mp3\nb.mp3\n');
+    expect(report.paths, ['a.mp3', 'b.mp3']);
+    expect(report.unreadable, 1,
+        reason: 'one line named a file:// that has no path to give');
+    expect(GxM3u.decode('a.mp3\nfile://host/x.mp3\nb.mp3\n'),
+        ['a.mp3', 'b.mp3'],
+        reason: 'the paths-only answer stays what it always was');
+  });
 }

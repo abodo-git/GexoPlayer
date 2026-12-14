@@ -1401,7 +1401,8 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
         unawaited(GxAppLog.write('PLAYLIST $path is not UTF-8, read as '
             '$reading'));
       }
-      final paths = GxM3u.decode(read.text, baseDir: p.dirname(path));
+      final read2 = GxM3u.decodeReport(read.text, baseDir: p.dirname(path));
+      final paths = read2.paths;
       if (paths.isEmpty) {
         messenger.showSnackBar(
           SnackBar(content: Text(tr('That playlist file is empty'))),
@@ -1409,15 +1410,21 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
         return;
       }
       await engine.addTracks(paths.map(GxTrack.fromPath));
-      messenger.showSnackBar(
-        SnackBar(
-          content: Text(
-            tr('Imported {} tracks').replaceFirst('{}', '${paths.length}'),
-          ),
-        ),
-      );
+      var said = tr('Imported {} tracks').replaceFirst('{}', '${paths.length}');
+      if (read2.unreadable > 0) {
+        // Seven of ten is not the whole file: the sentence names the lines it
+        // could not use, or the person believes the playlist was imported.
+        final lost = tr('{} lines in that playlist could not be read')
+            .replaceFirst('{}', '${read2.unreadable}');
+        said = '$said $lost';
+      }
+      messenger.showSnackBar(SnackBar(content: Text(said)));
       _persistSoon();
-    } catch (_) {
+    } catch (e) {
+      // write() is the log; it swallows its own failure. The sentence on screen
+      // says the file could not be read; the log says why.
+      gxUnawaited(GxAppLog.write('PLAYLIST $path could not be read: $e'),
+          'PLAYLIST import');
       messenger.showSnackBar(
         SnackBar(content: Text(tr('Could not read that playlist file'))),
       );

@@ -503,6 +503,8 @@ const _ar = <String, String>{
   'On': 'تشغيل',
   'Added {} tracks from folder': 'أُضيف {} مقطعًا من المجلد',
   'Imported {} tracks': 'تم استيراد {} مقطعًا',
+  '{} lines in that playlist could not be read':
+      '{} سطرًا في قائمة التشغيل هذه تعذرت قراءته',
   'Playlist saved: {}': 'تم حفظ القائمة: {}',
   'Saved playlist "{}"': 'تم حفظ القائمة «{}»',
   'Stop after {} min': 'الإيقاف بعد {} دقيقة',
