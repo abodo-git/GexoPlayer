@@ -732,9 +732,13 @@ evidence for that half.
 The surface that would show it is the same list rebuilt from the page's
 library: close the sheet, open it again, read the first row. Attempts to reach
 it from a widget test each failed at a different step - `handlePopRoute`, the
-sheet's close button by tooltip, the same button by its icon, and popping the
-root navigator - and after each one the playlist chip sheet no longer offered
-the "Playlist actions" row the test needs to reopen the editor. So neither
+sheet's close button by tooltip, the same button by its icon, popping the root
+navigator, tapping outside the sheet, and popping the sheet's own navigator from
+inside it, which left the sheet open - and after each one the playlist chip
+sheet no longer offered the "Playlist actions" row the test needs to reopen the
+editor. The last route tried was the queue instead of the list: dismiss the
+editor, tap the playlist row, read the first track off the now-playing strip.
+It never got that far, because the sheet would not dismiss. So neither
 answer is established: it is not shown that a replaced library is visible on a
 surface a person touches, and it is not shown that it is invisible. Settle it
 before leaning on that case as proof, and if it turns out invisible, say so
