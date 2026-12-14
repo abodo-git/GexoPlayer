@@ -164,8 +164,14 @@ class _LibraryPageState extends State<LibraryPage> {
                       onChanged: (v) => setState(() => _q = v),
                     )
                   : Text(
-                      tr('Library tracks: {}')
-                          .replaceFirst('{}', '${lib.length}'),
+                      // The count is of rows, and some of them cannot play.
+                      // Saying how many is the difference between a library
+                      // that shrank and one that lost its drive.
+                      lib.missingCount == 0
+                          ? tr('Library tracks: {}')
+                              .replaceFirst('{}', '${lib.length}')
+                          : '${tr('Library tracks: {}').replaceFirst('{}', '${lib.length}')}'
+                              '  \u00b7  ${lib.missingCount} ${tr('missing')}',
                       style: TextStyle(color: pal.text, fontSize: 16),
                     ),
               actions: [

@@ -290,6 +290,22 @@ void main() {
     );
   });
 
+  testWidgets('the header says how many rows cannot play', (tester) async {
+    // "Library tracks: 5" counted rows that cannot play. A library that shrank
+    // and one that lost its drive read the same, and the difference is what the
+    // person has to act on.
+    final lib = demoLib();
+    lib.noteMissing('/m/a/1.mp3');
+    await pumpLib(tester, lib);
+    expect(
+      find.textContaining('${lib.length}'),
+      findsWidgets,
+      reason: 'the count is still there',
+    );
+    expect(find.textContaining('1 missing'), findsOneWidget);
+    expect(lib.missingCount, 1);
+  });
+
   testWidgets('favorite heart toggles the library', (tester) async {
     final lib = demoLib();
     await pumpLib(tester, lib);

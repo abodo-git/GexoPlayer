@@ -379,6 +379,25 @@ class GxLibrary {
 
   int get length => entries.length;
 
+  int _missingVersion = -1;
+  int _missingCount = 0;
+
+  /// How many of the rows cannot play.
+  ///
+  /// Cached against [_flagVersion], which every mark write bumps, so a header
+  /// can ask on every frame without walking the index - and cannot be left
+  /// showing a number from before the last mark.
+  int get missingCount {
+    if (_missingVersion == _flagVersion) return _missingCount;
+    var n = 0;
+    for (final e in entries.values) {
+      if (e.missing) n++;
+    }
+    _missingCount = n;
+    _missingVersion = _flagVersion;
+    return n;
+  }
+
   // --- Grouping ------------------------------------------------------------
 
   /// Bumped by every write that can change a grouping: a field written on an
