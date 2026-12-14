@@ -2197,7 +2197,17 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     if (dir == null) return tr('Could not scan that folder');
     try {
       final r = await library.scan(Directory(dir));
-      if (r.error == null) _libChanged();
+      if (r.error == null) {
+        // The scan looked at the disk; the queue did not. A file that came back
+        // is on disk now and the queue still has it struck, and that older flag
+        // would be written over the newer truth the next time anything in the
+        // queue changed. The queue adopts what the scan found.
+        engine.clearMarksWhere((path) {
+          final e = library.entries[path];
+          return e != null && !e.missing;
+        });
+        _libChanged();
+      }
       return trScanReport(
         added: r.added,
         updated: r.updated,

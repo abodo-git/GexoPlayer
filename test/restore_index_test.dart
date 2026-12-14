@@ -404,6 +404,48 @@ void main() {
         reason: 'a mark the queue made is news the index has to hear');
   });
 
+  // A scan looks at the disk; the queue does not. Without the queue adopting
+  // what the scan found, the older flag outlives the newer truth: the file comes
+  // back, the index records it, and the next change anywhere in the queue writes
+  // the old flag back over it.
+  test('a scan that finds a file clears the queue\'s mark for it', () async {
+    final dir = Directory.systemTemp.createTempSync('gx_scan_back');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final back = File('${dir.path}/back.mp3')..writeAsBytesSync([0, 1, 2]);
+    final still = '${dir.path}/still-gone.mp3';
+    final lib = GxLibrary()
+      ..entries[back.path] = GxEntry(back.path, 'Back', durationMs: 60000)
+      ..entries[still] = GxEntry(still, 'Still Gone', durationMs: 60000);
+    // Both were marked when the launch looked and found nothing.
+    lib.entries[back.path]!.missing = true;
+    lib.entries[still]!.missing = true;
+    final e = AudioEngine(backend: FakeBackend(), onChanged: () {});
+    await e.restore(
+      GxPlayerState()..tracks = [back.path, still],
+      resolve: (p) => lib.entries[p]?.toTrack() ?? GxTrack.fromPath(p),
+    );
+    e.playlist.tracks[0].missing = true;
+    e.playlist.tracks[1].missing = true;
+
+    // The file comes back, and a scan is run over the folder.
+    await lib.scan(Directory(dir.path));
+    expect(lib.entries[back.path]!.missing, isFalse,
+        reason: 'the scan looked at the disk and found it');
+    final before = e.missingVersion;
+    // What the page does after a successful scan.
+    e.clearMarksWhere((path) {
+      final entry = lib.entries[path];
+      return entry != null && !entry.missing;
+    });
+    expect(e.playlist.tracks[0].missing, isFalse,
+        reason: 'the queue adopts what the scan found');
+    expect(e.playlist.tracks[1].missing, isTrue,
+        reason: 'a file the scan did not find stays marked');
+    expect(e.missingVersion, greaterThan(before),
+        reason: 'the index hears about it, or the next change overwrites the '
+            'newer truth with the older flag');
+  });
+
   // The mark has to be the disk's answer, not a paint-over: a queue whose files
   // are all there must come out clean, and a mixed queue has to mark exactly the
   // rows that are gone. One file really on disk, two really not.

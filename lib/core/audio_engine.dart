@@ -83,6 +83,26 @@ class AudioEngine {
 
   void _noteMissingChanged() => missingVersion++;
 
+  /// Clear the queue's marks for the paths [isThere] says are on disk now.
+  ///
+  /// A scan has just looked at the disk; the queue has not. Without this the
+  /// queue's older flag outlives the newer truth - the file comes back, the
+  /// index records it, and the next change anywhere in the queue writes the old
+  /// flag back over it. The queue adopts what the scan found, and the rows
+  /// un-strike while the person is looking at them.
+  void clearMarksWhere(bool Function(String path) isThere) {
+    var changed = false;
+    for (final t in playlist.tracks) {
+      if (!t.missing) continue;
+      if (!isThere(t.path)) continue;
+      t.missing = false;
+      changed = true;
+    }
+    if (!changed) return;
+    _noteMissingChanged();
+    onChanged();
+  }
+
   /// True when the queue has tracks in it and not one of them can play.
   ///
   /// The distinction the strip needs: an empty queue and a queue whose files are
