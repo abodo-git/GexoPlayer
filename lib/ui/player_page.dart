@@ -2067,6 +2067,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
         failed: r.failed,
         unreadable: r.unreadable,
         rootGone: r.rootGone,
+        found: r.found,
         error: r.error,
       );
     } catch (e) {

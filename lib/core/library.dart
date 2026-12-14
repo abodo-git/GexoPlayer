@@ -266,6 +266,11 @@ class GxScanResult {
   /// I/O error). A folder that does not exist is not an error: it is empty. A failed listing is not an empty one: nothing was removed.
   final String? error;
 
+  /// How many audio files the folder held, whether or not they were new. A scan
+  /// that changes nothing and a folder with no music in it both report zero
+  /// counts, and they are not the same answer.
+  final int found;
+
   /// Files whose tags could not be read at all, as paths. A file that carries
   /// no tags is a different answer and is counted in [failed] instead.
   final List<String> unreadable;
@@ -284,6 +289,7 @@ class GxScanResult {
     this.error,
     this.rootGone = false,
     this.unreadable = const [],
+    this.found = 0,
   });
 }
 
@@ -1015,6 +1021,7 @@ class GxLibrary {
       failed,
       rootGone: rootGone,
       unreadable: unreadable,
+      found: files.length,
     );
   }
 

@@ -92,12 +92,21 @@ String trScanReport({
   required int failed,
   required List<String> unreadable,
   required bool rootGone,
+  required int found,
   String? error,
 }) {
   if (error != null) {
     return tr('Could not read that folder. Nothing was removed.');
   }
   if (rootGone) return trScanGone(removed);
+  // Zero counts are two different answers: a folder with no music in it, and a
+  // folder whose music is all in the library already. "0 added, 0 updated, 0
+  // removed" says neither.
+  if (found == 0) return tr('That folder has no music in it.');
+  if (added == 0 && updated == 0 && removed == 0) {
+    return tr('Nothing changed: everything in that folder is already in your '
+        'library.');
+  }
   final counts = trScanResult(added, updated, removed, failed);
   final named = trScanUnreadable(unreadable);
   return named.isEmpty ? counts : '$counts. $named';
@@ -200,6 +209,9 @@ const _ar = <String, String>{
   'Could not read that folder. Nothing was removed.':
       'تعذرت قراءة هذا المجلد. لم يُزل شيء.',
   'That folder is not there any more.': 'هذا المجلد لم يعد موجودًا.',
+  'That folder has no music in it.': 'لا توجد موسيقى في هذا المجلد.',
+  'Nothing changed: everything in that folder is already in your library.':
+      'لم يتغيّر شيء: كل ما في هذا المجلد موجود في مكتبتك بالفعل.',
   'Skipped «{}»: the file is not where the library says it is.':
       'تم تجاوز «{}»: الملف ليس في مكانه الذي تعرفه المكتبة.',
   'This file could not be read at all, so it is listed under its file name: {}':

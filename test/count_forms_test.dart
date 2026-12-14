@@ -76,6 +76,7 @@ void main() {
       failed: 0,
       unreadable: const [],
       rootGone: false,
+      found: 2,
     );
     expect(plain, contains('2 added'));
 
@@ -86,6 +87,7 @@ void main() {
       failed: 0,
       unreadable: const [],
       rootGone: true,
+      found: 0,
     );
     expect(gone, contains('not there any more'));
     expect(gone, isNot(contains('added')));
@@ -97,6 +99,7 @@ void main() {
       failed: 0,
       unreadable: const [],
       rootGone: false,
+      found: 0,
       error: 'Permission denied',
     );
     expect(blocked, contains('Nothing was removed'));
@@ -108,6 +111,7 @@ void main() {
       failed: 2,
       unreadable: const ['/music/a.mp3', '/music/b.flac'],
       rootGone: false,
+      found: 2,
     );
     expect(
       unreadable,
@@ -116,6 +120,36 @@ void main() {
     );
     expect(unreadable, contains('b.flac'));
     expect(unreadable, contains('2 with no tags'));
+  });
+
+  test('a scan that changes nothing and a folder with no music are told apart',
+      () {
+    final empty = trScanReport(
+      added: 0,
+      updated: 0,
+      removed: 0,
+      failed: 0,
+      unreadable: const [],
+      rootGone: false,
+      found: 0,
+    );
+    expect(empty, contains('no music in it'));
+
+    final unchanged = trScanReport(
+      added: 0,
+      updated: 0,
+      removed: 0,
+      failed: 0,
+      unreadable: const [],
+      rootGone: false,
+      found: 40,
+    );
+    expect(unchanged, contains('Nothing changed'));
+    expect(
+      unchanged,
+      isNot(contains('no music')),
+      reason: 'forty files were found: the folder is not empty, nothing moved',
+    );
   });
 
   test('English keeps its two forms', () {

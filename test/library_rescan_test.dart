@@ -53,6 +53,22 @@ void main() {
     expect(lib.entries[locked.path]!.title, 'locked');
   });
 
+  test('a scan says how many files the folder held, not only what changed',
+      () async {
+    final lib = GxLibrary();
+    final first = await lib.scan(card);
+    expect(first.found, 2, reason: 'two files were listed');
+    // Nothing changed on the second pass, and the counts alone cannot say
+    // whether that is because the folder is empty or because it is already in.
+    final again = await lib.scan(card);
+    expect(again.found, 2);
+    expect(again.added + again.updated + again.removed, 0);
+
+    final empty = Directory('${root.path}/empty')..createSync();
+    final nothing = await lib.scan(empty);
+    expect(nothing.found, 0);
+  });
+
   test('a scan of a folder that is there does not claim it went away',
       () async {
     final lib = GxLibrary();
