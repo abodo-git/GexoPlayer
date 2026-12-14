@@ -235,6 +235,7 @@ const _ar = <String, String>{
   '(folder missing)': '(المجلد غير موجود)',
   'None of these files can play': 'لا يمكن تشغيل أي من هذه الملفات',
   'Remove them': 'أزلها',
+  'Open the library': 'افتح المكتبة',
   'Saved «{}» · {} tracks.': 'تم حفظ «{}» · {} مقاطع.',
   'Saved «{}»: {} tracks fewer than it had.':
       'تم حفظ «{}»: {} مقاطع أقل مما كانت.',

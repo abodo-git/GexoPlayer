@@ -4501,6 +4501,11 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
         _addFiles();
       case 'folder':
         _addFolder();
+      case 'library':
+        // A route to the library that does not depend on the queue being empty.
+        // It was reachable only from the two empty states, so a person whose
+        // files had moved had to empty their queue to get at it.
+        _openLibrary();
       default:
         if (v.startsWith('sort:')) {
           final key = GxSort.values.byName(v.substring(5));
@@ -4528,6 +4533,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
       item('settings', tr('Settings')),
       item('shortcuts', tr('Keyboard shortcuts')),
       const Divider(height: 1),
+      item('library', tr('Open the library')),
       item('files', tr('Add files')),
       item('folder', tr('Add folder')),
       const Divider(height: 1),

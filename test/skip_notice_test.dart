@@ -681,6 +681,47 @@ void main() {
         reason: 'Enter presses the action, and the dead row goes');
   });
 
+  // The library was reachable only from the two empty states - an empty queue
+  // and an empty playlist - so a person whose files had moved had to empty
+  // their queue to get at a rescan. The menu opens it at any time now.
+  testWidgets('the library opens from the menu with a queue on screen', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(420, 820);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    final dir = Directory.systemTemp.createTempSync('gexo-lib-');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final here = File('${dir.path}/here.mp3')..writeAsBytesSync([0, 1, 2]);
+    final lib = GxLibrary()
+      ..entries[here.path] = GxEntry(here.path, 'Here', durationMs: 60000);
+    await pumpFresh(
+      tester,
+      MaterialApp(
+        home: PlayerPage(
+          backend: FakeBackend(),
+          persist: true,
+          checkFiles: true,
+          stateStore: _MemoryState(
+            GxPlayerState()
+              ..tracks = [here.path]
+              ..index = 0,
+          ),
+          libraryStore: _MemoryLibrary(lib),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Here'), findsWidgets,
+        reason: 'the queue has a track in it, so the empty state is not there');
+    await tester.tap(find.byIcon(Icons.more_vert));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(tr('Open the library')).first);
+    await tester.pumpAndSettle();
+    expect(find.byType(LibraryPage), findsOneWidget,
+        reason: 'the library opens with a queue on screen');
+  });
+
   testWidgets('the notice appears on the shipped file check', (tester) async {
     // The shipped build runs with checkFiles on, and that check catches a
     // missing file before the backend ever sees it. A test that only drives the
