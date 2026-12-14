@@ -224,6 +224,11 @@ class _LibraryPageState extends State<LibraryPage> {
                 Expanded(
                   child: _searching
                       ? _searchResults(keyboardUp)
+                      // A playlist and a track are not the same emptiness.
+                      // This asks "is the library empty" and a playlist makes
+                      // it answer no, so the tabs below draw the four grouping
+                      // lists instead - which is why each of them has its own
+                      // sentence rather than relying on this one.
                       : lib.length == 0 && lib.playlists.isEmpty
                       ? GxEmptyState(
                           palette: pal,

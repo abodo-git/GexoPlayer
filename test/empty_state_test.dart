@@ -51,10 +51,12 @@ void main() {
 
   testWidgets('a library with a playlist and no tracks is not seven blank tabs',
       (tester) async {
-    // What a person sees after deleting their files, or after a restore that
-    // brought the playlists and not the music: the library-empty state above is
-    // skipped because it asks for no playlists as well as no tracks, and the
-    // four grouping tabs used to draw nothing at all.
+    // A playlist and a track are not the same emptiness. The library-empty
+    // state asked "is the library empty" and a playlist made it answer no, so
+    // the guard asked the question next to the one that mattered and the four
+    // grouping tabs drew nothing at all - what a person sees after deleting
+    // their files, or after a restore that brought the playlists and not the
+    // music.
     final lib = GxLibrary()..createPlaylist('Morning', paths: [], id: 'pl-a');
     await pumpLib(tester, lib);
     for (final tab in ['Albums', 'Artists', 'Genres', 'Folders']) {
