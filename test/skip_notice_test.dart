@@ -388,6 +388,39 @@ void main() {
     );
   });
 
+  test('the deck is empty only while no track in the queue could open', () async {
+    final dir = Directory.systemTemp.createTempSync('gxdeck');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final real = File('${dir.path}/real.mp3')..writeAsStringSync('audio');
+    final engine = AudioEngine(
+      backend: FakeBackend(),
+      onChanged: () {},
+      checkFiles: true,
+    );
+    engine.playlist.add([
+      GxTrack('${dir.path}/gone.mp3', 'Gone'),
+      GxTrack(real.path, 'Real'),
+    ]);
+    expect(engine.loadedTrack?.title, 'Gone',
+        reason: 'a deck with a playable track in it is not empty');
+    // Every file gone: nothing could open, so the deck is empty.
+    for (final t in engine.playlist.tracks) {
+      t.missing = true;
+    }
+    expect(engine.loadedTrack, isNull);
+    // The file comes back without the person doing anything - a rescan, a drive
+    // that reconnects. The answer is read from the queue, so it is right again
+    // with nothing to clear.
+    for (final t in engine.playlist.tracks) {
+      t.missing = false;
+    }
+    expect(
+      engine.loadedTrack?.title,
+      'Gone',
+      reason: 'a stored flag would still say the deck is empty here',
+    );
+  });
+
   testWidgets('a queue where every file is missing still says how many', (
     tester,
   ) async {
