@@ -6,6 +6,8 @@ import 'package:gexoplayer/core/audio_engine.dart';
 import 'package:gexoplayer/core/backend.dart';
 import 'package:gexoplayer/core/library.dart';
 import 'package:gexoplayer/core/lyrics.dart';
+import 'package:gexoplayer/core/state.dart';
+import 'package:gexoplayer/core/state_store.dart';
 import 'package:gexoplayer/core/strings.dart';
 import 'package:gexoplayer/core/track.dart';
 import 'package:gexoplayer/ui/now_playing_page.dart';
@@ -24,6 +26,22 @@ import 'support.dart';
 /// of passing the track over, and the strike on the up-next row is the state
 /// of that row, which is still in the queue and still looks playable without
 /// it.
+// In-memory stores: a widget test's clock never runs a file read to completion,
+// so a test that waits on one proves nothing about the page.
+class _MemoryState extends StateStore {
+  _MemoryState(this.state) : super(file: null);
+  final GxPlayerState state;
+  @override
+  Future<GxPlayerState> load() async => state;
+}
+
+class _MemoryLibrary extends GxLibraryStore {
+  _MemoryLibrary(this.lib) : super(() async => throw StateError('unused'));
+  final GxLibrary lib;
+  @override
+  Future<GxLibrary> load() async => lib;
+}
+
 const _lrc =
     '[ti:Blue Hour]\n[00:00.00]Streetlights hum along the shore\n[00:05.00]Waves keep time on the empty pier\n';
 
@@ -538,6 +556,65 @@ void main() {
           .replaceFirst('{}', '2')),
       findsOneWidget,
       reason: 'and it says what it did',
+    );
+  });
+
+  // A save can shorten the saved playlist: the wall's action leaves an empty
+  // queue, and saving that empties the list it came from. The person's list got
+  // smaller, and the screen has to say so - the notice about the queue is not
+  // the notice about their playlist.
+  testWidgets('a save that shortens the playlist says how much it dropped', (
+    tester,
+  ) async {
+    final dir = Directory.systemTemp.createTempSync('gexo-save-');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final g1 = '${dir.path}/gone-1.mp3';
+    final g2 = '${dir.path}/gone-2.mp3';
+    final lib = GxLibrary()
+      ..entries[g1] = GxEntry(g1, 'Gone One', durationMs: 60000)
+      ..entries[g2] = GxEntry(g2, 'Gone Two', durationMs: 60000);
+    final p = lib.createPlaylist('Road Trip', paths: [g1, g2])!;
+    final fake = FakeBackend();
+    tester.view.physicalSize = const Size(393, 852);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    await pumpFresh(
+      tester,
+      MaterialApp(
+        home: PlayerPage(
+          backend: fake,
+          persist: true,
+          checkFiles: true,
+          stateStore: _MemoryState(
+            GxPlayerState()
+              ..tracks = [g1, g2]
+              ..index = 0
+              ..playlistId = p.id,
+          ),
+          libraryStore: _MemoryLibrary(lib),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    fake.emitError('Failed to open $g1');
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(Icons.play_circle_fill));
+    await tester.pumpAndSettle();
+    fake.emitError('Failed to open $g1');
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(tr('Remove them')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('queue-save')));
+    await tester.pumpAndSettle();
+    expect(p.paths, isEmpty, reason: 'the queue was empty when it was saved');
+    expect(
+      find.textContaining(
+        tr('Saved «{}»: {} tracks fewer than it had.')
+            .replaceFirst('{}', 'Road Trip')
+            .replaceFirst('{}', '2'),
+      ),
+      findsOneWidget,
+      reason: 'the list got smaller and the save says so',
     );
   });
 

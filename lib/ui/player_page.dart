@@ -2323,9 +2323,28 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
   void _saveCurrentQueue() {
     final p = _currentPlaylist;
     if (p == null) return;
+    final before = p.paths.length;
     library.setPlaylistTracks(p.id, engine.playlist.tracks.map((t) => t.path));
     _libChanged();
     setState(() {});
+    // A save can shorten the saved playlist - the wall's "Remove them" leaves an
+    // empty queue, and saving that empties the playlist it came from. The screen
+    // said nothing about it, so the person's list got smaller and the only word
+    // was the one about the queue. A save says what it did to the list.
+    final after = engine.playlist.tracks.length;
+    // The save's word replaces whatever was on screen rather than queueing
+    // behind it: a notice about the queue sitting in front of the notice about
+    // the list is how the smaller list stays unannounced for four seconds.
+    if (mounted) ScaffoldMessenger.of(context).hideCurrentSnackBar();
+    _notice(
+      after < before
+          ? tr('Saved «{}»: {} tracks fewer than it had.')
+                .replaceFirst('{}', p.name)
+                .replaceFirst('{}', '${before - after}')
+          : tr('Saved «{}» · {} tracks.')
+                .replaceFirst('{}', p.name)
+                .replaceFirst('{}', '$after'),
+    );
   }
 
   /// Ask what to do with unsaved queue edits. Returns false when the caller
