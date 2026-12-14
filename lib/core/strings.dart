@@ -414,6 +414,7 @@ const _ar = <String, String>{
   'Appearance': 'المظهر',
   'Equalizer': 'المعادل الصوتي',
   'Mute (M)': 'كتم (M)',
+  'Unmute (M)': 'إلغاء الكتم (M)',
   'Next': 'التالي',
   'Previous': 'السابق',
   'Playback speed': 'سرعة التشغيل',

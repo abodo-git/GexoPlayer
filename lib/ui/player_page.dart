@@ -6042,7 +6042,9 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
 
   List<Widget> volume({bool narrow = false}) => [
     GxIconButton(
-      tooltip: tr('Mute (M)'),
+      // A button that says "Mute" while it would unmute is a small lie the
+      // person meets on the first hover and every screen reader announcement.
+      tooltip: engine.muted ? tr('Unmute (M)') : tr('Mute (M)'),
       traversalOrder: FocusSlots.transportMute,
       padding: EdgeInsets.zero,
       constraints: const BoxConstraints.tightFor(width: 30, height: 40),

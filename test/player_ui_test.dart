@@ -120,6 +120,22 @@ void main() {
     expect(fake.volume, 0);
   });
 
+  testWidgets('a muted player offers to unmute, not to mute', (tester) async {
+    // The tooltip is the button's own account of what it will do. Saying
+    // "Mute" while a press would unmute is a small lie, and the screen reader
+    // says the same words.
+    await pump(tester);
+    expect(find.byTooltip(tr('Unmute (M)')), findsNothing);
+    await tester.tap(find.byTooltip(tr('Mute (M)')));
+    await tester.pump();
+    expect(find.byTooltip(tr('Unmute (M)')), findsOneWidget,
+        reason: 'the button says what a press would do now');
+    expect(find.byTooltip(tr('Mute (M)')), findsNothing);
+    await tester.tap(find.byTooltip(tr('Unmute (M)')));
+    await tester.pump();
+    expect(find.byTooltip(tr('Mute (M)')), findsOneWidget);
+  });
+
   final dir = Platform.environment['SHOTS_DIR'];
   for (final t in GxThemeMode.values) {
     testWidgets('screenshot phone ${t.name}', (tester) async {
