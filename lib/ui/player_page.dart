@@ -4388,15 +4388,13 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
                   overflow: TextOverflow.ellipsis,
                   style: lcdStyle(palette, size: 18),
                 ),
-                if (sub.isNotEmpty)
+                if (t != null && sub.isNotEmpty)
                   Padding(
                     padding: const EdgeInsets.only(top: 6),
-                    child: Text(
-                      sub,
-                      maxLines: 2,
-                      textAlign: TextAlign.center,
-                      overflow: TextOverflow.ellipsis,
-                      style: lcdStyle(palette, size: 13).copyWith(
+                    child: _metaLine(
+                      t,
+                      c.maxWidth,
+                      lcdStyle(palette, size: 13).copyWith(
                         color: palette.lcdText.withValues(alpha: 0.7),
                       ),
                     ),
@@ -4407,6 +4405,69 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
           },
         ),
       ),
+    );
+  }
+
+  /// Artist and album, broken at the separator and never inside a name.
+  ///
+  /// The line was one string with a two-line budget, so a narrow pane split it
+  /// wherever the width ran out: at 1280x720 the panel is 280 wide and "Tone
+  /// Poems" came out as "Tone" / "Poems", an album name broken in half under
+  /// the track's own name. A break is allowed; a break inside a name is not.
+  ///
+  /// So the joined line is measured at the width it has. If it fits, it is one
+  /// line, exactly as before. If it does not, it is two: the artist, then the
+  /// album, each on its own line and each truncated at its own end. The height
+  /// budget is unchanged - two lines either way - so the cover still gives way
+  /// first, and nothing below moves.
+  Widget _metaLine(GxTrack t, double width, TextStyle style) {
+    final artist = t.artist;
+    final album = t.album;
+    final one = [?artist, ?album].join('  \u2022  ');
+    final painter = TextPainter(
+      text: TextSpan(text: one, style: style),
+      maxLines: 1,
+      textAlign: TextAlign.center,
+      textDirection: userTextDirection(one),
+      // The scaler the text is drawn with, or the measurement is of a smaller
+      // string than the one on screen: without it a 1.6x window measured as if
+      // it were 1.0x, said the line fitted, and the line then wrapped.
+      textScaler: MediaQuery.textScalerOf(context),
+    )..layout(maxWidth: width);
+    final fits = !painter.didExceedMaxLines;
+    painter.dispose();
+    if (fits) {
+      return UserText(
+        one,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        textAlign: TextAlign.center,
+        style: style,
+      );
+    }
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (artist != null)
+          UserText(
+            artist,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            textAlign: TextAlign.center,
+            style: style,
+          ),
+        if (album != null)
+          Padding(
+            padding: EdgeInsets.only(top: artist == null ? 0 : 2),
+            child: UserText(
+              album,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              textAlign: TextAlign.center,
+              style: style,
+            ),
+          ),
+      ],
     );
   }
 
