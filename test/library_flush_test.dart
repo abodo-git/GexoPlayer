@@ -223,6 +223,39 @@ void main() {
       reason: 'the load that landed after the edit replaced the edited '
           'library with the one it started reading',
     );
+    // A paused app advances no frames, so nothing could have moved while the
+    // load landed; the app comes back before the sheet is asked to leave.
+    for (final s in [
+      AppLifecycleState.hidden,
+      AppLifecycleState.inactive,
+      AppLifecycleState.resumed,
+    ]) {
+      tester.binding.handleAppLifecycleStateChanged(s);
+      await tester.pump();
+    }
+    await tester.tapAt(const Offset(210, 100));
+    await tester.pumpAndSettle();
+    expect(
+      find.byKey(const ValueKey('edit-search')),
+      findsNothing,
+      reason: 'a tap outside the editor closes it',
+    );
+    await tester.tap(find.byKey(const ValueKey('playlist-chip')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('pl-pl-a')));
+    await tester.pumpAndSettle();
+    // The row the queue is playing is the playlist's first track: the queue is
+    // built from the page's library, so this is the surface that says whether
+    // the load replaced it.
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('queue-cursor')),
+        matching: find.text('Alpha Trio - Amber'),
+      ),
+      findsOneWidget,
+      reason: 'the load that landed after the edit replaced the page library '
+          'with the one it started reading, and the queue plays the old order',
+    );
   });
 
   testWidgets('an edit refused while the gate holds is written when it opens',

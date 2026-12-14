@@ -713,33 +713,44 @@ that must be classified, the check is a partition with every class counted, and
 the failure is the item that falls in none of them - not the item that fails a
 yes/no, which can only ever say that it failed.
 
-## A guard that cannot see the thing it guards
+## A test that puts the app in the background makes every later UI assertion inert
 
-`test/library_flush_test.dart` holds two cases about the library write gate.
+`test/library_flush_test.dart` flushes the library by sending
+`AppLifecycleState.paused` before a load lands. That is how the flush is tested,
+and it is right for the write. Everything the same test then asserts about the
+UI is not: a paused app advances no frames, so a route's exit animation never
+runs, and a sheet that was told to leave stays in the tree.
 
-"An edit refused while the gate holds is written when it opens" is a trap: the
-pending flag used to be cleared before the write was known to land, so the
-second flush found nothing to write and the file stayed absent. It fails on the
-tree before the fix.
+This cost an evening. Tapping outside the editor sheet left it open, in six
+different attempts, and it read exactly like a product bug - a sheet that
+ignores a barrier tap feels stuck to the person using it. Two measurements
+settled it. The same tap in the same test, with the app sent back through
+hidden, inactive and resumed first: the editor closes, 1 to 0. A clean test with
+no lifecycle event at all: the editor closes too. The two full-screen
+`ModalBarrier`s in the tree were the framework's own, not an orphaned route, and
+three back presses doing nothing was the same missing frame.
 
-"An edit made while the library is still loading is not thrown away when the
-load lands" is a guard, and it passes on the tree before the fix. It asserts
-that the editor, still open, shows the edited order after a slow load lands -
-but an open editor holds its own copy of the playlist's paths, so the page's
-library being replaced underneath it is invisible there. A green shard is not
-evidence for that half.
+The rule: after a test changes app lifecycle state, send it back to resumed
+before asserting anything the user could see, and treat an inert tap as
+unproven rather than as a defect until the app is running frames again. A
+paused frame is not evidence about the app; it is evidence about the harness.
 
-The surface that would show it is the same list rebuilt from the page's
-library: close the sheet, open it again, read the first row. Attempts to reach
-it from a widget test each failed at a different step - `handlePopRoute`, the
-sheet's close button by tooltip, the same button by its icon, popping the root
-navigator, tapping outside the sheet, and popping the sheet's own navigator from
-inside it, which left the sheet open - and after each one the playlist chip
-sheet no longer offered the "Playlist actions" row the test needs to reopen the
-editor. The last route tried was the queue instead of the list: dismiss the
-editor, tap the playlist row, read the first track off the now-playing strip.
-It never got that far, because the sheet would not dismiss. So neither
-answer is established: it is not shown that a replaced library is visible on a
-surface a person touches, and it is not shown that it is invisible. Settle it
-before leaning on that case as proof, and if it turns out invisible, say so
-here and keep the guard named as a guard.
+## The load case, and what it took to make it a trap
+
+The case "an edit made while the library is still loading is not thrown away
+when the load lands" began life as a guard: it passed on the tree before the
+fix, because it read the editor's own rows, and an open editor holds its own
+copy of the playlist's paths. The page's library being replaced underneath it
+was invisible there.
+
+With the app resumed, the sheet dismisses, and the case reads the surface a
+person actually comes back to: the queue. It closes the editor with a tap
+outside it, opens the playlist chip sheet, taps the playlist, and requires the
+playing row (`queue-cursor`) to be the track the keyboard moved to the top.
+Measured: "Alpha Trio - Amber" plays. Against the tree before the fix the same
+case fails - the queue plays "Gexo Quartet - Blue Hour", the order the load
+started reading - so the load replacing the session's library is a real,
+user-visible defect, and the fix that keeps the session's copy is measured by
+it. The other half of the same commit, a refused write keeping the edit
+pending, is trapped by "an edit refused while the gate holds is written when it
+opens", which fails on the pre-fix tree as well.
