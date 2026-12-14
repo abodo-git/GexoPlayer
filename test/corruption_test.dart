@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -90,5 +91,67 @@ void main() {
       ];
       expect(GxM3u.decode(GxM3u.encode(tracks)), tracks.map((t) => t.path));
     });
+  });
+
+  test('a library comes back as it was, read from the file it was saved to',
+      () async {
+    // The question is not "did the write return saved" but "is what came back
+    // the same library". So the file is read and parsed here, by the same code
+    // a restart would run, and every collection is compared with the original -
+    // a field that toJson forgets is a field the person loses at the next
+    // launch, with nothing said.
+    final file = File('${tmp.path}/library.json');
+    final lib = GxLibrary();
+    lib.roots.addAll(['/music', '/more music']);
+    lib.entries['/music/one.mp3'] = GxEntry(
+      '/music/one.mp3',
+      'One',
+      artist: 'The Artist',
+      album: 'The Album',
+      genre: 'Jazz',
+      trackNumber: 3,
+      year: 1999,
+      durationMs: 245000,
+      mtimeMs: 1700000000000,
+      addedMs: 1700000001111,
+    );
+    lib.entries['/music/gone.mp3'] = GxEntry('/music/gone.mp3', 'Gone')
+      ..missing = true;
+    lib.favorites.addAll(['/music/one.mp3']);
+    lib.recent.addAll(['/music/one.mp3', '/music/gone.mp3']);
+    lib.plays['/music/one.mp3'] = 7;
+    lib.lastPlayed['/music/one.mp3'] = 1700000002222;
+    lib.addedAt['/music/gone.mp3'] = 1700000003333;
+    lib.savePlaylist('Drive', ['/music/one.mp3', '/music/gone.mp3']);
+
+    final store = GxLibraryStore(() async => file);
+    expect(await store.save(lib), GxSaveResult.saved);
+    expect(file.existsSync(), isTrue, reason: 'the write has to land first');
+
+    final raw = jsonDecode(file.readAsStringSync()) as Map<String, dynamic>;
+    final back = GxLibrary.fromJson(raw);
+
+    // addedAt is compared apart: a load seeds it from each entry's own added
+    // date, which is the documented answer for a file written before the map
+    // existed. Everything else has to match exactly.
+    final backJson = back.toJson()..remove('addedAt');
+    final libJson = lib.toJson()..remove('addedAt');
+    expect(backJson, libJson,
+        reason: 'what the file gives back has to be what went in');
+    expect(back.addedAt['/music/gone.mp3'], 1700000003333);
+    expect(back.addedAt['/music/one.mp3'], 1700000001111,
+        reason: 'seeded from the entry when the map did not carry it');
+    expect(back.entries['/music/one.mp3']!.artist, 'The Artist');
+    expect(back.entries['/music/one.mp3']!.trackNumber, 3);
+    expect(back.entries['/music/one.mp3']!.durationMs, 245000);
+    expect(back.entries['/music/one.mp3']!.addedMs, 1700000001111);
+    expect(back.entries['/music/gone.mp3']!.missing, isTrue,
+        reason: 'a struck row is a state the person made, not a cache');
+    expect(back.plays['/music/one.mp3'], 7);
+    expect(back.lastPlayed['/music/one.mp3'], 1700000002222);
+    expect(back.favorites, lib.favorites);
+    expect(back.recent, lib.recent, reason: 'recent is ordered, not a set');
+    expect(back.playlists.single.name, 'Drive');
+    expect(back.playlists.single.paths, lib.playlists.single.paths);
   });
 }
