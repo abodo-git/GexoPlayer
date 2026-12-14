@@ -432,8 +432,38 @@ class _LibraryPageState extends State<LibraryPage> {
     _ => name,
   };
 
+  /// What a tab that groups tracks says when there are no tracks to group.
+  ///
+  /// Four of these tabs drew nothing at all: a library with a playlist in it and
+  /// no tracks - which is what a person sees after deleting their files, or
+  /// after a restore that brought the playlists and not the music - showed seven
+  /// empty tabs with no sentence and no way in. The library-empty state above
+  /// was skipped because it asks for no playlists as well as no tracks.
+  Widget _noTracks(String title, String message, IconData icon) =>
+      GxEmptyState(
+        palette: pal,
+        icon: icon,
+        title: title,
+        message: message,
+        action: widget.onScan == null
+            ? null
+            : FilledButton.icon(
+                key: const ValueKey('no-tracks-scan'),
+                onPressed: _scanning ? null : _scan,
+                icon: const Icon(Icons.create_new_folder),
+                label: Text(tr('Add folder')),
+              ),
+      );
+
   Widget _albums() {
     final albums = lib.albums();
+    if (albums.isEmpty) {
+      return _noTracks(
+        tr('No albums yet.'),
+        tr('A folder of audio files is what fills this.'),
+        Icons.album_outlined,
+      );
+    }
     return GridView.builder(
       padding: const EdgeInsets.all(12),
       gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
@@ -519,6 +549,13 @@ class _LibraryPageState extends State<LibraryPage> {
 
   Widget _artists() {
     final artists = lib.artists();
+    if (artists.isEmpty) {
+      return _noTracks(
+        tr('No artists yet.'),
+        tr('A folder of audio files is what fills this.'),
+        Icons.person_outline,
+      );
+    }
     return ListView.builder(
       itemCount: artists.length,
       itemBuilder: (_, i) {
@@ -555,6 +592,13 @@ class _LibraryPageState extends State<LibraryPage> {
 
   Widget _genres() {
     final genres = lib.genres();
+    if (genres.isEmpty) {
+      return _noTracks(
+        tr('No genres yet.'),
+        tr('Genres come from the tags of the files you add.'),
+        Icons.piano,
+      );
+    }
     return ListView.builder(
       itemCount: genres.length,
       itemBuilder: (_, i) {
@@ -579,6 +623,13 @@ class _LibraryPageState extends State<LibraryPage> {
 
   Widget _folders() {
     final folders = lib.folders();
+    if (folders.isEmpty) {
+      return _noTracks(
+        tr('No folders yet.'),
+        tr('Scan a folder and it is listed here.'),
+        Icons.folder_outlined,
+      );
+    }
     return ListView.builder(
       itemCount: folders.length,
       itemBuilder: (_, i) {

@@ -49,6 +49,27 @@ void main() {
     return l;
   }
 
+  testWidgets('a library with a playlist and no tracks is not seven blank tabs',
+      (tester) async {
+    // What a person sees after deleting their files, or after a restore that
+    // brought the playlists and not the music: the library-empty state above is
+    // skipped because it asks for no playlists as well as no tracks, and the
+    // four grouping tabs used to draw nothing at all.
+    final lib = GxLibrary()..createPlaylist('Morning', paths: [], id: 'pl-a');
+    await pumpLib(tester, lib);
+    for (final tab in ['Albums', 'Artists', 'Genres', 'Folders']) {
+      await tester.tap(find.text(tab).last);
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const ValueKey('no-tracks-scan')),
+        findsOneWidget,
+        reason: 'the $tab tab says what is missing and offers the way to fill it',
+      );
+    }
+    debugPrint('EMPTY tabs: '
+        '${tester.widgetList<Text>(find.byType(Text)).map((t) => t.data).whereType<String>().take(12).join(' | ')}');
+  });
+
   testWidgets('an empty library names itself and offers the way to fill it', (
     tester,
   ) async {

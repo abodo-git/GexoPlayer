@@ -210,6 +210,15 @@ const _ar = <String, String>{
       'تعذرت قراءة هذا المجلد. لم يُزل شيء.',
   'That folder is not there any more.': 'هذا المجلد لم يعد موجودًا.',
   'That folder has no music in it.': 'لا توجد موسيقى في هذا المجلد.',
+  'No albums yet.': 'لا توجد ألبومات بعد.',
+  'No artists yet.': 'لا يوجد فنانون بعد.',
+  'No genres yet.': 'لا توجد أنواع بعد.',
+  'No folders yet.': 'لا توجد مجلدات بعد.',
+  'A folder of audio files is what fills this.':
+      'مجلد من الملفات الصوتية هو ما يملأ هذا.',
+  'Genres come from the tags of the files you add.':
+      'الأنواع تأتي من وسوم الملفات التي تضيفها.',
+  'Scan a folder and it is listed here.': 'افحص مجلدًا وسيظهر هنا.',
   'Replace the queue you have now?': 'أتريد استبدال قائمة التشغيل الحالية؟',
   'The saved file has a different queue. Loading it replaces the one on screen, '
       'and this session\'s queue is not saved anywhere else.':
