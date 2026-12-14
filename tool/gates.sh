@@ -225,6 +225,19 @@ hook_gate() {
     echo 'FAIL: GX_ALLOW_CI=1 left no trace of the override'
     rc=1
   fi
+  # Whether the hook is live in this clone. The header of the hook says what
+  # the rule is and the gate proves the hook behaves; neither of those is the
+  # same as git being told to run it, and a hook that is present, correct and
+  # never invoked is a record claiming something it does not do. This is said,
+  # not failed: a CI clone has no hooks to install, and the guard that actually
+  # refuses a build is the one in build.yml, on the server.
+  local installed
+  installed=$(git config --get core.hooksPath 2>/dev/null || true)
+  if [ "$installed" = "tool/githooks" ]; then
+    echo "pre-push hook: live in this clone (core.hooksPath=$installed)"
+  else
+    echo "pre-push hook: NOT live in this clone (core.hooksPath=${installed:-unset}) - the server guard in build.yml is what refuses a build here"
+  fi
   echo "pre-push hook: $([ "$rc" = 0 ] && echo pass || echo FAIL)"
   return "$rc"
 }
