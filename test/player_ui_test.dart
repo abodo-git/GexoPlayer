@@ -49,7 +49,7 @@ void main() {
     await pump(tester);
     expect(find.text('Gexo Quartet \u00b7 Blue Hour'), findsOneWidget);
     expect(find.text('3:41'), findsOneWidget);
-    expect(find.text('Neon Harbor \u00b7 Night Drive'), findsOneWidget);
+    expect(find.byKey(const ValueKey('queue-row-/demo/night_drive.mp3')), findsOneWidget);
     expect(find.text('untagged'), findsOneWidget);
     expect(find.text('Blue Hour'), findsOneWidget); // LCD title
   });
@@ -75,7 +75,7 @@ void main() {
     await tester.pump();
     await tester.enterText(find.byType(TextField), 'neon');
     await tester.pump();
-    expect(find.text('Neon Harbor \u00b7 Night Drive'), findsOneWidget);
+    expect(find.byKey(const ValueKey('queue-row-/demo/night_drive.mp3')), findsOneWidget);
     expect(find.text('Alpha Trio \u00b7 Amber'), findsNothing);
     expect(find.text('1 found'), findsOneWidget);
     await tester.enterText(find.byType(TextField), 'zzz');

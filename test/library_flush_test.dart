@@ -248,10 +248,13 @@ void main() {
     // The row the queue is playing is the playlist's first track: the queue is
     // built from the page's library, so this is the surface that says whether
     // the load replaced it.
+    // The row, by key: its drawn name changes with the width it is given (the
+    // row keeps the title whole and drops the artist when the pair does not
+    // fit), and this assertion is about which track the cursor is on.
     expect(
       find.descendant(
         of: find.byKey(const ValueKey('queue-cursor')),
-        matching: find.text('Alpha Trio \u00b7 Amber'),
+        matching: find.byKey(const ValueKey('queue-row-/demo/amber.flac')),
       ),
       findsOneWidget,
       reason: 'the load that landed after the edit replaced the page library '

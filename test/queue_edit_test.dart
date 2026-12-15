@@ -47,6 +47,12 @@ Future<FakeBackend> pump(
 
 double dy(WidgetTester t, String text) => t.getTopLeft(find.text(text)).dy;
 
+/// The row's own key: a row's name changes with the width it is drawn at, and
+/// a test that finds a row by its text is a test that breaks when the row
+/// shortens the name to keep the title whole.
+double dyRow(WidgetTester t, String path) =>
+    t.getTopLeft(find.byKey(ValueKey('queue-row-$path'))).dy;
+
 void main() {
   setUpAll(loadTestFonts);
 
@@ -158,7 +164,7 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.text('Gexo Quartet \u00b7 Blue Hour'), findsNothing);
         expect(find.text('Alpha Trio \u00b7 Amber'), findsNothing);
-        expect(find.text('Neon Harbor \u00b7 Night Drive'), findsOneWidget);
+        expect(find.byKey(const ValueKey('queue-row-/demo/night_drive.mp3')), findsOneWidget);
         expect(find.text('2 removed'), findsOneWidget);
 
         await tester.tap(find.text('Undo'));
@@ -180,7 +186,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(
         dy(tester, 'Gexo Quartet \u00b7 Blue Hour'),
-        greaterThan(dy(tester, 'Neon Harbor \u00b7 Night Drive')),
+        greaterThan(dyRow(tester, '/demo/night_drive.mp3')),
       );
     });
 

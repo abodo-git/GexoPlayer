@@ -4499,12 +4499,29 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
   static const double queueNarrowWidth = 360;
   static const double queueBigText = 1.3;
 
-  String _queueName(GxTrack t, BuildContext ctx) {
+  String _queueName(
+    GxTrack t,
+    BuildContext ctx, {
+    double? width,
+    TextStyle? style,
+  }) {
     final narrow = MediaQuery.sizeOf(ctx).width < queueNarrowWidth;
     // The scaler is read at the row's own size, so a non-linear scaler is
     // measured where the text is drawn rather than at an arbitrary 1.
     final big = MediaQuery.textScalerOf(ctx).scale(13) / 13 > queueBigText;
-    return narrow || big ? t.title : t.display;
+    if (narrow || big) return t.title;
+    // Above those two numbers the joined name is offered first - but "there
+    // the joined name fits" was an assumption, and a measurement says
+    // otherwise: at 420 the row's name box is 191 wide, "Gexo Quartet · Blue
+    // Hour" needs 188 and fits, while "Neon Harbor · Night Drive" needs 240
+    // and was cut to "Neon Harbor · Night Dri..." - the artist whole, the
+    // title cut. So the row asks the strip's question with the strip's
+    // instrument: the longest form that fits, and the title is the form that
+    // must always be there.
+    if (width != null && style != null) {
+      return fitOneLine([t.display, t.title], style, width, ctx);
+    }
+    return t.display;
   }
 
   /// The strip's second line: the artist and the album when the pair fits, the
@@ -5227,16 +5244,27 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
                   ),
                 ],
               )
-            : UserText(
-                _queueName(t, context),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontFamily: 'monospace',
-                  fontSize: 13,
-                  color: fg,
-                  fontWeight: selected ? FontWeight.bold : FontWeight.normal,
-                ),
+            : LayoutBuilder(
+                builder: (context, constraints) {
+                  final style = TextStyle(
+                    fontFamily: 'monospace',
+                    fontSize: 13,
+                    color: fg,
+                    fontWeight:
+                        selected ? FontWeight.bold : FontWeight.normal,
+                  );
+                  return UserText(
+                    _queueName(
+                      t,
+                      context,
+                      width: constraints.maxWidth,
+                      style: style,
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: style,
+                  );
+                },
               ),
         trailing: Row(
           mainAxisSize: MainAxisSize.min,

@@ -509,7 +509,7 @@ void main() {
     await tester.pumpAndSettle();
 
     // Morning has two tracks: the queue is now just those two.
-    expect(find.text('Neon Harbor \u00b7 Night Drive'), findsNothing);
+    expect(find.byKey(const ValueKey('queue-row-/demo/night_drive.mp3')), findsNothing);
     expect(find.text('Gexo Quartet \u00b7 Blue Hour'), findsOneWidget);
     expect(find.text('Morning'), findsOneWidget); // the chip
     expect(find.text('2 tracks  ·  7:53'), findsOneWidget);
@@ -559,7 +559,7 @@ void main() {
 
     await tester.tap(find.text('Discard'));
     await tester.pumpAndSettle();
-    expect(find.text('Neon Harbor \u00b7 Night Drive'), findsOneWidget);
+    expect(find.byKey(const ValueKey('queue-row-/demo/night_drive.mp3')), findsOneWidget);
     expect(find.text('Gexo Quartet \u00b7 Blue Hour'), findsNothing);
   });
 
@@ -575,7 +575,7 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('smart-mostPlayed')));
     await tester.pumpAndSettle();
     expect(find.text('Alpha Trio \u00b7 Amber'), findsOneWidget);
-    expect(find.text('Neon Harbor \u00b7 Night Drive'), findsNothing);
+    expect(find.byKey(const ValueKey('queue-row-/demo/night_drive.mp3')), findsNothing);
     expect(find.text('Queue'), findsOneWidget);
     expect(find.byKey(const ValueKey('queue-save')), findsNothing);
   });

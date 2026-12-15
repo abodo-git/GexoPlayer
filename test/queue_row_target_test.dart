@@ -104,4 +104,41 @@ void main() {
       expect(overflow, isNull, reason: 'the row overflowed');
     });
   }
+
+  testWidgets('a row keeps the title whole and drops the artist only when it '
+      'must', (tester) async {
+    // The row draws "artist · title" while that fits. At 420 - an ordinary
+    // phone - the name box is 191 wide: "Gexo Quartet · Blue Hour" needs 188
+    // and fits, "Neon Harbor · Night Drive" needs 240 and was cut to
+    // "Neon Harbor · Night Dri...", the artist whole and the title cut. A
+    // whole title is worth more than an artist beside a cut one, so the row
+    // now asks the same question the strip asks and the title is the form
+    // that must always be there.
+    tester.view.physicalSize = const Size(420, 820);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    await tester.pumpWidget(
+      MaterialApp(
+        debugShowCheckedModeBanner: false,
+        home: PlayerPage(
+          backend: FakeBackend(),
+          persist: false,
+          initialTracks: demoTracks(),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // Fits: the artist stays, because it is what tells two recordings of the
+    // same song apart.
+    expect(find.text('Gexo Quartet \u00b7 Blue Hour'), findsOneWidget);
+    // Does not fit: the title alone, whole, and no cut joined name beside it.
+    expect(find.text('Night Drive'), findsOneWidget);
+    expect(
+      find.text('Neon Harbor \u00b7 Night Drive'),
+      findsNothing,
+      reason: 'the joined name is too wide for this row; the title is what '
+          'must survive it',
+    );
+  });
 }
