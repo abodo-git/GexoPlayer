@@ -15,8 +15,6 @@ test/missing_row_fit_test.dart
 test/now_playing_layout_test.dart
 test/observed_marker_test.dart
 test/play_count_test.dart
-test/playlist_search_scale_test.dart
-test/restore_index_test.dart
 test/robustness_test.dart
 test/save_playlist_fit_test.dart
 test/search_bar_fit_test.dart
@@ -28,5 +26,3 @@ test/window_floor_test.dart
 test/workflow_guard_test.dart
 test/zz_shot_caption_test.dart
 test/zz_shot_filter_ar_test.dart
-test/zz_shot_gaps_ar_test.dart
-test/zz_shot_upnext_ar_test.dart

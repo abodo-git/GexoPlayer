@@ -13,3 +13,7 @@ test/up_next_fit_test.dart
 test/up_next_sheet_layout_test.dart
 test/up_next_test.dart
 test/zz_shot_library_ar_test.dart
+test/zz_shot_gaps_ar_test.dart
+test/zz_shot_upnext_ar_test.dart
+test/restore_index_test.dart
+test/playlist_search_scale_test.dart
