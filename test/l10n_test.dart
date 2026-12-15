@@ -65,6 +65,27 @@ void main() {
     GxL10n.lang = GxLang.en;
   });
 
+  test('the sentences about unusable tracks count in the right form', () {
+    GxL10n.lang = GxLang.ar;
+    expect(trRemovedUnplayable(3),
+        'تمت إزالة 3 مقاطع لم يكن بالإمكان تشغيلها.');
+    expect(trRemovedUnplayable(15),
+        'تمت إزالة 15 مقطعًا لم يكن بالإمكان تشغيلها.');
+    expect(trSkippedMissing(3),
+        'تم تجاوز 3 مقاطع: ملفاتها ليست في مكانها الذي تعرفه المكتبة.');
+    expect(trSkippedMissing(15),
+        'تم تجاوز 15 مقطعًا: ملفاتها ليست في مكانها الذي تعرفه المكتبة.');
+    expect(trNotWritten(3), 'لم تُكتب 3 مقاطع: أسماؤها تحتوي على سطر جديد');
+    expect(trNotWritten(15), 'لم تُكتب 15 مقطعًا: أسماؤها تحتوي على سطر جديد');
+    GxL10n.lang = GxLang.en;
+    expect(trRemovedUnplayable(3), 'Removed 3 tracks that could not play.');
+    expect(trSkippedMissing(15),
+        'Skipped 15 tracks: their files are not where the library says they are.');
+    expect(trNotWritten(3),
+        '3 tracks were not written: their names contain a line break');
+    GxL10n.lang = GxLang.en;
+  });
+
   test('Arabic lookup falls back to English for unknown keys', () {
     GxL10n.lang = GxLang.ar;
     addTearDown(() => GxL10n.lang = GxLang.en);

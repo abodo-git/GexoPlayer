@@ -606,7 +606,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     engine.onChanged();
     _persistSoon();
     _notice(
-      tr('Removed {} tracks that could not play.').replaceFirst('{}', '${gone.length}'),
+      trRemovedUnplayable(gone.length),
     );
   }
 
@@ -1490,9 +1490,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
         if (written.unwritable > 0) {
           // A file that goes out short and says nothing is the import defect
           // the other way round.
-          final lost = tr('{} tracks were not written: their names contain a '
-                  'line break')
-              .replaceFirst('{}', '${written.unwritable}');
+          final lost = trNotWritten(written.unwritable);
           said = '$said $lost';
           // write() is the log; it swallows its own failure.
           gxUnawaited(
@@ -1805,10 +1803,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
       skipped == 1
           ? tr('Skipped «{}»: the file is not where the library says it is.')
                 .replaceFirst('{}', first?.title ?? '')
-          : tr(
-              'Skipped {} tracks: their files are not where the library says '
-              'they are.',
-            ).replaceFirst('{}', '$skipped'),
+          : trSkippedMissing(skipped),
     );
   }
 
@@ -2527,9 +2522,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
         if (written.unwritable > 0) {
           // Same rule as the queue export: a short file that says nothing is
           // the import defect the other way round.
-          final lost = tr('{} tracks were not written: their names contain a '
-                  'line break')
-              .replaceFirst('{}', '${written.unwritable}');
+          final lost = trNotWritten(written.unwritable);
           said = '$said $lost';
           // write() is the log; it swallows its own failure.
           gxUnawaited(

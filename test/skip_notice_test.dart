@@ -558,8 +558,7 @@ void main() {
         reason: 'the rows that cannot play are gone from the queue');
     expect(find.textContaining('Gone Two'), findsNothing);
     expect(
-      find.textContaining(tr('Removed {} tracks that could not play.')
-          .replaceFirst('{}', '2')),
+      find.textContaining(trRemovedUnplayable(2)),
       findsOneWidget,
       reason: 'and it says what it did',
     );

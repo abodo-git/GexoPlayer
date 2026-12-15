@@ -182,6 +182,19 @@ String trSleepDelay(int minutes) {
   return tr('Stop after {} min').replaceFirst('{}', '$minutes');
 }
 
+/// The three sentences that report tracks the app could not use, each with the
+/// count in the form the count takes: "3 مقاطع" and "15 مقطعًا".
+String trSkippedMissing(int n) => tr(
+      'Skipped {}: their files are not where the library says they are.',
+    ).replaceFirst('{}', trTracks(n));
+
+String trRemovedUnplayable(int n) =>
+    tr('Removed {} that could not play.').replaceFirst('{}', trTracks(n));
+
+String trNotWritten(int n) => tr(
+      '{} were not written: their names contain a line break',
+    ).replaceFirst('{}', trTracks(n));
+
 /// What saving a playlist says it did, with the count in the form the count
 /// takes: "3 مقاطع" and "15 مقطعًا", not one fixed word for both.
 String trSavedPlaylist(String name, int tracks) =>
@@ -290,16 +303,16 @@ const _ar = <String, String>{
       'تعذّرت قراءته مرة أخرى. النسخة التي تم الاحتفاظ بها ما زالت موجودة.',
   'Nothing changed: everything in that folder is already in your library.':
       'لم يتغيّر شيء: كل ما في هذا المجلد موجود في مكتبتك بالفعل.',
-  'Skipped {} tracks: their files are not where the library says they are.':
-      'تم تجاوز {} مقاطع: ملفاتها ليست في مكانها الذي تعرفه المكتبة.',
+  'Skipped {}: their files are not where the library says they are.':
+      'تم تجاوز {}: ملفاتها ليست في مكانها الذي تعرفه المكتبة.',
   '(folder missing)': '(المجلد غير موجود)',
   'None of these files can play': 'لا يمكن تشغيل أي من هذه الملفات',
   'Remove them': 'أزلها',
   'Open the library': 'افتح المكتبة',
   'Saved «{}» · {}.': 'تم حفظ «{}» · {}.',
   'Saved «{}»: {} fewer than it had.': 'تم حفظ «{}»: {} أقل مما كانت.',
-  'Removed {} tracks that could not play.':
-      'تمت إزالة {} مقاطع لم يكن بالإمكان تشغيلها.',
+  'Removed {} that could not play.':
+      'تمت إزالة {} لم يكن بالإمكان تشغيلها.',
   'None of the {} tracks in this queue can play: their files are not where '
           'the library says they are.':
       'لا يمكن تشغيل أي من {} مقاطع في هذه القائمة: ملفاتها ليست في مكانها الذي تعرفه المكتبة.',
@@ -562,8 +575,8 @@ const _ar = <String, String>{
   'On': 'تشغيل',
   'Added {} from folder': 'أُضيف {} من المجلد',
   'Imported {}': 'تم استيراد {}',
-  '{} tracks were not written: their names contain a line break':
-      'لم تُكتب {} مقاطع: أسماؤها تحتوي على سطر جديد',
+  '{} were not written: their names contain a line break':
+      'لم تُكتب {}: أسماؤها تحتوي على سطر جديد',
   '{} lines in that playlist could not be read':
       '{} سطرًا في قائمة التشغيل هذه تعذرت قراءته',
   'Playlist saved: {}': 'تم حفظ القائمة: {}',
