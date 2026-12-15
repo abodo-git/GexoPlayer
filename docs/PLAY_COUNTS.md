@@ -14,7 +14,8 @@ the track started, and playback reached the earlier of
 - half of the track's length,
 
 whichever comes first. A track whose length is not known yet counts at 30
-seconds.
+seconds. A zero or negative length is treated as unknown; it does not replace
+a positive length the player already measured.
 
 ## What that decides, case by case
 

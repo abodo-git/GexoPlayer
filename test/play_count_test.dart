@@ -37,6 +37,21 @@ void main() {
       expect(c.tick('/unknown.mp3', const Duration(seconds: 30)), isTrue);
     });
 
+    test('non-positive lengths do not turn a position of zero into a play', () {
+      const path = '/short.mp3';
+      for (final unmeasured in [Duration.zero, const Duration(seconds: -1)]) {
+        final c = counter(path, length: unmeasured);
+        expect(c.threshold, const Duration(seconds: 30));
+        expect(c.tick(path, Duration.zero), isFalse);
+        c.learnedLength(path, const Duration(seconds: 20));
+        c.learnedLength(path, unmeasured);
+        expect(c.threshold, const Duration(seconds: 10),
+            reason: 'a placeholder must not replace a known length');
+        expect(c.tick(path, const Duration(seconds: 9)), isFalse);
+        expect(c.tick(path, const Duration(seconds: 10)), isTrue);
+      }
+    });
+
     test('seeking past the threshold counts', () {
       final c = counter('/a.mp3', length: const Duration(minutes: 4));
       expect(c.tick('/a.mp3', const Duration(minutes: 2)), isTrue);
