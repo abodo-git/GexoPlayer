@@ -25,6 +25,10 @@ GxLibrary lib() {
 }
 
 void main() {
+  // This file draws Arabic tabs and saves the result as a screenshot, and it
+  // was the one file in the suite that never loaded the test fonts: the shot
+  // it produced was boxes, and a shot that cannot be read is not a check.
+  setUpAll(loadTestFonts);
   tearDown(() => GxL10n.lang = GxLang.en);
 
   Future<void> pump(
@@ -79,6 +83,42 @@ void main() {
     expect(moreIcon(tester), Icons.chevron_right);
   });
 
+  testWidgets('the Arabic in that screenshot is letters, not boxes', (
+    tester,
+  ) async {
+    // The guard for the line above: with a real Arabic face eight alefs are
+    // narrower than eight meems, and with the missing-glyph box every
+    // character has one advance, so the two widths are equal. Measured, not
+    // assumed - the file drew boxes for as long as it did because nothing
+    // measured its own screenshot.
+    double width(String text) {
+      final p = TextPainter(
+        text: TextSpan(
+          text: text,
+          style: const TextStyle(
+            fontSize: 24,
+            fontFamily: 'Roboto',
+            // The app's own fallback, from GxTheme: Roboto has no Arabic.
+            fontFamilyFallback: ['NotoSansArabic'],
+          ),
+        ),
+        textDirection: TextDirection.rtl,
+      )..layout();
+      return p.width;
+    }
+
+    final alefs = width('ا' * 8);
+    final meems = width('م' * 8);
+    expect(alefs, greaterThan(0));
+    expect(
+      alefs,
+      isNot(closeTo(meems, 0.5)),
+      reason: 'eight alefs and eight meems measured the same width '
+          '($alefs vs $meems): every glyph is the same box, so the test fonts '
+          'are not loaded and the screenshot is unreadable',
+    );
+  });
+
   testWidgets('a scrolled strip fades the tab it cuts at its start edge', (
     tester,
   ) async {
@@ -90,8 +130,13 @@ void main() {
     expect(find.byKey(const ValueKey('lib-tabs-fade-start')), findsNothing);
 
     // Walk to the last tab, which scrolls the strip away from its first one.
-    for (var i = 0; i < 6; i++) {
-      await tester.tap(find.byKey(const ValueKey('lib-tabs-next')));
+    // The walk stops when the strip runs out of tabs rather than after a fixed
+    // number of steps: with the test fonts loaded the Arabic labels are
+    // narrower than the boxes that used to stand in for them, so the strip
+    // reaches its end sooner and a sixth tap found no button to press.
+    final next = find.byKey(const ValueKey('lib-tabs-next'));
+    for (var i = 0; i < 6 && next.evaluate().isNotEmpty; i++) {
+      await tester.tap(next);
       await tester.pumpAndSettle();
     }
     expect(find.byKey(const ValueKey('lib-tabs-fade-start')), findsOneWidget);
