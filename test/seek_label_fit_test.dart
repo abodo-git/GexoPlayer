@@ -177,4 +177,32 @@ void main() {
     expect(find.text('3:20'), findsOneWidget);
     expect(find.text('--:--'), findsNothing);
   });
+
+  testWidgets('an unmeasured length does not zero a measured position', (
+    tester,
+  ) async {
+    // The position readout used to return zero whenever the length was
+    // unknown, so a file that was already playing at 0:12 while its length had
+    // not arrived read "0:00" - a number the engine never reported. The length
+    // stays unknown (--:--); the position is what the engine said.
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: GxSeekSlider(
+            position: const Duration(seconds: 12),
+            duration: Duration.zero,
+            onSeek: (_) {},
+            label: (text, preview) => Text(text),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    expect(find.text('0:12'), findsOneWidget,
+        reason: 'the engine reported twelve seconds; zero is not that');
+    expect(find.text('0:00'), findsNothing,
+        reason: 'an unknown length is not a position of zero');
+    expect(find.text('--:--'), findsOneWidget,
+        reason: 'the length is still unknown');
+  });
 }

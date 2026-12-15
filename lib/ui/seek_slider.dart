@@ -126,7 +126,12 @@ class GxSeekSliderState extends State<GxSeekSlider> {
   bool get _known => widget.duration > Duration.zero;
 
   Duration get _shown {
-    if (!_known) return Duration.zero;
+    // An unmeasured length does not make the position zero. The engine's own
+    // report is the only measurement on this row, and replacing it with zero
+    // puts a number on screen that nothing said: a file that plays while its
+    // length is still unknown used to read 0:00 at twelve seconds in. There is
+    // no length to clamp against yet, so the raw report stands.
+    if (!_known) return widget.position;
     final d = _scrub ?? _held ?? widget.position;
     final ms = d.inMilliseconds;
     return Duration(milliseconds: ms.clamp(0, widget.duration.inMilliseconds));
