@@ -128,6 +128,35 @@ void main() {
     expect(lib.plays[first], 1, reason: 'and it is still one play');
   });
 
+  test('a length learned during playback updates the counting threshold',
+      () async {
+    final lib = GxLibrary();
+    final fake = FakeBackend();
+    final engine = AudioEngine(
+      backend: fake,
+      onChanged: () {},
+      checkFiles: false,
+    );
+    bindPlayCounting(engine, lib, GxPlayCounter());
+    final track = demoTracks().last;
+    expect(track.duration, isNull);
+    engine.playlist.add([track]);
+    await engine.playIndex(0);
+
+    fake.emitDuration(const Duration(seconds: 20));
+    fake.emitPosition(const Duration(seconds: 9));
+    await Future<void>.delayed(Duration.zero);
+    expect(lib.plays, isEmpty);
+    fake.emitPosition(const Duration(seconds: 10));
+    await Future<void>.delayed(Duration.zero);
+    expect(lib.plays, {track.path: 1});
+
+    fake.emitDuration(const Duration(seconds: 18));
+    fake.emitPosition(const Duration(seconds: 11));
+    await Future<void>.delayed(Duration.zero);
+    expect(lib.plays, {track.path: 1}, reason: 'a new length is not a new start');
+  });
+
   test('completion records the finished track even when the queue advances',
       () async {
     final lib = GxLibrary();

@@ -24,10 +24,17 @@ class GxPlayCounter {
   void started(String path, {Duration? length}) {
     _path = path;
     _counted = false;
-    final half = length == null ? null : Duration(microseconds: length.inMicroseconds ~/ 2);
-    _threshold = half != null && half < const Duration(seconds: minSeconds)
-        ? half
-        : const Duration(seconds: minSeconds);
+    _threshold = const Duration(seconds: minSeconds);
+    if (length != null) learnedLength(path, length);
+  }
+
+  /// A length can arrive after the start. It changes the threshold, not the
+  /// identity or whether this play has already been counted.
+  void learnedLength(String path, Duration length) {
+    if (path != _path || length <= Duration.zero || _counted) return;
+    final half = Duration(microseconds: length.inMicroseconds ~/ 2);
+    const cap = Duration(seconds: minSeconds);
+    _threshold = half < cap ? half : cap;
   }
 
   /// A position update. True exactly once per start, the first time the rule is
@@ -77,6 +84,10 @@ void bindPlayCounting(
   // Not cancelled, and this is the reason: the counter is wired once for the
   // life of the app and the engine lives exactly as long. A page's subscription
   // is the other case - see test/page_subscription_lifetime_test.dart.
+  engine.duration.listen((d) {
+    final t = engine.playlist.current;
+    if (t != null) counter.learnedLength(t.path, d);
+  });
   engine.position.listen((d) {
     final t = engine.playlist.current;
     if (t == null) return;
