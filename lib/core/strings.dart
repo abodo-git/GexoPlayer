@@ -465,6 +465,7 @@ const _ar = <String, String>{
   'Your tag edits could not be loaded': 'تعذّر تحميل تعديلات الوسوم',
   'Language': 'اللغة',
   'Show remaining time': 'عرض الوقت المتبقي',
+  'Show total time': 'عرض المدة الإجمالية',
   'Track fade': 'تلاشي بين المقطوعات',
   '{} s': '{} ث',
   'Playlist is empty': 'القائمة فارغة',

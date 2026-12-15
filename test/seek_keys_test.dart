@@ -57,6 +57,55 @@ void main() {
     expect(seeks.last, lessThan(seeks.first), reason: 'left moves it back');
   });
 
+  testWidgets('the time readout tells a screen reader what a tap changes', (
+    tester,
+  ) async {
+    final handle = tester.ensureSemantics();
+    var showRemaining = false;
+    try {
+      await pumpFresh(
+        tester,
+        MaterialApp(
+          home: Scaffold(
+            body: StatefulBuilder(
+              builder: (_, setState) => GxSeekSlider(
+                position: const Duration(minutes: 1),
+                duration: const Duration(minutes: 3),
+                showRemaining: showRemaining,
+                onToggleRemaining: () =>
+                    setState(() => showRemaining = !showRemaining),
+                onSeek: (_) {},
+                label: (text, _) => Text(text),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final total = semanticsSaying(
+        tester,
+        (data) => data.label == 'Show remaining time',
+        what: 'a button announcing the switch to remaining time',
+      );
+      expect(total.getSemanticsData().value, '3:00');
+      expect(total.getSemanticsData().hasAction(SemanticsAction.tap), isTrue);
+      semanticsOwnerOf(tester).performAction(total.id, SemanticsAction.tap);
+      await tester.pumpAndSettle();
+      final remaining = semanticsSaying(
+        tester,
+        (data) => data.label == 'Show total time',
+        what: 'a button announcing the switch to total time',
+      );
+      expect(remaining.getSemanticsData().value, '-2:00');
+      semanticsOwnerOf(tester).performAction(remaining.id, SemanticsAction.tap);
+      await tester.pumpAndSettle();
+      expect(find.text('3:00'), findsOneWidget);
+    } finally {
+      handle.dispose();
+    }
+  });
+
   testWidgets('a screen reader is told the position and can move it', (
     tester,
   ) async {
@@ -74,7 +123,8 @@ void main() {
     expect(
       data.value,
       'Position 1:00',
-      reason: 'the announcement is the position, formatted the way the rest of '
+      reason:
+          'the announcement is the position, formatted the way the rest of '
           'the app formats time',
     );
     expect(data.hasAction(SemanticsAction.increase), isTrue);

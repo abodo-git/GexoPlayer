@@ -239,11 +239,21 @@ class GxSeekSliderState extends State<GxSeekSlider> {
                     alignment: AlignmentDirectional.centerEnd,
                     child: widget.onToggleRemaining == null
                         ? widget.label(rightText, false)
-                        : GxTapTarget(
-                            key: const ValueKey('remaining-toggle'),
-                            slot: FocusSlots.playerControlRemaining,
-                            onTap: widget.onToggleRemaining!,
-                            child: widget.label(rightText, false),
+                        : MergeSemantics(
+                            child: GxTapTarget(
+                              key: const ValueKey('remaining-toggle'),
+                              slot: FocusSlots.playerControlRemaining,
+                              onTap: widget.onToggleRemaining!,
+                              child: Semantics(
+                                label: widget.showRemaining
+                                    ? tr('Show total time')
+                                    : tr('Show remaining time'),
+                                value: rightText,
+                                button: true,
+                                excludeSemantics: true,
+                                child: widget.label(rightText, false),
+                              ),
+                            ),
                           ),
                   ),
                 ),
