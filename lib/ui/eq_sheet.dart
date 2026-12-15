@@ -147,11 +147,13 @@ class _GxEqSheetState extends State<GxEqSheet> {
               ],
             ),
             const SizedBox(height: 12),
-            // One unit for the whole vertical axis. Each band draws a bare
-            // number; repeating "dB" on ten sliders is noise, and leaving the
-            // numbers unitless makes the reader guess what they measure. The
-            // label sits once, at the axis's head, in the same left-to-right
-            // frame the axis itself is drawn in.
+            // One unit for the whole vertical axis, centred over it. Each band
+            // draws a bare number; repeating "dB" on ten sliders is noise, and
+            // leaving the numbers unitless makes the reader guess what they
+            // measure. At either end it sat over one band and read as that
+            // band's unit; centred, it belongs to the column it names. The
+            // frame is the axis's own left-to-right one, so it stays centred
+            // when the interface mirrors.
             Directionality(
               textDirection: TextDirection.ltr,
               child: Row(
@@ -165,6 +167,7 @@ class _GxEqSheetState extends State<GxEqSheet> {
                       color: p.quietText,
                     ),
                   ),
+                  const Spacer(),
                 ],
               ),
             ),
