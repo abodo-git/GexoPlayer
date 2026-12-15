@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 
+import '../tool/windows_gate_freshness.dart';
 import '../tool/windows_gate_summary.dart';
 
 /// A guard that lives on the machine that pushed is not a guard.
@@ -264,6 +265,95 @@ void main() {
       0,
       reason: 'a real pass is the one state that exits zero',
     );
+  });
+
+  test('freshness reads the schedule and the head, not just a timestamp', () {
+    final now = DateTime.utc(2026, 12, 16, 9);
+    Map<String, dynamic> run({
+      required int id,
+      required String event,
+      required String created,
+      required String sha,
+      String conclusion = 'success',
+    }) => {
+      'id': id,
+      'event': event,
+      'created_at': created,
+      'head_sha': sha,
+      'conclusion': conclusion,
+      'status': 'completed',
+    };
+
+    // A push run on the current head is not the schedule. It is the exact shape
+    // that would let a gate look fresh while the schedule had stopped.
+    final pushOnly = gateFreshness(
+      [
+        run(
+          id: 1,
+          event: 'push',
+          created: '2026-12-16T08:30:00Z',
+          sha: 'aaaaaaaa11111111',
+        ),
+      ],
+      head: 'aaaaaaaa11111111',
+      now: now,
+    );
+    expect(pushOnly.stale, isTrue);
+    expect(pushOnly.line, contains('none on record'));
+
+    final fresh = gateFreshness(
+      [
+        run(
+          id: 2,
+          event: 'schedule',
+          created: '2026-12-16T03:17:00Z',
+          sha: 'aaaaaaaa11111111',
+        ),
+      ],
+      head: 'aaaaaaaa11111111',
+      now: now,
+    );
+    expect(fresh.stale, isFalse);
+    expect(fresh.line, contains('2 '));
+    expect(fresh.line, contains('on current main'));
+
+    // The newest scheduled run wins, and an old head is said out loud.
+    final oldHead = gateFreshness(
+      [
+        run(
+          id: 3,
+          event: 'schedule',
+          created: '2026-12-14T03:17:00Z',
+          sha: 'bbbbbbbb22222222',
+        ),
+        run(
+          id: 4,
+          event: 'schedule',
+          created: '2026-12-15T03:17:00Z',
+          sha: 'bbbbbbbb22222222',
+          conclusion: 'failure',
+        ),
+      ],
+      head: 'aaaaaaaa11111111',
+      now: now,
+    );
+    expect(oldHead.line, contains('4'));
+    expect(oldHead.line, contains('failure'));
+    expect(oldHead.line, contains('not current main'));
+
+    final stopped = gateFreshness(
+      [
+        run(
+          id: 5,
+          event: 'schedule',
+          created: '2026-12-13T03:17:00Z',
+          sha: 'aaaaaaaa11111111',
+        ),
+      ],
+      head: 'aaaaaaaa11111111',
+      now: now,
+    );
+    expect(stopped.stale, isTrue, reason: 'past 36 hours the schedule stopped');
   });
 
   test('every workflow that runs on a push refuses to run itself', () {
