@@ -963,3 +963,20 @@ the count could not pick its own form.
 `trSleepDelay` now chooses the plural from the number, the menu calls it, and
 the Arabic menu test reads all seven presets by their exact drawn text. That
 test failed on the 5 and 10 strings before the change and passes after it.
+
+## A running countdown stays on screen
+
+The tools row gives up its words when they do not fit, which is right for a
+word like "speed". It did the same to a running timer's countdown, and the
+countdown is the control's state. Measured at 360x480 with 2x text in Arabic:
+while idle the sleep chip said "نوم"; once a 5-minute timer started, the chip
+drew its icon only, so the only sign a timer was running was the chip's
+colour, and the number was nowhere on screen. The same flip happened at 320
+wide with 1.3 text and at 320 and 360 wide with 1.6 text.
+
+The row now drops the speed value first and keeps the countdown as long as the
+row still stays in one run, which is what the words were dropped to avoid. The
+test reads the countdown inside the sleep chip at 320 and 360 wide with 2x
+text, checks it is on screen and hit-testable, and checks the row did not
+overflow. At 360 it found no countdown before the change and finds one after.
+

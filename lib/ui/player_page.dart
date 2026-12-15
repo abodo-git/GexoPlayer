@@ -5959,12 +5959,23 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     }
 
     final abWidth = chipWidth(abLabel, hasIcon: false);
+    final iconWidth = chipWidth(null, hasIcon: true);
     final withLabels = chipWidth(speedLabel, hasIcon: true) +
         chipWidth(sleepLabel, hasIcon: true) +
         abWidth +
         16 /* the two gaps between three chips */;
     final avail = MediaQuery.sizeOf(context).width - 24 /* padding */ - 8;
     final showLabels = withLabels <= avail;
+    // A running timer's word is its state, not decoration. Dropping it with the
+    // other words left the countdown nowhere on screen, and the chip's colour
+    // alone cannot say how long is left. So when the row cannot hold every
+    // word, the speed value gives way first: the countdown keeps its place as
+    // long as the row still stays in one run, which is what the words were
+    // dropped to avoid.
+    final showSleepWord = rem == null
+        ? showLabels
+        : iconWidth + chipWidth(sleepLabel, hasIcon: true) + abWidth + 16 <=
+              avail;
     return Padding(
       padding: const EdgeInsets.fromLTRB(12, 0, 12, 2),
       child: Row(
@@ -6031,7 +6042,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           Icon(Icons.bedtime, size: 14, color: palette.text),
-                          if (showLabels) ...[
+                          if (showSleepWord) ...[
                             const SizedBox(width: 4),
                             Text(sleepLabel, style: labelStyle),
                           ],

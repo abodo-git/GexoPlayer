@@ -167,6 +167,65 @@ void main() {
     expect(cancel, findsNothing, reason: 'the timer was cancelled');
   });
 
+  // A running timer's countdown is the sleep chip's state. It used to be
+  // dropped with the other words when the row ran short, which left the number
+  // nowhere on screen - and the chip's colour alone cannot say how long is
+  // left. Measured at 2x text, where the row gives up its words: 360x480 in
+  // Arabic drew no countdown at all once the timer started.
+  for (final width in [320.0, 360.0]) {
+    testWidgets('a running countdown stays on screen at 2x text, $width wide', (
+      tester,
+    ) async {
+      tester.view.physicalSize = Size(width, 480);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      final language = GxL10n.lang;
+      GxL10n.lang = GxLang.ar;
+      addTearDown(() => GxL10n.lang = language);
+      final shot = GlobalKey();
+      await tester.pumpWidget(RepaintBoundary(
+        key: shot,
+        child: MaterialApp(
+          debugShowCheckedModeBanner: false,
+          home: PlayerPage(backend: FakeBackend(), persist: false),
+        ),
+      ));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byIcon(Icons.bedtime));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('الإيقاف بعد 5 دقائق'));
+      await tester.pumpAndSettle();
+
+      final countdown = find.descendant(
+        of: find
+            .ancestor(
+              of: find.byIcon(Icons.bedtime),
+              matching: find.byType(Row),
+            )
+            .first,
+        matching: find.byWidgetPredicate(
+          (w) =>
+              w is Text && RegExp(r'^\d:\d\d$').hasMatch(w.data ?? ''),
+        ),
+      );
+      expect(countdown, findsOneWidget,
+          reason: 'the timer is running, so its countdown is drawn');
+      expect(countdown.hitTestable(), findsOneWidget);
+      final rect = tester.getRect(countdown);
+      expect(rect.left, greaterThanOrEqualTo(0));
+      expect(rect.right, lessThanOrEqualTo(width));
+      expect(tester.takeException(), isNull,
+          reason: 'the row still stayed in one run, so nothing overflowed');
+      final dir = Platform.environment['SHOTS_DIR'];
+      if (dir != null) {
+        await savePng(tester, shot, '$dir/countdown_${width.toInt()}.png');
+      }
+    });
+  }
+
   testWidgets('the speed button announces the selected playback rate', (
     tester,
   ) async {
