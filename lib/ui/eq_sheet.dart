@@ -205,21 +205,13 @@ class _GxEqSheetState extends State<GxEqSheet> {
                   label: Text(tr('Reset')),
                 ),
                 ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    alignment: AlignmentDirectional.centerEnd,
-                    child: Text(
-                      '${eq.bands.map((b) => b.toStringAsFixed(1)).join('  ')} dB',
-                      style: TextStyle(
-                        fontFamily: 'monospace',
-                        fontSize: 9,
-                        color: p.quietText,
-                      ),
-                    ),
-                  ),
-                ),
+                // The ten values used to be printed a second time here, as
+                // "0.0  0.0  ... dB", one decimal each, while each slider draws
+                // its own value above it with no decimals. The same measurement
+                // in two places and two precisions is how a person learns not to
+                // trust either; the slider's own label is the one that moves
+                // with the band.
+                const Spacer(),
               ],
             ),
           ],

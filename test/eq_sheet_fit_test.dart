@@ -1,9 +1,11 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:gexoplayer/core/audio_engine.dart';
 import 'package:gexoplayer/core/backend.dart';
 import 'package:gexoplayer/core/strings.dart';
 import 'package:gexoplayer/ui/eq_sheet.dart';
 import 'package:gexoplayer/ui/player_page.dart';
+import 'package:gexoplayer/ui/theme.dart';
 
 import 'support.dart';
 
@@ -288,4 +290,42 @@ void main() {
       print('eq reach ${lang.name}: opened through the menu');
     });
   }
+
+  testWidgets('a band value is printed once, not twice at two precisions', (
+    tester,
+  ) async {
+    // The sheet used to print every band twice: once above its slider with no
+    // decimals, and again along the bottom as "0.0  0.0  ... dB". One number,
+    // one place, and the one that stays is the one that moves with the band.
+    tester.view.physicalSize = const Size(420, 820);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    final engine = AudioEngine(
+      backend: FakeBackend(),
+      onChanged: () {},
+      checkFiles: false,
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        debugShowCheckedModeBanner: false,
+        home: Scaffold(
+          body: Builder(
+            builder: (c) => TextButton(
+              onPressed: () => GxEqSheet.show(
+                c,
+                engine: engine,
+                palette: modernPalette,
+                onChanged: () {},
+              ),
+              child: const Text('open'),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('0.0  0.0'), findsNothing);
+    expect(find.textContaining(' dB'), findsNothing);
+  });
 }
