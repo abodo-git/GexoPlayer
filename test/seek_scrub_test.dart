@@ -209,6 +209,25 @@ void main() {
     );
   });
 
+  testWidgets('a pointer cancellation does not commit the seek', (tester) async {
+    final seeks = <Duration>[];
+    await tester.pumpWidget(harness(
+      position: const Duration(seconds: 6),
+      duration: const Duration(minutes: 4),
+      onSeek: seeks.add,
+    ));
+    final gesture = await dragSlider(tester, [0.1, 0.5], release: false);
+    expect(labels(tester, preview: true), contains('2:00'));
+    await gesture.cancel();
+    await tester.pump();
+    expect(seeks, isEmpty);
+    expect(labels(tester, preview: true), isEmpty);
+    expect(labels(tester), contains('0:06'));
+
+    await dragSlider(tester, [0.25, 0.5]);
+    expect(seeks, hasLength(1));
+  });
+
   testWidgets('a track change cancels an unfinished drag', (tester) async {
     final seeks = <Duration>[];
     const length = Duration(minutes: 4);

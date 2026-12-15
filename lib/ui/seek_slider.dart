@@ -214,16 +214,24 @@ class GxSeekSliderState extends State<GxSeekSlider> {
               // track went from 108,100,116 to the accent 150,113,255.
               child: KeyedSubtree(
                 key: ValueKey<bool>(_known),
-                child: Slider(
-                  key: widget.sliderKey,
-                  value: _known ? shown.inMilliseconds.toDouble() : 0,
-                  max: maxMs,
-                  semanticFormatterCallback: (v) => _known
-                      ? '${tr('Position')} ${fmtTime(Duration(milliseconds: v.round()))}'
-                      : tr('Position unknown'),
-                  onChangeStart: _known ? _start : null,
-                  onChanged: _known ? _move : null,
-                  onChangeEnd: _known ? _end : null,
+                child: Listener(
+                  onPointerCancel: (_) {
+                    // Material ends a cancelled pointer gesture through the
+                    // same callback as a release. Drop its preview before
+                    // that callback can commit a seek.
+                    if (_scrub != null) setState(() => _scrub = null);
+                  },
+                  child: Slider(
+                    key: widget.sliderKey,
+                    value: _known ? shown.inMilliseconds.toDouble() : 0,
+                    max: maxMs,
+                    semanticFormatterCallback: (v) => _known
+                        ? '${tr('Position')} ${fmtTime(Duration(milliseconds: v.round()))}'
+                        : tr('Position unknown'),
+                    onChangeStart: _known ? _start : null,
+                    onChanged: _known ? _move : null,
+                    onChangeEnd: _known ? _end : null,
+                  ),
                 ),
               ),
             ),
