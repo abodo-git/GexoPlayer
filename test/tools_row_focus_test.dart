@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gexoplayer/core/backend.dart';
 import 'package:gexoplayer/ui/gx_button.dart';
@@ -67,6 +68,50 @@ void main() {
     expect(ordersAbove(tester, loop),
         contains(FocusSlots.playerControlLoop.toDouble()),
         reason: 'the A-B chip has no declared slot');
+  });
+
+  testWidgets('the loop button keeps its name through all three states', (
+    tester,
+  ) async {
+    final handle = tester.ensureSemantics();
+    final fake = FakeBackend();
+    try {
+      await tester.pumpWidget(MaterialApp(
+        home: PlayerPage(backend: fake, persist: false),
+      ));
+      await tester.pumpAndSettle();
+      SemanticsNode loopButton() => semanticsSaying(tester,
+          (data) => data.label == 'A-B loop', what: 'the A-B loop button');
+      Future<void> tap() async {
+        final button = loopButton();
+        expect(button.getSemanticsData().hasAction(SemanticsAction.tap), isTrue);
+        semanticsOwnerOf(tester).performAction(button.id, SemanticsAction.tap);
+        await tester.pumpAndSettle();
+      }
+
+      const a = Duration(seconds: 10);
+      const b = Duration(seconds: 20);
+      fake.emitPosition(a);
+      await tester.pump();
+      expect(loopButton().getSemanticsData().value, 'Off');
+      await tap();
+      expect(loopButton().getSemanticsData().value, 'A set');
+      expect(fake.loopB, isNull);
+
+      fake.emitPosition(b);
+      await tester.pump();
+      await tap();
+      expect(loopButton().getSemanticsData().value, 'A-B on');
+      expect(fake.loopA, a);
+      expect(fake.loopB, b);
+
+      await tap();
+      expect(loopButton().getSemanticsData().value, 'Off');
+      expect(fake.loopA, isNull);
+      expect(fake.loopB, isNull);
+    } finally {
+      handle.dispose();
+    }
   });
 
   testWidgets('the A-B chip says what it is doing in Arabic, not in English', (

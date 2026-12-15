@@ -424,6 +424,7 @@ const _ar = <String, String>{
   'Shuffle': 'عشوائي',
   // Short on purpose: the tools row gives up its words rather than wrap, so a
   // long label turns the chip icon-only and the state disappears with it.
+  'A-B loop': 'تكرار بين النقطتين A وB',
   'A-B on': 'تكرار A-B',
   'A set': 'من A',
   'Shuffle on (S)': 'العشوائي مفعّل (S)',

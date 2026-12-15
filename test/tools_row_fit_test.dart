@@ -214,7 +214,7 @@ void main() {
       // the chip's own node now, with the pill's subtree excluded.
       final semantics = tester.ensureSemantics();
       final unnamed = <String>[];
-      for (final name in [tr('Playback speed'), tr('Sleep'), 'A-B']) {
+      for (final name in [tr('Playback speed'), tr('Sleep'), tr('A-B loop')]) {
         if (find.bySemanticsLabel(name).evaluate().isEmpty) unnamed.add(name);
       }
       semantics.dispose();

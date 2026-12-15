@@ -6033,6 +6033,8 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
                   slot: FocusSlots.playerControlLoop,
                   child: _chip(
                   active: engine.loopA != null,
+                  semanticsLabel: tr('A-B loop'),
+                  semanticsValue: engine.loopA == null ? tr('Off') : abLabel,
                   onTap: () {
                     engine.cycleLoop(pos);
                     setState(() {});
