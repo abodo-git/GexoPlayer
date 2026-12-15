@@ -502,12 +502,24 @@ class GxDialogFrame extends StatelessWidget {
     required this.title,
     required this.body,
     required this.actions,
+    this.pinnedTitle = false,
   });
 
   final GxPalette palette;
   final Widget title;
   final Widget body;
   final List<Widget> actions;
+
+  /// Keep the title on screen while the body scrolls.
+  ///
+  /// Off by default, because a title that scrolls away is the cheaper promise:
+  /// the frame cannot be pushed past its surface by a title of any length. Turn
+  /// it on when the title is the answer to a question the reader needs while
+  /// they type - the tag editor names the track that Save will write to, and
+  /// with the keyboard up that name was scrolling off the top of the surface,
+  /// leaving a clipped field label where it had been. The caller keeps such a
+  /// title short: it is drawn at its natural height, outside the scroll.
+  final bool pinnedTitle;
 
   @override
   Widget build(BuildContext context) {
@@ -531,23 +543,37 @@ class GxDialogFrame extends StatelessWidget {
             // the title outside the scroll it was the other way round: the title
             // took its full height and pushed the actions out of the surface -
             // measured at 3px past it with a long playlist name at 2x.
+            if (pinnedTitle)
+              Padding(
+                padding: const EdgeInsetsDirectional.fromSTEB(24, 20, 24, 2),
+                child: DefaultTextStyle.merge(
+                  style: TextStyle(
+                    color: palette.text,
+                    fontSize: 20,
+                    fontWeight: FontWeight.w500,
+                  ),
+                  child: title,
+                ),
+              ),
             Flexible(
               child: SingleChildScrollView(
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Padding(
-                      padding: const EdgeInsetsDirectional.fromSTEB(24, 20, 24, 2),
-                      child: DefaultTextStyle.merge(
-                        style: TextStyle(
-                          color: palette.text,
-                          fontSize: 20,
-                          fontWeight: FontWeight.w500,
+                    if (!pinnedTitle)
+                      Padding(
+                        padding:
+                            const EdgeInsetsDirectional.fromSTEB(24, 20, 24, 2),
+                        child: DefaultTextStyle.merge(
+                          style: TextStyle(
+                            color: palette.text,
+                            fontSize: 20,
+                            fontWeight: FontWeight.w500,
+                          ),
+                          child: title,
                         ),
-                        child: title,
                       ),
-                    ),
                     Padding(
                       padding:
                           const EdgeInsetsDirectional.fromSTEB(24, 10, 24, 16),

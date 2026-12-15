@@ -146,6 +146,46 @@ void main() {
     });
   }
 
+  testWidgets('the track name stays on screen while the fields scroll', (
+    tester,
+  ) async {
+    // The title says which track Save writes to, and it is the only line on
+    // the surface that does. With the keyboard up the fields scroll; the title
+    // used to scroll off with them, leaving a clipped field label where it had
+    // been - the screenshot at 320x568 x1.6 Arabic shows exactly that.
+    const size = Size(320, 568);
+    const keyboard = 260.0;
+    if (GxL10n.lang != GxLang.en) GxL10n.lang = GxLang.en;
+    final key = GlobalKey();
+    await tester.pumpWidget(tree(key, size, 1.6, 0));
+    await openEditor(tester, size);
+    await tester.pumpWidget(tree(key, size, 1.6, keyboard));
+    await tester.pumpAndSettle();
+
+    // Scroll to the last field, which is what the keyboard does on its own.
+    await tester.ensureVisible(find.byKey(const ValueKey('tag-track')));
+    await tester.pumpAndSettle();
+
+    final title = find.byKey(const ValueKey('tag-dialog-title'));
+    expect(title, findsOneWidget);
+    final t = tester.getRect(title);
+    final panel = tester.getRect(dialogPanel());
+    expect(t.top, greaterThanOrEqualTo(panel.top - 0.5),
+        reason: 'the title must not be scrolled off the top of the surface');
+    expect(t.bottom, lessThanOrEqualTo(panel.bottom + 0.5),
+        reason: 'the title must sit inside the surface');
+    expect(t.bottom, lessThanOrEqualTo(size.height - keyboard + 0.5),
+        reason: 'the title must be above the keyboard');
+    // And it still names a track rather than a generic string.
+    final named = (tester.widget<Text>(title)).data!;
+    expect(named, startsWith(tr('Edit tags:')));
+    expect(
+      demoTracks(cover: cover).any((t) => named.contains(t.title)),
+      isTrue,
+      reason: 'the title names a track: $named',
+    );
+  });
+
   testWidgets('in Arabic the primary action sits left of the secondary one', (
     tester,
   ) async {

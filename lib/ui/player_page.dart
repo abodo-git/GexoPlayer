@@ -350,6 +350,10 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
         textDirection: GxL10n.rtl ? TextDirection.rtl : TextDirection.ltr,
         child: GxDialogFrame(
           palette: palette,
+          // Pinned: with the keyboard up the fields scroll, and the line that
+          // says which track Save writes to used to scroll off the top with
+          // them - leaving a clipped field label where it had been.
+          pinnedTitle: true,
           // The title names the track, because Save writes to the track this
           // dialog was opened for and nothing else on screen says which one that
           // is. The name is the only answer to "which file am I about to edit",
