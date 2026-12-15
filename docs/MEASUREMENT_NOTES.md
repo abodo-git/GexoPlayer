@@ -868,3 +868,17 @@ So before a screenshot becomes a defect, two questions: is the thing I am
 reading a measurement or an interpretation, and is the frame a finished state
 or a moment in one? If the answer needs the second, the instrument is a widget
 test with a rect or a string, not a picture.
+
+## A control can have a name and still be unusable
+
+The tools row had a test for each button's name, but that could not tell
+whether the same node exposed a tap or a value. The sleep button had a name
+and no tap, then lost its name when the countdown took its place. The speed
+button kept its name and tap but returned an empty value even at 1x.
+
+The widget tests now read the name, action and value from the same semantics
+node. They invoke the tap through the semantics owner, check what opened, and
+check the updated value. For playback speed this opens the menu, chooses 1.5x,
+and verifies both the new semantics value and what reached the fake backend.
+This verifies the Flutter interface, not the way a physical screen reader
+pronounces the value.

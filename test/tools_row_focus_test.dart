@@ -70,6 +70,35 @@ void main() {
         reason: 'the A-B chip has no declared slot');
   });
 
+  testWidgets('the speed button announces the selected playback rate', (
+    tester,
+  ) async {
+    final handle = tester.ensureSemantics();
+    final fake = FakeBackend();
+    try {
+      await tester.pumpWidget(MaterialApp(
+        home: PlayerPage(backend: fake, persist: false),
+      ));
+      await tester.pumpAndSettle();
+      SemanticsNode speedButton() => semanticsSaying(
+        tester,
+        (data) => data.label == 'Playback speed' &&
+            data.hasAction(SemanticsAction.tap),
+        what: 'the actionable playback speed button',
+      );
+      final speed = speedButton();
+      expect(speed.getSemanticsData().value, '1x');
+      semanticsOwnerOf(tester).performAction(speed.id, SemanticsAction.tap);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('1.5x'));
+      await tester.pumpAndSettle();
+      expect(fake.speed, 1.5);
+      expect(speedButton().getSemanticsData().value, '1.5x');
+    } finally {
+      handle.dispose();
+    }
+  });
+
   testWidgets('the loop button keeps its name through all three states', (
     tester,
   ) async {

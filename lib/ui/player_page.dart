@@ -5994,6 +5994,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
                       child: _chip(
                         active: engine.speed != 1.0,
                         semanticsLabel: tr('Playback speed'),
+                        semanticsValue: speedLabel,
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
