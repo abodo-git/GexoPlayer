@@ -39,6 +39,20 @@ void main() {
     expect(missing, isEmpty, reason: 'untranslated: $missing');
   });
 
+  test('a count inside a sentence takes the form the count takes', () {
+    // "أُضيف 3 مقطعًا" was the singular accusative for a number that takes the
+    // broken plural, in a sentence the person reads right after a scan.
+    GxL10n.lang = GxLang.ar;
+    expect(trAddedFromFolder(3), 'أُضيف 3 مقاطع من المجلد');
+    expect(trAddedFromFolder(15), 'أُضيف 15 مقطعًا من المجلد');
+    expect(trImported(3), 'تم استيراد 3 مقاطع');
+    expect(trImported(15), 'تم استيراد 15 مقطعًا');
+    GxL10n.lang = GxLang.en;
+    expect(trAddedFromFolder(3), 'Added 3 tracks from folder');
+    expect(trImported(3), 'Imported 3 tracks');
+    GxL10n.lang = GxLang.en;
+  });
+
   test('Arabic lookup falls back to English for unknown keys', () {
     GxL10n.lang = GxLang.ar;
     addTearDown(() => GxL10n.lang = GxLang.en);

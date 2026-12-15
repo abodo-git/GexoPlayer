@@ -1411,8 +1411,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     messenger.showSnackBar(
       SnackBar(
         content: Text(
-          tr('Added {} tracks from folder')
-              .replaceFirst('{}', '${found.length}'),
+          trAddedFromFolder(found.length),
         ),
       ),
     );
@@ -1450,7 +1449,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
         return;
       }
       await engine.addTracks(paths.map(GxTrack.fromPath));
-      var said = tr('Imported {} tracks').replaceFirst('{}', '${paths.length}');
+      var said = trImported(paths.length);
       if (read2.unreadable > 0) {
         // Seven of ten is not the whole file: the sentence names the lines it
         // could not use, or the person believes the playlist was imported.

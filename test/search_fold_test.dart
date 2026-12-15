@@ -220,6 +220,14 @@ void main() {
       addTearDown(() => GxL10n.lang = GxLang.en);
       expect(trFound(1), '1 نتيجة');
       expect(trFound(12), '12 نتيجة');
+      // The noun follows the number: 3 to 10 take the plural, and zero and two
+      // are named rather than counted. Measured before the fix: "3 نتيجة".
+      expect(trFound(3), '3 نتائج');
+      expect(trFound(10), '10 نتائج');
+      expect(trFound(103), '103 نتائج');
+      expect(trFound(111), '111 نتيجة');
+      expect(trFound(0), 'لا نتائج');
+      expect(trFound(2), 'نتيجتان');
       GxL10n.lang = GxLang.en;
       expect(trFound(1), '1 found');
       expect(trFound(12), '12 found');

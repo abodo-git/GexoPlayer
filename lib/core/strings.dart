@@ -25,7 +25,18 @@ String trAddingTo(String name) => tr('Adding to "{}"').replaceFirst('{}', name);
 
 /// "3 found" / "النتائج: 3" - the count in a search field. Each locale puts
 /// the number where it belongs rather than following English's order.
-String trFound(int n) => tr('{} found').replaceFirst('{}', '$n');
+/// Arabic inflects the count, so the noun is chosen by the number: 3 to 10
+/// take the broken plural, 11 and up the singular. A single fixed "نتيجة" said
+/// "3 نتيجة" for three results, which is the same mistake the sleep menu made
+/// with its minutes.
+String trFound(int n) {
+  if (!GxL10n.rtl) return tr('{} found').replaceFirst('{}', '$n');
+  if (n == 0) return tr('No results');
+  if (n == 2) return tr('Two results');
+  final r = n % 100;
+  if (r >= 3 && r <= 10) return '$n ${tr('results')}';
+  return '$n ${tr('result')}';
+}
 
 /// "Playing 3 of 12" - where you are in the queue. The verb is there because
 /// a bare "3 of 12" reads equally well as a page number. Each locale orders the
@@ -170,6 +181,15 @@ String trSleepDelay(int minutes) {
   }
   return tr('Stop after {} min').replaceFirst('{}', '$minutes');
 }
+
+/// What a folder scan says it added: the count in the sentence, in the form
+/// the count takes. "أُضيف 3 مقطعًا" was the singular for a number that takes
+/// the plural, and the fix is the same one the counts already use.
+String trAddedFromFolder(int n) =>
+    tr('Added {} from folder').replaceFirst('{}', trTracks(n));
+
+/// What importing a playlist file says it added, by the same rule.
+String trImported(int n) => tr('Imported {}').replaceFirst('{}', trTracks(n));
 
 /// "1 track" / "مقطعان"
 String trTracks(int n) => _count(
@@ -526,8 +546,8 @@ const _ar = <String, String>{
   // Kept short so it does not break and leave one word alone on its line.
   'Play, pause, next, previous, stop': 'تشغيل، إيقاف، التالي، السابق',
   'On': 'تشغيل',
-  'Added {} tracks from folder': 'أُضيف {} مقطعًا من المجلد',
-  'Imported {} tracks': 'تم استيراد {} مقطعًا',
+  'Added {} from folder': 'أُضيف {} من المجلد',
+  'Imported {}': 'تم استيراد {}',
   '{} tracks were not written: their names contain a line break':
       'لم تُكتب {} مقاطع: أسماؤها تحتوي على سطر جديد',
   '{} lines in that playlist could not be read':
