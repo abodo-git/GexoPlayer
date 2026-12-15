@@ -107,6 +107,50 @@ Map<String, String> _jobBlocks(String text) {
   return out;
 }
 
+/// Problems with a candidate windows-gate.yml. Empty means it runs the suite,
+/// daily, and cannot publish anything.
+///
+/// Comments are stripped first: a check that reads the raw text passes on a
+/// line someone commented out, and that is the failure mode this whole file
+/// exists to catch elsewhere.
+List<String> windowsGateProblems(String text) {
+  final out = <String>[];
+  final live = [
+    for (final l in text.split('\n'))
+      if (!l.trimLeft().startsWith('#')) l,
+  ];
+  final body = live.join('\n');
+  final runsSuite = live.any((l) =>
+      l.trimLeft().startsWith('- run:') && l.contains('flutter test')) ||
+      RegExp(r'^\s*run:\s*\|?[\s\S]*?flutter test', multiLine: true)
+          .hasMatch(body);
+  if (!runsSuite) {
+    out.add('no step runs the suite: flutter test is not on a live line');
+  }
+  if (!body.contains('schedule:')) {
+    out.add('no daily schedule');
+  }
+  if (!RegExp(r"- cron:\s*'").hasMatch(body)) {
+    out.add('the schedule has no cron');
+  }
+  if (body.contains('continue-on-error')) {
+    out.add('a step can continue-on-error, so a red suite would not fail the '
+        'job');
+  }
+  for (final forbidden in [
+    'upload-artifact',
+    'flutter build',
+    'Compress-Archive',
+    'gh release',
+    'softprops/action-gh-release',
+  ]) {
+    if (body.contains(forbidden)) {
+      out.add('it publishes: $forbidden');
+    }
+  }
+  return out;
+}
+
 void main() {
   test('every workflow that runs on a push refuses to run itself', () {
     final dir = Directory('.github/workflows');
@@ -162,23 +206,60 @@ jobs:
     // no archive, no release. Written as a guard because the next person who
     // wants "just a zip from CI" will find this file first.
     final text = File('.github/workflows/windows-gate.yml').readAsStringSync();
-    expect(text, contains('flutter test'),
-        reason: 'the gate runs the suite; that is the whole job');
-    expect(text, contains('schedule:'),
-        reason: 'a gate that only runs when someone remembers is not a daily '
-            'gate');
-    for (final forbidden in [
-      'upload-artifact',
-      'flutter build',
-      'Compress-Archive',
-      'gh release',
-      'softprops/action-gh-release',
-      'flutter build apk',
-    ]) {
-      expect(text.contains(forbidden), isFalse,
-          reason: 'the Windows gate must publish nothing, and it mentions '
-              '"$forbidden"');
-    }
+    expect(windowsGateProblems(text), isEmpty,
+        reason: windowsGateProblems(text).join('; '));
+  });
+
+  test('the gate check fails on a workflow that only mentions the suite', () {
+    // A guard that greps the file for "flutter test" passes on a line that is
+    // commented out, which is the shape of every check that measured the text
+    // instead of the thing. The planted controls are a commented run line, a
+    // gate that would not fail the job, and an archive step.
+    const commented = '''
+on:
+  schedule:
+    - cron: '17 3 * * *'
+jobs:
+  suite:
+    runs-on: windows-latest
+    steps:
+      # - run: flutter test
+      - run: echo skipped
+''';
+    expect(windowsGateProblems(commented).any((p) => p.contains('no step runs')),
+        isTrue, reason: windowsGateProblems(commented).join('; '));
+
+    const lenient = '''
+on:
+  schedule:
+    - cron: '17 3 * * *'
+jobs:
+  suite:
+    runs-on: windows-latest
+    steps:
+      - run: flutter test
+        continue-on-error: true
+''';
+    expect(
+        windowsGateProblems(lenient).any((p) => p.contains('continue-on-error')),
+        isTrue,
+        reason: windowsGateProblems(lenient).join('; '));
+
+    const packaging = '''
+on:
+  schedule:
+    - cron: '17 3 * * *'
+jobs:
+  suite:
+    runs-on: windows-latest
+    steps:
+      - run: flutter test
+      - uses: actions/upload-artifact@v4
+''';
+    expect(
+        windowsGateProblems(packaging).any((p) => p.contains('upload-artifact')),
+        isTrue,
+        reason: windowsGateProblems(packaging).join('; '));
   });
 
   test('a workflow that only runs when a person presses it needs no guard', () {
