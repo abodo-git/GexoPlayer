@@ -130,6 +130,10 @@ List<String> windowsGateProblems(String text) {
   if (!runsSuite) {
     out.add('no step runs the suite: flutter test is not on a live line');
   }
+  if (!live.any((l) => l.contains('flutter analyze'))) {
+    out.add('no step analyzes: the Windows verdict would cover the tests and '
+        'not the analyzer, which is half of what the local gate measures');
+  }
   if (!body.contains('schedule:')) {
     out.add('no daily schedule');
   }
@@ -444,6 +448,21 @@ jobs:
       - run: flutter test
         continue-on-error: true
 ''';
+    const noAnalyze = '''
+on:
+  schedule:
+    - cron: '17 3 * * *'
+jobs:
+  suite:
+    runs-on: windows-latest
+    steps:
+      - run: flutter test
+''';
+    expect(
+        windowsGateProblems(noAnalyze).any((p) => p.contains('no step analyzes')),
+        isTrue,
+        reason: windowsGateProblems(noAnalyze).join('; '));
+
     expect(
         windowsGateProblems(lenient).any((p) => p.contains('continue-on-error')),
         isTrue,

@@ -47,6 +47,13 @@ jobs:
           cache: true
       - name: Install dependencies
         run: flutter pub get
+      # The local gate measures the analyzer as well as the suite, so a Windows
+      # run that only ran the tests would answer a narrower question than the
+      # one the gate asks. Analyzer findings can be platform-shaped - a
+      # conditional import is the obvious one - and this is the only place a
+      # Windows answer to that question exists.
+      - name: Analyze
+        run: flutter analyze --no-fatal-infos
       - name: Run the suite
         shell: bash
         run: |
