@@ -149,7 +149,8 @@ class AudioEngine {
     // _onPlayError writes the failure to the log and marks the track.
     this.backend.errors.listen((m) => unawaited(_onPlayError(m)));
     this.backend.completed.listen((done) {
-      if (!done) return;
+      // A completion delivered after a pause may not restart playback.
+      if (!done || !_intendsPlay) return;
       final next = playlist.next(auto: true);
       // The queue running out is not a stop: nobody pressed anything and the
       // track played to its end. Only the playlist knows the difference, so it

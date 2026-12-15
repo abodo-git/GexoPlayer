@@ -159,6 +159,31 @@ void main() {
     });
   });
 
+  test('late track completion cannot advance the queue after a sleep pause', () {
+    fakeAsync((a) {
+      final backend = FakeBackend();
+      final engine = AudioEngine(
+        onChanged: () {},
+        backend: backend,
+        checkFiles: false,
+      );
+      final first = GxTrack('/demo/sleep-first.mp3', 'First');
+      final second = GxTrack('/demo/sleep-second.mp3', 'Second');
+      engine.addTracks([first, second]);
+      a.flushMicrotasks();
+      expect(backend.isPlaying, isTrue);
+      engine.sleep.start(const Duration(seconds: 10));
+      a.elapse(const Duration(seconds: 10));
+      expect(backend.isPlaying, isFalse);
+
+      backend.finishTrack();
+      a.flushMicrotasks();
+      expect(backend.openLog, [first.path]);
+      expect(engine.playlist.current, same(first));
+      expect(backend.isPlaying, isFalse);
+    });
+  });
+
   test('the engine takes the volume down and hands it back', () {
     fakeAsync((a) {
       final backend = FakeBackend();

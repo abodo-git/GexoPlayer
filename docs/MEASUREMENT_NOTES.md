@@ -916,3 +916,9 @@ pause immediately. A fake that waits for acknowledgement measured full volume
 zero until the pause finishes, then restores the user's setting. A replaced
 timer's pending pause cannot restore the new timer's fade. This measures the
 order of calls and state, not the sound on hardware.
+
+A pause can also precede a late engine event. Two regressions send an event
+only after the fake backend has paused: a missing-file error and a track
+completion. Either used to open the next file and start playback. The sleep
+pause now clears playback intent, and neither event may advance a paused
+queue. Normal completion while playing still advances it.
