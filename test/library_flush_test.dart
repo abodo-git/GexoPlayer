@@ -9,6 +9,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:gexoplayer/core/backend.dart';
 import 'support/folder_listing.dart';
 import 'package:gexoplayer/core/library.dart';
+import 'package:gexoplayer/core/state.dart';
 import 'package:gexoplayer/core/state_store.dart';
 import 'package:gexoplayer/ui/player_page.dart';
 import 'package:gexoplayer/core/strings.dart';
@@ -157,6 +158,36 @@ void main() {
       expect(onDisk, moved, reason: 'saved on leaving the app');
     });
   }
+
+  testWidgets('a play goes to the library that loaded, not the startup copy', (
+    tester,
+  ) async {
+    final startup = GxLibrary();
+    final loaded = library();
+    final track = demoTracks().first;
+    final store = _SlowLoad(() async => file, loaded);
+    final fake = FakeBackend();
+    await tester.pumpWidget(MaterialApp(home: PlayerPage(
+      backend: fake,
+      checkFiles: false,
+      persist: true,
+      initialLibrary: startup,
+      libraryStore: store,
+      stateStore: _RestoredQueue(GxPlayerState()
+        ..tracks = [track.path]
+        ..index = 0),
+    )));
+    store.finish();
+    await tester.pumpAndSettle();
+    expect(fake.opened, track.path);
+    await tester.tap(find.byIcon(Icons.play_circle_fill));
+    await tester.pumpAndSettle();
+    expect(fake.isPlaying, isTrue);
+    fake.emitPosition(const Duration(seconds: 31));
+    await tester.pump();
+    expect(loaded.plays, {track.path: 1});
+    expect(startup.plays, isEmpty);
+  });
 
   testWidgets('an edit made while the library is still loading is not thrown '
       'away when the load lands', (tester) async {
@@ -423,4 +454,12 @@ class _SlowLoad extends GxLibraryStore {
       release('loading');
     }
   }
+}
+
+class _RestoredQueue extends StateStore {
+  _RestoredQueue(this.state) : super(file: null);
+  final GxPlayerState state;
+
+  @override
+  Future<GxPlayerState> load() async => state;
 }

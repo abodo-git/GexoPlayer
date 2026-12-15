@@ -109,7 +109,7 @@ void main() {
       onChanged: () {},
       checkFiles: false,
     );
-    bindPlayCounting(engine, lib, GxPlayCounter());
+    bindPlayCounting(engine, () => lib, GxPlayCounter());
     final tracks = demoTracks();
     engine.playlist.add(tracks);
     await engine.playIndex(0);
@@ -137,7 +137,7 @@ void main() {
       onChanged: () {},
       checkFiles: false,
     );
-    bindPlayCounting(engine, lib, GxPlayCounter());
+    bindPlayCounting(engine, () => lib, GxPlayCounter());
     final track = demoTracks().last;
     expect(track.duration, isNull);
     engine.playlist.add([track]);
@@ -166,7 +166,7 @@ void main() {
       onChanged: () {},
       checkFiles: false,
     );
-    bindPlayCounting(engine, lib, GxPlayCounter());
+    bindPlayCounting(engine, () => lib, GxPlayCounter());
     final tracks = demoTracks().take(2).toList();
     for (final track in tracks) {
       lib.entries[track.path] = GxEntry(track.path, track.title);
@@ -191,7 +191,7 @@ void main() {
       onChanged: () {},
       checkFiles: false,
     );
-    bindPlayCounting(engine, lib, GxPlayCounter());
+    bindPlayCounting(engine, () => lib, GxPlayCounter());
     final track = demoTracks().first;
     await engine.restore(
       GxPlayerState()..tracks = [track.path]..index = 0,
@@ -221,7 +221,7 @@ void main() {
       onChanged: () {},
       checkFiles: false,
     );
-    bindPlayCounting(engine, lib, GxPlayCounter());
+    bindPlayCounting(engine, () => lib, GxPlayCounter());
     engine.playlist.add(demoTracks());
     // The queue is loaded and the app has just opened: a position arrives from
     // the restored session. That is not listening.

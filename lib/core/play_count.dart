@@ -64,10 +64,11 @@ class GxPlayCounter {
 /// Wire the rule to an engine and a library.
 ///
 /// This is the page's job, kept here so it can be tested without a widget: the
-/// page calls it once and does not repeat the rule anywhere else.
+/// page calls it once and does not repeat the rule anywhere else. Read the
+/// current library when recording a play: a load can replace the startup copy.
 void bindPlayCounting(
   AudioEngine engine,
-  GxLibrary library,
+  GxLibrary Function() currentLibrary,
   GxPlayCounter counter, {
   void Function()? onChanged,
 }) {
@@ -77,7 +78,7 @@ void bindPlayCounting(
   };
   engine.onTrackCompleted = (t) {
     if (counter.finished(t.path)) {
-      library.played(t.path);
+      currentLibrary().played(t.path);
       onChanged?.call();
     }
   };
@@ -92,7 +93,7 @@ void bindPlayCounting(
     final t = engine.playlist.current;
     if (t == null) return;
     if (counter.tick(t.path, d)) {
-      library.played(t.path);
+      currentLibrary().played(t.path);
       onChanged?.call();
     }
   });

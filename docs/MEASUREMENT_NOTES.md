@@ -932,3 +932,12 @@ first of two tracks without a position tick at the threshold. Before the fix
 the second track started and history stayed empty. Now the first track is
 counted once and goes into Recently Played. The second track is still opened
 but is not counted just for starting.
+
+## A play must reach the library on screen
+
+The player binds history before loading the library. The binding kept the
+startup object even after the load replaced it. In a widget test with those
+two objects kept separate, playing the restored track past 30 seconds left
+the loaded library's counts empty. The binding now gets the current library
+when it records a play. The same test sees one play on the loaded library and
+none on the discarded startup copy.

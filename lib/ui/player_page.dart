@@ -788,7 +788,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     }
     // A play is not a start: see docs/PLAY_COUNTS.md. The rule and the wiring
     // live in play_count.dart so they can be tested without a widget.
-    bindPlayCounting(engine, library, _plays, onChanged: _libChanged);
+    bindPlayCounting(engine, () => library, _plays, onChanged: _libChanged);
     // A length read from a file goes into the index as well. The index is what
     // the playlist editor, the album lengths and every list outside the player
     // read, and only a scan ever wrote to it - so the player knew 56:46:16 and
