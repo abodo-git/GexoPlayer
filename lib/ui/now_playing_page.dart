@@ -16,6 +16,7 @@ import '../core/track.dart';
 import 'bidi_text.dart';
 import 'empty_state.dart';
 import 'level_bars.dart';
+import 'name_fit.dart';
 import 'seek_slider.dart';
 import 'theme.dart';
 import 'gx_button.dart';
@@ -452,11 +453,24 @@ class _NowPlayingPageState extends State<NowPlayingPage> {
               ),
             ),
             Flexible(
-              child: UserText(
-                next.title,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(color: pal.text, fontSize: 11),
+              child: LayoutBuilder(
+                builder: (_, c) {
+                  final style = TextStyle(color: pal.text, fontSize: 11);
+                  // The artist is named when the line can hold both: the next
+                  // track has no cover on this screen, so unlike the playing
+                  // one the artist is not already somewhere else.
+                  return UserText(
+                    fitOneLine(
+                      [next.display, next.title],
+                      style,
+                      c.maxWidth,
+                      context,
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: style,
+                  );
+                },
               ),
             ),
           ],

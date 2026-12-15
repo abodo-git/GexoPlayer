@@ -367,4 +367,23 @@ void main() {
     expect(bold('later line'), isFalse,
         reason: 'a line that has not started must not look current');
   });
+
+  testWidgets('the up-next line names the artist when it fits', (tester) async {
+    await pump(tester);
+    // A wide window holds "Up next · Alpha Trio · Amber". The next track has no
+    // cover on this screen, so the artist is not named anywhere else.
+    tester.view.physicalSize = const Size(1000, 820);
+    await tester.pumpAndSettle();
+    expect(find.text('Alpha Trio \u00b7 Amber'), findsOneWidget);
+  });
+
+  testWidgets('the up-next line drops the artist before it cuts the title', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(320, 568);
+    addTearDown(tester.view.resetPhysicalSize);
+    await pump(tester);
+    expect(find.text('Amber'), findsWidgets);
+    expect(find.text('Alpha Trio \u00b7 Amber'), findsNothing);
+  });
 }
