@@ -209,6 +209,37 @@ void main() {
     );
   });
 
+  testWidgets('a track change cancels an unfinished drag', (tester) async {
+    final seeks = <Duration>[];
+    const length = Duration(minutes: 4);
+    await tester.pumpWidget(harness(
+      trackPath: '/music/first.mp3',
+      position: Duration.zero,
+      duration: length,
+      onSeek: seeks.add,
+    ));
+    final gesture = await dragSlider(tester, [0.1, 0.5], release: false);
+    expect(labels(tester, preview: true), contains('2:00'));
+
+    await tester.pumpWidget(harness(
+      trackPath: '/music/second.mp3',
+      position: const Duration(seconds: 1),
+      duration: length,
+      onSeek: seeks.add,
+    ));
+    final rect = tester.getRect(find.byType(Slider));
+    await gesture.moveTo(Offset(rect.left + rect.width * 0.75, rect.center.dy));
+    await tester.pump();
+    await gesture.up();
+    await tester.pump();
+    expect(seeks, isEmpty, reason: 'an old drag must not seek the new track');
+    expect(labels(tester, preview: true), isEmpty);
+    expect(labels(tester), contains('0:01'));
+
+    await dragSlider(tester, [0.25, 0.5]);
+    expect(seeks, hasLength(1), reason: 'a new drag can seek the new track');
+  });
+
   testWidgets('the held seek clears when another track has the same length', (
     tester,
   ) async {

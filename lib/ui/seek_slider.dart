@@ -105,16 +105,19 @@ class GxSeekSliderState extends State<GxSeekSlider> {
   @override
   void didUpdateWidget(covariant GxSeekSlider oldWidget) {
     super.didUpdateWidget(oldWidget);
-    final held = _held;
-    if (held == null) return;
-    // The held destination belongs to the old track even if the next track
-    // has exactly the same duration. A change of duration also resets it.
-    if (widget.trackPath != oldWidget.trackPath ||
-        widget.duration != oldWidget.duration) {
+    if (widget.trackPath != oldWidget.trackPath || !_known) {
+      // A preview and a held destination both belong to the old timeline.
+      // Ignore the old drag's remaining updates until a new gesture starts.
+      _scrub = null;
       _release();
       return;
     }
-    if ((widget.position - held).abs() <= tolerance) _release();
+    final held = _held;
+    if (held == null) return;
+    if (widget.duration != oldWidget.duration ||
+        (widget.position - held).abs() <= tolerance) {
+      _release();
+    }
   }
 
   void _release() {
@@ -148,10 +151,12 @@ class GxSeekSliderState extends State<GxSeekSlider> {
   }
 
   void _move(double v) {
+    if (_scrub == null) return;
     setState(() => _scrub = Duration(milliseconds: v.round()));
   }
 
   void _end(double v) {
+    if (_scrub == null) return;
     final target = Duration(milliseconds: v.round());
     setState(() {
       _scrub = null;

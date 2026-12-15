@@ -895,3 +895,14 @@ counters. A partial or missing log reports unavailable, not zero failures. The
 check includes CRLF input, an interrupted run, a red run and skipped tests.
 These checks were run locally; the scheduled Windows runner has yet to confirm
 the workflow end to end.
+
+## A seek belongs to the track it started on
+
+Two tracks with the same length are still two tracks. The first fix cleared a
+released seek's held value when the path changed. That did not cover a finger
+still on the slider. When the next four-minute track arrived mid-drag, the test
+moved the old finger and let go. The new track got a seek to 3:10.
+
+The slider now cancels the drag on a track change. The regression sends the
+remaining move and release events and verifies there are no seeks. Then a
+fresh gesture seeks once. Real-device scrub timing is still unmeasured.
