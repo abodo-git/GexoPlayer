@@ -128,6 +128,33 @@ void main() {
     expect(lib.plays[first], 1, reason: 'and it is still one play');
   });
 
+  test('only a counted play notifies the library that history changed', () async {
+    final lib = GxLibrary();
+    final fake = FakeBackend();
+    final engine = AudioEngine(
+      backend: fake,
+      onChanged: () {},
+      checkFiles: false,
+    );
+    var notifications = 0;
+    bindPlayCounting(engine, () => lib, GxPlayCounter(),
+        onChanged: () => notifications++);
+    final tracks = demoTracks();
+    engine.playlist.add(tracks);
+    await engine.playIndex(0);
+    fake.emitPosition(const Duration(seconds: 5));
+    await Future<void>.delayed(Duration.zero);
+    await engine.next();
+    expect(lib.plays, isEmpty);
+    expect(notifications, 0, reason: 'starting and skipping wrote no history');
+
+    fake.emitPosition(const Duration(seconds: 31));
+    fake.emitPosition(const Duration(seconds: 32));
+    await Future<void>.delayed(Duration.zero);
+    expect(lib.plays, {tracks[1].path: 1});
+    expect(notifications, 1, reason: 'one history change needs one notification');
+  });
+
   test('a length learned during playback updates the counting threshold',
       () async {
     final lib = GxLibrary();

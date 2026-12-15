@@ -73,8 +73,8 @@ void bindPlayCounting(
   void Function()? onChanged,
 }) {
   engine.onTrackStarted = (t) {
+    // This only arms the counter. The library changes when a play qualifies.
     counter.started(t.path, length: t.duration);
-    onChanged?.call();
   };
   engine.onTrackCompleted = (t) {
     if (counter.finished(t.path)) {

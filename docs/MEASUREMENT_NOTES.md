@@ -941,3 +941,10 @@ two objects kept separate, playing the restored track past 30 seconds left
 the loaded library's counts empty. The binding now gets the current library
 when it records a play. The same test sees one play on the loaded library and
 none on the discarded startup copy.
+
+The binding also used to notify the library on every track start, even though
+it had only armed the counter. Starting a track and skipping at five seconds
+produced two change notifications and no history entries. The player uses
+that notification to mark the library dirty and schedule its save. The same
+sequence now produces no history notifications; the first qualifying play
+produces one.
