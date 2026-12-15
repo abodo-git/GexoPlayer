@@ -70,6 +70,41 @@ void main() {
         reason: 'the A-B chip has no declared slot');
   });
 
+  for (final width in [420.0, 1200.0]) {
+    testWidgets('sleep choices stay beside the chip at width $width', (
+      tester,
+    ) async {
+      tester.view.physicalSize = Size(width, 820);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final shot = GlobalKey();
+      await tester.pumpWidget(RepaintBoundary(
+        key: shot,
+        child: MaterialApp(
+          debugShowCheckedModeBanner: false,
+          home: PlayerPage(backend: FakeBackend(), persist: false),
+        ),
+      ));
+      await tester.pumpAndSettle();
+      final chip = tester.getRect(find.byIcon(Icons.bedtime));
+      await tester.tap(find.byIcon(Icons.bedtime));
+      await tester.pumpAndSettle();
+      final items = find.byType(PopupMenuItem<int>);
+      expect(items, findsNWidgets(7));
+      final menu = tester.getRect(items.first)
+          .expandToInclude(tester.getRect(items.last));
+      expect(menu.left, lessThan(chip.right));
+      expect(menu.right, greaterThan(chip.left));
+      expect(menu.bottom, greaterThan(chip.top),
+          reason: 'the menu at ${menu.bottom} must stay near the chip at ${chip.top}');
+      final dir = Platform.environment['SHOTS_DIR'];
+      if (dir != null) {
+        await savePng(tester, shot, '$dir/sleep_menu_${width.toInt()}.png');
+      }
+    });
+  }
+
   testWidgets('the speed button announces the selected playback rate', (
     tester,
   ) async {

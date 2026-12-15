@@ -3772,10 +3772,18 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
       ? '${s.toInt()}x' // l10n-exempt: a rate; "x" is the same in both.
       : '${s}x'; // l10n-exempt: a rate; "x" is the same in both.
 
-  Future<void> _sleepMenu() async {
+  Future<void> _sleepMenu(BuildContext anchorContext) async {
+    final anchor = anchorContext.findRenderObject();
+    final overlay = Navigator.of(anchorContext).overlay?.context.findRenderObject();
+    if (anchor is! RenderBox || overlay is! RenderBox ||
+        !anchor.hasSize || !overlay.hasSize) {
+      return;
+    }
+    final rect =
+        anchor.localToGlobal(Offset.zero, ancestor: overlay) & anchor.size;
     final r = await showMenu<int>(
-      context: context,
-      position: RelativeRect.fromLTRB(1000, 56, 8, 0),
+      context: anchorContext,
+      position: RelativeRect.fromRect(rect, Offset.zero & overlay.size),
       items: [
         for (final m in [5, 10, 15, 30, 45, 60, 90])
           PopupMenuItem(
@@ -3786,7 +3794,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
           PopupMenuItem(value: -1, child: Text(tr('Cancel sleep timer'))),
       ],
     );
-    if (r == null) return;
+    if (!mounted || r == null) return;
     if (r < 0) {
       engine.sleep.cancel();
     } else {
@@ -6011,22 +6019,24 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
                 ),
                 GxFocusSlot(
                   slot: FocusSlots.playerControlSleep,
-                  child: _chip(
-                  active: engine.sleep.active,
-                  onTap: _sleepMenu,
-                  semanticsLabel: tr('Sleep'),
-                  semanticsValue: rem == null
-                      ? null
-                      : tr('Time remaining: {}').replaceFirst('{}', sleepLabel),
-                  child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(Icons.bedtime, size: 14, color: palette.text),
-                        if (showLabels) ...[
-                          const SizedBox(width: 4),
-                          Text(sleepLabel, style: labelStyle),
+                  child: Builder(
+                    builder: (anchor) => _chip(
+                      active: engine.sleep.active,
+                      onTap: () => _sleepMenu(anchor),
+                      semanticsLabel: tr('Sleep'),
+                      semanticsValue: rem == null
+                          ? null
+                          : tr('Time remaining: {}').replaceFirst('{}', sleepLabel),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(Icons.bedtime, size: 14, color: palette.text),
+                          if (showLabels) ...[
+                            const SizedBox(width: 4),
+                            Text(sleepLabel, style: labelStyle),
+                          ],
                         ],
-                      ],
+                      ),
                     ),
                   ),
                 ),
