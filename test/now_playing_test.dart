@@ -370,20 +370,21 @@ void main() {
 
   testWidgets('the up-next line names the artist when it fits', (tester) async {
     await pump(tester);
-    // A wide window holds "Up next · Alpha Trio · Amber". The next track has no
-    // cover on this screen, so the artist is not named anywhere else.
-    tester.view.physicalSize = const Size(1000, 820);
-    await tester.pumpAndSettle();
+    // 420 wide holds it: the name has four fifths of the row, not half. The next
+    // track has no cover on this screen, so the artist is not named anywhere
+    // else and the line is the only place it can be.
     expect(find.text('Alpha Trio \u00b7 Amber'), findsOneWidget);
   });
 
   testWidgets('the up-next line drops the artist before it cuts the title', (
     tester,
   ) async {
-    tester.view.physicalSize = const Size(320, 568);
+    tester.view.physicalSize = const Size(280, 640);
     addTearDown(tester.view.resetPhysicalSize);
     await pump(tester);
-    expect(find.text('Amber'), findsWidgets);
+    tester.view.physicalSize = const Size(280, 640);
+    await tester.pumpAndSettle();
     expect(find.text('Alpha Trio \u00b7 Amber'), findsNothing);
+    expect(find.text('Amber'), findsWidgets);
   });
 }

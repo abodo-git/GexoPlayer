@@ -197,7 +197,9 @@ void main() {
     final nextText = tester.getRect(
       find.descendant(
         of: find.byKey(const ValueKey('np-next-line')),
-        matching: find.text('Amber'),
+        // The line names the artist and the title together when the row holds
+        // both, so the name is matched by what it contains.
+        matching: find.textContaining('Amber'),
       ),
     );
     expect(iconRect.center.dx, greaterThan(nextText.center.dx));

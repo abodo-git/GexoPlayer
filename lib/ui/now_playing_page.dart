@@ -443,6 +443,13 @@ class _NowPlayingPageState extends State<NowPlayingPage> {
             // worse than a title that is cut - but a row that overflows loses
             // both, so both parts can shrink now and the title goes first
             // because it is the longer of the two.
+            // One share of five, not half: the label is six characters and the
+            // name is the information. Equal shares meant the name only ever saw
+            // half the row, so at 420 wide the pair "Alpha Trio · Amber" was
+            // refused a 189-pixel box it fits in - the measurement was right and
+            // the constraint was wrong. The label keeps a share so it can still
+            // give way at 2x in a narrow window, which is what its own comment
+            // records.
             Flexible(
               child: Text(
                 '${tr('Up next')} · ',
@@ -453,6 +460,7 @@ class _NowPlayingPageState extends State<NowPlayingPage> {
               ),
             ),
             Flexible(
+              flex: 4,
               child: LayoutBuilder(
                 builder: (_, c) {
                   final style = TextStyle(color: pal.text, fontSize: 11);
