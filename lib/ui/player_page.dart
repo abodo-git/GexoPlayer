@@ -46,6 +46,7 @@ import 'eq_sheet.dart';
 import 'drag_area.dart';
 import 'window_mode.dart';
 import 'seek_slider.dart';
+import 'name_fit.dart';
 import 'theme.dart';
 import 'gx_button.dart';
 import '../core/text_fold.dart';
@@ -4519,16 +4520,9 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     final album = t.album ?? '';
     if (artist.isEmpty) return album;
     if (album.isEmpty) return artist;
-    final joined = '$artist  \u00b7  $album';
-    final painter = TextPainter(
-      text: TextSpan(text: joined, style: style),
-      maxLines: 1,
-      textDirection: userTextDirection(joined),
-      textScaler: MediaQuery.textScalerOf(ctx),
-    )..layout(maxWidth: width);
-    final fits = !painter.didExceedMaxLines;
-    painter.dispose();
-    return fits ? joined : artist;
+    // One question, one place: fitOneLine measures with the scaler the text is
+    // drawn with and returns the longest form that fits.
+    return fitOneLine(['$artist  \u00b7  $album', artist], style, width, ctx);
   }
 
   /// The loaded track's name, with the mark when its file is gone.
