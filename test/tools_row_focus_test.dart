@@ -105,6 +105,68 @@ void main() {
     });
   }
 
+  testWidgets('the Arabic sleep menu can cancel a timer at 2x text', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(360, 480);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    final language = GxL10n.lang;
+    GxL10n.lang = GxLang.ar;
+    addTearDown(() => GxL10n.lang = language);
+    final shot = GlobalKey();
+    await tester.pumpWidget(RepaintBoundary(
+      key: shot,
+      child: MaterialApp(
+        debugShowCheckedModeBanner: false,
+        home: PlayerPage(backend: FakeBackend(), persist: false),
+      ),
+    ));
+    await tester.pumpAndSettle();
+    final chip = find.byIcon(Icons.bedtime);
+    await tester.tap(chip);
+    await tester.pumpAndSettle();
+    // Arabic inflects the count: 3 to 10 take the plural, 11 and up the
+    // singular. Each preset is read by the words actually drawn for it.
+    const presetText = {
+      5: 'الإيقاف بعد 5 دقائق',
+      10: 'الإيقاف بعد 10 دقائق',
+      15: 'الإيقاف بعد 15 دقيقة',
+      30: 'الإيقاف بعد 30 دقيقة',
+      45: 'الإيقاف بعد 45 دقيقة',
+      60: 'الإيقاف بعد 60 دقيقة',
+      90: 'الإيقاف بعد 90 دقيقة',
+    };
+    for (final e in presetText.entries) {
+      expect(find.text(e.value), findsOneWidget,
+          reason: 'the ${e.key} minute preset says its own plural');
+    }
+    final first = find.text(presetText[5]!);
+    expect(Directionality.of(tester.element(first)), TextDirection.rtl);
+    await tester.tap(first);
+    await tester.pumpAndSettle();
+
+    await tester.tap(chip);
+    await tester.pumpAndSettle();
+    final cancel = find.text(tr('Cancel sleep timer'));
+    expect(Directionality.of(tester.element(cancel)), TextDirection.rtl);
+    await tester.ensureVisible(cancel);
+    await tester.pumpAndSettle();
+    expect(cancel.hitTestable(), findsOneWidget);
+    final dir = Platform.environment['SHOTS_DIR'];
+    if (dir != null) {
+      await savePng(tester, shot, '$dir/sleep_menu_ar_2x.png');
+    }
+    await tester.tap(cancel);
+    await tester.pumpAndSettle();
+    await tester.tap(chip);
+    await tester.pumpAndSettle();
+    expect(cancel, findsNothing, reason: 'the timer was cancelled');
+  });
+
   testWidgets('the speed button announces the selected playback rate', (
     tester,
   ) async {

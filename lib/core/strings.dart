@@ -162,6 +162,15 @@ String _count(
   return '$n ${tr(other)}';
 }
 
+/// The sleep timer offers presets from 5 to 90 minutes. Arabic uses the
+/// plural for 5 and 10 and the singular for the other presets.
+String trSleepDelay(int minutes) {
+  if (GxL10n.rtl && minutes >= 3 && minutes <= 10) {
+    return tr('Stop after {} minutes').replaceFirst('{}', '$minutes');
+  }
+  return tr('Stop after {} min').replaceFirst('{}', '$minutes');
+}
+
 /// "1 track" / "مقطعان"
 String trTracks(int n) => _count(
   n,
@@ -526,6 +535,7 @@ const _ar = <String, String>{
   'Playlist saved: {}': 'تم حفظ القائمة: {}',
   'Saved playlist "{}"': 'تم حفظ القائمة «{}»',
   'Stop after {} min': 'الإيقاف بعد {} دقيقة',
+  'Stop after {} minutes': 'الإيقاف بعد {} دقائق',
   'Mute': 'كتم الصوت',
   // Equalizer preset names. These describe a sound, not a product.
   'Flat': 'مسطّح',

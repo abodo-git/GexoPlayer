@@ -3788,7 +3788,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
         for (final m in [5, 10, 15, 30, 45, 60, 90])
           PopupMenuItem(
             value: m,
-            child: Text(tr('Stop after {} min').replaceFirst('{}', '$m')),
+            child: Text(trSleepDelay(m)),
           ),
         if (engine.sleep.active)
           PopupMenuItem(value: -1, child: Text(tr('Cancel sleep timer'))),

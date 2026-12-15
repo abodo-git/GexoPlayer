@@ -101,7 +101,7 @@ void main() {
           expect(sleepButton().getSemanticsData().value, isEmpty);
           await openViaSemantics();
           final fiveMinutes = find.text(
-            tr('Stop after {} min').replaceFirst('{}', '5'),
+            trSleepDelay(5),
           );
           expect(fiveMinutes, findsOneWidget);
           await tester.tap(fiveMinutes);

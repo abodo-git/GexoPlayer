@@ -948,3 +948,18 @@ produced two change notifications and no history entries. The player uses
 that notification to mark the library dirty and schedule its save. The same
 sequence now produces no history notifications; the first qualifying play
 produces one.
+
+## Every preset says its own plural
+
+Arabic counts inflect: 3 to 10 take the broken plural ("5 دقائق"), 11 and up
+the singular accusative ("15 دقيقة"). The sleep menu drew one fixed string,
+"الإيقاف بعد {} دقيقة", for all seven presets, so 5 and 10 read as the
+singular. Measured on a 360x480 window at 2x text in Arabic: the two shortest
+presets said "الإيقاف بعد 5 دقيقة" and "الإيقاف بعد 10 دقيقة", while the
+cancel row and the right-to-left item order were already correct. Nothing else
+in the catalogue put a number next to a unit noun, so this was the only place
+the count could not pick its own form.
+
+`trSleepDelay` now chooses the plural from the number, the menu calls it, and
+the Arabic menu test reads all seven presets by their exact drawn text. That
+test failed on the 5 and 10 strings before the change and passes after it.
