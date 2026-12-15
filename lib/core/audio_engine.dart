@@ -195,6 +195,8 @@ class AudioEngine {
         onChanged();
       },
       onFire: () async {
+        // Stop recovery from opening the next file after the sleep pause.
+        _intendsPlay = false;
         if (this.backend.isPlaying) await this.backend.playOrPause();
         onChanged();
       },
@@ -663,14 +665,9 @@ class AudioEngine {
     if (!File(t.path).existsSync()) {
       if (!t.missing) _noteMissingChanged();
       t.missing = true;
-      // Nothing was asked for, so nothing gets resolved. At launch the saved
-      // track is opened without playback: an error here says the file it was
-      // left on is gone, and that is all it says. Walking on would both start
-      // the next file by itself - music on a window nobody has touched - and
-      // move the person's selection to a track they did not choose. The row is
-      // struck and the queue stays where they left it. Resolving belongs to the
-      // press: when they press play, the walk happens and the line names what
-      // it passed.
+      // A restored or paused player is not trying to play. Mark the missing
+      // file without moving the queue or starting the next one. The play
+      // action can resolve the missing file and report what it skipped.
       if (!_intendsPlay) {
         _playingPath = null;
         onChanged();

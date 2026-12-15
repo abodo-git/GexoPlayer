@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:gexoplayer/core/audio_engine.dart';
 import 'package:gexoplayer/core/backend.dart';
 import 'package:gexoplayer/core/sleep_timer.dart';
+import 'package:gexoplayer/core/track.dart';
 
 /// The sleep timer's last five seconds.
 ///
@@ -130,6 +131,31 @@ void main() {
       a.elapse(const Duration(seconds: 4));
       expect(t.active, isFalse);
       expect(fractions, isEmpty);
+    });
+  });
+
+  test('a missing-file error after the sleep pause does not restart playback', () {
+    fakeAsync((a) {
+      final backend = FakeBackend();
+      final engine = AudioEngine(onChanged: () {}, backend: backend,
+          checkFiles: false);
+      final first = GxTrack('/demo/sleep-first.mp3', 'First');
+      final second = GxTrack('/demo/sleep-second.mp3', 'Second');
+      engine.addTracks([first, second]);
+      a.flushMicrotasks();
+      expect(backend.isPlaying, isTrue);
+      expect(backend.openLog, [first.path]);
+
+      engine.sleep.start(const Duration(seconds: 10));
+      a.elapse(const Duration(seconds: 10));
+      expect(backend.isPlaying, isFalse);
+
+      backend.emitError('Failed to open ${first.path}');
+      a.flushMicrotasks();
+      expect(first.missing, isTrue);
+      expect(backend.openLog, [first.path], reason: 'no skip after the timer');
+      expect(engine.playlist.current, same(first));
+      expect(backend.isPlaying, isFalse);
     });
   });
 
