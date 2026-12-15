@@ -147,6 +147,30 @@ class _GxEqSheetState extends State<GxEqSheet> {
               ],
             ),
             const SizedBox(height: 12),
+            // One unit for the whole vertical axis. Each band draws a bare
+            // number; repeating "dB" on ten sliders is noise, and leaving the
+            // numbers unitless makes the reader guess what they measure. The
+            // label sits once, at the axis's head, in the same left-to-right
+            // frame the axis itself is drawn in.
+            Directionality(
+              textDirection: TextDirection.ltr,
+              child: Row(
+                children: [
+                  const Spacer(),
+                  Text(
+                    'dB',
+                    style: TextStyle(
+                      fontSize: 9,
+                      fontFamily: 'monospace',
+                      color: p.quietText,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            // A breath between the unit and the numbers it names, so the label
+            // reads as the head of the axis rather than as one more value.
+            const SizedBox(height: 4),
             SizedBox(
               height: 190,
               // A frequency axis is physical: bass sits at the left and treble

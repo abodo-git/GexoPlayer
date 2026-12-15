@@ -326,6 +326,8 @@ void main() {
     await tester.tap(find.text('open'));
     await tester.pumpAndSettle();
     expect(find.textContaining('0.0  0.0'), findsNothing);
-    expect(find.textContaining(' dB'), findsNothing);
+    // The unit is not dropped along with the duplicate line: it is written
+    // once, on the axis, not once per slider.
+    expect(find.textContaining('dB'), findsOneWidget);
   });
 }
