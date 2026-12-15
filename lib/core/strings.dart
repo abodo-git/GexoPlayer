@@ -470,6 +470,7 @@ const _ar = <String, String>{
   'Playlist is empty': 'القائمة فارغة',
   'No files selected': 'لم يتم اختيار ملفات',
   'Sleep': 'نوم',
+  'Time remaining: {}': 'الوقت المتبقي: {}',
   'Modern': 'حديث',
   'Classic': 'كلاسيكي',
   'Ocean': 'محيط',

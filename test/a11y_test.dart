@@ -67,7 +67,7 @@ void main() {
 
   for (final language in [GxLang.en, GxLang.ar]) {
     testWidgets(
-      'the sleep button opens its menu via semantics (${language.name})',
+      'the sleep button stays actionable before and after starting the timer (${language.name})',
       (tester) async {
         final original = GxL10n.lang;
         GxL10n.lang = language;
@@ -81,21 +81,46 @@ void main() {
           );
           await tester.pumpAndSettle();
 
-          final sleep = semanticsSaying(
+          SemanticsNode sleepButton() => semanticsSaying(
             tester,
             (data) => data.label == tr('Sleep'),
             what: 'the sleep timer button',
           );
-          expect(
-            sleep.getSemanticsData().hasAction(SemanticsAction.tap),
-            isTrue,
+          Future<void> openViaSemantics() async {
+            final sleep = sleepButton();
+            expect(
+              sleep.getSemanticsData().hasAction(SemanticsAction.tap),
+              isTrue,
+            );
+            semanticsOwnerOf(tester)
+                .performAction(sleep.id, SemanticsAction.tap);
+            await tester.pumpAndSettle();
+          }
+
+          expect(sleepButton().getSemanticsData().value, isEmpty);
+          await openViaSemantics();
+          final fiveMinutes = find.text(
+            tr('Stop after {} min').replaceFirst('{}', '5'),
           );
-          semanticsOwnerOf(tester).performAction(sleep.id, SemanticsAction.tap);
+          expect(fiveMinutes, findsOneWidget);
+          await tester.tap(fiveMinutes);
           await tester.pumpAndSettle();
+          final activeValue = sleepButton().getSemanticsData().value;
+          final prefix = language == GxLang.ar
+              ? 'الوقت المتبقي: '
+              : 'Time remaining: ';
+          expect(activeValue, startsWith(prefix));
           expect(
-            find.text(tr('Stop after {} min').replaceFirst('{}', '5')),
-            findsOneWidget,
+            activeValue.substring(prefix.length),
+            matches(r'^(5:00|4:59)$'),
           );
+          await tester.pump(const Duration(seconds: 2));
+          expect(sleepButton().getSemanticsData().value, '${prefix}4:57');
+
+          await openViaSemantics();
+          await tester.tap(find.text(tr('Cancel sleep timer')));
+          await tester.pumpAndSettle();
+          expect(sleepButton().getSemanticsData().value, isEmpty);
         } finally {
           handle.dispose();
         }

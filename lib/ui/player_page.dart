@@ -5877,6 +5877,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     VoidCallback? onTap,
     bool active = false,
     String? semanticsLabel,
+    String? semanticsValue,
   }) {
     // The tap area is held to 44 even though the pill drawn inside it is 29 tall
     // at the default size: 29 is half of what the app asks of a target, and these
@@ -5913,6 +5914,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     // with one label reads the same in both languages.
     return Semantics(
       label: semanticsLabel,
+      value: semanticsValue,
       button: true,
       // Excluding the pill also excludes its InkWell tap action.
       onTap: onTap,
@@ -6011,7 +6013,10 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
                   child: _chip(
                   active: engine.sleep.active,
                   onTap: _sleepMenu,
-                  semanticsLabel: sleepLabel,
+                  semanticsLabel: tr('Sleep'),
+                  semanticsValue: rem == null
+                      ? null
+                      : tr('Time remaining: {}').replaceFirst('{}', sleepLabel),
                   child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
