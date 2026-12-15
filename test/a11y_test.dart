@@ -60,7 +60,8 @@ void main() {
     }
     // Equalizer and Appearance live in the overflow menu on narrow windows.
     expect(find.byIcon(Icons.more_vert), findsOneWidget);
-    expect(tree, contains('Position 0:00'));
+    expect(tree, contains('Position unknown'));
+    expect(tree, isNot(contains('Position 0:00')));
     expect(tree, contains('Volume 80%'));
     h.dispose();
   });

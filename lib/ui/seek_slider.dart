@@ -173,8 +173,6 @@ class GxSeekSliderState extends State<GxSeekSlider> {
     // The left-hand readout follows the same rule. Until the file answers,
     // nothing on this row has been measured - an idle player is not a
     // measurement of zero - so it says --:-- too instead of claiming 0:00.
-    // The engine reports position and length together, which is why one test
-    // covers both sides.
     final leftText = _known ? fmtTime(shown) : gxUnknownTime;
     final maxMs = _known ? widget.duration.inMilliseconds.toDouble() : 1.0;
     final accent = Theme.of(context).colorScheme.primary;
@@ -209,8 +207,9 @@ class GxSeekSliderState extends State<GxSeekSlider> {
                   key: widget.sliderKey,
                   value: _known ? shown.inMilliseconds.toDouble() : 0,
                   max: maxMs,
-                  semanticFormatterCallback: (v) =>
-                      '${tr('Position')} ${fmtTime(Duration(milliseconds: v.round()))}',
+                  semanticFormatterCallback: (v) => _known
+                      ? '${tr('Position')} ${fmtTime(Duration(milliseconds: v.round()))}'
+                      : tr('Position unknown'),
                   onChangeStart: _known ? _start : null,
                   onChanged: _known ? _move : null,
                   onChangeEnd: _known ? _end : null,

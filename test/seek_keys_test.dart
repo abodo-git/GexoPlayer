@@ -57,6 +57,32 @@ void main() {
     expect(seeks.last, lessThan(seeks.first), reason: 'left moves it back');
   });
 
+  testWidgets('the idle seek slider reports an unknown position', (tester) async {
+    final handle = tester.ensureSemantics();
+    try {
+      await pumpFresh(tester, MaterialApp(
+        home: Scaffold(
+          body: GxSeekSlider(
+            position: Duration.zero,
+            duration: Duration.zero,
+            onSeek: (_) {},
+            label: (text, _) => Text(text),
+          ),
+        ),
+      ));
+      await tester.pumpAndSettle();
+      final slider = semanticsSaying(tester,
+          (data) => data.value.startsWith('Position'),
+          what: 'the idle seek slider');
+      final data = slider.getSemanticsData();
+      expect(data.value, 'Position unknown');
+      expect(data.hasAction(SemanticsAction.increase), isFalse);
+      expect(data.hasAction(SemanticsAction.decrease), isFalse);
+    } finally {
+      handle.dispose();
+    }
+  });
+
   testWidgets('the time readout tells a screen reader what a tap changes', (
     tester,
   ) async {

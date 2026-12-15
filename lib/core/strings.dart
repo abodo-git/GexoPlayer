@@ -493,6 +493,7 @@ const _ar = <String, String>{
   'Genres': 'أنواع',
   'Unknown genre': 'نوع غير معروف',
   'Position': 'الموضع',
+  'Position unknown': 'الموضع غير معروف',
   'Volume': 'مستوى الصوت',
   'Add folder to library': 'إضافة مجلد إلى المكتبة',
   'Play all': 'تشغيل الكل',
