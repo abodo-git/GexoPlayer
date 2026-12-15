@@ -906,3 +906,13 @@ moved the old finger and let go. The new track got a seek to 3:10.
 The slider now cancels the drag on a track change. The regression sends the
 remaining move and release events and verifies there are no seeks. Then a
 fresh gesture seeks once. Real-device scrub timing is still unmeasured.
+
+## Requesting a pause is not the same as pausing
+
+The sleep timer lowered the volume to zero and asked the backend to pause,
+then restored the volume without waiting. The original fake completed the
+pause immediately. A fake that waits for acknowledgement measured full volume
+(80) while the backend was still playing. The timer now keeps the fade at
+zero until the pause finishes, then restores the user's setting. A replaced
+timer's pending pause cannot restore the new timer's fade. This measures the
+order of calls and state, not the sound on hardware.

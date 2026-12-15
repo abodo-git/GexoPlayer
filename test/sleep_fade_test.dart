@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gexoplayer/core/audio_engine.dart';
@@ -11,7 +13,48 @@ import 'package:gexoplayer/core/sleep_timer.dart';
 /// in: a cut at full volume, and a volume that never comes back. Both are
 /// measured here rather than trusted.
 
+class _DelayedPauseBackend extends FakeBackend {
+  final allowPause = Completer<void>();
+  bool pauseRequested = false;
+
+  @override
+  Future<void> playOrPause() async {
+    if (isPlaying) {
+      pauseRequested = true;
+      await allowPause.future;
+    }
+    await super.playOrPause();
+  }
+}
+
 void main() {
+  test('the final fade stays at zero until the backend pauses', () {
+    fakeAsync((a) {
+      final backend = _DelayedPauseBackend();
+      final engine = AudioEngine(
+        onChanged: () {},
+        backend: backend,
+        checkFiles: false,
+      );
+      engine.setVolume(0.8);
+      engine.toggle();
+      a.flushMicrotasks();
+      expect(backend.isPlaying, isTrue);
+
+      engine.sleep.start(const Duration(seconds: 10));
+      a.elapse(const Duration(seconds: 10));
+      expect(backend.pauseRequested, isTrue);
+      expect(backend.isPlaying, isTrue, reason: 'the fake backend has not acknowledged the pause');
+      expect(backend.volume, 0,
+          reason: 'do not restore full volume while audio is still playing');
+
+      backend.allowPause.complete();
+      a.flushMicrotasks();
+      expect(backend.isPlaying, isFalse);
+      expect(backend.volume, closeTo(80, 0.001));
+    });
+  });
+
   test('the last seconds come down in steps, and the pause follows them', () {
     fakeAsync((a) {
       final fractions = <double>[];
@@ -32,6 +75,29 @@ void main() {
               'pause - a fade that stops at 0.25 is a cut with extra steps, and '
               'one that stays at 0 leaves the next play silent');
       expect(t.active, isFalse);
+    });
+  });
+
+  test('an earlier pause cannot restore the volume during a new fade', () {
+    fakeAsync((a) {
+      final pendingPause = Completer<void>();
+      final fractions = <double>[];
+      final t = GxSleepTimer(
+        fade: const Duration(seconds: 4),
+        onFade: fractions.add,
+        onFire: () => pendingPause.future,
+      )..start(const Duration(seconds: 10));
+      a.elapse(const Duration(seconds: 10));
+      expect(fractions.last, 0);
+
+      t.start(const Duration(seconds: 10));
+      a.elapse(const Duration(seconds: 8));
+      expect(fractions.last, 0.5);
+      pendingPause.complete();
+      a.flushMicrotasks();
+      expect(fractions.last, 0.5);
+      t.cancel();
+      expect(fractions.last, 1);
     });
   });
 

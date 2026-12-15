@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:clock/clock.dart';
 
+import 'async_guard.dart';
+
 /// Counts down and calls [onFire] once. Pure Dart; tested with fakeAsync.
 ///
 /// The last [fade] of the countdown is handed to [onFade] as a fraction from 1
@@ -15,7 +17,7 @@ import 'package:clock/clock.dart';
 /// cancelled timer puts it back at once (otherwise the player stays damped until
 /// someone touches the volume).
 class GxSleepTimer {
-  final void Function() onFire;
+  final FutureOr<void> Function() onFire;
   final void Function()? onTick;
 
   /// How much of the countdown is spent fading. Zero means no fade at all, and
@@ -27,6 +29,7 @@ class GxSleepTimer {
   DateTime? _end;
   final DateTime Function() _now;
   double _lastFraction = 1.0;
+  int _cycle = 0;
 
   GxSleepTimer({
     required this.onFire,
@@ -52,16 +55,25 @@ class GxSleepTimer {
       if (r <= Duration.zero) {
         _ramp(Duration.zero);
         _stopTimer();
-        onFire();
-        // After the pause, not before: restoring first would put a second of
-        // full volume in a room that is being quietened.
-        _resetFade();
-        onTick?.call();
+        gxUnawaited(_finish(_cycle), 'SLEEP timer pause');
         return;
       }
       _ramp(r);
       onTick?.call();
     });
+  }
+
+  Future<void> _finish(int cycle) async {
+    try {
+      await onFire();
+    } finally {
+      // Wait for the pause, not just the call that requests it. A cancelled
+      // or replaced timer already restored the old fade and owns its own.
+      if (cycle == _cycle) {
+        _resetFade();
+        onTick?.call();
+      }
+    }
   }
 
   /// Hand the fraction down, and only when it moved: a volume write every
@@ -90,6 +102,7 @@ class GxSleepTimer {
   }
 
   void cancel() {
+    _cycle++;
     _stopTimer();
     _resetFade();
   }
