@@ -882,3 +882,16 @@ check the updated value. For playback speed this opens the menu, chooses 1.5x,
 and verifies both the new semantics value and what reached the fake backend.
 This verifies the Flutter interface, not the way a physical screen reader
 pronounces the value.
+
+## A diagnostic number is not a test count
+
+The Windows job summary searched the full log for a plus or minus followed by
+numbers. A two-test passing fixture with a cleanup filename of
+`sample-123+87.flac` was reported as 87 run and 123 failed. The job's exit code
+still came from the test command; only the numbers in the summary were wrong.
+
+The job now uses the expanded reporter and reads the terminal report's
+counters. A partial or missing log reports unavailable, not zero failures. The
+check includes CRLF input, an interrupted run, a red run and skipped tests.
+These checks were run locally; the scheduled Windows runner has yet to confirm
+the workflow end to end.

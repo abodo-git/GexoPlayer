@@ -51,20 +51,18 @@ jobs:
         shell: bash
         run: |
           set -o pipefail
-          flutter test -r compact 2>&1 | tee "$RUNNER_TEMP/gate.log"
+          flutter test -r expanded 2>&1 | tee "$RUNNER_TEMP/gate.log"
       - name: Record the result
         if: always()
         shell: bash
         run: |
-          log="$RUNNER_TEMP/gate.log"
-          last=$(grep -aE '^[0-9]{2}:[0-9]{2} ' "$log" | tail -1 || true)
-          ran=$(grep -aoE '\+[0-9]+' "$log" | tail -1 | tr -d '+' || true)
-          failed=$(grep -aoE '\-[0-9]+' "$log" | tail -1 | tr -d '-' || true)
           {
             echo "### Windows gate"
             echo ""
             echo "- head: \`$GITHUB_SHA\`"
-            echo "- tests run: ${ran:-unknown}"
-            echo "- failed: ${failed:-0}"
-            echo "- last line: \`${last:-no output}\`"
+            if [ -f "$RUNNER_TEMP/gate.log" ]; then
+              dart tool/windows_gate_summary.dart "$RUNNER_TEMP/gate.log"
+            else
+              echo "- result: unavailable (no test log)"
+            fi
           } >> "$GITHUB_STEP_SUMMARY"

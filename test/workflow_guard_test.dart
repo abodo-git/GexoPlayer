@@ -2,6 +2,8 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 
+import '../tool/windows_gate_summary.dart';
+
 /// A guard that lives on the machine that pushed is not a guard.
 ///
 /// The pre-push hook refuses a commit that would start a build, and it was
@@ -152,6 +154,41 @@ List<String> windowsGateProblems(String text) {
 }
 
 void main() {
+  test('Windows summary reads counters only from terminal reporter lines', () {
+    final passing = [
+      '00:01 +1: scan complete',
+      'diagnostic file: media-2026+300.flac',
+      '00:02 +2: All tests passed!',
+      'cleanup file: sample-123+87.flac',
+    ].join('\r\n');
+    expect(readGateResult(passing), (
+      passed: 2,
+      failed: 0,
+      skipped: 0,
+      status: 'All tests passed!',
+    ));
+    expect(readGateResult('123:04 +7 ~2 -1: Some tests failed.\n'), (
+      passed: 7,
+      failed: 1,
+      skipped: 2,
+      status: 'Some tests failed.',
+    ));
+    expect(readGateResult('00:01 +0 ~3: All tests skipped.\n'), (
+      passed: 0,
+      failed: 0,
+      skipped: 3,
+      status: 'All tests skipped.',
+    ));
+    expect(readGateResult('No tests ran.\r\n'), (
+      passed: 0,
+      failed: 0,
+      skipped: 0,
+      status: 'No tests ran.',
+    ));
+    expect(readGateResult('00:02 +2: loading another test\r\n'), isNull);
+    expect(readGateResult(''), isNull);
+  });
+
   test('every workflow that runs on a push refuses to run itself', () {
     final dir = Directory('.github/workflows');
     expect(dir.existsSync(), isTrue, reason: 'run this from the package root');
