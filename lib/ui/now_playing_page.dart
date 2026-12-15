@@ -1030,25 +1030,22 @@ class _NowPlayingPageState extends State<NowPlayingPage> {
               position: pos,
               duration: dur,
               padding: const EdgeInsets.symmetric(horizontal: 16),
-              // Unknown is not zero. Zero is a fact the engine reports and a
-              // track of zero length exists; a length that has not arrived yet
-              // is a different thing, and printing 0:00 / 0:00 for it reads as
-              // a measurement. With nothing loaded at all the zeros are true
-              // and they stay.
-              label: (text, preview) {
-                final unknown =
-                    dur <= Duration.zero &&
-                    widget.engine.playlist.current != null;
-                return Text(
-                  unknown ? '' : text,
-                  style: TextStyle(
-                    color: preview
-                        ? accentText
-                        : pal.text.withValues(alpha: 0.7),
-                    fontSize: 12,
-                  ),
-                );
-              },
+              // Unknown is not zero, and the slider is where that is decided:
+              // it prints --:-- for a length it does not have and the measured
+              // position for the left-hand side. This page used to blank both
+              // readouts whenever the length was missing, so a track whose
+              // length had not arrived showed no time at all on the screen that
+              // is all about the track - while the player page, two taps away,
+              // showed 0:00 and --:--. One rule, in one place, on both screens.
+              label: (text, preview) => Text(
+                text,
+                style: TextStyle(
+                  color: preview
+                      ? accentText
+                      : pal.text.withValues(alpha: 0.7),
+                  fontSize: 12,
+                ),
+              ),
               onSeek: widget.engine.seek,
             ),
             );

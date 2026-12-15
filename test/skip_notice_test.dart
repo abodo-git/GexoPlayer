@@ -225,17 +225,21 @@ void main() {
     expect(live.onTap, isNotNull);
   });
 
-  testWidgets('unknown length hides both labels, nothing loaded keeps 0:00', (
+  testWidgets('an unknown length reads as unknown, not as zero', (
     tester,
   ) async {
-    // A track is loaded but its length has not arrived: 0:00 / 0:00 would read
-    // as a measurement of a track whose length nobody knows yet.
+    // A track is loaded but its length has not arrived. The page used to hide
+    // both readouts, which is honest about the length and silent about the
+    // position - and the player page two taps away showed 0:00 and --:-- for
+    // the same moment. The elapsed time is measured, so it stays; the length
+    // says it does not know.
     await open(tester, duration: Duration.zero);
     expect(engine.playlist.current, isNotNull);
+    expect(find.text('--:--'), findsOneWidget, reason: 'unknown is not zero');
     expect(
       find.text('0:00'),
-      findsNothing,
-      reason: 'unknown is not zero',
+      findsOneWidget,
+      reason: 'the elapsed time is a measurement and is drawn',
     );
 
     // The genuine zero: nothing loaded at all.

@@ -62,6 +62,22 @@ void main() {
     return key;
   }
 
+  testWidgets('the readout says the elapsed time, and --:-- for a length it '
+      'does not have', (tester) async {
+    await pump(tester);
+    addTearDown(() => dur.value = const Duration(minutes: 3, seconds: 41));
+    // With a length: the elapsed time and the total.
+    expect(find.text('0:00'), findsOneWidget);
+    expect(find.text('3:41'), findsOneWidget);
+    // Without one: the right-hand side says it does not know, and the elapsed
+    // time stays because it is measured. The page used to blank both, so the
+    // screen showed no time at all until mpv answered.
+    dur.value = Duration.zero;
+    await tester.pumpAndSettle();
+    expect(find.text('--:--'), findsOneWidget);
+    expect(find.text('0:00'), findsOneWidget);
+  });
+
   testWidgets('shows title, artist, lyrics, and highlights the current line', (
     tester,
   ) async {
