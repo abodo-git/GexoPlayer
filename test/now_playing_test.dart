@@ -69,13 +69,14 @@ void main() {
     // With a length: the elapsed time and the total.
     expect(find.text('0:00'), findsOneWidget);
     expect(find.text('3:41'), findsOneWidget);
-    // Without one: the right-hand side says it does not know, and the elapsed
-    // time stays because it is measured. The page used to blank both, so the
-    // screen showed no time at all until mpv answered.
+    // Without one: the row says it does not know, on both sides. An idle row
+    // is not a measurement of zero, and one rule covers the position and the
+    // length together.
     dur.value = Duration.zero;
     await tester.pumpAndSettle();
-    expect(find.text('--:--'), findsOneWidget);
-    expect(find.text('0:00'), findsOneWidget);
+    // Nothing is measured until the length arrives, so both sides say so.
+    expect(find.text('--:--'), findsNWidgets(2));
+    expect(find.text('0:00'), findsNothing);
   });
 
   testWidgets('shows title, artist, lyrics, and highlights the current line', (

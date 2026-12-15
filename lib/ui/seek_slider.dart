@@ -126,12 +126,11 @@ class GxSeekSliderState extends State<GxSeekSlider> {
   bool get _known => widget.duration > Duration.zero;
 
   Duration get _shown {
-    // An unmeasured length does not make the position zero. The engine's own
-    // report is the only measurement on this row, and replacing it with zero
-    // puts a number on screen that nothing said: a file that plays while its
-    // length is still unknown used to read 0:00 at twelve seconds in. There is
-    // no length to clamp against yet, so the raw report stands.
-    if (!_known) return widget.position;
+    // Nothing on this row is measured until the length arrives, so there is
+    // nothing to show: the readouts say so themselves. The value here only
+    // feeds the slider and the right-hand label, both of which are guarded by
+    // [_known] first.
+    if (!_known) return Duration.zero;
     final d = _scrub ?? _held ?? widget.position;
     final ms = d.inMilliseconds;
     return Duration(milliseconds: ms.clamp(0, widget.duration.inMilliseconds));
@@ -171,6 +170,12 @@ class GxSeekSliderState extends State<GxSeekSlider> {
     // right-hand readout used to say 0:00 until mpv answered, which reads as a
     // file with no length rather than as one not measured yet.
     final rightText = _known ? fmtTime(right) : gxUnknownTime;
+    // The left-hand readout follows the same rule. Until the file answers,
+    // nothing on this row has been measured - an idle player is not a
+    // measurement of zero - so it says --:-- too instead of claiming 0:00.
+    // The engine reports position and length together, which is why one test
+    // covers both sides.
+    final leftText = _known ? fmtTime(shown) : gxUnknownTime;
     final maxMs = _known ? widget.duration.inMilliseconds.toDouble() : 1.0;
     final accent = Theme.of(context).colorScheme.primary;
     // A timeline is physical: it runs left to right and the playhead moves
@@ -212,19 +217,36 @@ class GxSeekSliderState extends State<GxSeekSlider> {
                 ),
               ),
             ),
+            // Each readout may take up to half the row and shrinks to fit
+            // rather than overflowing. The two used to share the row with a
+            // Spacer between them, which had slack while both read 0:00 and
+            // none once both read --:--: at a 2x text scale the row ran 15
+            // pixels past a 360-wide window. The labels keep their edges and
+            // give up a few percent of their size only when they must.
             Row(
               children: [
-                widget.label(fmtTime(shown), preview),
-                const Spacer(),
-                if (widget.onToggleRemaining == null)
-                  widget.label(rightText, false)
-                else
-                  GxTapTarget(
-                    key: const ValueKey('remaining-toggle'),
-                    slot: FocusSlots.playerControlRemaining,
-                    onTap: widget.onToggleRemaining!,
-                    child: widget.label(rightText, false),
+                Flexible(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: AlignmentDirectional.centerStart,
+                    child: widget.label(leftText, preview),
                   ),
+                ),
+                const SizedBox(width: 8),
+                Flexible(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: AlignmentDirectional.centerEnd,
+                    child: widget.onToggleRemaining == null
+                        ? widget.label(rightText, false)
+                        : GxTapTarget(
+                            key: const ValueKey('remaining-toggle'),
+                            slot: FocusSlots.playerControlRemaining,
+                            onTap: widget.onToggleRemaining!,
+                            child: widget.label(rightText, false),
+                          ),
+                  ),
+                ),
               ],
             ),
           ],

@@ -228,18 +228,16 @@ void main() {
   testWidgets('an unknown length reads as unknown, not as zero', (
     tester,
   ) async {
-    // A track is loaded but its length has not arrived. The page used to hide
-    // both readouts, which is honest about the length and silent about the
-    // position - and the player page two taps away showed 0:00 and --:-- for
-    // the same moment. The elapsed time is measured, so it stays; the length
-    // says it does not know.
+    // A track is loaded but its length has not arrived. Nothing on the row has
+    // been measured yet, so both readouts say --:--: an elapsed 0:00 would be a
+    // measurement that never happened. One rule, both sides.
     await open(tester, duration: Duration.zero);
     expect(engine.playlist.current, isNotNull);
-    expect(find.text('--:--'), findsOneWidget, reason: 'unknown is not zero');
+    expect(find.text('--:--'), findsNWidgets(2), reason: 'unknown is not zero');
     expect(
       find.text('0:00'),
-      findsOneWidget,
-      reason: 'the elapsed time is a measurement and is drawn',
+      findsNothing,
+      reason: 'nothing has been measured yet, so no position is claimed',
     );
 
     // The genuine zero: nothing loaded at all.
@@ -263,10 +261,11 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(
-      find.text('0:00'),
-      findsWidgets,
-      reason: 'with nothing loaded the zeros are true and they stay',
+      find.text('--:--'),
+      findsNWidgets(2),
+      reason: 'with nothing loaded nothing is measured, and 0:00 would claim it',
     );
+    expect(find.text('0:00'), findsNothing);
   });
 
   testWidgets('the notice does not move the lyrics', (tester) async {

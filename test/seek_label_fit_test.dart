@@ -170,21 +170,22 @@ void main() {
         );
     await tester.pumpWidget(build(Duration.zero));
     await tester.pump();
-    expect(find.text('--:--'), findsOneWidget,
-        reason: 'a length nobody has measured yet is not 0:00');
+    expect(find.text('--:--'), findsNWidgets(2),
+        reason: 'nothing on this row is measured until the length arrives, '
+            'so both readouts say so');
     await tester.pumpWidget(build(const Duration(minutes: 3, seconds: 20)));
     await tester.pump();
     expect(find.text('3:20'), findsOneWidget);
     expect(find.text('--:--'), findsNothing);
   });
 
-  testWidgets('an unmeasured length does not zero a measured position', (
+  testWidgets('an idle player claims no measurement on either side', (
     tester,
   ) async {
-    // The position readout used to return zero whenever the length was
-    // unknown, so a file that was already playing at 0:12 while its length had
-    // not arrived read "0:00" - a number the engine never reported. The length
-    // stays unknown (--:--); the position is what the engine said.
+    // The left readout used to return zero whenever the length was unknown, so
+    // an idle player claimed a position of 0:00 - a measurement that never
+    // happened - while the right side honestly said --:--. One rule now covers
+    // the row: until the file answers, both sides say --:--.
     await tester.pumpWidget(
       MaterialApp(
         home: Scaffold(
@@ -198,11 +199,11 @@ void main() {
       ),
     );
     await tester.pump();
-    expect(find.text('0:12'), findsOneWidget,
-        reason: 'the engine reported twelve seconds; zero is not that');
+    expect(find.text('--:--'), findsNWidgets(2),
+        reason: 'the length is unknown, so no position is claimed either');
     expect(find.text('0:00'), findsNothing,
-        reason: 'an unknown length is not a position of zero');
-    expect(find.text('--:--'), findsOneWidget,
-        reason: 'the length is still unknown');
+        reason: 'an idle row is not a measurement of zero');
+    expect(find.text('0:12'), findsNothing,
+        reason: 'a position with no length beside it is not shown as measured');
   });
 }
