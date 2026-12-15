@@ -44,11 +44,15 @@ class GxSeekSlider extends StatefulWidget {
     required this.duration,
     required this.onSeek,
     required this.label,
+    this.trackPath,
     this.showRemaining = false,
     this.onToggleRemaining,
     this.padding = const EdgeInsets.symmetric(horizontal: 12),
     this.sliderKey,
   });
+
+  /// The current track's path, if supplied by the player.
+  final String? trackPath;
 
   /// The engine's position. Ignored while a drag or a hold is live.
   final Duration position;
@@ -103,8 +107,10 @@ class GxSeekSliderState extends State<GxSeekSlider> {
     super.didUpdateWidget(oldWidget);
     final held = _held;
     if (held == null) return;
-    // A different track: the destination means nothing on the new one.
-    if (widget.duration != oldWidget.duration) {
+    // The held destination belongs to the old track even if the next track
+    // has exactly the same duration. A change of duration also resets it.
+    if (widget.trackPath != oldWidget.trackPath ||
+        widget.duration != oldWidget.duration) {
       _release();
       return;
     }

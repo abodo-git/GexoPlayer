@@ -1049,16 +1049,11 @@ class _NowPlayingPageState extends State<NowPlayingPage> {
               slot: FocusSlots.nowPlayingSeek,
               child: GxSeekSlider(
               sliderKey: const ValueKey('np-seek-slider'),
+              trackPath: widget.engine.playlist.current?.path,
               position: pos,
               duration: dur,
               padding: const EdgeInsets.symmetric(horizontal: 16),
-              // Unknown is not zero, and the slider is where that is decided:
-              // it prints --:-- for a length it does not have and the measured
-              // position for the left-hand side. This page used to blank both
-              // readouts whenever the length was missing, so a track whose
-              // length had not arrived showed no time at all on the screen that
-              // is all about the track - while the player page, two taps away,
-              // showed 0:00 and --:--. One rule, in one place, on both screens.
+              // The slider owns the rules for unknown time on both screens.
               label: (text, preview) => Text(
                 text,
                 style: TextStyle(

@@ -47,6 +47,7 @@ void main() {
     required Duration position,
     required Duration duration,
     required ValueChanged<Duration> onSeek,
+    String? trackPath,
     bool showRemaining = false,
   }) {
     return MaterialApp(
@@ -55,6 +56,7 @@ void main() {
           child: SizedBox(
             width: 360,
             child: GxSeekSlider(
+              trackPath: trackPath,
               position: position,
               duration: duration,
               showRemaining: showRemaining,
@@ -205,6 +207,28 @@ void main() {
       tester.widget<Slider>(find.byType(Slider)).value,
       greaterThan(landed + 1000),
     );
+  });
+
+  testWidgets('the held seek clears when another track has the same length', (
+    tester,
+  ) async {
+    const length = Duration(minutes: 4);
+    await tester.pumpWidget(harness(
+      trackPath: '/music/first.mp3',
+      position: Duration.zero,
+      duration: length,
+      onSeek: (_) {},
+    ));
+    await dragSlider(tester, [0.1, 0.5]);
+    expect(labels(tester), contains('2:00'));
+    await tester.pumpWidget(harness(
+      trackPath: '/music/second.mp3',
+      position: const Duration(seconds: 1),
+      duration: length,
+      onSeek: (_) {},
+    ));
+    expect(labels(tester), contains('0:01'));
+    expect(labels(tester), isNot(contains('2:00')));
   });
 
   testWidgets('a hold that never lands expires instead of lying', (

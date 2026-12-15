@@ -6062,6 +6062,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
             slot: FocusSlots.playerControlSeek,
             child: GxSeekSlider(
               sliderKey: const ValueKey('seek-slider'),
+              trackPath: engine.playlist.current?.path,
               position: pos,
               duration: dur,
               showRemaining: showRemaining,
