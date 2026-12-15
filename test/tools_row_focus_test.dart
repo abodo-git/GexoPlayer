@@ -1,7 +1,7 @@
 import 'dart:io';
 
 import 'package:material_ui/material_ui.dart';
-import 'package:flutter/semantics.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gexoplayer/core/backend.dart';
 import 'package:gexoplayer/ui/gx_button.dart';
@@ -222,6 +222,49 @@ void main() {
       final dir = Platform.environment['SHOTS_DIR'];
       if (dir != null) {
         await savePng(tester, shot, '$dir/countdown_${width.toInt()}.png');
+      }
+    });
+  }
+
+  // A menu row that grows with the text but clips it, or that ellipsizes it,
+  // hides a number the person opened the menu to read. Measured at 2x text on a
+  // phone: every row drew its words in full and was tall enough for them, in
+  // both languages, so this holds the state rather than reporting a defect.
+  for (final lang in [GxLang.en, GxLang.ar]) {
+    testWidgets('the sleep menu draws every preset in full at 2x, ${lang.name}',
+        (tester) async {
+      tester.view.physicalSize = const Size(360, 480);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      final language = GxL10n.lang;
+      GxL10n.lang = lang;
+      addTearDown(() => GxL10n.lang = language);
+      await tester.pumpWidget(MaterialApp(
+        debugShowCheckedModeBanner: false,
+        home: PlayerPage(backend: FakeBackend(), persist: false),
+      ));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byIcon(Icons.bedtime));
+      await tester.pumpAndSettle();
+      for (final m in [5, 10, 15, 30, 45, 60, 90]) {
+        final word = find.text(trSleepDelay(m));
+        expect(word, findsOneWidget, reason: 'the $m minute preset is drawn');
+        final text = tester.renderObject<RenderParagraph>(word);
+        expect(text.didExceedMaxLines, isFalse,
+            reason: 'the $m minute preset is not ellipsized');
+        final row = tester.getRect(
+          find
+              .ancestor(of: word, matching: find.byType(PopupMenuItem<int>))
+              .first,
+        );
+        expect(
+          text.size.height,
+          lessThanOrEqualTo(row.height),
+          reason: 'the $m minute row is tall enough for its own words',
+        );
       }
     });
   }
