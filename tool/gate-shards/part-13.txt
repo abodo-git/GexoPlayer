@@ -1,0 +1,13 @@
+test/lyrics_encoding_test.dart
+test/player_meta_line_test.dart
+test/quit_test.dart
+test/a11y_test.dart
+test/queue_reveal_test.dart
+test/audio_level_test.dart
+test/skip_notice_test.dart
+test/empty_state_fit_test.dart
+test/search_bar_fit_test.dart
+test/library_rescan_test.dart
+test/semantics_finder_guard_test.dart
+test/library_store_scale_test.dart
+test/tools_row_focus_test.dart

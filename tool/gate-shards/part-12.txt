@@ -1,0 +1,13 @@
+test/library_target_test.dart
+test/replay_gain_test.dart
+test/playlist_test.dart
+test/zz_shot_picker_ar_test.dart
+test/queue_action_semantics_test.dart
+test/arabic_sheets_test.dart
+test/settings_persist_test.dart
+test/edit_tags_fit_test.dart
+test/save_playlist_fit_test.dart
+test/library_menu_fit_test.dart
+test/second_launch_test.dart
+test/library_scale_test.dart
+test/tag_editor_layout_test.dart
