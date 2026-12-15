@@ -269,6 +269,61 @@ void main() {
     });
   }
 
+  // A timer that quietly resets when the person changes track is worse than no
+  // timer: it promises thirty minutes of music and then plays all night.
+  // Measured: the countdown carried on across a skip (3:59 before, 3:59 after,
+  // 2:58 a minute later) and cleared itself when it ran out.
+  for (final lang in [GxLang.en, GxLang.ar]) {
+    testWidgets('a running timer survives a track change, ${lang.name}', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(420, 820);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final language = GxL10n.lang;
+      GxL10n.lang = lang;
+      addTearDown(() => GxL10n.lang = language);
+      await tester.pumpWidget(MaterialApp(
+        debugShowCheckedModeBanner: false,
+        home: PlayerPage(
+          backend: FakeBackend(),
+          persist: false,
+          initialTracks: demoTracks(),
+        ),
+      ));
+      await tester.pumpAndSettle();
+      String chipWord() {
+        final row = find
+            .ancestor(of: find.byIcon(Icons.bedtime), matching: find.byType(Row))
+            .first;
+        final words =
+            find.descendant(of: row, matching: find.byType(Text)).evaluate();
+        return words.isEmpty ? '' : (words.first.widget as Text).data ?? '';
+      }
+
+      await tester.tap(find.byIcon(Icons.bedtime));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(trSleepDelay(5)));
+      await tester.pumpAndSettle();
+      await tester.pump(const Duration(minutes: 1));
+      expect(chipWord(), '3:59', reason: 'one minute of a five minute timer');
+
+      await tester.tap(find.byIcon(Icons.skip_next).first);
+      await tester.pumpAndSettle();
+      expect(chipWord(), '3:59',
+          reason: 'skipping a track did not reset the timer');
+
+      await tester.pump(const Duration(minutes: 1));
+      expect(chipWord(), '2:58', reason: 'the timer kept counting after the skip');
+
+      await tester.pump(const Duration(minutes: 3, seconds: 30));
+      await tester.pumpAndSettle();
+      expect(chipWord(), tr('Sleep'),
+          reason: 'the chip is back to its idle word when the timer runs out');
+    });
+  }
+
   testWidgets('the speed button announces the selected playback rate', (
     tester,
   ) async {
