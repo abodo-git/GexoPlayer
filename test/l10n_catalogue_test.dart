@@ -270,6 +270,8 @@ const _passThroughs = <String, String>{
   'name': 'the equalizer preset names, checked below through GxEq.presets',
   'r[1]': 'the shortcut sheet\'s second column, checked below through rows',
   'g.name': 'a genre tag read from the file, so it falls back to the tag',
+  'section[0] as String':
+      'the shortcut sheet\'s section headings, checked below through sections',
 };
 
 /// A translation that is deliberately the English word. The standard's own
@@ -391,6 +393,10 @@ void main() {
     }
     for (final row in GxShortcutsSheet.rows) {
       if (!arabicKeys.contains(row[1])) missing.add('shortcut "${row[1]}"');
+    }
+    for (final section in GxShortcutsSheet.sections) {
+      final heading = section[0] as String;
+      if (!arabicKeys.contains(heading)) missing.add('section "$heading"');
     }
     for (final name in GxEq.presets.keys) {
       if (!arabicKeys.contains(name)) missing.add('preset "$name"');

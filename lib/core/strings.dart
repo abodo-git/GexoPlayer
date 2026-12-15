@@ -299,9 +299,10 @@ const _ar = <String, String>{
       'حذف القائمة يزيل القائمة نفسها، لا المقطوعات ولا الملفات.',
   'No favorites yet.': 'المفضلة فارغة',
   'Nothing played yet.': 'لم يُشغَّل شيء بعد',
-  'Move that track in the playlist editor':
-      'لتحريك المقطع في محرر قائمة التشغيل',
-  'Remove that track from the playlist': 'لإزالة المقطع من قائمة التشغيل',
+  'In the queue': 'في قائمة الانتظار',
+  'In the playlist editor': 'في محرر قائمة التشغيل',
+  'Move that track': 'لتحريك المقطع',
+  'Remove that track': 'لإزالة المقطع',
   'Ctrl + \u2191\u2193 move \u00b7 Delete removes':
       'Ctrl + \u2191\u2193 للتحريك \u00b7 Delete للحذف',
   'all missing': 'كلها مفقودة',
@@ -566,10 +567,8 @@ const _ar = <String, String>{
   'Seek 5 seconds': 'تقديم أو تأخير 5 ثوان',
   'Seek 30 seconds': 'تقديم أو تأخير 30 ثانية',
   'Volume up / down': 'رفع أو خفض الصوت',
-  'Move the playing track in the queue':
-      'تحريك المقطع الحالي في قائمة الانتظار',
-  'Remove the playing track from the queue':
-      'حذف المقطع الحالي من قائمة الانتظار',
+  'Move the playing track': 'لتحريك المقطع الحالي',
+  'Remove the playing track': 'لحذف المقطع الحالي',
   'Repeat off / all / one': 'تكرار: إيقاف / الكل / واحد',
   'Search the queue': 'البحث في القائمة',
   'Close the search': 'إغلاق البحث',

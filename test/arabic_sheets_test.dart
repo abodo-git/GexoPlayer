@@ -71,13 +71,22 @@ void main() {
     }
   });
 
-  testWidgets('the two Delete rows name their container', (tester) async {
+  testWidgets('the two Delete rows are told apart by their section', (
+    tester,
+  ) async {
     GxL10n.lang = GxLang.ar;
-    final deletes = GxShortcutsSheet.rows.where((r) => r[0] == 'Delete');
-    expect(deletes.length, 2);
-    final texts = deletes.map((r) => tr(r[1])).toList();
-    expect(texts[0], contains('قائمة الانتظار'));
-    expect(texts[1], contains('قائمة التشغيل'));
+    // The container used to be repeated inside each row's sentence, so the same
+    // chord appeared twice in one flat column with two long descriptions. The
+    // sheet is grouped now, and the heading is what tells a reader which list a
+    // Delete row is about - so the heading is what has to be in Arabic.
+    final sections = <String, List<String>>{
+      for (final s in GxShortcutsSheet.sections)
+        s[0] as String: [for (final r in s[1] as List<List<String>>) r[0]],
+    };
+    expect(sections['In the queue'], contains('Delete'));
+    expect(sections['In the playlist editor'], contains('Delete'));
+    expect(tr('In the queue'), contains('قائمة الانتظار'));
+    expect(tr('In the playlist editor'), contains('قائمة التشغيل'));
   });
 
   testWidgets('a key is drawn as one left-to-right token, never translated', (
