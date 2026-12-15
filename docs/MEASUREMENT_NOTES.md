@@ -804,3 +804,9 @@ number at 4.10 and the strip's artist line at 3.91 - and both are quiet tones
 now. test/quiet_text_threshold_test.dart measures every palette's quiet tones
 and refuses those two patterns by name, so the next hand-picked alpha under the
 bar fails rather than ships.
+
+The level meter was the third: its bars were drawn at 0.55 of the accent text
+colour, which is 2.07:1 on the light palette's window - a meter that exists to
+show a measurement, under the floor for a graphic. It reads `palette.levelBar`
+now, computed at 3:1 on both surfaces it sits on, and the palette test measures
+it on all six palettes.

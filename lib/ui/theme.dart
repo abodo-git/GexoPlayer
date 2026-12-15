@@ -98,6 +98,15 @@ class GxPalette {
   Color get quietGlyph =>
       quietTone(text, [panelBg, windowBg, playlistBg], min: 3.0);
 
+  /// The level meter's bars: a graphic that carries a measurement, so it holds
+  /// 3:1 and not the 4.5:1 text holds.
+  ///
+  /// The bars were drawn at 0.55 of [accentText], which measured 2.07:1 on the
+  /// light palette's window - a meter that is the point of the strip, at less
+  /// than the floor this app already states for a meaningful graphic.
+  Color get levelBar =>
+      quietTone(accentText, [windowBg, panelBg], min: 3.0);
+
   /// [accent] made readable as text or an icon on [panelBg] and [windowBg].
   /// Borders, fills and indicators keep the saturated [accent].
   Color get accentText {

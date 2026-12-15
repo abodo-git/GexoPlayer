@@ -323,7 +323,7 @@ class _NowPlayingPageState extends State<NowPlayingPage> {
                 bars: 16,
                 height: 16,
                 gap: 3,
-                color: accentText.withValues(alpha: 0.55),
+                color: pal.levelBar,
               ),
             ),
           _nextLine(e),

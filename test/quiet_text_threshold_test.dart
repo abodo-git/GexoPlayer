@@ -72,4 +72,16 @@ void main() {
     }
     expect(offenders, isEmpty, reason: offenders.join('\n'));
   });
+
+  test('the level meter clears the graphic floor on every palette', () {
+    final bad = <String>[];
+    for (final p in allPalettes) {
+      for (final s in [p.windowBg, p.panelBg]) {
+        final tone = p.levelBar;
+        final c = contrastRatio(Color.alphaBlend(tone, s), s);
+        if (c < 3.0) bad.add('${p.name}: level bar on $s = ${c.toStringAsFixed(2)}');
+      }
+    }
+    expect(bad, isEmpty, reason: bad.join('\n'));
+  });
 }
