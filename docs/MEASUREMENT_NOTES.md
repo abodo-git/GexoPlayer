@@ -980,3 +980,18 @@ test reads the countdown inside the sleep chip at 320 and 360 wide with 2x
 text, checks it is on screen and hit-testable, and checks the row did not
 overflow. At 360 it found no countdown before the change and finds one after.
 
+## The header counted four pixels short per control
+
+The header decides what it can afford by subtracting a width for every control
+in the row, and the width it subtracted for an icon button was 40. Measured,
+the button is 44: the app's own density stops four short of Material's 48
+rather than eight, and the menu buttons are 48. The fit test next to the header
+already measured those numbers; the arithmetic beside it still used the old
+one.
+
+No 1x case could show the difference, because the shortfall stayed inside the
+space the name did not use. At 640x700 with 2x text and an empty library the
+row overflowed by 9 pixels, and the same width is clean once the arithmetic
+subtracts 44. The new sweep runs 320 to 800 at 2x text and asserts that nothing
+overflows at any width.
+

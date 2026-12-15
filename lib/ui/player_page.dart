@@ -3967,12 +3967,13 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
   }
 
   /// What the two kinds of control in this row measure, as the render tree
-  /// reports them: an IconButton at VisualDensity.compact is 40 wide, and a
-  /// PopupMenuButton is 48 because it pads its tap target back out to
-  /// Material's minimum. Both were guessed wrong once - 40 for everything, then
-  /// 48 for everything - and the test measures them, so a guess cannot drift
-  /// silently in the direction that draws the name where it does not fit.
-  static const double _iconControl = 40.0;
+  /// reports them: an icon button is 44 wide, because the app's own density
+  /// stops four short of Material's 48 rather than eight, and the menu buttons
+  /// are 48. Both were guessed wrong once - 40 for everything, then 48 for
+  /// everything - and the guess drifted a third time: 40 for the icon buttons
+  /// left the row four pixels short per control, and at 2x text the header
+  /// overflowed by 9 at 640 wide. The value is the one the fit test measures.
+  static const double _iconControl = 44.0;
 
   /// The hairline and its two gaps that separate the window controls from the
   /// app's own, counted in [chrome] so the name gives way for it like anything
