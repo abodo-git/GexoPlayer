@@ -922,3 +922,13 @@ only after the fake backend has paused: a missing-file error and a track
 completion. Either used to open the next file and start playback. The sleep
 pause now clears playback intent, and neither event may advance a paused
 queue. Normal completion while playing still advances it.
+
+## The next track is not the track that finished
+
+Reading the queue's current row after calling `next()` reported the newly
+selected track to the completion callback. The counter correctly rejected it
+because it belonged to the previous start. The wired regression finishes the
+first of two tracks without a position tick at the threshold. Before the fix
+the second track started and history stayed empty. Now the first track is
+counted once and goes into Recently Played. The second track is still opened
+but is not counted just for starting.

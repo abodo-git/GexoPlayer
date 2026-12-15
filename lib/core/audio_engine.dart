@@ -151,12 +151,13 @@ class AudioEngine {
     this.backend.completed.listen((done) {
       // A completion delivered after a pause may not restart playback.
       if (!done || !_intendsPlay) return;
+      // next() changes the current row, so capture the track that ended first.
+      final finished = playlist.current;
       final next = playlist.next(auto: true);
       // The queue running out is not a stop: nobody pressed anything and the
       // track played to its end. Only the playlist knows the difference, so it
       // decides, and the session is told which one happened.
       _ended = next == null;
-      final finished = playlist.current;
       if (finished != null) onTrackCompleted?.call(finished);
       // _play reports its own failure through the same path as a backend
       // error, so the notice lands where a skip lands - and an open that is

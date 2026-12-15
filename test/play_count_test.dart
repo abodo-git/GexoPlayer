@@ -127,6 +127,32 @@ void main() {
     expect(lib.plays[first], 1, reason: 'and it is still one play');
   });
 
+  test('completion records the finished track even when the queue advances',
+      () async {
+    final lib = GxLibrary();
+    final fake = FakeBackend();
+    final engine = AudioEngine(
+      backend: fake,
+      onChanged: () {},
+      checkFiles: false,
+    );
+    bindPlayCounting(engine, lib, GxPlayCounter());
+    final tracks = demoTracks().take(2).toList();
+    for (final track in tracks) {
+      lib.entries[track.path] = GxEntry(track.path, track.title);
+    }
+    engine.playlist.add(tracks);
+    await engine.playIndex(0);
+    expect(lib.plays, isEmpty);
+
+    // No position reached the counting threshold before the end event.
+    fake.finishTrack();
+    await Future<void>.delayed(Duration.zero);
+    expect(fake.opened, tracks.last.path);
+    expect(lib.plays, {tracks.first.path: 1});
+    expect(lib.recent, [tracks.first.path]);
+  });
+
   test('a restored queue counts nothing until a track starts', () async {
     final lib = GxLibrary();
     final fake = FakeBackend();
