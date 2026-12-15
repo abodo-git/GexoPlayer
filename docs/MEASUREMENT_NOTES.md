@@ -839,3 +839,32 @@ ran and the number that failed. A run that never happened is not green. The
 daily pass says "not run" rather than letting the last green speak for a tree
 it never saw - the last Windows run before this was written was Dec 11, 2026,
 against a tree from days earlier.
+
+## A screenshot is one position of a scroll, and one size of a glyph
+
+Two false defects in one morning, both from reading a picture instead of
+measuring what was drawn.
+
+The first: the album grid's first cover looked like it said "اليوم غير معروف"
+- "the day is unknown" - where an unknown album should say "ألبوم غير معروف".
+At 420 wide the two words are a few pixels apart and the difference is one
+letter shape. The grid draws `_shown(a.name)`, and `_shown` maps the library's
+own fallback through the catalogue, which carries "ألبوم غير معروف". There was
+no defect: there was a reader squinting at 12-point Arabic in a PNG. The rule
+the repo already had for numbers applies to words: assert the drawn string
+(`find.text`, a key, or `tester.widget<Text>(...).data`), never read it off a
+screenshot.
+
+The second: the tag editor's note - "Saved in GexoPlayer only; the audio file
+is not changed." - appeared cut at "only;" with a semicolon promising more. It
+was the last line of a scrolling body and the screenshot caught the scroll
+mid-way: with the keyboard up the fields scroll to the focused field and the
+note sits below the fold. Pinning the note under the body was tried and
+measured: at 320x568 and 1.6x text the frame overflowed by 78 pixels, because
+a pinned line is a line the scrolling area no longer has. The scroll edge is
+not a clip; it is a position, and a screenshot has one too.
+
+So before a screenshot becomes a defect, two questions: is the thing I am
+reading a measurement or an interpretation, and is the frame a finished state
+or a moment in one? If the answer needs the second, the instrument is a widget
+test with a rect or a string, not a picture.
