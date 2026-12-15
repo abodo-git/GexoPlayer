@@ -27,3 +27,4 @@ test/appearance_sheet_fit_test.dart
 test/lyrics_lines_fit_test.dart
 test/replay_gain_test.dart
 test/player_meta_line_test.dart
+test/quiet_text_threshold_test.dart

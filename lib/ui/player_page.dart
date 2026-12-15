@@ -4400,7 +4400,10 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
                       t,
                       c.maxWidth,
                       lcdStyle(palette, size: 13).copyWith(
-                        color: palette.lcdText.withValues(alpha: 0.7),
+                        // 0.7 of lcdText measured 3.91:1 on the light
+                        // palette's LCD fill. Text holds 4.5; quietTone finds
+                        // the alpha that does.
+                        color: quietTone(palette.lcdText, [palette.lcdBg]),
                       ),
                     ),
                   ),
@@ -4637,7 +4640,9 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
                       child: LayoutBuilder(
                         builder: (_, c) {
                           final style = lcdStyle(palette, size: 12).copyWith(
-                            color: palette.lcdText.withValues(alpha: 0.7),
+                            color: quietTone(palette.lcdText, [
+                              palette.lcdBg,
+                            ]),
                           );
                           return UserText(
                             _stripMeta(t!, c.maxWidth, style, context),
@@ -5167,9 +5172,14 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
                                 style: TextStyle(
                                   fontFamily: 'monospace',
                                   fontSize: 12,
-                                  color: palette.playlistText.withValues(
-                                    alpha: 0.6,
-                                  ),
+                                  // 0.6 of playlistText measured 4.10:1 on the
+                                  // light palette - under the 4.5 small text
+                                  // holds. quietTone walks the alpha up until
+                                  // the tone clears it on the row's surfaces.
+                                  color: quietTone(palette.playlistText, [
+                                    palette.playlistBg,
+                                    palette.playlistSelectedBg,
+                                  ]),
                                 ),
                               ),
                             ),

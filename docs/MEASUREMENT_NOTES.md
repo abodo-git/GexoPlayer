@@ -776,3 +776,31 @@ tests that assert the artist on an ordinary phone stay green. A whole title is
 worth more than an artist beside a cut title; an artist beside a whole title is
 worth more than a title alone. Which of the two you are in is a number, not a
 matter of taste, and this is the second of them.
+
+## Two thresholds, and which one applies to what
+
+Text holds 4.5:1 against what is behind it. A graphic that carries meaning -
+an icon, a focus ring, a divider that separates - holds 3:1. The difference is
+the standard's, not a preference: small text is harder to read than a shape,
+and one threshold for both either dims the shapes or brightens the text past
+the palette's design.
+
+Measured on the Light palette, hand-picked alphas of the text colours:
+
+  text 0.8        8.96 / 8.47   passes
+  text 0.7        6.26 / 6.01   passes
+  text 0.6        4.48 / 4.35   fails
+  lcdText 0.7     3.91          fails
+  lcdText 0.6     3.11          fails as text, passes as a graphic
+  playlistText 0.6  4.10        fails
+
+So an alpha cannot be read off the source and trusted: 0.7 is fine for one
+colour and under the bar for another. `quietTone` computes the alpha that
+clears the threshold on the surfaces the tone is drawn over, `quietText` is the
+4.5 one and `quietGlyph` the 3.0 one.
+
+Two places still carried a hand-picked alpha under the bar - the queue row's
+number at 4.10 and the strip's artist line at 3.91 - and both are quiet tones
+now. test/quiet_text_threshold_test.dart measures every palette's quiet tones
+and refuses those two patterns by name, so the next hand-picked alpha under the
+bar fails rather than ships.
