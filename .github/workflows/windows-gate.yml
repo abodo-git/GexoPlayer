@@ -52,6 +52,11 @@ jobs:
         run: |
           set -o pipefail
           flutter test -r expanded 2>&1 | tee "$RUNNER_TEMP/gate.log"
+      # The summary is the verdict, so this step fails when the counts are not
+      # one: a log with no terminal report, or a run that measured nothing, both
+      # leave a green job that says "unavailable" underneath. The step writes
+      # the summary first and exits non-zero after it, so the run is red and the
+      # reason is still on the page.
       - name: Record the result
         if: always()
         shell: bash
@@ -60,9 +65,5 @@ jobs:
             echo "### Windows gate"
             echo ""
             echo "- head: \`$GITHUB_SHA\`"
-            if [ -f "$RUNNER_TEMP/gate.log" ]; then
-              dart tool/windows_gate_summary.dart "$RUNNER_TEMP/gate.log"
-            else
-              echo "- result: unavailable (no test log)"
-            fi
+            dart tool/windows_gate_summary.dart "$RUNNER_TEMP/gate.log"
           } >> "$GITHUB_STEP_SUMMARY"

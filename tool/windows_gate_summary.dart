@@ -29,6 +29,30 @@ import 'dart:io';
   return null;
 }
 
+/// What stops the counts being a verdict, or null when they are one.
+///
+/// The gate exists so a red tree cannot look green, and two states wear a
+/// green colour without being one: a run whose report never arrived, and a run
+/// that measured nothing. Both are read here, so the job's own step fails on
+/// them instead of leaving a summary that says "unavailable" under a green tick.
+String? gateProblem(
+  ({int passed, int failed, int skipped, String status})? result,
+) {
+  if (result == null) return 'no terminal test report in the log';
+  if (result.passed + result.failed == 0) {
+    return 'no test completed (${result.status})';
+  }
+  if (result.failed > 0) return 'the report says ${result.failed} failed';
+  return null;
+}
+
+/// The exit code the job is coloured by: zero only when the counts are a
+/// verdict. Kept beside [gateProblem] so the message and the colour cannot
+/// disagree.
+int gateExitCode(
+  ({int passed, int failed, int skipped, String status})? result,
+) => gateProblem(result) == null ? 0 : 1;
+
 void main(List<String> args) {
   final file = File(args.single);
   final result = file.existsSync()
@@ -38,12 +62,15 @@ void main(List<String> args) {
       : null;
   if (result == null) {
     stdout.writeln('- result: unavailable (no terminal test report)');
-    return;
+  } else {
+    stdout
+      ..writeln('- result: ${result.status}')
+      ..writeln('- tests completed: ${result.passed + result.failed}')
+      ..writeln('- passed: ${result.passed}')
+      ..writeln('- failed: ${result.failed}')
+      ..writeln('- skipped: ${result.skipped}');
   }
-  stdout
-    ..writeln('- result: ${result.status}')
-    ..writeln('- tests completed: ${result.passed + result.failed}')
-    ..writeln('- passed: ${result.passed}')
-    ..writeln('- failed: ${result.failed}')
-    ..writeln('- skipped: ${result.skipped}');
+  final problem = gateProblem(result);
+  if (problem != null) stderr.writeln('FAIL: $problem');
+  exitCode = gateExitCode(result);
 }

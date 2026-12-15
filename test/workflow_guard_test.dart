@@ -189,6 +189,83 @@ void main() {
     expect(readGateResult(''), isNull);
   });
 
+  test('a run that measured nothing is not a verdict', () {
+    // Two states wear a green colour without being one, and both are read
+    // here: a report that never arrived, and a run that completed no test.
+    expect(gateProblem(null), isNotNull);
+    expect(
+      gateProblem((
+        passed: 0,
+        failed: 0,
+        skipped: 0,
+        status: 'No tests ran.',
+      )),
+      isNotNull,
+    );
+    expect(
+      gateProblem((
+        passed: 0,
+        failed: 0,
+        skipped: 3,
+        status: 'All tests skipped.',
+      )),
+      isNotNull,
+      reason: 'a suite that skipped every test measured nothing either',
+    );
+    expect(
+      gateProblem((
+        passed: 7,
+        failed: 1,
+        skipped: 0,
+        status: 'Some tests failed.',
+      )),
+      isNotNull,
+    );
+    expect(
+      gateProblem((
+        passed: 1628,
+        failed: 0,
+        skipped: 2,
+        status: 'All tests passed!',
+      )),
+      isNull,
+      reason: 'a real pass is the one state with no problem',
+    );
+  });
+
+  test('the exit code the job is coloured by is the verdict', () {
+    expect(gateExitCode(null), isNot(0), reason: 'no report is not a pass');
+    expect(
+      gateExitCode((
+        passed: 0,
+        failed: 0,
+        skipped: 0,
+        status: 'No tests ran.',
+      )),
+      isNot(0),
+      reason: 'measuring nothing is not a pass',
+    );
+    expect(
+      gateExitCode((
+        passed: 7,
+        failed: 1,
+        skipped: 0,
+        status: 'Some tests failed.',
+      )),
+      isNot(0),
+    );
+    expect(
+      gateExitCode((
+        passed: 1628,
+        failed: 0,
+        skipped: 2,
+        status: 'All tests passed!',
+      )),
+      0,
+      reason: 'a real pass is the one state that exits zero',
+    );
+  });
+
   test('every workflow that runs on a push refuses to run itself', () {
     final dir = Directory('.github/workflows');
     expect(dir.existsSync(), isTrue, reason: 'run this from the package root');
