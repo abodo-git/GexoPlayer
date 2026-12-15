@@ -3,6 +3,7 @@ import 'package:gexoplayer/core/backend.dart';
 import 'package:gexoplayer/core/audio_engine.dart';
 import 'package:gexoplayer/core/library.dart';
 import 'package:gexoplayer/core/play_count.dart';
+import 'package:gexoplayer/core/state.dart';
 
 import 'support.dart';
 
@@ -151,6 +152,36 @@ void main() {
     expect(fake.opened, tracks.last.path);
     expect(lib.plays, {tracks.first.path: 1});
     expect(lib.recent, [tracks.first.path]);
+  });
+
+  test('pressing play after restore counts once, not once per resume', () async {
+    final lib = GxLibrary();
+    final fake = FakeBackend();
+    final engine = AudioEngine(
+      backend: fake,
+      onChanged: () {},
+      checkFiles: false,
+    );
+    bindPlayCounting(engine, lib, GxPlayCounter());
+    final track = demoTracks().first;
+    await engine.restore(
+      GxPlayerState()..tracks = [track.path]..index = 0,
+      resolve: (_) => track,
+    );
+    fake.emitPosition(const Duration(seconds: 40));
+    await Future<void>.delayed(Duration.zero);
+    expect(lib.plays, isEmpty, reason: 'restoring the queue is not playback');
+
+    await engine.toggle();
+    fake.emitPosition(const Duration(seconds: 41));
+    await Future<void>.delayed(Duration.zero);
+    expect(lib.plays, {track.path: 1});
+
+    await engine.toggle();
+    await engine.toggle();
+    fake.emitPosition(const Duration(seconds: 42));
+    await Future<void>.delayed(Duration.zero);
+    expect(lib.plays, {track.path: 1}, reason: 'resume is not a new start');
   });
 
   test('a restored queue counts nothing until a track starts', () async {

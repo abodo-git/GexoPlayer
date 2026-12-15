@@ -72,6 +72,7 @@ class AudioEngine {
   final Map<String, int> resume = {};
   Duration _lastPos = Duration.zero, _lastDur = Duration.zero;
   String? _playingPath;
+  GxTrack? _cuedWithoutPlayback;
 
   /// The track the deck holds, or null when the queue has nothing that could
   /// open.
@@ -337,10 +338,8 @@ class AudioEngine {
     playlist.repeat = s.repeat;
     final current = playlist.current;
     if (current != null) {
-      _playingPath = current.path;
       try {
-        _intendsPlay = false;
-        await backend.open(current.path, play: false);
+        await _cuePaused(current);
         gxUnawaited(_loadMeta(current), 'TAGS read for the restored track');
         if (resumeAt > Duration.zero) {
           // _seekWhenReady logs its own failure and checks the path again.
@@ -555,7 +554,16 @@ class AudioEngine {
     onChanged();
   }
 
+  Future<void> _cuePaused(GxTrack track) async {
+    _cuedWithoutPlayback = null;
+    _intendsPlay = false;
+    _playingPath = track.path;
+    await backend.open(track.path, play: false);
+    _cuedWithoutPlayback = track;
+  }
+
   Future<void> _play(GxTrack? t, {bool forward = true, bool play = true}) async {
+    _cuedWithoutPlayback = null;
     clearLoop();
     if (t == null) {
       await backend.stop();
@@ -736,8 +744,7 @@ class AudioEngine {
         await _play(next);
       } else {
         clearLoop();
-        _playingPath = next.path;
-        await backend.open(next.path, play: false);
+        await _cuePaused(next);
       }
     }
     onChanged();
@@ -767,8 +774,7 @@ class AudioEngine {
         await _play(next);
       } else {
         clearLoop();
-        _playingPath = next.path;
-        await backend.open(next.path, play: false);
+        await _cuePaused(next);
       }
     }
     onChanged();
@@ -776,6 +782,7 @@ class AudioEngine {
 
   /// Empty the playlist and stop playback.
   Future<void> clearPlaylist() async {
+    _cuedWithoutPlayback = null;
     playlist.clear();
     clearLoop();
     _ended = false;
@@ -796,9 +803,19 @@ class AudioEngine {
   /// track again, so the session goes back to ready instead of staying
   /// completed on a player that is now running.
   Future<void> toggle() async {
+    final cued = _cuedWithoutPlayback;
     await backend.playOrPause();
     _intendsPlay = backend.isPlaying;
-    if (backend.isPlaying) _ended = false;
+    if (!_intendsPlay) return;
+    _ended = false;
+    // A restored or otherwise cued track starts on the first successful play.
+    // Later pause/resume toggles belong to that same start.
+    if (cued != null &&
+        identical(cued, _cuedWithoutPlayback) &&
+        identical(cued, playlist.current)) {
+      _cuedWithoutPlayback = null;
+      if (!cued.missing) onTrackStarted?.call(cued);
+    }
   }
 
   Future<void> seek(Duration d) async {
