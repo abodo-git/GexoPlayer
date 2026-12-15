@@ -5914,6 +5914,8 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     return Semantics(
       label: semanticsLabel,
       button: true,
+      // Excluding the pill also excludes its InkWell tap action.
+      onTap: onTap,
       excludeSemantics: true,
       child: pill,
     );

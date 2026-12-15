@@ -5,6 +5,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gexoplayer/core/backend.dart';
 import 'package:gexoplayer/core/library.dart';
+import 'package:gexoplayer/core/strings.dart';
 import 'package:gexoplayer/ui/library_page.dart';
 import 'package:gexoplayer/ui/player_page.dart';
 import 'package:gexoplayer/ui/theme.dart';
@@ -63,6 +64,44 @@ void main() {
     expect(tree, contains('Volume 80%'));
     h.dispose();
   });
+
+  for (final language in [GxLang.en, GxLang.ar]) {
+    testWidgets(
+      'the sleep button opens its menu via semantics (${language.name})',
+      (tester) async {
+        final original = GxL10n.lang;
+        GxL10n.lang = language;
+        addTearDown(() => GxL10n.lang = original);
+        final handle = tester.ensureSemantics();
+        try {
+          await tester.pumpWidget(
+            MaterialApp(
+              home: PlayerPage(backend: FakeBackend(), persist: false),
+            ),
+          );
+          await tester.pumpAndSettle();
+
+          final sleep = semanticsSaying(
+            tester,
+            (data) => data.label == tr('Sleep'),
+            what: 'the sleep timer button',
+          );
+          expect(
+            sleep.getSemanticsData().hasAction(SemanticsAction.tap),
+            isTrue,
+          );
+          semanticsOwnerOf(tester).performAction(sleep.id, SemanticsAction.tap);
+          await tester.pumpAndSettle();
+          expect(
+            find.text(tr('Stop after {} min').replaceFirst('{}', '5')),
+            findsOneWidget,
+          );
+        } finally {
+          handle.dispose();
+        }
+      },
+    );
+  }
 
   test('every palette keeps text readable on its own surfaces', () {
     final palettes = [
