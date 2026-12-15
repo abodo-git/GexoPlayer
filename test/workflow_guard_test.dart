@@ -155,6 +155,32 @@ jobs:
         isTrue, reason: problems.join('; '));
   });
 
+  test('the daily Windows gate runs the suite and publishes nothing', () {
+    // The owner's rule is that nothing is built without his word. This job is
+    // the one place in the repo that runs the suite somewhere other than the
+    // box that wrote it, so it has to stay a test run: no artifact, no build,
+    // no archive, no release. Written as a guard because the next person who
+    // wants "just a zip from CI" will find this file first.
+    final text = File('.github/workflows/windows-gate.yml').readAsStringSync();
+    expect(text, contains('flutter test'),
+        reason: 'the gate runs the suite; that is the whole job');
+    expect(text, contains('schedule:'),
+        reason: 'a gate that only runs when someone remembers is not a daily '
+            'gate');
+    for (final forbidden in [
+      'upload-artifact',
+      'flutter build',
+      'Compress-Archive',
+      'gh release',
+      'softprops/action-gh-release',
+      'flutter build apk',
+    ]) {
+      expect(text.contains(forbidden), isFalse,
+          reason: 'the Windows gate must publish nothing, and it mentions '
+              '"$forbidden"');
+    }
+  });
+
   test('a workflow that only runs when a person presses it needs no guard', () {
     const manualOnly = '''
 on:

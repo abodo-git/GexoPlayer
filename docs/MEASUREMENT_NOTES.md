@@ -810,3 +810,32 @@ colour, which is 2.07:1 on the light palette's window - a meter that exists to
 show a measurement, under the floor for a graphic. It reads `palette.levelBar`
 now, computed at 3:1 on both surfaces it sits on, and the palette test measures
 it on all six palettes.
+
+## One box is not an instrument, it is a box
+
+Every "gate passed" in this file was measured on one Linux box. That is a fact
+about the box, not about the code, and the difference showed up in the plainest
+way: a guard read an Arabic file as cp1252. On the Linux box the suite was
+green. The same tree on Windows was red, because the machine's default codec
+was different and nothing in the code had changed at all.
+
+Until now the only CI was `windows-verify.yml`, which runs on the `win-verify`
+branch and answers a different question (does a second launch bring the window
+back), and the workflows that watch `main` are skipped by the `[skip ci]` every
+ordinary push carries, because nothing is built without the owner's word. So
+there has been no daily, automatic proof that the suite passes anywhere but
+here.
+
+`.github/workflows/windows-gate.yml` runs the suite on a Windows runner once a
+day at 03:17 UTC and publishes nothing: no artifact, no release, no tag, no
+installer. It is a test run and only that, and `test/workflow_guard_test.dart`
+refuses the file if it ever grows an `upload-artifact`, a `flutter build` or an
+archive step.
+
+Where the result is read: the run list at
+https://github.com/abodo-git/GexoPlayer/actions, filtered to "Windows gate",
+and the job's own summary, which carries the head, the number of tests that
+ran and the number that failed. A run that never happened is not green. The
+daily pass says "not run" rather than letting the last green speak for a tree
+it never saw - the last Windows run before this was written was Dec 11, 2026,
+against a tree from days earlier.

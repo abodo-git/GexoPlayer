@@ -1,0 +1,70 @@
+name: Windows gate
+
+# A guard that lives on one machine is a guard for that machine.
+#
+# What proved it: a guard read an Arabic file as cp1252. On the Linux box the
+# suite was green; the same tree on Windows was red. Nothing in the code was
+# different - the machine was. A suite that has only ever run on the box that
+# wrote it says "green on that box" and nothing more, and every report of a
+# green gate until now has meant exactly that.
+#
+# So the suite runs here once a day, on a Windows runner, and publishes nothing:
+# no artifact, no release, no tag, no installer. It is a test run and only that.
+# The owner's rule is that nothing is built without his word, and this job
+# builds no distributable - `flutter test` compiles the tests and the app's Dart
+# and stops there.
+#
+# Where the result is read: the run list for this workflow, and the job's own
+# summary, which carries the head, the number of tests that ran, and the count
+# that failed. A run that never happened is not green; the daily pass says "not
+# run" rather than leaving the last green to speak for a tree it never saw.
+
+on:
+  schedule:
+    # 03:17 UTC, once a day. A quiet hour, so the run is about the tree as it
+    # stands rather than about a push that just landed.
+    - cron: '17 3 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-gate
+  cancel-in-progress: false
+
+jobs:
+  suite:
+    runs-on: windows-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          # The same pin as build.yml: the suite is measured against one SDK,
+          # not against whatever stable happens to be that morning.
+          flutter-version: '3.50.2'
+          cache: true
+      - name: Install dependencies
+        run: flutter pub get
+      - name: Run the suite
+        shell: bash
+        run: |
+          set -o pipefail
+          flutter test -r compact 2>&1 | tee "$RUNNER_TEMP/gate.log"
+      - name: Record the result
+        if: always()
+        shell: bash
+        run: |
+          log="$RUNNER_TEMP/gate.log"
+          last=$(grep -aE '^[0-9]{2}:[0-9]{2} ' "$log" | tail -1 || true)
+          ran=$(grep -aoE '\+[0-9]+' "$log" | tail -1 | tr -d '+' || true)
+          failed=$(grep -aoE '\-[0-9]+' "$log" | tail -1 | tr -d '-' || true)
+          {
+            echo "### Windows gate"
+            echo ""
+            echo "- head: \`$GITHUB_SHA\`"
+            echo "- tests run: ${ran:-unknown}"
+            echo "- failed: ${failed:-0}"
+            echo "- last line: \`${last:-no output}\`"
+          } >> "$GITHUB_STEP_SUMMARY"
