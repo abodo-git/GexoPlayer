@@ -53,6 +53,18 @@ void main() {
     GxL10n.lang = GxLang.en;
   });
 
+  test('the save sentence counts in the form the count takes', () {
+    GxL10n.lang = GxLang.ar;
+    expect(trSavedPlaylist('قائمتي', 3), 'تم حفظ «قائمتي» · 3 مقاطع.');
+    expect(trSavedPlaylist('قائمتي', 15), 'تم حفظ «قائمتي» · 15 مقطعًا.');
+    expect(trSavedShorter('قائمتي', 2), 'تم حفظ «قائمتي»: مقطعان أقل مما كانت.');
+    GxL10n.lang = GxLang.en;
+    expect(trSavedPlaylist('Road Trip', 3), 'Saved «Road Trip» · 3 tracks.');
+    expect(trSavedShorter('Road Trip', 2),
+        'Saved «Road Trip»: 2 tracks fewer than it had.');
+    GxL10n.lang = GxLang.en;
+  });
+
   test('Arabic lookup falls back to English for unknown keys', () {
     GxL10n.lang = GxLang.ar;
     addTearDown(() => GxL10n.lang = GxLang.en);

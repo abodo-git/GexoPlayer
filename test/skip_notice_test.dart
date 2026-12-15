@@ -615,9 +615,7 @@ void main() {
     expect(p.paths, isEmpty, reason: 'the queue was empty when it was saved');
     expect(
       find.textContaining(
-        tr('Saved «{}»: {} tracks fewer than it had.')
-            .replaceFirst('{}', 'Road Trip')
-            .replaceFirst('{}', '2'),
+        trSavedShorter('Road Trip', 2),
       ),
       findsOneWidget,
       reason: 'the list got smaller and the save says so',

@@ -182,6 +182,21 @@ String trSleepDelay(int minutes) {
   return tr('Stop after {} min').replaceFirst('{}', '$minutes');
 }
 
+/// What saving a playlist says it did, with the count in the form the count
+/// takes: "3 مقاطع" and "15 مقطعًا", not one fixed word for both.
+String trSavedPlaylist(String name, int tracks) =>
+    tr('Saved «{}» · {}.').replaceFirst('{}', name).replaceFirst(
+      '{}',
+      trTracks(tracks),
+    );
+
+/// The same sentence when the save left the list shorter than it was.
+String trSavedShorter(String name, int fewer) =>
+    tr('Saved «{}»: {} fewer than it had.').replaceFirst('{}', name).replaceFirst(
+      '{}',
+      trTracks(fewer),
+    );
+
 /// What a folder scan says it added: the count in the sentence, in the form
 /// the count takes. "أُضيف 3 مقطعًا" was the singular for a number that takes
 /// the plural, and the fix is the same one the counts already use.
@@ -281,9 +296,8 @@ const _ar = <String, String>{
   'None of these files can play': 'لا يمكن تشغيل أي من هذه الملفات',
   'Remove them': 'أزلها',
   'Open the library': 'افتح المكتبة',
-  'Saved «{}» · {} tracks.': 'تم حفظ «{}» · {} مقاطع.',
-  'Saved «{}»: {} tracks fewer than it had.':
-      'تم حفظ «{}»: {} مقاطع أقل مما كانت.',
+  'Saved «{}» · {}.': 'تم حفظ «{}» · {}.',
+  'Saved «{}»: {} fewer than it had.': 'تم حفظ «{}»: {} أقل مما كانت.',
   'Removed {} tracks that could not play.':
       'تمت إزالة {} مقاطع لم يكن بالإمكان تشغيلها.',
   'None of the {} tracks in this queue can play: their files are not where '

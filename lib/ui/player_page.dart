@@ -2422,12 +2422,8 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     if (mounted) ScaffoldMessenger.of(context).hideCurrentSnackBar();
     _notice(
       after < before
-          ? tr('Saved «{}»: {} tracks fewer than it had.')
-                .replaceFirst('{}', p.name)
-                .replaceFirst('{}', '${before - after}')
-          : tr('Saved «{}» · {} tracks.')
-                .replaceFirst('{}', p.name)
-                .replaceFirst('{}', '$after'),
+          ? trSavedShorter(p.name, before - after)
+          : trSavedPlaylist(p.name, after),
     );
   }
 
