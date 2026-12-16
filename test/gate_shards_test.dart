@@ -31,13 +31,19 @@ String requiredShards({
   File(p.join(dir.path, 'now.txt')).writeAsStringSync(
     now.entries.map((e) => '${e.value} ${e.key}').join('\n'),
   );
+  // Git Bash takes forward slashes and does not take backslashes, and on
+  // Windows the temp directory arrives with them. The first version passed
+  // C:\... straight through and every case failed there with an empty error
+  // from a test that could not even find its own manifest - green here, red on
+  // the platform that runs bash this way.
+  String posix(String path) => path.replaceAll(r'\', '/');
   final r = Process.runSync('bash', [
     '-c',
     '. tool/gate-shards/required.sh; required_shards "\$1" "\$2" "\$3"',
     'sh',
-    partDir.path,
-    p.join(dir.path, 'base.txt'),
-    p.join(dir.path, 'now.txt'),
+    posix(partDir.path),
+    posix(p.join(dir.path, 'base.txt')),
+    posix(p.join(dir.path, 'now.txt')),
   ]);
   expect(r.exitCode, 0, reason: 'required_shards failed: ${r.stderr}');
   return (r.stdout as String).trim();
