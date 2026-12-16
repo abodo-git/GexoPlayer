@@ -4,9 +4,33 @@
 2. **v0.2** (done): persisted state (playlist, position, volume, theme, EQ), compact volume control, Modern/Classic (Winamp-style) themes, 10-band equalizer with Winamp presets + preamp, drag-to-reorder, folder scan, M3U/M3U8 import/export, clear-with-Undo.
 3. **v0.3**: Android background playback + notification/media controls, Windows media keys and tray.
 4. **v0.4**: tag/metadata reading + cover art, replay gain, crossfade/gapless tuning, real signing keystore for Android.
-5. **v0.5**: spectrum/visualizer, mini mode, app icon refresh, more Classic-theme fidelity (skin textures).
+5. **v0.5**: checked against the tree on 2026-12-17, item by item - see the section below. Two of the four were already built.
 6. **v0.6**: full skin system (Winamp-style classic skin look) and theme editor.
 7. **v1.0**: media library with search, installer (MSIX), Play Store release, signed builds.
+
+## v0.5, checked against the tree (2026-12-17)
+
+This list sent a cycle to build a feature that already existed, because a
+roadmap is a document asserting what does not exist and nothing checked it
+against the code. So each item is marked now, with the file or the test that
+settles it. The rule for the next list: an item that cannot name the file that
+proves it is not on the list.
+
+| item | state | what settles it |
+| --- | --- | --- |
+| spectrum / visualiser | not built, by decision | the section below records why: it needs a PCM tap, and the only routes to raw samples trade playback for a drawing. What exists instead is a level meter - `lib/core/audio_level.dart`, polled in the engine and drawn by the player |
+| mini mode | exists and is covered | `lib/ui/window_mode.dart` (three shapes, mini at 760x410 with a 560x300 floor), drawn through the mini bar in `lib/ui/player_page.dart`, with nine tests in `test/mini_test.dart`, `test/mini_fit_test.dart`, `test/mini_floor_fit_test.dart`, `test/mini_scale_test.dart` and `test/window_mode_test.dart`, plus an Arabic frame in `test/zz_shot_mini_ar_test.dart` |
+| app icon refresh | exists | `windows/runner/resources/app_icon.ico` (six sizes) and `assets/tray_icon.png` (32x32) are a custom mark - a purple tile with white bars - not the stock one. Whether it wants a *refresh* is his taste, and it is not a missing item |
+| more Classic-theme fidelity (skin textures) | partial | `classicPalette` in `lib/ui/theme.dart` carries the Winamp colours, and no bitmap skin textures exist. The colours are engineering; the textures are design, and he has not asked for them |
+
+The paths in that table are not taken on trust: `test/comment_refs_test.dart`
+refuses any path named in the tree that does not exist, and it is in the guard
+set, so it runs every cycle. A row whose file is renamed or deleted fails the
+line rather than quietly claiming the item is done.
+
+What that leaves: nothing on v0.5 that is both missing and engineering. The one
+real item is the skin textures, which is design work he has not asked for, and
+the honest next step is the device pass or nothing until he speaks.
 
 ## v0.3.0 (done)
 Backend seam + fake backend, tags + cover art, search, sort, play-next queue, sleep timer, speed, mute, keyboard shortcuts. See docs/UPGRADE_PLAN.md for the phased plan (phases 2-7).
