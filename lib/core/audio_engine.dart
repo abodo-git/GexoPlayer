@@ -195,6 +195,7 @@ class AudioEngine {
           gxUnawaited(_abortFade(m), 'CROSSFADE aborted by the side fading in');
           return;
         }
+        // write() is the log; it swallows its own failure.
         unawaited(
             GxAppLog.write('PLAYBACK error on a side that is not audible: $m'));
         return;
