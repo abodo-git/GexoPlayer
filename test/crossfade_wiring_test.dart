@@ -717,4 +717,50 @@ void main() {
     expect(tracks[1].failed, isFalse,
         reason: 'the file played, so the mark is gone');
   });
+
+  test('a fade hands over to a side at the same speed and through the same '
+      'filter', () async {
+    // Speed and the equalizer's filter are set on the side being heard. A fade
+    // opens the next track on the other side, so unless that side is given the
+    // same two things, the ramp blends two different rates and the handover
+    // drops the filter: the equalizer stops working and nothing puts it back.
+    final first = FakeBackend();
+    final second = FakeBackend();
+    final engine = AudioEngine(
+      backend: first,
+      newBackend: () => second,
+      onChanged: () {},
+      checkFiles: false,
+    );
+    addTearDown(engine.dispose);
+    await engine.setSpeed(1.5);
+    engine.eq.enabled = true;
+    engine.eq.bands[0] = 6;
+    await engine.applyEq();
+    final filter = first.filter;
+    expect(filter, isNotEmpty,
+        reason: 'the equalizer put a filter on the side being heard');
+
+    await engine.setCrossfade(const Duration(milliseconds: 200));
+    await engine.addTracks(three());
+    first.emitDuration(const Duration(seconds: 10));
+    await Future<void>.delayed(Duration.zero);
+
+    first.emitPosition(const Duration(milliseconds: 9900));
+    await Future<void>.delayed(Duration.zero);
+    await Future<void>.delayed(Duration.zero);
+    expect(second.opened, '/b.mp3');
+    expect(second.speed, 1.5,
+        reason: 'the side fading in plays at the rate the other side is playing '
+            'at, or the ramp blends two speeds');
+    expect(second.filter, filter,
+        reason: 'and through the same filter, or the equalizer drops out in the '
+            'middle of the fade');
+
+    await Future<void>.delayed(const Duration(milliseconds: 400));
+    expect(engine.audible, same(second));
+    expect(second.speed, 1.5,
+        reason: 'and it is still at that rate after the handover');
+    expect(second.filter, filter, reason: 'and still through the filter');
+  });
 }
