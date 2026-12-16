@@ -188,7 +188,15 @@ class AudioEngine {
       // track and can start a skip, and a skip during a running ramp is a
       // different decision that nothing here has made.
       if (!identical(side, _audible)) {
-        unawaited(GxAppLog.write('PLAYBACK error on the side fading in: $m'));
+        // A failure on the side a fade is carrying the person to ends that
+        // fade. Handing over to a side with nothing playing is worse than a
+        // cut: they get silence while the screen says playing.
+        if (_fading && identical(side, _spare)) {
+          gxUnawaited(_abortFade(m), 'CROSSFADE aborted by the side fading in');
+          return;
+        }
+        unawaited(
+            GxAppLog.write('PLAYBACK error on a side that is not audible: $m'));
         return;
       }
       // _onPlayError writes the failure to the log and marks the track.
@@ -268,8 +276,9 @@ class AudioEngine {
 
   /// How to make the other side of a fade. Null means no second decoder can be
   /// made, and then there is no fade: a cut is what the app does. It is called
-  /// at most once, and only when a fade is actually about to start, so a
-  /// listener with the fade off never pays for a second decoder.
+  /// only when a fade is actually about to start and there is no spare, so a
+  /// listener with the fade off never pays for a second decoder. A spare
+  /// dropped by an aborted fade is replaced the next time a fade starts.
   final AudioBackend Function()? newBackend;
 
   /// The side a fade is preparing, and the one it will hand over from.
@@ -293,6 +302,11 @@ class AudioEngine {
   /// open the new file on a side that is about to be swapped out.
   bool _fadeJump = false;
   Completer<void>? _fadeDone;
+
+  /// Set when the ramp was abandoned because the side it was fading into
+  /// failed. The ramp loop reads it after its last step and returns without
+  /// handing over: the swap is the one thing an abandoned fade must not do.
+  bool _fadeAborted = false;
 
   /// How far into the ramp the gains have got. The one volume writer reads it
   /// while a fade runs, so every write during a ramp lands at the ramp's gain
@@ -720,6 +734,7 @@ class AudioEngine {
       _listen(spare);
     }
     _fading = true;
+    _fadeAborted = false;
     _rampElapsed = Duration.zero;
     _rampCurve = crossfadeCurve;
     _fadeDone = Completer<void>();
@@ -761,10 +776,44 @@ class AudioEngine {
       // through the same door and the ramp's gains are applied there.
       await _applyVolume();
     }
+    if (_fadeAborted) {
+      // The side failed while it was fading in. Nothing is swapped: the side
+      // that was playing is still the one being heard, and the failed side was
+      // stopped and dropped by _abortFade.
+      _fadeAborted = false;
+      _fadeJump = false;
+      return;
+    }
     await _adoptSpare(spare);
     final done = _fadeDone;
     _fadeDone = null;
     if (done != null && !done.isCompleted) done.complete();
+  }
+
+  /// Abandon a running fade because the side it was fading into failed.
+  ///
+  /// The side that was playing keeps its gain and its audibility; the spare is
+  /// stopped and dropped, so the next fade makes a fresh one; and the failure
+  /// is reported the way every other playback failure is, through
+  /// [_onPlayError], so the person hears the same thing about it that they hear
+  /// about any file that will not play.
+  Future<void> _abortFade(String message) async {
+    if (!_fading) return;
+    _fadeAborted = true;
+    _fadeJump = true;
+    _fading = false;
+    _rampElapsed = Duration.zero;
+    final spare = _spare;
+    _spare = null;
+    _spareDur = Duration.zero;
+    _sparePos = Duration.zero;
+    final done = _fadeDone;
+    _fadeDone = null;
+    if (spare != null) await spare.stop();
+    await _applyVolume();
+    if (done != null && !done.isCompleted) done.complete();
+    onChanged();
+    await _onPlayError(message);
   }
 
   /// End the ramp now, because the person asked for something the ramp was
