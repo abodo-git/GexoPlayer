@@ -158,7 +158,10 @@ class AudioEngine {
       // the engine already advanced from is refused by a fact rather than by a
       // flag: the token holds the file the last advance was made from.
       if (_advancedFor == finishedPath) return;
-      _advance(auto: true, finished: finishedPath);
+      gxUnawaited(
+        _advance(auto: true, finished: finishedPath),
+        'PLAY next after a track finished',
+      );
     });
     this.backend.playingStream.listen((_) => onChanged());
     this.backend.position.listen((p) {
@@ -658,7 +661,23 @@ class AudioEngine {
     // The advance is taken here, before the old track ends: the playlist and
     // the audible side are briefly different things, which is exactly what the
     // audible door answers.
-    _advance(auto: true, finished: from, side: spare, level: 0);
+    try {
+      await _advance(auto: true, finished: from, side: spare, level: 0);
+    } catch (_) {
+      // The other side refused the track. Nothing has been swapped and nothing
+      // will be: the side that was playing stays the audible one, its gain goes
+      // back to where it was, and the fade is over. The refusal itself has
+      // already been reported through the error path the open takes.
+      _fading = false;
+      _fadeJump = false;
+      _rampElapsed = Duration.zero;
+      final done = _fadeDone;
+      _fadeDone = null;
+      if (done != null && !done.isCompleted) done.complete();
+      await _applyVolume();
+      onChanged();
+      return;
+    }
     var elapsed = Duration.zero;
     while (elapsed < curve.fade) {
       if (_fadeJump) break;
@@ -710,7 +729,7 @@ class AudioEngine {
   /// That is what stops a fade that began before the end from being followed by
   /// a second advance when the end arrives, and it is a fact about which file
   /// was advanced rather than a flag someone has to remember to clear.
-  void _advance({
+  Future<void> _advance({
     required bool auto,
     String? finished,
     AudioBackend? side,
@@ -731,10 +750,10 @@ class AudioEngine {
     // _play reports its own failure through the same path as a backend error,
     // so the notice lands where a skip lands - and an open that is refused
     // rethrows, so this call cannot be the one that drops it.
-    gxUnawaited(
-      _play(next, side: side, level: level),
-      'PLAY next after a track finished',
-    );
+    // The future is handed back so a fade can wait for the open before it
+    // ramps: a fade into a side that refused the file has nothing to swap to,
+    // and finding that out afterwards is too late.
+    return _play(next, side: side, level: level);
   }
 
   Future<void> _play(
