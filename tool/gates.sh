@@ -66,9 +66,16 @@ STATE=".gates/${TREE}"
 FLOOR=600
 
 shard_arg=''
+touched=''
 while [ $# -gt 0 ]; do
   case "$1" in
     --shard) shard_arg="${2:-}"; shift 2 ;;
+    # Close the gate on the shards that hold this change, instead of all of
+    # them. The set is computed here from the files that actually changed, so
+    # there is no shard number for a person to type and nothing to leave out on
+    # purpose: a change to a file in shard 4 makes shard 4 required, and the
+    # line refuses until shard 4 has a record on this tree.
+    --touched) touched=1; shift ;;
     -h|--help) sed -n '2,20p' "$0"; exit 0 ;;
     *) echo "unknown argument: $1"; exit 2 ;;
   esac
@@ -502,6 +509,8 @@ trace_gate() {
   return "$rc"
 }
 
+. tool/gate-shards/required.sh
+
 # 3. The closing line: counts from every shard of this tree, and a pass only
 #    when nothing is failed and nothing is not-run.
 aggregate() {
@@ -547,10 +556,33 @@ aggregate() {
   # shard had run against the uncommitted tree and the commit moved the key.
   local want n missing=()
   want=$(ls tool/gate-shards/part-*.txt 2>/dev/null | wc -l)
+  local required='' bychoice=()
+  if [ -n "$touched" ]; then
+    if ! required=$(required_shards); then
+      fail=1
+      echo 'FAIL: --touched has no anchor - no complete run of this gate is on record, so the change cannot be computed. Run the full set.'
+      required=''
+    else
+      echo "changed files put these shards on the hook: ${required:-none}"
+      if [ -z "$required" ]; then
+        # Nothing to compare is not a licence to measure nothing: an empty set
+        # would close the gate on zero shards and print a pass, which is the
+        # defect this whole file exists to catch, one level up.
+        fail=1
+        echo 'FAIL: --touched computed no shard - either nothing changed since the last complete run, or the change is in files no test covers. Run the full set.'
+      fi
+      for n in $(seq 1 "$want"); do
+        case " $required " in *" $n "*) ;; *) bychoice+=("$n") ;; esac
+      done
+    fi
+  fi
   # By name, not by count. Counting the records that exist answers "how many did
   # I find" when the question is "was every shard there": a shard that ran twice
   # and one that never ran give the same count as a complete set.
   for n in $(seq 1 "$want"); do
+    if [ -n "$touched" ] && [ -n "$required" ]; then
+      case " $required " in *" $n "*) ;; *) continue ;; esac
+    fi
     [ -f "$STATE/shard-${n}-of-${want}.txt" ] || missing+=("$n")
   done
   if [ ${#missing[@]} -gt 0 ]; then
@@ -576,7 +608,11 @@ aggregate() {
   # is printed with its own history cannot go quiet without being seen.
   local last_ran delta
   delta=''
-  if [ -f .gates/last-ran.txt ]; then
+  # The comparison is against the last complete run, so a partial run has to
+  # say that rather than print a drop that is only the shards it did not run.
+  if [ -n "$touched" ]; then
+    delta=' (partial run: compare with the last full run, not with this line)'
+  elif [ -f .gates/last-ran.txt ]; then
     last_ran=$(tr -dc '0-9' < .gates/last-ran.txt)
     if [ -n "$last_ran" ] && [ "$last_ran" -gt 0 ]; then
       if [ "$measured" -gt "$last_ran" ]; then
@@ -593,7 +629,18 @@ aggregate() {
     echo 'GATES FAILED - do not push'
     exit 1
   fi
-  if [ "$measured" -lt "$FLOOR" ]; then
+  # A complete green run is the anchor the next --touched compares against. It
+  # is written only here, only when every shard has a record and nothing is
+  # failed, so the anchor is always a tree this gate actually measured.
+  if [ -z "$touched" ] && [ ${#missing[@]} -eq 0 ]; then
+    mkdir -p .gates
+    tree_manifest > .gates/last-complete-manifest.txt
+    printf '%s\n' "$TREE" > .gates/last-complete-tree.txt
+  fi
+  if [ -n "$touched" ] && [ ${#bychoice[@]} -gt 0 ]; then
+    echo "not run by choice, and named so it cannot pass for measured: shard(s) ${bychoice[*]} of ${want} - the files they hold did not change"
+  fi
+  if [ -z "$touched" ] && [ "$measured" -lt "$FLOOR" ]; then
     echo "FAIL: only ${measured} tests ran (floor ${FLOOR}) - the suite is not being run"
     exit 1
   fi
@@ -611,7 +658,9 @@ aggregate() {
   echo "catches whose error carries nothing: ${carries} (each says why, at the catch)"
 
   if [ "$fail" = 0 ] && [ "$failed" = 0 ] && [ "$notrun" = 0 ]; then
-    mkdir -p .gates && printf '%s\n' "$measured" > .gates/last-ran.txt
+    if [ -z "$touched" ]; then
+      mkdir -p .gates && printf '%s\n' "$measured" > .gates/last-ran.txt
+    fi
   fi
   unstable_note
   if [ -f "$STATE/unstable.txt" ] || [ -f "$STATE/unstable-shards.txt" ]; then
