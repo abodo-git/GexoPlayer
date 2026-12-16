@@ -36,7 +36,20 @@ void main() {
     FlutterError.onError = previous;
     PlatformDispatcher.instance.onError = previousPlatform;
     GxAppLog.file = null;
-    dir.deleteSync(recursive: true);
+    // The log writes without awaiting - that is the point of it, a log line
+    // must never be the reason playback fails - so a write can still be in
+    // flight when the test ends. On Windows that write holds the file open and
+    // the delete fails with "being used by another process". Wait for the
+    // handle to go rather than asserting that it already has.
+    for (var attempt = 0; ; attempt++) {
+      try {
+        dir.deleteSync(recursive: true);
+        return;
+      } on FileSystemException {
+        if (attempt >= 40) rethrow;
+        sleep(const Duration(milliseconds: 50));
+      }
+    }
   });
 
   test('a framework error the log had never seen gets a line', () async {

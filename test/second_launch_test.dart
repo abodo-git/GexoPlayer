@@ -251,17 +251,19 @@ void main() {
     final dir = Directory.systemTemp.createTempSync('gx_flag');
     addTearDown(() => dir.deleteSync(recursive: true));
     final exe = '${dir.path}/start_hidden_flag_test';
-    final build = Process.runSync(compiler, [
-      '-std=c++17',
-      '-I',
-      'windows/runner',
-      'tool/win/start_hidden_flag_test.cpp',
-      '-o',
+    // Run the compiler through the shell that found it. On Windows `command -v`
+    // answers with a POSIX path like /c/mingw64/bin/g++, which the process
+    // launcher cannot execute; the shell that printed it can.
+    final build = Process.runSync('sh', [
+      '-c',
+      r'"$0" -std=c++17 -I windows/runner '
+          r'tool/win/start_hidden_flag_test.cpp -o "$1"',
+      compiler,
       exe,
     ]);
     expect(build.exitCode, 0,
         reason: 'the parse test did not compile:\n${build.stderr}');
-    final run = Process.runSync(exe, const []);
+    final run = Process.runSync('sh', ['-c', r'"$0"', exe]);
     expect(run.exitCode, 0,
         reason: 'the parse answered wrongly:\n${run.stdout}');
     expect(run.stdout as String, contains('all start-hidden parse answers'),
