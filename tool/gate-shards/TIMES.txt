@@ -127,3 +127,4 @@ test/zz_shot_seek_test.dart 1.0
 test/zz_shot_test.dart 1.0
 test/zz_shot_upnext_ar_test.dart 1.0
 test/zz_shot_upnext_test.dart 1.0
+test/warm_after_load_test.dart 1.5
