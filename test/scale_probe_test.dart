@@ -102,33 +102,24 @@ void main() {
     String mb(int b) => (b / (1024 * 1024)).toStringAsFixed(1);
 
     // ignore: avoid_print
-  print('scale probe: $count tracks');
-    // ignore: avoid_print
-  print('  index build            ${buildMs.toString().padLeft(6)} ms');
-    // ignore: avoid_print
-  print('  warm the search fold   ${warmMs.toString().padLeft(6)} ms');
-  print('  search, no match       ${none.toString().padLeft(6)} ms');
-  // The same query again: a scan and a one-time cost look identical in
-  // a single reading and mean different things.
-  // ignore: avoid_print
-  print('  search, no match again ${noneAgain.toString().padLeft(6)} ms');
-    // ignore: avoid_print
-  print('  search, few matches    ${few.toString().padLeft(6)} ms');
-    // ignore: avoid_print
-  print('  search, many matches   ${many.toString().padLeft(6)} ms');
-    // ignore: avoid_print
-  print('  queue build            ${queueMs.toString().padLeft(6)} ms');
-    // ignore: avoid_print
-  print('  next x1000, in order   ${walkMs.toString().padLeft(6)} ms');
-    // ignore: avoid_print
-  print('  next x1000, shuffled   ${shuffleMs.toString().padLeft(6)} ms');
-  // ignore: avoid_print
-  print('  next x1000, second     ${shuffleLateMs.toString().padLeft(6)} ms');
-    // ignore: avoid_print
-  print('  rss ${mb(rssBefore)} MB -> ${mb(rssAfter)} MB '
+    void say(String s) => print(s);
+
+    say('scale probe: $count tracks');
+    say('  index build            ${buildMs.toString().padLeft(6)} ms');
+    say('  warm the search fold   ${warmMs.toString().padLeft(6)} ms');
+    say('  search, no match       ${none.toString().padLeft(6)} ms');
+    // The same query again: a scan and a one-time cost look identical in
+    // a single reading and mean different things.
+    say('  search, no match again ${noneAgain.toString().padLeft(6)} ms');
+    say('  search, few matches    ${few.toString().padLeft(6)} ms');
+    say('  search, many matches   ${many.toString().padLeft(6)} ms');
+    say('  queue build            ${queueMs.toString().padLeft(6)} ms');
+    say('  next x1000, in order   ${walkMs.toString().padLeft(6)} ms');
+    say('  next x1000, shuffled   ${shuffleMs.toString().padLeft(6)} ms');
+    say('  next x1000, second     ${shuffleLateMs.toString().padLeft(6)} ms');
+    say('  rss ${mb(rssBefore)} MB -> ${mb(rssAfter)} MB '
         '(index and queue together)');
-    // ignore: avoid_print
-  print('  matches: few ${lib.search('amber 7').length}, '
+    say('  matches: few ${lib.search('amber 7').length}, '
         'many ${lib.search('blue').length}');
   }, skip: Platform.environment['GX_SCALE'] == null);
 }
