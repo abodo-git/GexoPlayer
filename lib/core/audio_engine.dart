@@ -1117,6 +1117,31 @@ class AudioEngine {
     onChanged();
   }
 
+  /// Stop the room, not one decoder.
+  ///
+  /// Stop is about the person's ears the same way pause is: a stop that reaches
+  /// only the side being heard leaves the other one playing into a queue that
+  /// may not even exist any more. A running fade is abandoned first, because
+  /// after a stop there is nothing left to hand over to.
+  Future<void> _stopBothSides() async {
+    if (_fading) {
+      _fadeAborted = true;
+      _fadeJump = true;
+      _fading = false;
+      _rampElapsed = Duration.zero;
+      final spare = _spare;
+      _spare = null;
+      _spareDur = Duration.zero;
+      _sparePos = Duration.zero;
+      final done = _fadeDone;
+      _fadeDone = null;
+      if (done != null && !done.isCompleted) done.complete();
+      if (spare != null) await spare.stop();
+    }
+    // one side: the side being heard; the spare was stopped above
+    await audible.stop();
+  }
+
   /// A file is missing or failed to play: mark it and move on, but stop
   /// when every track in the list has failed in a row.
   Future<void> _skip(bool forward, {bool play = true}) async {
@@ -1126,8 +1151,7 @@ class AudioEngine {
       // Every file in the list was passed over: the run ends here, with a
       // missing track still current and nothing loaded.
       _playingPath = null;
-      // one side: known defect, census row 3: stop is about the room and this stops one side
-      await audible.stop();
+      await _stopBothSides();
       onSkipRunEnded?.call(skippedInBurst, lastSkipped, true);
       onChanged();
       return;
@@ -1225,8 +1249,7 @@ class AudioEngine {
       final next = pl.current;
       if (next == null) {
         clearLoop();
-        // one side: known defect, census row 3: stop is about the room and this stops one side
-        await audible.stop();
+        await _stopBothSides();
         _playingPath = null;
       } else if (wasPlaying) {
         await _play(next);
@@ -1257,8 +1280,7 @@ class AudioEngine {
       if (next == null) {
         clearLoop();
         _playingPath = null;
-        // one side: known defect, census row 3: stop is about the room and this stops one side
-        await audible.stop();
+        await _stopBothSides();
       } else if (wasPlaying) {
         await _play(next);
       } else {
@@ -1276,8 +1298,7 @@ class AudioEngine {
     clearLoop();
     _ended = false;
     _playingPath = null;
-    // one side: known defect, census row 3: stop is about the room and this stops one side
-    await audible.stop();
+    await _stopBothSides();
     onChanged();
   }
 

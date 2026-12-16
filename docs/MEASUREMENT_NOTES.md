@@ -1066,9 +1066,10 @@ reason is not necessarily wrong, but nobody has said why it is right, and that
 is the state all four of those defects were in.
 
 The numbers, on the day it was written: 45 call sites, 21 on a named side, 24 on
-the audible side, 24 with a reason and 0 without. Two of the defects it named
-have since added a named-side call each, so the line reads 46 sites, 24 on a
-named side, 22 on the audible side, 22 with a reason, 0 without. `tool/gates.sh` prints that
+the audible side, 24 with a reason and 0 without. The defects it named have
+since moved calls to named sides and through one helper, so the line now reads
+44 sites, 25 on a named side, 19 on the audible side, 19 with a reason, 0
+without. `tool/gates.sh` prints that
 line every cycle, next to the guard tests, and fails when any site loses its
 reason - measured by deleting one reason, which turns the line into `23 with a
 reason, 1 without, FAIL` and names the line, and by putting it back.
@@ -1090,10 +1091,15 @@ so they cannot pass for decisions. Each is its own unit, red test first:
    before the fix: the spare's chain was empty while a meter was listening.
    Fixed by rebuilding it on the spare as well, which is where `applyEq` already
    wrote.
-3. The stop paths. Five of them act on the audible side only: remove the
-   current track, clear the queue, or exhaust a skip run while a fade is
-   running, and the spare keeps playing. This is the pause defect's twin, with
+3. The stop paths. Five of them acted on the audible side only: remove the
+   current track, clear the queue, or exhaust a skip run while a fade was
+   running, and the spare kept playing. This is the pause defect's twin, with
    narrower reach - the fade has to be in flight - which is why it survived.
+   Measured before the fix: emptying the queue during a fade left the incoming
+   side playing. Four of the five now go through `_stopBothSides`, which abandons
+   a running fade and then stops the side being heard; the fifth is the playback
+   failure of the track being listened to, which stops that track on purpose and
+   says so at the site.
 
 A fourth came out of the census as a leak rather than a behaviour: `dispose`
 disposes one decoder, and the spare, made at most once, is never disposed. An
