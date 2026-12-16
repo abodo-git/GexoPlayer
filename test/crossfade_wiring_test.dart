@@ -504,4 +504,98 @@ void main() {
     expect(first.opened, '/c.mp3',
         reason: 'c opens on the decoder that is free, the original one');
   });
+
+  test('a track shorter than the fade is a cut, and leaves nothing open',
+      () async {
+    // A track with no room for a ramp never opens the window, so nothing is
+    // ever opened on a spare. It ends the way it always did: the queue moves by
+    // one, on the side that is already playing, at the level it was already at.
+    // A cut is only a cut if nothing is left running behind it.
+    final first = FakeBackend();
+    final second = FakeBackend();
+    var made = 0;
+    final engine = AudioEngine(
+      backend: first,
+      newBackend: () {
+        made++;
+        return second;
+      },
+      onChanged: () {},
+      checkFiles: false,
+    );
+    addTearDown(engine.dispose);
+    await engine.setCrossfade(const Duration(milliseconds: 200));
+    await engine.addTracks([
+      GxTrack('/short.mp3', 'Short'),
+      GxTrack('/b.mp3', 'B'),
+      GxTrack('/c.mp3', 'C'),
+    ]);
+    first.emitDuration(const Duration(milliseconds: 150));
+    await Future<void>.delayed(Duration.zero);
+    // Every tick of a 150ms track is inside a 200ms window, and not one of them
+    // may start a fade.
+    first.emitPosition(const Duration(milliseconds: 50));
+    await Future<void>.delayed(Duration.zero);
+    first.emitPosition(const Duration(milliseconds: 140));
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+    expect(made, 0, reason: 'no second decoder for a track with no room');
+    expect(engine.playlist.current?.path, '/short.mp3');
+
+    final level = first.volume;
+    first.finishTrack();
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+    expect(engine.playlist.current?.path, '/b.mp3',
+        reason: 'the queue moved by one');
+    expect(first.opened, '/b.mp3',
+        reason: 'the next track opens where the last one played');
+    expect(engine.audible, same(first), reason: 'the audible side did not move');
+    expect(first.volume, closeTo(level, 0.001),
+        reason: 'no jump across the cut: the same level either side');
+    expect(second.openLog, isEmpty, reason: 'nothing was left open on the spare');
+    expect(second.isPlaying, isFalse);
+    expect(second.volumeWrites, 0, reason: 'and nothing was written to it');
+  });
+
+  test('ten fades in a row: the queue moves each time, no decoder left running',
+      () async {
+    // One fade proves the handover happens. It does not prove the player comes
+    // back for the next one: the side that is audible after a handover is the
+    // one nobody had wired, so the second fade was the case that never ran.
+    final first = FakeBackend();
+    final second = FakeBackend();
+    final engine = AudioEngine(
+      backend: first,
+      newBackend: () => second,
+      onChanged: () {},
+      checkFiles: false,
+    );
+    addTearDown(engine.dispose);
+    await engine.setCrossfade(const Duration(milliseconds: 100));
+    await engine.addTracks([
+      for (var i = 0; i <= 10; i++) GxTrack('/t$i.mp3', 'T$i'),
+    ]);
+    first.emitDuration(const Duration(seconds: 10));
+    await Future<void>.delayed(Duration.zero);
+    var side = first;
+    for (var i = 0; i < 10; i++) {
+      final next = identical(side, first) ? second : first;
+      side.emitPosition(const Duration(milliseconds: 9950));
+      await Future<void>.delayed(Duration.zero);
+      await Future<void>.delayed(Duration.zero);
+      expect(next.opened, '/t${i + 1}.mp3',
+          reason: 'fade ${i + 1} opened the next track on the other side');
+      // The length arrives where the file was parsed: on the side fading in.
+      next.emitDuration(const Duration(seconds: 10));
+      await Future<void>.delayed(const Duration(milliseconds: 350));
+      expect(engine.playlist.current?.path, '/t${i + 1}.mp3',
+          reason: 'fade ${i + 1} moved the queue by exactly one');
+      expect(engine.audible, same(next),
+          reason: 'fade ${i + 1}: the side that rose is the audible one');
+      expect(next.isPlaying, isTrue,
+          reason: 'fade ${i + 1}: the audible side is playing');
+      expect(side.isPlaying, isFalse,
+          reason: 'fade ${i + 1}: the side handed over from is stopped');
+      side = next;
+    }
+  });
 }
