@@ -199,4 +199,41 @@ void main() {
     await Future<void>.delayed(Duration.zero);
     expect(second.isPlaying, isTrue, reason: 'resuming resumes the fade');
   });
+
+  test('a volume write during the fade keeps the ramp, on both sides', () async {
+    // Two writers reach the volume during a ramp: the ramp itself and whoever
+    // else writes one - the slider, mute, and the sleep timer's own fade,
+    // which calls the same path. A plain write landed on the audible side at
+    // full gain, undoing the ramp's outgoing gain, and never reached the
+    // incoming side at all, so the sleep fade would come up on a track that
+    // had not been faded down.
+    final first = FakeBackend();
+    final second = FakeBackend();
+    final engine = AudioEngine(
+      backend: first,
+      newBackend: () => second,
+      onChanged: () {},
+      checkFiles: false,
+    );
+    addTearDown(engine.dispose);
+    await engine.setCrossfade(const Duration(milliseconds: 200));
+    await engine.addTracks(three());
+    first.emitDuration(const Duration(seconds: 10));
+    await Future<void>.delayed(Duration.zero);
+
+    first.emitPosition(const Duration(milliseconds: 9900));
+    await Future<void>.delayed(Duration.zero);
+    await Future<void>.delayed(Duration.zero);
+    expect(second.opened, '/b.mp3', reason: 'the fade is running');
+
+    await engine.setVolume(0.5);
+    await Future<void>.delayed(Duration.zero);
+
+    expect(first.volume, lessThan(50),
+        reason: 'the outgoing side keeps its ramp gain: half the app volume '
+            'is not the same as half way through a fade');
+    expect(second.volume, greaterThan(0),
+        reason: 'and the incoming side gets the write too, scaled by its own '
+            'gain, instead of being left behind');
+  });
 }

@@ -234,6 +234,11 @@ class AudioEngine {
   bool _fadeJump = false;
   Completer<void>? _fadeDone;
 
+  /// How far into the ramp the gains have got. The one volume writer reads it
+  /// while a fade runs, so every write during a ramp lands at the ramp's gain
+  /// rather than at full scale.
+  Duration _rampElapsed = Duration.zero;
+
   /// The file whose fade was suppressed because a seek had just landed inside
   /// the window. Cleared when the track changes: a drag to the end is not a
   /// request to blend, but the next track is entitled to its own fade.
@@ -643,16 +648,13 @@ class AudioEngine {
     // No way to make a second decoder means no fade. A cut, said plainly.
     if (spare == null) return;
     _fading = true;
+    _rampElapsed = Duration.zero;
     _fadeDone = Completer<void>();
     gxUnawaited(_runCrossfade(spare, from), 'CROSSFADE into the next track');
   }
 
   Future<void> _runCrossfade(AudioBackend spare, String from) async {
     final curve = crossfadeCurve;
-    final base = (_muted ? 0.0 : _volume * 100) *
-        _fade *
-        eq.preampGain *
-        _rgGain;
     // The advance is taken here, before the old track ends: the playlist and
     // the audible side are briefly different things, which is exactly what the
     // audible door answers.
@@ -662,9 +664,11 @@ class AudioEngine {
       if (_fadeJump) break;
       await Future<void>.delayed(curve.stepInterval);
       elapsed += curve.stepInterval;
-      final g = curve.at(elapsed);
-      await spare.setVolume((base * g.in_).clamp(0.0, 130.0).toDouble());
-      await audible.setVolume((base * g.out).clamp(0.0, 130.0).toDouble());
+      _rampElapsed = elapsed;
+      // One writer for the volume, so the ramp cannot disagree with the
+      // slider, the mute, or the sleep timer's own fade: each of those writes
+      // through the same door and the ramp's gains are applied there.
+      await _applyVolume();
     }
     await _adoptSpare(spare);
     final done = _fadeDone;
@@ -1099,12 +1103,24 @@ class AudioEngine {
   }
 
   Future<void> _applyVolume() async {
-    final out = _muted
+    final base = _muted
         ? 0.0
-        : (_volume * 100 * _fade * _trackGain * eq.preampGain * _rgGain)
-              .clamp(0.0, 130.0)
-              .toDouble();
-    await audible.setVolume(out);
+        : _volume * 100 * _fade * _trackGain * eq.preampGain * _rgGain;
+    // A ramp is two decoders at two gains, and it is this one function that
+    // turns a base level into what each side is told. Every other writer -
+    // the slider, mute, the sleep timer's fade - comes through here too, so
+    // they scale the ramp instead of undoing it, and a volume change made
+    // during a fade is not thrown away by the next step.
+    if (_fading) {
+      final g = crossfadeCurve.at(_rampElapsed);
+      final spare = _spare;
+      if (spare != null) {
+        await spare.setVolume((base * g.in_).clamp(0.0, 130.0).toDouble());
+      }
+      await audible.setVolume((base * g.out).clamp(0.0, 130.0).toDouble());
+      return;
+    }
+    await audible.setVolume(base.clamp(0.0, 130.0).toDouble());
   }
 
   /// Turn ReplayGain on or off, and act on it now.
