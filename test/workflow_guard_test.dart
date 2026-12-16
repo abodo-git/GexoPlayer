@@ -134,6 +134,10 @@ List<String> windowsGateProblems(String text) {
     out.add('no step analyzes: the Windows verdict would cover the tests and '
         'not the analyzer, which is half of what the local gate measures');
   }
+  if (!live.any((l) => l.contains('tool/windows_gate_summary.dart'))) {
+    out.add('no step records the verdict: the summary tool is what makes a run '
+        'that measured nothing fail, and without it a green job says nothing');
+  }
   if (!body.contains('schedule:')) {
     out.add('no daily schedule');
   }
@@ -448,6 +452,23 @@ jobs:
       - run: flutter test
         continue-on-error: true
 ''';
+    const noSummary = '''
+on:
+  schedule:
+    - cron: '17 3 * * *'
+jobs:
+  suite:
+    runs-on: windows-latest
+    steps:
+      - run: flutter analyze --no-fatal-infos
+      - run: flutter test
+''';
+    expect(
+        windowsGateProblems(noSummary)
+            .any((p) => p.contains('no step records the verdict')),
+        isTrue,
+        reason: windowsGateProblems(noSummary).join('; '));
+
     const noAnalyze = '''
 on:
   schedule:
