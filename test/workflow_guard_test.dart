@@ -364,6 +364,28 @@ void main() {
     expect(stopped.stale, isTrue, reason: 'past 36 hours the schedule stopped');
   });
 
+  test('the push and the run it needs are one command', () {
+    // Ordinary pushes carry [skip ci], so a commit on main has no CI status of
+    // its own. Main is green because a run was dispatched afterwards, and that
+    // is a green that depends on remembering the second half. The script does
+    // both, and this holds it to that: the push, the dispatch of the same
+    // workflow, and the head taken from git rather than assumed.
+    final script = File('tool/push_and_verify.sh');
+    expect(script.existsSync(), isTrue,
+        reason: 'the push-and-verify script is what keeps main measured');
+    final body = script.readAsStringSync();
+    expect(body, contains('git push origin HEAD:refs/heads/main'));
+    expect(body, contains('/actions/workflows/'), reason: 'it dispatches');
+    expect(body, contains('windows-gate.yml'),
+        reason: 'it dispatches the workflow this guard reads');
+    expect(body, contains('sha=\$(git rev-parse HEAD)'),
+        reason: 'the run it reports is the head it pushed, not a name');
+    expect(body, contains('select(.head_sha == \$sha)'),
+        reason: 'it refuses a run on another head');
+    expect(body, isNot(contains('ghp_')),
+        reason: 'the token comes from the environment, never the file');
+  });
+
   test('every workflow that runs on a push refuses to run itself', () {
     final dir = Directory('.github/workflows');
     expect(dir.existsSync(), isTrue, reason: 'run this from the package root');
