@@ -37,7 +37,15 @@ String requiredShards({
   // from a test that could not even find its own manifest - green here, red on
   // the platform that runs bash this way.
   String posix(String path) => path.replaceAll(r'\', '/');
-  final r = Process.runSync('bash', [
+  // On Windows `bash` on PATH can be the WSL stub in System32, which exits 1
+  // with nothing on stderr when no distribution is installed - exactly the
+  // silent failure these cases reported. The shell these scripts are written
+  // for is Git Bash, so ask for it by name when it is there.
+  final shell = Platform.isWindows &&
+          File(r'C:\Program Files\Git\bin\bash.exe').existsSync()
+      ? r'C:\Program Files\Git\bin\bash.exe'
+      : 'bash';
+  final r = Process.runSync(shell, [
     '-c',
     '. tool/gate-shards/required.sh; required_shards "\$1" "\$2" "\$3"',
     'sh',
