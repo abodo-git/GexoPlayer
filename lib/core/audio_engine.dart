@@ -1006,6 +1006,11 @@ class AudioEngine {
   Future<void> toggle() async {
     final cued = _cuedWithoutPlayback;
     await audible.playOrPause();
+    // A fade has two decoders playing at once. Pause is about the room, not
+    // about which decoder is louder, so both sides follow: a spare left
+    // running would carry the incoming track on into a paused player.
+    final spare = _spare;
+    if (_fading && spare != null) await spare.playOrPause();
     _intendsPlay = audible.isPlaying;
     if (!_intendsPlay) return;
     _ended = false;

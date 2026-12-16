@@ -162,4 +162,41 @@ void main() {
     expect(engine.playlist.current?.path, '/b.mp3',
         reason: 'the advance for a was already taken by the fade');
   });
+
+  test('pausing mid-ramp stops both sides, not just the audible one', () async {
+    // The ramp has two decoders playing: the one going down and the one coming
+    // up. Pause used to reach only the audible side, so the track fading in
+    // carried on into the room while the screen said paused.
+    final first = FakeBackend();
+    final second = FakeBackend();
+    final engine = AudioEngine(
+      backend: first,
+      newBackend: () => second,
+      onChanged: () {},
+      checkFiles: false,
+    );
+    addTearDown(engine.dispose);
+    await engine.setCrossfade(const Duration(milliseconds: 200));
+    await engine.addTracks(three());
+    first.emitDuration(const Duration(seconds: 10));
+    await Future<void>.delayed(Duration.zero);
+
+    first.emitPosition(const Duration(milliseconds: 9900));
+    await Future<void>.delayed(Duration.zero);
+    await Future<void>.delayed(Duration.zero);
+    expect(second.opened, '/b.mp3', reason: 'the fade is running');
+    expect(second.isPlaying, isTrue, reason: 'the incoming side is playing');
+
+    await engine.toggle();
+    await Future<void>.delayed(Duration.zero);
+
+    expect(first.isPlaying, isFalse, reason: 'the side going down is paused');
+    expect(second.isPlaying, isFalse,
+        reason: 'and so is the side coming up: pause is about the room, not '
+            'about which decoder is louder');
+
+    await engine.toggle();
+    await Future<void>.delayed(Duration.zero);
+    expect(second.isPlaying, isTrue, reason: 'resuming resumes the fade');
+  });
 }
