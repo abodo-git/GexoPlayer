@@ -164,9 +164,10 @@ void main() {
       expect(r, ['C:/m/a.MP3', '/m/b.flac']);
     });
     test('accepts file URIs', () {
-      expect(audioFromArgs(['file:///m/My%20Song.mp3'], exists: all), [
-        '/m/My Song.mp3',
-      ]);
+      // The conversion is what is measured, not this machine's separator: a
+      // Windows build answers with backslashes, which is right there.
+      final got = audioFromArgs(['file:///m/My%20Song.mp3'], exists: all);
+      expect(got.map((p) => p.replaceAll(r'\', '/')), ['/m/My Song.mp3']);
     });
     test('empty args', () => expect(audioFromArgs([]), isEmpty));
   });

@@ -1,0 +1,22 @@
+# The suite runs on Linux and on Windows, and a test that reads a file in the
+# repository reads the same bytes on both only if the checkout does not rewrite
+# its line endings. Measured: with a Windows checkout the workflow guard found
+# no push-triggered workflow at all and the fold scan matched files it excludes,
+# both because every line ended in a carriage return the test did not expect.
+#
+# LF everywhere, in the repository and on checkout. Nothing is renormalised by
+# this file alone: the blobs are already LF, and this keeps a Windows checkout
+# from writing them back as CRLF.
+* text=auto eol=lf
+
+# Binary assets are named, so no attribute rule can be tempted to touch them.
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.ico binary
+*.ttf binary
+*.otf binary
+*.flac binary
+*.mp3 binary
+*.wav binary
+*.zip binary

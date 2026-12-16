@@ -45,6 +45,13 @@ jobs:
           # not against whatever stable happens to be that morning.
           flutter-version: '3.50.2'
           cache: true
+      # Several tests build their audio fixtures by running ffmpeg. The Windows
+      # runner does not carry it, and a fixture that cannot be built fails the
+      # test with a process error that says nothing about the app. Measured on
+      # the first manual run: thirteen of thirty-two failures were this.
+      - name: Install ffmpeg
+        shell: bash
+        run: choco install ffmpeg --no-progress -y
       - name: Install dependencies
         run: flutter pub get
       # The local gate measures the analyzer as well as the suite, so a Windows

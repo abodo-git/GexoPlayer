@@ -11,7 +11,13 @@ void main() {
   });
 
   test('a file uri becomes a path', () {
-    expect(folderPathOf(Uri.parse('file:///home/me/Music')), '/home/me/Music');
+    // A Windows checkout answers with backslashes, which is the right answer
+    // for a Windows path; the assertion is about the conversion, not the
+    // separator this machine happens to use.
+    expect(
+      folderPathOf(Uri.parse('file:///home/me/Music'))!.replaceAll(r'\', '/'),
+      '/home/me/Music',
+    );
   });
 
   test('a windows file uri becomes a path', () {
