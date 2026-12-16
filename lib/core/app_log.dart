@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
@@ -73,10 +74,30 @@ class GxAppLog {
 
   /// Wait until every write started so far has finished. Returns when the
   /// handle is closed, not after a guessed delay.
-  static Future<void> close() async {
+  ///
+  /// The limit is a safety valve, not the mechanism: a future created inside a
+  /// test's zone never completes once that zone is closed, and waiting on one
+  /// forever would hang the suite instead of failing it. When the limit is
+  /// reached the outstanding writes are dropped and reported as unclosed, so
+  /// the caller knows the handle may still be open and the next close is not
+  /// poisoned by a future that can never finish.
+  static Future<bool> close(
+      {Duration limit = const Duration(seconds: 5)}) async {
+    final deadline = DateTime.now().add(limit);
     while (_inFlight.isNotEmpty) {
-      await Future.wait(_inFlight.toList());
+      final left = deadline.difference(DateTime.now());
+      if (left <= Duration.zero) {
+        _inFlight.clear();
+        return false;
+      }
+      try {
+        await Future.wait(_inFlight.toList()).timeout(left);
+      } on TimeoutException {
+        _inFlight.clear();
+        return false;
+      }
     }
+    return true;
   }
 
   /// Append one line, rotating first if the file is full. Never throws.

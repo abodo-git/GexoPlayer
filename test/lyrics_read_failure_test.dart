@@ -16,10 +16,12 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:gexoplayer/core/app_log.dart';
 import 'package:gexoplayer/core/lyrics.dart';
 
+import 'support/log_cleanup.dart';
+
 void main() {
   test('a missing .lrc is absent, and says nothing', () async {
     final dir = Directory.systemTemp.createTempSync('gxlrc1');
-    addTearDown(() => dir.deleteSync(recursive: true));
+    addTearDown(() => deleteTestDir(dir));
     final log = File(p.join(dir.path, 'log.txt'));
     GxAppLog.useForTesting(log);
 
@@ -31,7 +33,7 @@ void main() {
   test('an unreadable .lrc is still no lyrics, and the log names the file',
       () async {
     final dir = Directory.systemTemp.createTempSync('gxlrc2');
-    addTearDown(() => dir.deleteSync(recursive: true));
+    addTearDown(() => deleteTestDir(dir));
     final log = File(p.join(dir.path, 'log.txt'));
     GxAppLog.useForTesting(log);
     final lrc = File(p.join(dir.path, 'b.lrc'))..writeAsStringSync('[00:01.00]hi\n');
@@ -55,7 +57,7 @@ void main() {
 
   test('an empty .lrc is absent, and says nothing', () async {
     final dir = Directory.systemTemp.createTempSync('gxlrc3');
-    addTearDown(() => dir.deleteSync(recursive: true));
+    addTearDown(() => deleteTestDir(dir));
     final log = File(p.join(dir.path, 'log.txt'));
     GxAppLog.useForTesting(log);
     File(p.join(dir.path, 'c.lrc')).writeAsStringSync('');

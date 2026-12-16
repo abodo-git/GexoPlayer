@@ -24,6 +24,8 @@ import 'package:gexoplayer/ui/player_page.dart';
 
 import 'support.dart';
 
+import 'support/log_cleanup.dart';
+
 /// A backend that cannot open one file. mpv failing to open is a real thing:
 /// an unsupported codec, a file that vanished between the scan and the press.
 class _DeadTrackBackend extends FakeBackend {
@@ -47,7 +49,7 @@ void main() {
       GxAppLog.useForTesting(log);
     });
 
-    tearDown(() => dir.deleteSync(recursive: true));
+    tearDown(() => deleteTestDir(dir));
 
     test('a failing future reaches the log with its site, and the reporter',
         () async {

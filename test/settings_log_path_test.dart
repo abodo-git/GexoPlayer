@@ -12,6 +12,8 @@ import 'package:gexoplayer/ui/player_page.dart';
 
 import 'support.dart';
 
+import 'support/log_cleanup.dart';
+
 /// The log path is reachable from settings, not only from a failed load.
 ///
 /// A player can misbehave without failing to restore: no notification, a track
@@ -36,9 +38,9 @@ void main() {
     final tmp = Directory.systemTemp.createTempSync('gx_settings_log');
     final log = File(p.join(tmp.path, 'gexoplayer.log'));
     GxAppLog.useForTesting(log);
-    addTearDown(() {
+    addTearDown(() async {
       GxAppLog.file = null;
-      tmp.deleteSync(recursive: true);
+      await deleteTestDir(tmp);
     });
 
     tester.view.physicalSize = const Size(420, 820);

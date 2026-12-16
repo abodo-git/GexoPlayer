@@ -59,6 +59,8 @@ import 'package:gexoplayer/ui/player_page.dart';
 
 import 'support.dart';
 
+import 'support/log_cleanup.dart';
+
 /// An in-memory store that remembers what the page asked it to save. A widget
 /// test's clock never runs a file read or write to completion, so the store is
 /// the seam: it is where a restart begins.
@@ -461,7 +463,7 @@ void main() {
     // be read, so the session is the only copy. It used to say so with a
     // debugPrint, which a shipped Windows build writes to nowhere.
     final dir = Directory.systemTemp.createTempSync('gxrec');
-    addTearDown(() => dir.deleteSync(recursive: true));
+    addTearDown(() => deleteTestDir(dir));
     final log = File(p.join(dir.path, 'gexoplayer.log'));
     GxAppLog.useForTesting(log);
     addTearDown(() => GxAppLog.file = null);
@@ -492,7 +494,7 @@ void main() {
     // into a sentence. The queue file beside it writes fine, so the failure
     // here is the settings file's own.
     final dir = Directory.systemTemp.createTempSync('gxstate');
-    addTearDown(() => dir.deleteSync(recursive: true));
+    addTearDown(() => deleteTestDir(dir));
     Directory(p.join(dir.path, 'state.json')).createSync();
     final store = StateStore(file: File(p.join(dir.path, 'state.json')));
     final s = GxPlayerState()..volume = 55;

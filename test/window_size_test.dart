@@ -7,6 +7,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:gexoplayer/core/app_log.dart';
 import 'package:gexoplayer/core/window_size.dart';
 
+import 'support/log_cleanup.dart';
+
 Future<String> _until(File f, String text) async {
   final end = DateTime.now().add(const Duration(seconds: 3));
   var body = '';
@@ -93,9 +95,9 @@ void main() {
       GxAppLog.useForTesting(log);
     });
 
-    tearDown(() {
+    tearDown(() async {
       GxAppLog.file = null;
-      dir.deleteSync(recursive: true);
+      await deleteTestDir(dir);
     });
 
     test('a size written comes back', () async {
