@@ -591,6 +591,21 @@ class GxLibrary {
       if (entries[r] != null) entries[r]!,
   ];
 
+  /// Fold every entry's search text now, so the first search does not pay for
+  /// it.
+  ///
+  /// The fold is lazy and one-time, and at fifty thousand tracks it costs about
+  /// 116 ms - measured by test/scale_probe_test.dart. That cost used to land on
+  /// the person's first keystroke; done here, on an idle turn after the library
+  /// loads, the first search costs what every later one costs, about 9 ms at the
+  /// same size. Nothing else changes: the fold is a cache, and a warm one
+  /// produces the same answers.
+  void warmSearch() {
+    for (final e in entries.values) {
+      e.folded;
+    }
+  }
+
   List<GxEntry> search(String query) {
     final q = foldForSearch(query.trim());
     if (q.isEmpty) return entries.values.toList();

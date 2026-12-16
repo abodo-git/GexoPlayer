@@ -805,6 +805,12 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
       _libLoad = _libStore.load();
       _libLoad!.then((l) {
         if (!mounted) return;
+        // The search text is folded lazily, once, and at fifty thousand tracks
+        // that fold is about 116 ms - measured - which used to land on the
+        // first keystroke. After the frame it costs the same work on an idle
+        // turn, and the first search then costs what every later one does.
+        WidgetsBinding.instance
+            .addPostFrameCallback((_) => library.warmSearch());
         // A load that lands after the person has edited must not throw the edit
         // away: the session's copy is the newer one, the same rule the recovery
         // file follows when a load fails. The write then catches the file up

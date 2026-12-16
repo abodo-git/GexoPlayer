@@ -63,6 +63,9 @@ void main() {
     // A search for something that will not be found, for something that matches a
     // few, and for a word a third of the library carries: the three shapes a
     // person types through.
+    // Warmed the way the page warms it after a load: the fold is paid on an
+    // idle turn instead of on the first keystroke.
+    final warmMs = _ms(lib.warmSearch);
     final none = _ms(() => lib.search('zzzzzznotpresent'));
     final noneAgain = _ms(() => lib.search('zzzzzznotpresent'));
     final few = _ms(() => lib.search('amber 7'));
@@ -103,6 +106,7 @@ void main() {
     // ignore: avoid_print
   print('  index build            ${buildMs.toString().padLeft(6)} ms');
     // ignore: avoid_print
+  print('  warm the search fold   ${warmMs.toString().padLeft(6)} ms');
   print('  search, no match       ${none.toString().padLeft(6)} ms');
   // The same query again: a scan and a one-time cost look identical in
   // a single reading and mean different things.

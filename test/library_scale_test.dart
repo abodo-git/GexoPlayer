@@ -57,6 +57,28 @@ void main() {
     }
   });
 
+  test('warming the search folds every entry, and the first search then folds '
+      'nothing', () {
+    // The fold is lazy and one-time, and at fifty thousand tracks it is about
+    // 116 ms - measured by the probe - which used to land on the first
+    // keystroke. Warmed after the load, the first search costs what every later
+    // one does.
+    // Cold first: an earlier test in this file has already folded these
+    // entries, and a warm cache is the thing this test is meant to produce.
+    for (final e in lib.entries.values) {
+      e.searchText = null;
+    }
+    GxEntry.folds = 0;
+    lib.warmSearch();
+    expect(GxEntry.folds, lib.length,
+        reason: 'warming did not fold every entry');
+    GxEntry.folds = 0;
+    final hits = lib.search('track 00');
+    expect(GxEntry.folds, 0,
+        reason: 'the search after a warm fold folded ${GxEntry.folds} entries');
+    expect(hits, isNotEmpty, reason: 'and it still finds what it found before');
+  });
+
   test('a tag change refolds that entry, and only that entry', () {
     final path = lib.entries.keys.first;
     final oldTitle = lib.entries[path]!.title;
