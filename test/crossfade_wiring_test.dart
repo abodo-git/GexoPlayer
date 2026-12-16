@@ -837,4 +837,38 @@ void main() {
         reason: 'and the meter is still reading a filter after the handover');
     await sub.cancel();
   });
+
+  test('emptying the queue during a fade stops both sides', () async {
+    // Stop is about the room, the same as pause: clearing the queue while a fade
+    // is running and stopping only the side being heard leaves the other one
+    // playing a track nobody can see in a queue that no longer exists.
+    final first = FakeBackend();
+    final second = FakeBackend();
+    final engine = AudioEngine(
+      backend: first,
+      newBackend: () => second,
+      onChanged: () {},
+      checkFiles: false,
+    );
+    addTearDown(engine.dispose);
+    await engine.setCrossfade(const Duration(milliseconds: 200));
+    await engine.addTracks(three());
+    first.emitDuration(const Duration(seconds: 10));
+    await Future<void>.delayed(Duration.zero);
+
+    first.emitPosition(const Duration(milliseconds: 9900));
+    await Future<void>.delayed(Duration.zero);
+    await Future<void>.delayed(Duration.zero);
+    expect(second.opened, '/b.mp3', reason: 'the fade is in flight');
+    expect(second.isPlaying, isTrue, reason: 'the side fading in is playing');
+
+    await engine.clearPlaylist();
+    await Future<void>.delayed(const Duration(milliseconds: 400));
+
+    expect(first.isPlaying, isFalse, reason: 'the side that was heard stopped');
+    expect(second.isPlaying, isFalse,
+        reason: 'and so did the side the fade was carrying the person to: an '
+            'empty queue with one decoder still playing is silence the screen '
+            'does not explain');
+  });
 }
