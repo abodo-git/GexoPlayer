@@ -26,6 +26,19 @@ import 'package:path/path.dart' as p;
 /// passes, because a temp directory left on a runner costs nothing and a test
 /// that fails for the operating system's behaviour teaches everyone to distrust
 /// the gate.
+/// Read the log once every write started so far has finished.
+///
+/// A test that reads the file after a delay is reading against a clock, and the
+/// clock differs on a Windows runner: 100 ms was enough on Linux and the second
+/// recovery line had not landed when the read ran there, so the test failed for
+/// the machine rather than for the code. This waits for the writes themselves.
+/// A file that was never written reads as empty, so the assertions that expect
+/// nothing use it too.
+Future<String> readLog(File log) async {
+  await GxAppLog.close();
+  return log.existsSync() ? log.readAsStringSync() : '';
+}
+
 Future<void> deleteTestDir(Directory dir) async {
   final closed = await GxAppLog.close();
   if (!closed) {

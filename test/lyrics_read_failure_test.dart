@@ -26,7 +26,7 @@ void main() {
     GxAppLog.useForTesting(log);
 
     expect(await GxLyrics.forTrack(p.join(dir.path, 'a.mp3')), isNull);
-    expect(log.existsSync() ? log.readAsStringSync() : '', isEmpty,
+    expect(await readLog(log), isEmpty,
         reason: 'no lyrics is not an event');
   });
 
@@ -48,8 +48,7 @@ void main() {
     expect(await GxLyrics.forTrack(p.join(dir.path, 'b.mp3')), isNull,
         reason: 'the band is empty, which is right');
     // The log line is written without being awaited, so give it a turn.
-    await Future<void>.delayed(const Duration(milliseconds: 50));
-    final text = log.readAsStringSync();
+    final text = await readLog(log);
     expect(text, contains('LYRICS'));
     expect(text, contains('b.lrc'),
         reason: 'the line has to name the file that could not be read');
@@ -62,7 +61,7 @@ void main() {
     GxAppLog.useForTesting(log);
     File(p.join(dir.path, 'c.lrc')).writeAsStringSync('');
     expect(await GxLyrics.forTrack(p.join(dir.path, 'c.mp3')), isNull);
-    expect(log.existsSync() ? log.readAsStringSync() : '', isEmpty,
+    expect(await readLog(log), isEmpty,
         reason: 'an empty file is no lyrics, not a failure');
   });
 }

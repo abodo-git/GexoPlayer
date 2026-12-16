@@ -139,6 +139,50 @@ void main() {
             'the same commit');
   });
 
+  /// A synchronous read of the app log in a test is a read against a clock: the
+  /// line may still be in flight. It cost a Windows run - settings_persist_test
+  /// read the file after 100 ms and the second recovery line had not landed
+  /// there - and the same shape sat in two other files that had been passing by
+  /// luck. `readLog` waits for the writes themselves.
+  test('a test reads the app log through the helper that waits for it', () {
+    final files = Directory('test')
+        .listSync(recursive: true)
+        .whereType<File>()
+        .where((f) => f.path.endsWith('_test.dart'))
+        .where((f) => !f.path.endsWith('log_teardown_guard_test.dart'))
+        .toList();
+    final re = RegExp(r'\w*[Ll]og\w*\.readAsStringSync\(');
+    final reads = <({String file, int line, String text})>[];
+    for (final f in files) {
+      if (!f.readAsStringSync().contains('GxAppLog.useForTesting(')) continue;
+      final lines = f.readAsLinesSync();
+      for (var i = 0; i < lines.length; i++) {
+        if (re.hasMatch(lines[i])) {
+          reads.add(
+              (file: p.basename(f.path), line: i + 1, text: lines[i].trim()));
+        }
+      }
+    }
+    expect(reads, isEmpty,
+        reason: 'read the log with readLog, which waits for the writes to '
+            'finish, instead of reading it against a clock:\n'
+            '${reads.map((r) => '${r.file}:${r.line}: ${r.text}').join('\n')}');
+
+    // The scan has to catch the shape it exists for, or it is a test of
+    // nothing: a planted file that reads the log directly.
+    final dir = Directory.systemTemp.createTempSync('gexo_log_read_');
+    addTearDown(() => deleteTestDir(dir));
+    final planted = File(p.join(dir.path, 'planted_read_test.dart'))
+      ..writeAsStringSync('GxAppLog.useForTesting(File("x"));\n'
+          'final t = log.readAsStringSync();\n');
+    final caught = [
+      for (final l in planted.readAsLinesSync())
+        if (re.hasMatch(l)) l,
+    ];
+    expect(caught, hasLength(1),
+        reason: 'the planted file is the shape the guard refuses');
+  });
+
   test('the allow-list cannot grow without being noticed', () {
     expect(allowed, hasLength(allowedCount),
         reason: 'a new entry needs a reason and a date and this count going up '

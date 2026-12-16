@@ -10,6 +10,7 @@
 // They are covered by the same two lines of helper code, and their own notices
 // would each need their own scenario.
 
+import 'dart:async';
 import 'dart:io';
 
 import 'package:path/path.dart' as p;
@@ -54,13 +55,21 @@ void main() {
     test('a failing future reaches the log with its site, and the reporter',
         () async {
       var reported = 0;
+      // The handler runs when the error is delivered, so the test waits for the
+      // reporter to be called rather than for a delay: the log write happens on
+      // that same turn, and a clock here was the test failing on a slower
+      // machine rather than on the code.
+      final heard = Completer<void>();
       gxUnawaited(
         Future<void>.error(StateError('boom')),
         'PLAY from the queue',
-        onFailed: (_) => reported++,
+        onFailed: (_) {
+          reported++;
+          if (!heard.isCompleted) heard.complete();
+        },
       );
-      await Future<void>.delayed(const Duration(milliseconds: 50));
-      final text = log.readAsStringSync();
+      await heard.future;
+      final text = await readLog(log);
       expect(text, contains('PLAY from the queue'));
       expect(text, contains('boom'));
       expect(reported, 1, reason: 'the person has to hear about this one');
@@ -73,8 +82,10 @@ void main() {
         'QUEUE remove one',
         onFailed: (_) => reported++,
       );
-      await Future<void>.delayed(const Duration(milliseconds: 50));
-      expect(log.existsSync() ? log.readAsStringSync() : '', isEmpty);
+      // Nothing is written, so there is no write to wait for: drain the event
+      // queue, which is what the handler would have run on.
+      await pumpEventQueue();
+      expect(await readLog(log), isEmpty);
       expect(reported, 0, reason: 'a notice on every action is the same as none');
     });
   });

@@ -477,9 +477,8 @@ void main() {
       () async => File(p.join(dir.path, 'gone', 'gexoplayer_library.json')),
     );
     await lib.saveRecovery(GxLibrary());
-    await Future<void>.delayed(const Duration(milliseconds: 100));
 
-    final text = log.readAsStringSync();
+    final text = await readLog(log);
     expect(text, contains('RECOVERY state not written'),
         reason: 'the settings copy is memory only, and the log says so');
     expect(text, contains('RECOVERY library not written'),
