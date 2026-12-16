@@ -303,6 +303,24 @@ class AudioEngine {
   bool _fadeJump = false;
   Completer<void>? _fadeDone;
 
+  /// Where the track that was playing when a fade started had got to. Restored
+  /// if the fade ends without a handover, because the open on the spare has
+  /// overwritten all three with the next track's.
+  String? _fadeFromPath;
+  Duration _fadeFromPos = Duration.zero;
+  Duration _fadeFromDur = Duration.zero;
+
+  /// The file whose fade was refused or whose playback failed while it was
+  /// fading in. While the queue sits on it, no fade starts: the file has
+  /// already been refused once, and retrying spends latency on the same
+  /// answer. Cleared as soon as a different file opens.
+  String? _fadeRefusedFor;
+
+  /// The file a backend refused to open, recorded where the refusal happened.
+  /// It is the only way to tell a fade that ended with the queue where it
+  /// started from one that ended after the queue walked past a missing file.
+  String? _lastRefusedPath;
+
   /// Set when the ramp was abandoned because the side it was fading into
   /// failed. The ramp loop reads it after its last step and returns without
   /// handing over: the swap is the one thing an abandoned fade must not do.
@@ -716,6 +734,13 @@ class AudioEngine {
     if (_fading) return;
     final from = _playingPath;
     if (from == null) return;
+    // The file that failed has not been left yet. A fade from here would open
+    // the one after it and take the person past a file they were told about
+    // without asking them to move: a press of next is the way past it.
+    if (playlist.current?.path != null &&
+        playlist.current?.path == _fadeRefusedFor) {
+      return;
+    }
     if (!crossfadeCurve.shouldStart(
       position: p,
       duration: _lastDur,
@@ -743,6 +768,14 @@ class AudioEngine {
 
   Future<void> _runCrossfade(AudioBackend spare, String from) async {
     final curve = _rampCurve;
+    // The audible track's own numbers, kept across the open: opening the next
+    // track on the spare resets the position, the length and the path to that
+    // file's, and a fade that ends without a handover must not leave them
+    // there. Held on the engine rather than in a local, because the side fading
+    // in can fail while the ramp runs and that path arrives from a listener.
+    _fadeFromPath = _playingPath;
+    _fadeFromPos = _lastPos;
+    _fadeFromDur = _lastDur;
     // The advance is taken here, before the old track ends: the playlist and
     // the audible side are briefly different things, which is exactly what the
     // audible door answers.
@@ -758,6 +791,21 @@ class AudioEngine {
       _rampElapsed = Duration.zero;
       _spareDur = Duration.zero;
       _sparePos = Duration.zero;
+      // The queue moved past a file that is not there, and then the track it
+      // moved to is playing: nothing to repair. It did not move when the file
+      // was there and the decoder refused it, and then the side that was
+      // playing is still playing and has to get its own numbers back.
+      // Whether the queue is still on the file that was refused. It moved when
+      // the file was not there - a missing file is passed over and the next one
+      // plays - and then the side that is heard is that new track and there is
+      // nothing to repair. It did not move when the file was there and the
+      // decoder refused it, and then the track that was playing is still the
+      // one playing.
+      final refused = _lastRefusedPath;
+      if (refused != null && playlist.current?.path == refused) {
+        _fadeRefusedFor = refused;
+        _restoreAudibleState();
+      }
       final done = _fadeDone;
       _fadeDone = null;
       if (done != null && !done.isCompleted) done.complete();
@@ -810,10 +858,39 @@ class AudioEngine {
     final done = _fadeDone;
     _fadeDone = null;
     if (spare != null) await spare.stop();
+    final failed = playlist.current?.path;
+    if (failed != null) {
+      // The queue stays on the file that failed, and no fade starts while it
+      // sits there. A press of next moves past it; the queue moving back onto
+      // it later is a new attempt, not this one.
+      _fadeRefusedFor = failed;
+      unawaited(GxAppLog.write('PLAYBACK error on $failed: $message'));
+    }
+    _restoreAudibleState();
+    // Reported, not acted on. _onPlayError's stop-the-player branch is for a
+    // failure of the track the person is listening to; this one belongs to the
+    // track after it, and stopping the player would take away something that
+    // was working with no way to tell why.
+    playbackError = message.trim().isEmpty ? 'Playback failed' : message;
     await _applyVolume();
     if (done != null && !done.isCompleted) done.complete();
     onChanged();
-    await _onPlayError(message);
+  }
+
+  /// Put the engine's state back on the side that is still playing.
+  ///
+  /// Opening the next track on the spare resets the position, the length and
+  /// the path to that file's, and a fade that ends without a handover leaves
+  /// them pointing at a file nobody is hearing: the window of the track that is
+  /// playing would never open again and the screen would name the wrong file.
+  void _restoreAudibleState() {
+    final path = _fadeFromPath;
+    if (path == null) return;
+    _playingPath = path;
+    _lastPos = _fadeFromPos;
+    _lastDur = _fadeFromDur;
+    _spareDur = Duration.zero;
+    _sparePos = Duration.zero;
   }
 
   /// End the ramp now, because the person asked for something the ramp was
@@ -928,6 +1005,9 @@ class AudioEngine {
       return;
     }
     _skipStreak = 0;
+    if (_fadeRefusedFor != null && _fadeRefusedFor != t.path) {
+      _fadeRefusedFor = null;
+    }
     if (t.missing) _noteMissingChanged();
     t.missing = false;
     playbackError = null;
@@ -961,6 +1041,7 @@ class AudioEngine {
       // error on its stream: mark it, log it, skip what is gone - the work the
       // escape used to skip entirely. Then rethrow, because the press still
       // failed and the call site is what turns that into a sentence on screen.
+      _lastRefusedPath = t.path;
       await _onPlayError('$e');
       rethrow;
     }
