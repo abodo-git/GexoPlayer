@@ -225,6 +225,15 @@ class AudioEngine {
   AudioBackend? _spare;
   bool _fading = false;
 
+  /// Set when the person asks to leave the track the fade is carrying them to.
+  /// The ramp stops at the next step and the handover happens at once, so a
+  /// press is answered now rather than at the end of a ramp they no longer
+  /// want. The future is how the caller waits for the handover instead of
+  /// racing it: a skip that returned while the ramp was still writing would
+  /// open the new file on a side that is about to be swapped out.
+  bool _fadeJump = false;
+  Completer<void>? _fadeDone;
+
   /// The file whose fade was suppressed because a seek had just landed inside
   /// the window. Cleared when the track changes: a drag to the end is not a
   /// request to blend, but the next track is entitled to its own fade.
@@ -634,6 +643,7 @@ class AudioEngine {
     // No way to make a second decoder means no fade. A cut, said plainly.
     if (spare == null) return;
     _fading = true;
+    _fadeDone = Completer<void>();
     gxUnawaited(_runCrossfade(spare, from), 'CROSSFADE into the next track');
   }
 
@@ -649,6 +659,7 @@ class AudioEngine {
     _advance(auto: true, finished: from, side: spare, level: 0);
     var elapsed = Duration.zero;
     while (elapsed < curve.fade) {
+      if (_fadeJump) break;
       await Future<void>.delayed(curve.stepInterval);
       elapsed += curve.stepInterval;
       final g = curve.at(elapsed);
@@ -656,6 +667,20 @@ class AudioEngine {
       await audible.setVolume((base * g.out).clamp(0.0, 130.0).toDouble());
     }
     await _adoptSpare(spare);
+    final done = _fadeDone;
+    _fadeDone = null;
+    if (done != null && !done.isCompleted) done.complete();
+  }
+
+  /// End the ramp now, because the person asked for something the ramp was
+  /// still deciding. Returns false when no fade is running, so the caller knows
+  /// to take its own path.
+  Future<bool> _endFadeNow() async {
+    if (!_fading) return false;
+    _fadeJump = true;
+    final done = _fadeDone;
+    if (done != null) await done.future;
+    return true;
   }
 
   /// Hand over: the side that was fading in becomes the audible one, and the
@@ -665,6 +690,7 @@ class AudioEngine {
     _audible = spare;
     _spare = old;
     _fading = false;
+    _fadeJump = false;
     _fadeSuppressedFor = null;
     await old.stop();
     await _applyVolume();
@@ -954,8 +980,25 @@ class AudioEngine {
     await _play(playlist.current);
   }
 
-  Future<void> next() => _play(playlist.next());
-  Future<void> previous() => _play(playlist.previous(), forward: false);
+  /// A press during a fade is answered by the fade, not beside it.
+  ///
+  /// The fade has already taken the advance: the queue points at the track
+  /// that is rising, and that track is the one a skip forward was asking for.
+  /// So a skip forward ends the ramp and hands over - one press, one track,
+  /// and nothing opened on a side that is about to be swapped out. A skip
+  /// backwards does step the queue back, because the track the person is
+  /// leaving is the one behind it.
+  Future<void> next() async {
+    if (await _endFadeNow()) return;
+    return _play(playlist.next());
+  }
+
+  Future<void> previous() async {
+    if (await _endFadeNow()) {
+      return _play(playlist.previous(), forward: false);
+    }
+    return _play(playlist.previous(), forward: false);
+  }
 
   /// Play or pause. Playing after the queue ended is the user asking for the
   /// track again, so the session goes back to ready instead of staying

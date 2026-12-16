@@ -194,9 +194,21 @@ hook_gate() {
   local head prev optin allowed
   head=$(git rev-parse HEAD)
   prev=$(git rev-parse HEAD~1 2>/dev/null) || prev=$head
-  optin=$(git log --format='%H %s' -200 | grep -F '[ci run]' | head -1 | cut -d' ' -f1)
-  allowed=$(git log --format='%H %s' -200 | grep -vF '[ci run]' | grep -vF '[skip ci]' \
-    | head -1 | cut -d' ' -f1)
+  # Read the whole message, not the subject: the hook and the workflow both
+  # grep the body, so a commit whose subject says nothing but whose body
+  # mentions the token is a build push. Choosing the cases by subject found a
+  # commit the hook then refused, and the gate called that a hook failure.
+  optin=''
+  allowed=''
+  for c in $(git log --format='%H' -200); do
+    msg=$(git log -1 --pretty=%B "$c")
+    case "$msg" in
+      *"[ci run]"*) [ -n "$optin" ] || optin=$c ;;
+      *"[skip ci]"*) ;;
+      *) [ -n "$allowed" ] || allowed=$c ;;
+    esac
+    [ -n "$optin" ] && [ -n "$allowed" ] && break
+  done
 
   if [ -n "$allowed" ]; then
     if ! printf 'refs/heads/main %s refs/heads/main %s\n' "$allowed" \

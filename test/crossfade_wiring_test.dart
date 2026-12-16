@@ -116,4 +116,50 @@ void main() {
     expect(second.opened, isNull,
         reason: 'dragging to the end is not a request to blend');
   });
+
+  test('a skip during the fade lands on the track that was coming, once',
+      () async {
+    // The fade has already taken the advance: the queue points at b and b is
+    // opening on the spare while a is still the audible side. A skip here is
+    // the person asking to leave a, and b is where they were already going -
+    // so one press must not walk past b to c, and it must not leave the ramp
+    // running into a side nobody will hear.
+    final first = FakeBackend();
+    final second = FakeBackend();
+    final engine = AudioEngine(
+      backend: first,
+      newBackend: () => second,
+      onChanged: () {},
+      checkFiles: false,
+    );
+    addTearDown(engine.dispose);
+    await engine.setCrossfade(const Duration(milliseconds: 200));
+    await engine.addTracks(three());
+    first.emitDuration(const Duration(seconds: 10));
+    await Future<void>.delayed(Duration.zero);
+
+    first.emitPosition(const Duration(milliseconds: 9900));
+    await Future<void>.delayed(Duration.zero);
+    await Future<void>.delayed(Duration.zero);
+    expect(second.opened, '/b.mp3', reason: 'the fade opened the next track');
+
+    await engine.next();
+    await Future<void>.delayed(Duration.zero);
+
+    expect(engine.playlist.current?.path, '/b.mp3',
+        reason: 'one press is one track: the fade had already moved the queue');
+    expect(second.opened, '/b.mp3',
+        reason: 'the track that was coming is the one that plays');
+    expect(first.opened, '/a.mp3',
+        reason: 'the skip must not open a third file on the old side');
+    expect(second.volume, greaterThan(50),
+        reason: 'the skip ends the ramp: b is audible now, not at the 1% the '
+            'ramp had reached');
+
+    // And the end of a arriving afterwards must not advance again.
+    first.finishTrack();
+    await Future<void>.delayed(Duration.zero);
+    expect(engine.playlist.current?.path, '/b.mp3',
+        reason: 'the advance for a was already taken by the fade');
+  });
 }
