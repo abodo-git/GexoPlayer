@@ -6,6 +6,7 @@ import 'app_log.dart';
 import 'async_guard.dart';
 import 'audio_level.dart';
 import 'backend.dart';
+import 'crossfade.dart';
 import 'equalizer.dart';
 import 'metadata.dart';
 import 'playlist.dart';
@@ -212,6 +213,29 @@ class AudioEngine {
   AudioBackend get audible => _audible;
   late final AudioBackend _audible = backend;
 
+
+  /// How long two tracks overlap when one hands over to the next.
+  ///
+  /// Zero - the default - is a cut, which is what the app has always done. A
+  /// crossfade is a thing to turn on by ear, not by default: a player that
+  /// starts blending tracks nobody asked it to blend is the fastest way to make
+  /// someone stop using it.
+  Duration _crossfade = Duration.zero;
+  Duration get crossfade => _crossfade;
+
+  /// The curve a fade of the current length draws. See [GxCrossfade].
+  GxCrossfade get crossfadeCurve => GxCrossfade(_crossfade);
+
+  /// The longest fade the engine will accept. Long enough to be a blend, short
+  /// enough that a track is not half over before it has started.
+  static const maxCrossfade = Duration(seconds: 10);
+
+  Future<void> setCrossfade(Duration d) async {
+    _crossfade = d.isNegative
+        ? Duration.zero
+        : (d > maxCrossfade ? maxCrossfade : d);
+    onChanged();
+  }
 
   Stream<Duration> get position => audible.position;
   Stream<Duration> get duration => audible.duration;
