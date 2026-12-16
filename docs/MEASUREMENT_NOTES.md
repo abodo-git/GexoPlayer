@@ -1015,3 +1015,47 @@ each state why: two are the singular and plural halves of the sleep menu, one
 is the singular branch of the search count, one names a position rather than a
 number of tracks, and one is the word "line" inside "a line break".
 
+
+## The local gate names what it did not run
+
+The full sixteen-shard run used to stand between every commit and a push. It
+stopped paying for itself when a push started running the suite on Windows by
+itself: the same tests, on the platform that has caught every real failure this
+month, without holding a run open for twenty minutes on one core.
+
+So `tool/gates.sh --touched` closes on the shards that hold the change, and the
+set is computed, never typed: it compares the tree against the last complete
+green run by path and content, and asks each test whether it imports a changed
+library file or names a changed tool. A declaration would be a place to hide,
+so there is nothing to declare.
+
+What that costs, stated here because a green line invites the reader to assume
+otherwise:
+
+- The local line is not a full pass and must never read as one. It names the
+  shards it did not run, and says that the suite is measured on the Windows
+  push, not here. The analyzer and the pre-push hook gate still run locally on
+  every invocation, because they cost seconds.
+- The Windows verdict is mandatory reading every cycle. A red Windows run is a
+  red main: the next cycle fixes it before it starts anything new, and says so
+  in the report.
+- The set buys less than it looks like it buys. Measured when it was written:
+  touching `test/equalizer_test.dart` puts shard 4 on the hook, touching
+  `test/crossfade_wiring_test.dart` puts shard 16, and touching
+  `lib/core/audio_engine.dart` puts all sixteen, because its tests are spread
+  across the partition. A change to the engine still needs the full run.
+
+The anchor the comparison uses is written only by a complete green run. It was
+bootstrapped once, from the tree at 8135aaf, which really did close green on all
+sixteen shards; after that it only ever comes from a real run.
+
+## The guard caught its own author three times in one day
+
+A path-shape guard read a slash inside a debug string as a path join. A
+teardown guard read a raw directory delete in a brand new test file. A third
+guard failed a shard because a test deleted a temp directory instead of going
+through the helper that closes the log first.
+
+Every one of those was written by the person adding the guard's subject, in the
+same sitting. That is the argument for the guards: the author is the least
+likely person to notice, and the check does not care who wrote it.

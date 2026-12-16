@@ -61,13 +61,17 @@ required_shards() {
     # mapping; a file nothing imports (a workflow, a doc, this script) holds no
     # test and requires no shard - and the caller refuses an empty set rather
     # than closing the gate on nothing.
+    # Two ways a test can hold a file: it imports it (a library file, by its
+    # package path) or it names it (a tool, a workflow, anything a test drives
+    # by path). Both are read off the tests themselves; neither is a list
+    # somebody maintains.
     pkg=$(printf '%s' "$f" | sed -n 's|^lib/|package:gexoplayer/|p')
-    [ -n "$pkg" ] || continue
+    needle=${pkg:-$f}
     for p in "$partdir"/part-*.txt; do
       n=${p##*part-}; n=${n%.txt}
       while IFS= read -r t; do
         [ -f "$t" ] || continue
-        if grep -qF "$pkg" "$t"; then req+=("$n"); break; fi
+        if grep -qF "$needle" "$t"; then req+=("$n"); break; fi
       done < "$p"
     done
   done <<< "$changed"

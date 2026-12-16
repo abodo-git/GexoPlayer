@@ -83,6 +83,25 @@ void main() {
         reason: 'the shard whose tests import it, not every shard and not none');
   });
 
+  test('a changed tool puts the shard whose test names it', () {
+    File('test/drives_the_tool_test.dart').writeAsStringSync(
+      "final script = 'tool/gate-shards/required.sh';\n",
+    );
+    addTearDown(() => File('test/drives_the_tool_test.dart').deleteSync());
+    final got = requiredShards(
+      base: {'tool/gate-shards/required.sh': 'h1'},
+      now: {'tool/gate-shards/required.sh': 'h2'},
+      partition: {
+        4: ['test/unrelated_test.dart'],
+        16: ['test/drives_the_tool_test.dart'],
+      },
+      dir: dir,
+    );
+    expect(got, '16',
+        reason: 'a test that names the tool holds it, the same way an import '
+            'holds a library file');
+  });
+
   test('a file nothing imports puts no shard on the hook', () {
     final got = requiredShards(
       base: {'tool/gates.sh': 'h1', '.github/workflows/build.yml': 'h1'},
