@@ -423,4 +423,39 @@ void main() {
     expect(first.seeks, isEmpty,
         reason: 'and the track being left is not moved');
   });
+
+  test('turning the setting off mid-ramp does not jump the ramp', () async {
+    // The ramp's gains are read from the current setting on every volume
+    // write. Turning the setting off (or changing its length) mid-ramp changes
+    // the curve under a ramp that is half done, and the next write lands at
+    // the wrong gain: a step in the middle of a fade.
+    final first = FakeBackend();
+    final second = FakeBackend();
+    final engine = AudioEngine(
+      backend: first,
+      newBackend: () => second,
+      onChanged: () {},
+      checkFiles: false,
+    );
+    addTearDown(engine.dispose);
+    await engine.setCrossfade(const Duration(seconds: 2));
+    await engine.addTracks(three());
+    first.emitDuration(const Duration(seconds: 10));
+    await Future<void>.delayed(Duration.zero);
+
+    first.emitPosition(const Duration(milliseconds: 9000));
+    await Future<void>.delayed(const Duration(milliseconds: 300));
+    expect(second.opened, '/b.mp3', reason: 'the fade is running');
+    final before = second.volume;
+    expect(before, inInclusiveRange(1, 60),
+        reason: 'part way up a two second ramp after 300 ms');
+
+    await engine.setCrossfade(Duration.zero);
+    await engine.setVolume(0.8);
+    await Future<void>.delayed(Duration.zero);
+
+    expect(second.volume, lessThan(70),
+        reason: 'the ramp in flight keeps its own curve: the setting applies '
+            'to the next fade, not to this one');
+  });
 }
