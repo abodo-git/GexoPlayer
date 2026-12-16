@@ -533,6 +533,17 @@ guard_gate() {
   flutter test $files >"$STATE/guards.log" 2>&1
   local rc=$?
   dart run tool/guard_gate_main.dart --line "$STATE/guards.log" "$rc" $files
+  local grc=$?
+  # The census rides with the guards because it is the same kind of check: every
+  # call that reaches a decoder either names its side or says why it does not.
+  # Its counts print every cycle, so a number that moves is seen rather than
+  # remembered.
+  dart run tool/decoder_census_main.dart lib/core/audio_engine.dart
+  local crc=$?
+  if [ "$grc" != 0 ] || [ "$crc" != 0 ]; then
+    return 1
+  fi
+  return 0
 }
 
 # 3. The closing line: counts from every shard of this tree, and a pass only

@@ -383,8 +383,11 @@ class AudioEngine {
     onChanged();
   }
 
+  // one side: the getters answer for the side being heard; the spare is internal
   Stream<Duration> get position => audible.position;
+  // one side: same as the position getter above: the side being heard
   Stream<Duration> get duration => audible.duration;
+  // one side: playing is a question about the side being heard
   bool get playing => audible.isPlaying;
 
   /// Whether playback was asked for. Not the same as [playing]: a restore opens
@@ -463,6 +466,7 @@ class AudioEngine {
       _levelCtl.add(meter.step(null));
       return;
     }
+    // one side: the meter measures the side being heard
     final raw = await audible.property(levelProperty());
     _levelCtl.add(meter.step(parseDbfs(raw)));
   }
@@ -472,6 +476,7 @@ class AudioEngine {
     _levelFilter = on;
     // astats measures and passes the audio through untouched, and it is only in
     // the chain while someone is drawing the level.
+    // one side: known defect, census row 2: the chain is rebuilt on one side only
     await audible.setFilter(_afChain());
   }
 
@@ -533,6 +538,7 @@ class AudioEngine {
       }
     }
     gxUnawaited(loadAllMetadata(), 'TAGS read for the queue');
+    // one side: no spare exists at restore, so there is one side to set
     await audible.setSpeed(_speed);
     await applyEq();
     onChanged();
@@ -594,8 +600,10 @@ class AudioEngine {
   /// lands on the next track would move a track they never asked about.
   Future<void> _seekWhenReady(String path, Duration at) async {
     try {
+      // one side: known defect, census row 1: it seeks the audible side, even for a track opened on the spare
       await audible.whenSeekable();
       if (_playingPath != path) return;
+      // one side: known defect, census row 1: see the line above
       await audible.seek(at);
     } catch (e) {
       // write() is the log; it swallows its own failure.
@@ -737,6 +745,7 @@ class AudioEngine {
     _cuedWithoutPlayback = null;
     _intendsPlay = false;
     _playingPath = track.path;
+    // one side: nothing is playing, so there is no second side to cue
     await audible.open(track.path, play: false);
     _cuedWithoutPlayback = track;
   }
@@ -1105,6 +1114,7 @@ class AudioEngine {
       // Every file in the list was passed over: the run ends here, with a
       // missing track still current and nothing loaded.
       _playingPath = null;
+      // one side: known defect, census row 3: stop is about the room and this stops one side
       await audible.stop();
       onSkipRunEnded?.call(skippedInBurst, lastSkipped, true);
       onChanged();
@@ -1150,6 +1160,7 @@ class AudioEngine {
     // mark and it does not come with the remove-the-missing offer.
     _markFailed(t);
     _playingPath = null;
+    // one side: the track that failed is the one being heard; the other side is the abort path
     await audible.stop();
     onChanged();
   }
@@ -1166,6 +1177,7 @@ class AudioEngine {
     } else if (loopB == null) {
       if (pos <= loopA!) return;
       loopB = pos;
+      // one side: a loop is dropped when a track opens, so it never spans a fade
       await audible.setAbLoop(loopA, loopB);
     } else {
       clearLoop();
@@ -1177,6 +1189,7 @@ class AudioEngine {
     if (loopA == null && loopB == null) return;
     loopA = loopB = null;
     // setAbLoop logs its own failure; the loop state is already cleared.
+    // one side: same as setAbLoop: a loop never spans a fade
     unawaited(audible.setAbLoop(null, null));
   }
 
@@ -1200,6 +1213,7 @@ class AudioEngine {
       final next = pl.current;
       if (next == null) {
         clearLoop();
+        // one side: known defect, census row 3: stop is about the room and this stops one side
         await audible.stop();
         _playingPath = null;
       } else if (wasPlaying) {
@@ -1231,6 +1245,7 @@ class AudioEngine {
       if (next == null) {
         clearLoop();
         _playingPath = null;
+        // one side: known defect, census row 3: stop is about the room and this stops one side
         await audible.stop();
       } else if (wasPlaying) {
         await _play(next);
@@ -1249,6 +1264,7 @@ class AudioEngine {
     clearLoop();
     _ended = false;
     _playingPath = null;
+    // one side: known defect, census row 3: stop is about the room and this stops one side
     await audible.stop();
     onChanged();
   }
@@ -1283,12 +1299,14 @@ class AudioEngine {
   /// completed on a player that is now running.
   Future<void> toggle() async {
     final cued = _cuedWithoutPlayback;
+    // one side: the side being heard is toggled first; the spare follows below
     await audible.playOrPause();
     // A fade has two decoders playing at once. Pause is about the room, not
     // about which decoder is louder, so both sides follow: a spare left
     // running would carry the incoming track on into a paused player.
     final spare = _spare;
     if (_fading && spare != null) await spare.playOrPause();
+    // one side: the state the person pressed is read from the side they hear
     _intendsPlay = audible.isPlaying;
     if (!_intendsPlay) return;
     _ended = false;
@@ -1375,6 +1393,7 @@ class AudioEngine {
 
   Future<void> setSpeed(double s) async {
     _speed = s.clamp(0.5, 2.0).toDouble();
+    // one side: the side being heard; the spare follows below
     await audible.setSpeed(_speed);
     // During a fade the person is hearing both sides, so a rate that landed on
     // one of them would change at the handover rather than now.
@@ -1398,9 +1417,11 @@ class AudioEngine {
       if (spare != null) {
         await spare.setVolume((base * g.in_).clamp(0.0, 130.0).toDouble());
       }
+      // one side: the ramp writes both sides, one gain each
       await audible.setVolume((base * g.out).clamp(0.0, 130.0).toDouble());
       return;
     }
+    // one side: no fade runs here, so there is one side to set
     await audible.setVolume(base.clamp(0.0, 130.0).toDouble());
   }
 
@@ -1433,6 +1454,7 @@ class AudioEngine {
     if (!_replayGain || path == null) return;
     final String? raw;
     try {
+      // one side: the tags of the side being heard; the spare reads its own at adoption
       raw = await audible.property('metadata');
     } catch (e) {
       replayGainNote = 'the metadata could not be read';
@@ -1468,6 +1490,7 @@ class AudioEngine {
 
   /// Push the current EQ bands to the backend and re-apply volume (preamp).
   Future<void> applyEq() async {
+    // one side: the side being heard; the spare follows below
     await audible.setFilter(_afChain());
     // Same reason as the speed: both sides are audible during a fade, and a
     // filter that reached only one of them would come and go at the handover.
@@ -1481,6 +1504,7 @@ class AudioEngine {
     _levelTimer?.cancel();
     _levelTimer = null;
     sleep.cancel();
+    // one side: known defect, census row 4: the spare is never disposed
     await audible.dispose();
   }
 }

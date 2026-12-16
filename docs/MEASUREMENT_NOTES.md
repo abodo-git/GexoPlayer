@@ -1049,6 +1049,53 @@ The anchor the comparison uses is written only by a complete green run. It was
 bootstrapped once, from the tree at 8135aaf, which really did close green on all
 sixteen shards; after that it only ever comes from a real run.
 
+## The decoder census
+
+Six defects were found in the crossfade one evening, one at a time, and four of
+them had the same shape: something set on the single decoder that existed when
+it was written, and never taught about the second one. Volume, pause, speed, the
+filter chain. Finding them one per evening is not a method, so the engine has a
+census instead.
+
+Every call in `lib/core/audio_engine.dart` that reaches a decoder is one of two
+things: on a named side - `into`, `spare`, `old`, `side`, `backend`, it says
+which side it means - or on the audible side, and then the line, or one of the
+two above it, carries `// one side:` and the reason the other side is not
+involved. The reason is the interesting half: an audible-side call with no
+reason is not necessarily wrong, but nobody has said why it is right, and that
+is the state all four of those defects were in.
+
+The numbers, on the day it was written: 45 call sites, 21 on a named side, 24 on
+the audible side, 24 with a reason and 0 without. `tool/gates.sh` prints that
+line every cycle, next to the guard tests, and fails when any site loses its
+reason - measured by deleting one reason, which turns the line into `23 with a
+reason, 1 without, FAIL` and names the line, and by putting it back.
+
+Three rows of the census are not reasons but defects, marked as such at the site
+so they cannot pass for decisions. Each is its own unit, red test first:
+
+1. The resume seek. `_seekWhenReady` seeks the audible side, and `_play` asks
+   for it after opening the next track on the spare - so a fade into a track
+   with a resume point seeks the track being faded out. The path guard passes
+   because the playing path was already set to the new track.
+2. The level meter's filter. Turning the meter on during a fade rebuilds the
+   chain on the audible side only, so the side about to be adopted has no
+   measuring filter in it and the meter goes blind at the handover.
+3. The stop paths. Five of them act on the audible side only: remove the
+   current track, clear the queue, or exhaust a skip run while a fade is
+   running, and the spare keeps playing. This is the pause defect's twin, with
+   narrower reach - the fade has to be in flight - which is why it survived.
+
+A fourth came out of the census as a leak rather than a behaviour: `dispose`
+disposes one decoder, and the spare, made at most once, is never disposed. An
+app run that used a crossfade leaves one decoder alive at quit.
+
+And one reading came out the other way, which is worth as much as a defect. The
+A-B loop is not one: a loop that includes the fade window ends the loop when the
+fade advances, and a loop that excludes it never reaches the window, so there is
+nothing to carry to the other side. That is a decision, and it is written at the
+site where a reader would ask - not a fix.
+
 ## The guard caught its own author three times in one day
 
 A path-shape guard read a slash inside a debug string as a path join. A
