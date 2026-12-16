@@ -1056,7 +1056,10 @@ class AudioEngine {
     if (crossfadeCurve.shouldStart(position: d, duration: _lastDur)) {
       _fadeSuppressedFor = _playingPath;
     }
-    await audible.seek(d);
+    // Mid-ramp the screen is on the incoming track while the outgoing one is
+    // still the audible side, so a seek is about the side that is rising.
+    final spare = _spare;
+    await (_fading && spare != null ? spare : audible).seek(d);
   }
 
   /// How long the fade at each end of a track lasts. Zero - the default -
