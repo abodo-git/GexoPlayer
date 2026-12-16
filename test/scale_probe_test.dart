@@ -18,6 +18,8 @@ library;
 
 import 'dart:io';
 
+import 'package:path/path.dart' as p;
+
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:gexoplayer/core/library.dart';
@@ -52,7 +54,7 @@ void main() {
     final lib = GxLibrary();
     final buildMs = _ms(() {
       for (var i = 0; i < count; i++) {
-        final path = '/music/${_artist(i)}/${_album(i)}/${_title(i)}.mp3';
+        final path = p.join('/music', _artist(i), _album(i), '${_title(i)}.mp3');
         lib.entries[path] = GxEntry(path, _title(i))
           ..artist = _artist(i)
           ..album = _album(i)
