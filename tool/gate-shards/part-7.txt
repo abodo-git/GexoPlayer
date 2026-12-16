@@ -17,3 +17,4 @@ test/decoder_census_test.dart
 test/scale_probe_test.dart
 test/warm_after_load_test.dart
 test/library_rows_scale_test.dart
+test/zz_shot_first_run_test.dart
