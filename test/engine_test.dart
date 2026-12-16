@@ -27,7 +27,11 @@ void main() {
     fake.finishTrack();
     await Future<void>.delayed(Duration.zero);
     expect(fake.opened, 'test/fixtures/tagged.flac');
+    // The fake names the file it finishes, so the second completion has to
+    // arrive after the next file is open - otherwise both name the first one
+    // and the engine is right to treat the second as late news.
     fake.finishTrack();
+    await Future<void>.delayed(Duration.zero);
     fake.finishTrack();
     await Future<void>.delayed(Duration.zero);
     expect(fake.isPlaying, isFalse); // repeat off, ran out

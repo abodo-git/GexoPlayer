@@ -18,7 +18,7 @@ class GxSilentBackend implements AudioBackend {
   final _position = const Stream<Duration>.empty();
   final _duration = const Stream<Duration>.empty();
   final _playing = const Stream<bool>.empty();
-  final _completed = const Stream<bool>.empty();
+  final _completed = const Stream<String>.empty();
   final _errors = const Stream<String>.empty();
 
   @override
@@ -31,7 +31,7 @@ class GxSilentBackend implements AudioBackend {
   Stream<bool> get playingStream => _playing;
 
   @override
-  Stream<bool> get completed => _completed;
+  Stream<String> get completed => _completed;
 
   @override
   Stream<String> get errors => _errors;

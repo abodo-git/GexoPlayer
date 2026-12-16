@@ -17,3 +17,4 @@ test/library_key_accessor_test.dart
 test/log_teardown_guard_test.dart
 test/audible_side_test.dart
 test/crossfade_test.dart
+test/advance_token_test.dart

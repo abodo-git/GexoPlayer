@@ -10,7 +10,14 @@ abstract class AudioBackend {
   Stream<Duration> get position;
   Stream<Duration> get duration;
   Stream<bool> get playingStream;
-  Stream<bool> get completed;
+  /// The file that finished, by path.
+  ///
+  /// It used to be a bare bool - "a file finished" - and that is not enough to
+  /// tell a late completion for a track already advanced from a completion for
+  /// the one now playing. The crossfade advances before the end, so the second
+  /// completion is a case that exists; naming the file is what makes it
+  /// answerable.
+  Stream<String> get completed;
   bool get isPlaying;
   Future<void> open(String path, {bool play = true});
   Future<void> playOrPause();
@@ -92,12 +99,24 @@ class MediaKitBackend implements AudioBackend {
   Stream<Duration> get duration => _p.stream.duration;
   @override
   Stream<bool> get playingStream => _p.stream.playing;
+  /// The file this backend was last asked to open, so a completion can name it.
+  String? _openedPath;
+
   @override
-  Stream<bool> get completed => _p.stream.completed;
+  Stream<String> get completed => _p.stream.completed
+      .where((done) => done)
+      .map((_) => _openedPath)
+      .where((path) => path != null)
+      .cast<String>();
   @override
   bool get isPlaying => _p.state.playing;
   @override
-  Future<void> open(String path, {bool play = true}) =>
+  Future<void> open(String path, {bool play = true}) async {
+    _openedPath = path;
+    await _open(path, play: play);
+  }
+
+  Future<void> _open(String path, {bool play = true}) =>
       _p.open(Media(path), play: play);
 
   /// The first non-zero duration is the moment mpv has the file loaded and can
@@ -233,7 +252,7 @@ class FakeBackend implements AudioBackend {
   final _pos = StreamController<Duration>.broadcast();
   final _dur = StreamController<Duration>.broadcast();
   final _playing = StreamController<bool>.broadcast();
-  final _done = StreamController<bool>.broadcast();
+  final _done = StreamController<String>.broadcast();
   bool _isPlaying = false;
   String? opened;
   double volume = 100;
@@ -268,7 +287,18 @@ class FakeBackend implements AudioBackend {
   final _err = StreamController<String>.broadcast();
   void emitError(String m) => _err.add(m);
 
-  void finishTrack() => _done.add(true);
+  /// Finish the file this backend last opened.
+  void finishTrack() {
+    final path = opened;
+    if (path != null) _done.add(path);
+  }
+
+  /// Deliver a completion for [path] even though it is not what is open now.
+  ///
+  /// This is the late duplicate: the track was advanced from, and the backend
+  /// reports its end afterwards. The fake has to be able to produce it or the
+  /// guard that refuses it cannot be tested.
+  void finishTrackLate(String path) => _done.add(path);
   void emitPosition(Duration d) => _pos.add(d);
   void emitDuration(Duration d) => _dur.add(d);
 
@@ -279,7 +309,7 @@ class FakeBackend implements AudioBackend {
   @override
   Stream<bool> get playingStream => _playing.stream;
   @override
-  Stream<bool> get completed => _done.stream;
+  Stream<String> get completed => _done.stream;
   @override
   bool get isPlaying => _isPlaying;
   /// Planted backend refusal of the open itself, not only of playback.

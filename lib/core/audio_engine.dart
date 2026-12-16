@@ -149,21 +149,14 @@ class AudioEngine {
     unawaited(this.backend.setOption('prefetch-playlist', 'yes'));
     // _onPlayError writes the failure to the log and marks the track.
     this.backend.errors.listen((m) => unawaited(_onPlayError(m)));
-    this.backend.completed.listen((done) {
+    this.backend.completed.listen((finishedPath) {
       // A completion delivered after a pause may not restart playback.
-      if (!done || !_intendsPlay) return;
-      // next() changes the current row, so capture the track that ended first.
-      final finished = playlist.current;
-      final next = playlist.next(auto: true);
-      // The queue running out is not a stop: nobody pressed anything and the
-      // track played to its end. Only the playlist knows the difference, so it
-      // decides, and the session is told which one happened.
-      _ended = next == null;
-      if (finished != null) onTrackCompleted?.call(finished);
-      // _play reports its own failure through the same path as a backend
-      // error, so the notice lands where a skip lands - and an open that is
-      // refused rethrows, so this call cannot be the one that drops it.
-      gxUnawaited(_play(next), 'PLAY next after a track finished');
+      if (!_intendsPlay) return;
+      // The completion names the file it is about, so a late one for a track
+      // the engine already advanced from is refused by a fact rather than by a
+      // flag: the token holds the file the last advance was made from.
+      if (_advancedFor == finishedPath) return;
+      _advance(auto: true, finished: finishedPath);
     });
     this.backend.playingStream.listen((_) => onChanged());
     this.backend.position.listen((p) {
@@ -228,6 +221,9 @@ class AudioEngine {
   /// the saved track without playing it, and the difference decides whether a
   /// skip run may start the next file or must only move the selection.
   bool _intendsPlay = false;
+
+  /// The file the last advance was made from. See [_advance].
+  String? _advancedFor;
 
   bool _ended = false;
 
@@ -573,6 +569,34 @@ class AudioEngine {
     _playingPath = track.path;
     await audible.open(track.path, play: false);
     _cuedWithoutPlayback = track;
+  }
+
+  /// The one owner of "move to the next track".
+  ///
+  /// The completion callback is one caller; the crossfade trigger will be the
+  /// other, and it has to be the same call rather than a second implementation
+  /// of it. Whoever calls this takes the token - the file the advance was made
+  /// from - so a second caller arriving about that same file finds it spent.
+  /// That is what stops a fade that began before the end from being followed by
+  /// a second advance when the end arrives, and it is a fact about which file
+  /// was advanced rather than a flag someone has to remember to clear.
+  void _advance({required bool auto, String? finished}) {
+    final from = finished ?? playlist.current?.path;
+    final next = playlist.next(auto: auto);
+    // The queue running out is not a stop: nobody pressed anything and the
+    // track played to its end. Only the playlist knows the difference, so it
+    // decides, and the session is told which one happened.
+    _ended = next == null;
+    _advancedFor = from;
+    final finishedTrack = playlist.tracks.firstWhere(
+      (t) => t.path == from,
+      orElse: () => next ?? playlist.tracks.first,
+    );
+    if (next != null || _ended) onTrackCompleted?.call(finishedTrack);
+    // _play reports its own failure through the same path as a backend error,
+    // so the notice lands where a skip lands - and an open that is refused
+    // rethrows, so this call cannot be the one that drops it.
+    gxUnawaited(_play(next), 'PLAY next after a track finished');
   }
 
   Future<void> _play(GxTrack? t, {bool forward = true, bool play = true}) async {
