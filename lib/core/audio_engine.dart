@@ -96,6 +96,23 @@ class AudioEngine {
 
   void _noteMissingChanged() => missingVersion++;
 
+  /// Mark a track as one that would not play, and tell the page.
+  ///
+  /// The same version counter as the missing mark: both change what a row looks
+  /// like, and the page re-reads the marks when the number moves.
+  void _markFailed(GxTrack? t) {
+    if (t == null || t.failed) return;
+    t.failed = true;
+    _noteMissingChanged();
+  }
+
+  /// Clear that mark, because the file played.
+  void _clearFailed(GxTrack t) {
+    if (!t.failed) return;
+    t.failed = false;
+    _noteMissingChanged();
+  }
+
   /// Clear the queue's marks for the paths [isThere] says are on disk now.
   ///
   /// A scan has just looked at the disk; the queue has not. Without this the
@@ -865,6 +882,8 @@ class AudioEngine {
       // sits there. A press of next moves past it; the queue moving back onto
       // it later is a new attempt, not this one.
       _fadeRefusedFor = failed;
+      _markFailed(playlist.current);
+      // write() is the log; it swallows its own failure.
       unawaited(GxAppLog.write('PLAYBACK error on $failed: $message'));
     }
     _restoreAudibleState();
@@ -1046,6 +1065,9 @@ class AudioEngine {
       await _onPlayError('$e');
       rethrow;
     }
+    // It opened, so it plays: whatever it did last time is not what it is doing
+    // now, and a mark that outlived the failure would be a lie about the file.
+    _clearFailed(t);
     final at = resume[t.path];
     if (at != null) {
       // The same rule as a restore: a seek waits for the backend to say the
@@ -1113,6 +1135,10 @@ class AudioEngine {
       return;
     }
     playbackError = message.trim().isEmpty ? 'Playback failed' : message;
+    // The file is there and it will not play. It gets a mark of its own, with
+    // words of its own: a rescan cannot fix this one, so it is not the missing
+    // mark and it does not come with the remove-the-missing offer.
+    _markFailed(t);
     _playingPath = null;
     await audible.stop();
     onChanged();

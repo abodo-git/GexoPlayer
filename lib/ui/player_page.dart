@@ -5199,7 +5199,12 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
         // single Text resolve their own order and one strike runs through both,
         // so the row reads as cancelled rather than marked. The name is the
         // dead thing; the words that say why are not.
-        title: t.missing
+        //
+        // Two marks share that shape because they are one thing to the person -
+        // this row will not play - and two things to the library: a file that is
+        // gone, which a rescan can bring back, and a file that is there and will
+        // not play, which it cannot. The words are the difference.
+        title: (t.missing || t.failed)
             ? Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
@@ -5227,7 +5232,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
                       fit: BoxFit.scaleDown,
                       alignment: AlignmentDirectional.centerStart,
                       child: Text(
-                        '  ${tr('(file missing)')}',
+                        '  ${tr(t.missing ? '(file missing)' : '(playback failed)')}',
                         style: const TextStyle(
                           color: Colors.redAccent,
                           fontSize: 12,
