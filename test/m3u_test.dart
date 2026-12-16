@@ -2,6 +2,12 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:gexoplayer/core/m3u.dart';
 import 'package:gexoplayer/core/track.dart';
 
+/// Paths as this machine answers them, compared as the repository writes them:
+/// a Windows build returns backslashes and that is the right answer there.
+List<String> slashed(Iterable<String> paths) => [
+  for (final p in paths) p.replaceAll(r'\', '/'),
+];
+
 void main() {
   test('encode writes header, EXTINF lines and paths', () {
     final out = GxM3u.encode([
@@ -24,7 +30,9 @@ void main() {
 
   test('decode resolves relative paths against base dir', () {
     final out = GxM3u.decode('sub/tune.mp3\n', baseDir: '/music');
-    expect(out, ['/music/sub/tune.mp3']);
+    // The resolution is what is measured, not this machine's separator: a
+    // Windows build answers with backslashes, which is right there.
+    expect(slashed(out), ['/music/sub/tune.mp3']);
   });
 
   test('decode keeps absolute paths and URLs untouched', () {
@@ -50,10 +58,10 @@ void main() {
     // Windows carries.
     final report =
         GxM3u.decodeReport('a.mp3\nfile://host/x.mp3\nb.mp3\n');
-    expect(report.paths, ['a.mp3', 'b.mp3']);
+    expect(slashed(report.paths), ['a.mp3', 'b.mp3']);
     expect(report.unreadable, 1,
         reason: 'one line named a file:// that has no path to give');
-    expect(GxM3u.decode('a.mp3\nfile://host/x.mp3\nb.mp3\n'),
+    expect(slashed(GxM3u.decode('a.mp3\nfile://host/x.mp3\nb.mp3\n')),
         ['a.mp3', 'b.mp3'],
         reason: 'the paths-only answer stays what it always was');
   });

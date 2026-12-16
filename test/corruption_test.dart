@@ -78,9 +78,12 @@ void main() {
           '\uFEFF#EXTM3U\r\n#EXTINF:-1,x\r\n/music/أغنية جميلة.mp3\r\n'
           'file:///music/with%20space%23hash.mp3\r\n\r\nrelative/a b.flac\r\n';
       final out = GxM3u.decode(text, baseDir: '/base');
-      expect(out[0], '/music/أغنية جميلة.mp3');
-      expect(out[1], '/music/with space#hash.mp3');
-      expect(out[2], '/base/relative/a b.flac');
+      // Compared on the separator-neutral form: a Windows build answers with
+      // backslashes, which is what a Windows path looks like.
+      String slashed(String p) => p.replaceAll(r'\', '/');
+      expect(slashed(out[0]), '/music/أغنية جميلة.mp3');
+      expect(slashed(out[1]), '/music/with space#hash.mp3');
+      expect(slashed(out[2]), '/base/relative/a b.flac');
       expect(out.length, 3);
     });
 

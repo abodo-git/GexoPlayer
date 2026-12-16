@@ -16,6 +16,11 @@ void main() {
     'lib/core/track.dart', // GxTrack.folded
   };
 
+  /// A path as the repository writes it, whichever separator this machine
+  /// hands back: a Windows checkout reports lib\core\library.dart, and the
+  /// allowlist above is written the way the repository is.
+  String repoPath(String path) => path.replaceAll(r'\', '/');
+
   List<String> offenders(List<File> files, String needle) => [
     for (final f in files)
       for (final line in f.readAsLinesSync())
@@ -49,7 +54,7 @@ void main() {
         .listSync(recursive: true)
         .whereType<File>()
         .where((f) => f.path.endsWith('.dart'))
-        .where((f) => !allowed.contains(f.path))
+        .where((f) => !allowed.contains(repoPath(f.path)))
         .toList();
     expect(files.length, greaterThan(20), reason: 'the scan is not walking lib');
     final bad = offenders(files, 'foldForSearch(');
