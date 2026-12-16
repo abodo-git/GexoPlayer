@@ -1537,7 +1537,13 @@ class AudioEngine {
     _levelTimer?.cancel();
     _levelTimer = null;
     sleep.cancel();
-    // one side: known defect, census row 4: the spare is never disposed
+    // The spare is a decoder with a file open on it. Disposing one of the two
+    // leaves the other alive for the life of the process, which is a leak
+    // nothing else in the suite can see.
+    final spare = _spare;
+    _spare = null;
+    if (spare != null) await spare.dispose();
+    // one side: the side being heard; the spare was disposed above
     await audible.dispose();
   }
 }

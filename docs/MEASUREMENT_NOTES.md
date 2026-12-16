@@ -1068,7 +1068,7 @@ is the state all four of those defects were in.
 The numbers, on the day it was written: 45 call sites, 21 on a named side, 24 on
 the audible side, 24 with a reason and 0 without. The defects it named have
 since moved calls to named sides and through one helper, so the line now reads
-44 sites, 25 on a named side, 19 on the audible side, 19 with a reason, 0
+45 sites, 26 on a named side, 19 on the audible side, 19 with a reason, 0
 without. `tool/gates.sh` prints that
 line every cycle, next to the guard tests, and fails when any site loses its
 reason - measured by deleting one reason, which turns the line into `23 with a
@@ -1102,8 +1102,10 @@ so they cannot pass for decisions. Each is its own unit, red test first:
    says so at the site.
 
 A fourth came out of the census as a leak rather than a behaviour: `dispose`
-disposes one decoder, and the spare, made at most once, is never disposed. An
-app run that used a crossfade leaves one decoder alive at quit.
+disposed one decoder, and the spare, made at most once, was never disposed. An
+app run that used a crossfade left one decoder alive at quit. Measured before
+the fix, with a disposal count on the fake: the side being heard was disposed
+once and the spare not at all. `dispose` now disposes both.
 
 And one reading came out the other way, which is worth as much as a defect. The
 A-B loop is not one: a loop that includes the fade window ends the loop when the
