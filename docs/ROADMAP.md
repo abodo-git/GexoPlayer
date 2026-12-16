@@ -50,8 +50,12 @@ rather than a feeling.
 - **Crossfade**: needs two files open at once. One mpv stream cannot, and the
   fade that exists is a fade at the join, not a crossfade. Honest name, honest
   limit.
-- **Spectrum visualiser**: needs a PCM tap for an FFT. What exists is a level
-  meter, which is a measurement; drawing it as a spectrum would be a drawing.
+- **Spectrum visualiser**: decided, not waiting (2026-12-16). It needs a PCM
+  tap for an FFT, and the only routes to raw samples are an mpv audio output to
+  a pipe or file, which replaces the real output, or a native tap through
+  libmpv that media_kit does not expose. Either one trades playback for a
+  drawing, so it is not being built. What exists is a level meter, which is a
+  measurement, and it keeps its honest name.
 - **Anything device-shaped**: a real Android build, MSIX, the store, audio
   behaviour on real hardware. Off the table by the owner's instruction, and
   nothing here pretends to have measured them.
