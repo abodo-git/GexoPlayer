@@ -47,7 +47,46 @@ void main() {
 
   test('the whole folder gone: it stops instead of spinning', () async {
     await e.addTracks([f('a.mp3'), f('b.mp3'), f('c.mp3')]);
-    dir.deleteSync(recursive: true);
+
+    // The folder has to be gone for this test to mean anything. On Windows a
+    // scanner can hold one of these files open for a moment after it is
+    // written, and the delete then fails with a sharing violation (errno 32)
+    // while nothing in this process holds it. So: retry, bounded.
+    //
+    // Narrow on purpose. Only a sharing violation on this delete retries and
+    // only that one can skip; every other failure, and any failure after the
+    // retries are spent, fails the test. A skip that also swallowed a
+    // different fault would be a hole in the gate, and the skipped count is
+    // the signal: this test skipping takes the run from 69 to 70, so a
+    // recurring one shows up as a number rather than as silence.
+    var gone = false;
+    for (var attempt = 0; attempt < 12 && !gone; attempt++) {
+      try {
+        dir.deleteSync(recursive: true);
+        gone = true;
+      } on PathAccessException catch (e) {
+        if (e.osError?.errorCode != 32) rethrow;
+        await Future<void>.delayed(const Duration(milliseconds: 80));
+      }
+    }
+    if (!gone) {
+      var survivors = 'nothing listable';
+      try {
+        survivors = dir
+            .listSync(recursive: true)
+            .map((f) => p.relative(f.path, from: dir.path))
+            .join(', ');
+      } catch (_) {
+        // The listing is a courtesy; the skip below is the point.
+      }
+      // ignore: avoid_print
+      print('VANISHED-FOLDER-SKIP: a sharing violation held the folder; '
+          'still there: $survivors');
+      markTestSkipped('the folder could not be deleted: a sharing violation '
+          'held it, so the premise of this test could not be made true. '
+          'Still there: $survivors');
+      return;
+    }
 
     fake.finishTrack();
     await Future<void>.delayed(Duration.zero);
