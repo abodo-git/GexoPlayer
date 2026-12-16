@@ -763,4 +763,36 @@ void main() {
         reason: 'and it is still at that rate after the handover');
     expect(second.filter, filter, reason: 'and still through the filter');
   });
+
+  test('a resume point lands on the side that opened the track', () async {
+    // A track long enough to have a resume point is a podcast or a mix, which is
+    // exactly the kind of queue someone puts a crossfade on. The fade opens it
+    // on the spare, and the resume seek has to go to that side: sent to the
+    // audible one it moves the track that is being faded out, and the track
+    // that arrives then starts at zero - a resume point lost, and a track the
+    // person did not ask about moved.
+    final first = FakeBackend();
+    final second = FakeBackend();
+    final engine = AudioEngine(
+      backend: first,
+      newBackend: () => second,
+      onChanged: () {},
+      checkFiles: false,
+    );
+    addTearDown(engine.dispose);
+    await engine.setCrossfade(const Duration(milliseconds: 200));
+    await engine.addTracks(three());
+    engine.resume['/b.mp3'] = 5000;
+    first.emitDuration(const Duration(seconds: 10));
+    await Future<void>.delayed(Duration.zero);
+
+    first.emitPosition(const Duration(milliseconds: 9900));
+    await Future<void>.delayed(const Duration(milliseconds: 400));
+
+    expect(second.opened, '/b.mp3');
+    expect(first.seeks, isEmpty,
+        reason: 'the side being faded out was not seeked');
+    expect(second.seeks, [const Duration(milliseconds: 5000)],
+        reason: 'the resume seek went to the side that opened the track');
+  });
 }
