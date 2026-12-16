@@ -184,6 +184,11 @@ String trSleepDelay(int minutes) {
 
 /// The three sentences that report tracks the app could not use, each with the
 /// count in the form the count takes: "3 مقاطع" and "15 مقطعًا".
+String trNoneCanPlay(int n) => tr(
+      'None of the {} in this queue can play: their files are not where the '
+      'library says they are.',
+    ).replaceFirst('{}', trTracks(n));
+
 String trSkippedMissing(int n) => tr(
       'Skipped {}: their files are not where the library says they are.',
     ).replaceFirst('{}', trTracks(n));
@@ -332,9 +337,9 @@ const _ar = <String, String>{
   'Saved «{}»: {} fewer than it had.': 'تم حفظ «{}»: {} أقل مما كانت.',
   'Removed {} that could not play.':
       'تمت إزالة {} لم يكن بالإمكان تشغيلها.',
-  'None of the {} tracks in this queue can play: their files are not where '
-          'the library says they are.':
-      'لا يمكن تشغيل أي من {} مقاطع في هذه القائمة: ملفاتها ليست في مكانها الذي تعرفه المكتبة.',
+  'None of the {} in this queue can play: their files are not where the '
+          'library says they are.':
+      'لا يمكن تشغيل أي من {} في هذه القائمة: ملفاتها ليست في مكانها الذي تعرفه المكتبة.',
   'Skipped «{}»: the file is not where the library says it is.':
       'تم تجاوز «{}»: الملف ليس في مكانه الذي تعرفه المكتبة.',
   'This file could not be read at all, so it is listed under its file name: {}':

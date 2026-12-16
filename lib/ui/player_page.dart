@@ -1785,10 +1785,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
         gxActionSnackBar(
           context,
           content: Text(
-            tr(
-              'None of the {} tracks in this queue can play: their files are '
-              'not where the library says they are.',
-            ).replaceFirst('{}', '$skipped'),
+            trNoneCanPlay(skipped),
           ),
           action: SnackBarAction(
             label: tr('Remove them'),

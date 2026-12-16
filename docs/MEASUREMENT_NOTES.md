@@ -995,3 +995,23 @@ row overflowed by 9 pixels, and the same width is clean once the arithmetic
 subtracts 44. The new sweep runs 320 to 800 at 2x text and asserts that nothing
 overflows at any width.
 
+## A count inside a sentence is not one word
+
+Arabic inflects a noun by the number: zero is named, one and two have their own
+forms, 3 to 10 take the broken plural and 11 and up take the singular
+accusative. A noun written into a sentence is therefore wrong for most counts,
+and the same mistake was found seven times in seven sentences: the sleep menu's
+minutes, the search result count, the folder-scan count, the playlist-import
+count, the save sentence, the three sentences about skipped, removed and
+unwritten tracks, and the playlist's unreadable lines. An eighth, the sentence
+for a queue where nothing can play, was found by the test below rather than by
+reading: the sweep had missed it.
+
+Every one now passes its count through a counter - `trTracks`, `trAlbums`,
+`trResults`, `trLines`, `trSleepDelay` - so the noun follows the number. The
+catalogue is read by a test that fails when a string with a count in it carries
+one of those nouns, and the five entries that carry one and are right anyway
+each state why: two are the singular and plural halves of the sleep menu, one
+is the singular branch of the search count, one names a position rather than a
+number of tracks, and one is the word "line" inside "a line break".
+
