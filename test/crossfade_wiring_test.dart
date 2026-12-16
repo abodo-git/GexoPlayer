@@ -641,11 +641,21 @@ void main() {
         reason: 'its gain came back: the ramp did not carry on into a side '
             'that failed');
     expect(second.stops, greaterThan(0), reason: 'the failed side was stopped');
-    final playing = engine.playlist.current?.path;
-    expect(playing, isNot('/b.mp3'),
-        reason: 'the file that failed is not left as the one the screen says '
-            'is playing');
-    expect(first.opened, playing,
-        reason: 'the track the queue settled on is open on the side that plays');
+    expect(engine.playlist.current?.path, '/b.mp3',
+        reason: 'the queue stays on the file that failed, so the screen can say '
+            'which file it was');
+    expect(engine.playbackError, isNotNull,
+        reason: 'and the failure is said out loud, not only written to the log: '
+            'the audio playing one file while the queue shows another is only '
+            'coherent if the person is told why');
+    expect(first.opened, '/a.mp3',
+        reason: 'the audio is still the track before the one that failed');
+
+    // A press of next moves past the failed file. Retrying it would spend the
+    // press on an answer the decoder has already given.
+    await engine.next();
+    expect(engine.playlist.current?.path, '/c.mp3',
+        reason: 'next moves past the failed file rather than retrying it');
+    expect(first.opened, '/c.mp3', reason: 'and opens it on the side that plays');
   });
 }
