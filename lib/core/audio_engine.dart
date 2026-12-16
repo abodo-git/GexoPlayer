@@ -142,50 +142,10 @@ class AudioEngine {
     this.newBackend,
     this.checkFiles = true,
   }) : backend = backend ?? MediaKitBackend() {
-    // The engine's subscriptions to its own backend are not cancelled: it owns
-    // that backend for the life of the app, and the two end together. This is a
-    // lifetime argument, not an oversight - a page's subscription is the other
-    // case and is cancelled in its dispose.
     // setOption logs its own failure.
     unawaited(this.backend.setOption('gapless-audio', 'yes'));
     unawaited(this.backend.setOption('prefetch-playlist', 'yes'));
-    // _onPlayError writes the failure to the log and marks the track.
-    this.backend.errors.listen((m) => unawaited(_onPlayError(m)));
-    this.backend.completed.listen((finishedPath) {
-      // A completion delivered after a pause may not restart playback.
-      if (!_intendsPlay) return;
-      // The completion names the file it is about, so a late one for a track
-      // the engine already advanced from is refused by a fact rather than by a
-      // flag: the token holds the file the last advance was made from.
-      if (_advancedFor == finishedPath) return;
-      gxUnawaited(
-        _advance(auto: true, finished: finishedPath),
-        'PLAY next after a track finished',
-      );
-    });
-    this.backend.playingStream.listen((_) => onChanged());
-    this.backend.position.listen((p) {
-      _lastPos = p;
-      if (_applyTrackGain(p)) gxUnawaited(_applyVolume(), 'VOLUME after seek');
-      _maybeStartCrossfade(p);
-    });
-    this.backend.duration.listen((d) {
-      final firstLength = _lastDur == Duration.zero && d > Duration.zero;
-      _lastDur = d;
-      if (_applyTrackGain(_lastPos)) {
-        gxUnawaited(_applyVolume(), 'VOLUME after a length arrived');
-      }
-      if (firstLength) {
-        // The length arriving is the first evidence that the file has actually
-        // been parsed - which is exactly when mpv's metadata can be read. The
-        // read used to happen at open(), before there was anything to read, and
-        // an empty answer looked like a file with no tags: the feature did
-        // nothing and every test passed.
-        if (_replayGain) {
-          gxUnawaited(_readReplayGain(_playingPath), 'REPLAYGAIN read');
-        }
-      }
-    });
+    _listen(this.backend);
     sleep = GxSleepTimer(
       // The last five seconds come down rather than stop: the timer exists to
       // end the music while someone is falling asleep, and a cut at full volume
@@ -206,15 +166,103 @@ class AudioEngine {
     );
   }
 
+  /// Wire one decoder's streams to the engine.
+  ///
+  /// Called for the original side in the constructor, and for the spare the
+  /// moment it is made. The spare is not a decoration: the fade hands playback
+  /// over to it, and from then on its position, its length, its end and its
+  /// errors are the only ones that describe what the person is hearing. Wiring
+  /// only the first decoder left the second one unheard - no second fade, no
+  /// advance when that track ended, its failures silent - and every test passed,
+  /// because no test ever ran two fades in a row.
+  ///
+  /// The subscriptions are not cancelled: the engine owns both decoders for the
+  /// life of the app and the three end together. That is a lifetime argument,
+  /// not an oversight - a page's subscription is the other case, and it is
+  /// cancelled in its dispose.
+  void _listen(AudioBackend side) {
+    side.errors.listen((m) {
+      // A failure on the side that is not audible is still news about the track
+      // the person is about to hear, so it is written to the log rather than
+      // dropped. It is not handed to _onPlayError: that one acts on the current
+      // track and can start a skip, and a skip during a running ramp is a
+      // different decision that nothing here has made.
+      if (!identical(side, _audible)) {
+        unawaited(GxAppLog.write('PLAYBACK error on the side fading in: $m'));
+        return;
+      }
+      // _onPlayError writes the failure to the log and marks the track.
+      unawaited(_onPlayError(m));
+    });
+    side.completed.listen((finishedPath) {
+      // A completion is the one event the side that is not audible still has to
+      // deliver: the track being left ends after the handover. It is not
+      // trusted by which decoder said it, but by the file it names.
+      //
+      // A completion delivered after a pause may not restart playback.
+      if (!_intendsPlay) return;
+      // The completion names the file it is about, so a late one for a track
+      // the engine already advanced from is refused by a fact rather than by a
+      // flag: the token holds the file the last advance was made from.
+      if (_advancedFor == finishedPath) return;
+      gxUnawaited(
+        _advance(auto: true, finished: finishedPath),
+        'PLAY next after a track finished',
+      );
+    });
+    side.playingStream.listen((_) {
+      if (!identical(side, _audible)) return;
+      onChanged();
+    });
+    side.position.listen((p) {
+      if (!identical(side, _audible)) {
+        // Where the side fading in has got to. Not where the person is - the
+        // audible track is still the one playing - but the handover starts from
+        // here, and a position thrown away is a track that restarts at zero.
+        _sparePos = p;
+        return;
+      }
+      _lastPos = p;
+      if (_applyTrackGain(p)) gxUnawaited(_applyVolume(), 'VOLUME after seek');
+      _maybeStartCrossfade(p);
+    });
+    side.duration.listen((d) {
+      if (!identical(side, _audible)) {
+        // The length of the file the side fading in has opened, kept for the
+        // handover: mpv states a file's length once, when it parses it, and by
+        // the time that side is the audible one the sentence has already been
+        // said. Dropping it left the next fade measured against a length of
+        // zero, which is the one length that never fades.
+        _spareDur = d;
+        return;
+      }
+      final firstLength = _lastDur == Duration.zero && d > Duration.zero;
+      _lastDur = d;
+      if (_applyTrackGain(_lastPos)) {
+        gxUnawaited(_applyVolume(), 'VOLUME after a length arrived');
+      }
+      if (firstLength) {
+        // The length arriving is the first evidence that the file has actually
+        // been parsed - which is exactly when mpv's metadata can be read. The
+        // read used to happen at open(), before there was anything to read, and
+        // an empty answer looked like a file with no tags: the feature did
+        // nothing and every test passed.
+        if (_replayGain) {
+          gxUnawaited(_readReplayGain(_playingPath), 'REPLAYGAIN read');
+        }
+      }
+    });
+  }
+
   /// Which side is audible right now.
   ///
   /// Every reader and driver of the player's state goes through here: position,
   /// duration, playing, seek, speed, volume, the A-B loop and the level
   /// filter. Today there is one backend, so this is that backend. The crossfade
   /// brings a second one, and then this is whichever side the person is
-  /// hearing; nothing outside this class has to learn which that is. The
-  /// constructor's own wiring names `backend` directly, because a subscription
-  /// belongs to a side, not to the audible one.
+  /// hearing; nothing outside this class has to learn which that is. Each
+  /// side's streams are wired by [_listen], because a subscription belongs to a
+  /// side, not to the audible one.
   AudioBackend get audible => _audible;
   late AudioBackend _audible = backend;
 
@@ -227,6 +275,15 @@ class AudioEngine {
   /// The side a fade is preparing, and the one it will hand over from.
   AudioBackend? _spare;
   bool _fading = false;
+
+  /// What the side that is not audible has said about the file it opened, kept
+  /// until the handover makes it the side that is heard.
+  ///
+  /// [_lastPos] and [_lastDur] belong to the audible track - the fade window is
+  /// measured against its length - so the spare's own numbers wait here rather
+  /// than overwriting them mid-ramp.
+  Duration _sparePos = Duration.zero;
+  Duration _spareDur = Duration.zero;
 
   /// Set when the person asks to leave the track the fade is carrying them to.
   /// The ramp stops at the next step and the handover happens at once, so a
@@ -652,9 +709,16 @@ class AudioEngine {
     )) {
       return;
     }
-    final spare = _spare ??= newBackend?.call();
-    // No way to make a second decoder means no fade. A cut, said plainly.
-    if (spare == null) return;
+    var spare = _spare;
+    if (spare == null) {
+      spare = newBackend?.call();
+      // No way to make a second decoder means no fade. A cut, said plainly.
+      if (spare == null) return;
+      _spare = spare;
+      // Wired before it is given a file, so nothing it says about that file is
+      // said to nobody.
+      _listen(spare);
+    }
     _fading = true;
     _rampElapsed = Duration.zero;
     _rampCurve = crossfadeCurve;
@@ -677,6 +741,8 @@ class AudioEngine {
       _fading = false;
       _fadeJump = false;
       _rampElapsed = Duration.zero;
+      _spareDur = Duration.zero;
+      _sparePos = Duration.zero;
       final done = _fadeDone;
       _fadeDone = null;
       if (done != null && !done.isCompleted) done.complete();
@@ -721,8 +787,24 @@ class AudioEngine {
     _fading = false;
     _fadeJump = false;
     _fadeSuppressedFor = null;
+    // The side taking over reported its length and position while it was fading
+    // in, and it will not report them again: the file was parsed once. Adopting
+    // them here is what lets the track that just arrived fade out of itself in
+    // turn - without it every track after the first played to a hard cut.
+    if (_spareDur > Duration.zero) {
+      _lastDur = _spareDur;
+      _lastPos = _sparePos;
+    }
+    _spareDur = Duration.zero;
+    _sparePos = Duration.zero;
     await old.stop();
     await _applyVolume();
+    // ReplayGain's read reads the audible side's tags, so it belongs after the
+    // swap: the new track's length arrived while it was still the spare, and
+    // the audible-side listener that would have read it has already passed.
+    if (_replayGain && _lastDur > Duration.zero) {
+      gxUnawaited(_readReplayGain(_playingPath), 'REPLAYGAIN read');
+    }
     onChanged();
   }
 
