@@ -374,7 +374,11 @@ void main() {
     expect(script.existsSync(), isTrue,
         reason: 'the push-and-verify script is what keeps main measured');
     final body = script.readAsStringSync();
-    expect(body, contains('git push origin HEAD:refs/heads/main'));
+    expect(body, contains('HEAD:refs/heads/main'),
+        reason: 'it pushes the head it reports');
+    expect(body, contains('push "https://github.com/\$repo.git"'),
+        reason: 'the URL is written out: a remote with an empty password in '
+            'it never asks git for the token');
     expect(body, contains('/actions/workflows/'), reason: 'it dispatches');
     expect(body, contains('windows-gate.yml'),
         reason: 'it dispatches the workflow this guard reads');

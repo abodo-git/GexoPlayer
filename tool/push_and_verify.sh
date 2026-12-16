@@ -24,7 +24,25 @@ else
     echo "refusing: main has moved and this push is not a fast-forward" >&2
     exit 1
   fi
-  git push origin HEAD:refs/heads/main
+  # The token answers git's prompt through a temporary helper, so it never
+  # appears in the remote URL or in the process list.
+  askpass=$(mktemp)
+  trap 'rm -f "$askpass"' EXIT
+  cat > "$askpass" <<'ASKPASS'
+#!/bin/sh
+case "$1" in
+  *Username*) printf '%s\n' x-access-token ;;
+  *Password*) printf '%s\n' "$GITHUB_TOKEN" ;;
+  *) exit 1 ;;
+esac
+ASKPASS
+  chmod 700 "$askpass"
+  # The URL is written out rather than taken from `origin`, because a remote
+  # configured as https://x-access-token:@github.com/... carries an empty
+  # password and git never asks for one.
+  GIT_ASKPASS="$askpass" GIT_TERMINAL_PROMPT=0 \
+    git -c credential.helper= push "https://github.com/$repo.git" \
+    HEAD:refs/heads/main
 fi
 
 sha=$(git rev-parse HEAD)
