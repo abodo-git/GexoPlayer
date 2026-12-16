@@ -1059,3 +1059,19 @@ through the helper that closes the log first.
 Every one of those was written by the person adding the guard's subject, in the
 same sitting. That is the argument for the guards: the author is the least
 likely person to notice, and the check does not care who wrote it.
+
+## A change whose tests span every shard
+
+A change whose tests span every shard pushes on its adjacent tests plus
+analyzer and hook gate, and the full suite is measured on the Windows push; the
+local line says so and names what it did not run.
+
+This is a rule and not a favour. `lib/core/audio_engine.dart` is imported by
+tests in all sixteen shards, so `tool/gates.sh --touched` puts every shard on
+the hook for any engine change, and a full local run does not fit one run
+budget. The Windows run already executes all sixteen on the platform that
+matters, so the local line is for catching obvious breakage in seconds.
+
+What the rule costs, and what keeps it honest: one push, then the Windows
+verdict is the next thing read, before any other commit. A red run is the only
+work until it is green, and the red is reported when it is seen.
