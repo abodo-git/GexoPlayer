@@ -511,6 +511,30 @@ trace_gate() {
 
 . tool/gate-shards/required.sh
 
+# The guard tests. Every cycle, whatever the tree.
+#
+# The rules the rest of the work depends on live in the files whose names end in
+# _guard_test.dart, and they used to run only when a change happened to land in
+# the shard that holds them. The engine change at e2987af passed the analyzer,
+# shard 1 and ten adjacent files locally and was refused on Windows by the
+# unawaited guard: the local line had a hole where the guard tests live. They are
+# seconds of work, so they run here, by name - and the line names the ones it
+# ran, so a set that loses one reads as a shorter line rather than as a shorter
+# silence.
+guard_gate() {
+  say 'guard tests'
+  local files
+  files=$(dart run tool/guard_gate_main.dart --list test 2>/dev/null)
+  if [ -z "$files" ]; then
+    echo 'guard tests: none found - a set that ran nothing is not a pass'
+    return 1
+  fi
+  mkdir -p "$STATE"
+  flutter test $files >"$STATE/guards.log" 2>&1
+  local rc=$?
+  dart run tool/guard_gate_main.dart --line "$STATE/guards.log" "$rc" $files
+}
+
 # 3. The closing line: counts from every shard of this tree, and a pass only
 #    when nothing is failed and nothing is not-run.
 aggregate() {
@@ -524,6 +548,9 @@ aggregate() {
     fail=1
   fi
   if ! history_gate; then
+    fail=1
+  fi
+  if ! guard_gate; then
     fail=1
   fi
   say 'shards for this tree'
@@ -701,7 +728,17 @@ empty_commit() {
 if [ -n "$shard_arg" ]; then
   empty_commit || exit 1
   run_shard "$shard_arg"
-  exit $?
+  rc=$?
+  # The guard tests run on a shard run too. The rules they hold are not in this
+  # shard, which is exactly how the hole opened: a cycle that ran its shard and
+  # stopped would be the same cycle that let e2987af through.
+  if ! guard_gate; then
+    rc=1
+  fi
+  if [ "$rc" != 0 ]; then
+    echo 'GATES FAILED - do not push'
+  fi
+  exit $rc
 fi
 
 empty_commit || exit 1
