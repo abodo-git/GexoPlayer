@@ -31,6 +31,51 @@ Set<String> _keysInUse() {
       .toSet();
 }
 
+/// The Arabic nouns whose form the number decides. A catalogue value that
+/// carries one of these beside a count is wrong for most counts.
+const _countNouns = [
+  'مقاطع',
+  'مقطعًا',
+  'مقطع',
+  'نتيجة',
+  'نتائج',
+  'أسطر',
+  'سطرًا',
+  'سطر',
+  'دقيقة',
+  'دقائق',
+];
+
+/// The entries that carry one of those words and are right anyway, each with
+/// the reason. Checked for still existing, so an exception cannot outlive the
+/// string it excused.
+const countNounExceptions = {
+  // The singular is what this form is for: the menu hands 3 to 10 to the
+  // plural string instead of this one.
+  'Stop after {} min': 'the 11-and-up form, by construction',
+  'Stop after {} minutes': 'the 3-to-10 form, by construction',
+  // The singular branch of the search count, for 1, 11 and up, and 100+.
+  '{} found': 'the singular branch of trFound',
+  // "the track 3 of 12" names a position, not a number of tracks.
+  'Playing {} of {}': 'a position, not a count',
+  // "a new line" is part of the phrase, not the counted noun.
+  '{} were not written: their names contain a line break':
+      'the word is part of "a line break"',
+};
+
+/// Catalogue entries that put a count next to a noun the count decides.
+List<String> countNounOffenders(Map<String, String> catalogue) {
+  final offenders = <String>[];
+  for (final e in catalogue.entries) {
+    if (!e.key.contains('{}')) continue;
+    if (countNounExceptions.containsKey(e.key)) continue;
+    for (final n in _countNouns) {
+      if (e.value.contains(n)) offenders.add('${e.key} -> ${e.value} ($n)');
+    }
+  }
+  return offenders;
+}
+
 void main() {
   test('every tr() label has an Arabic translation', () {
     final have = arabicKeys;
@@ -112,55 +157,30 @@ void main() {
     // Arabic inflects a noun by the number: 3 to 10 take the broken plural, 11
     // and up the singular accusative, two is a dual and zero is named. A noun
     // written into a string is therefore wrong for most counts, and that
-    // mistake was found seven times in seven different sentences. Every count
+    // mistake was found eight times in eight different sentences. Every count
     // now goes through a counter - trTracks, trAlbums, trResults, trLines,
     // trSleepDelay - and this reads the catalogue so the next sentence someone
     // writes fails here instead of on a phone.
-    const nouns = [
-      'مقاطع',
-      'مقطعًا',
-      'مقطع',
-      'نتيجة',
-      'نتائج',
-      'أسطر',
-      'سطرًا',
-      'سطر',
-      'دقيقة',
-      'دقائق',
-    ];
-    // Five entries carry one of those words and are right anyway. Each says
-    // why, and each is checked for still existing below, so an exception
-    // cannot outlive the string it excused.
-    const excused = {
-      // The singular is what this form is for: the menu hands 3 to 10 to the
-      // plural string instead of this one.
-      'Stop after {} min': 'the 11-and-up form, by construction',
-      'Stop after {} minutes': 'the 3-to-10 form, by construction',
-      // The singular branch of the search count, for 1, 11 and up, and 100+.
-      '{} found': 'the singular branch of trFound',
-      // "the track 3 of 12" names a position, not a number of tracks.
-      'Playing {} of {}': 'a position, not a count',
-      // "a new line" is part of the phrase, not the counted noun.
-      '{} were not written: their names contain a line break':
-          'the word is part of "a line break"',
-    };
-    final offenders = <String>[];
-    for (final e in arabicCatalogue.entries) {
-      if (!e.key.contains('{}')) continue;
-      if (excused.containsKey(e.key)) continue;
-      for (final n in nouns) {
-        if (e.value.contains(n)) {
-          offenders.add('${e.key} -> ${e.value} ($n)');
-        }
-      }
-    }
+    final offenders = countNounOffenders(arabicCatalogue);
     expect(offenders, isEmpty,
         reason: 'a count noun written into a sentence is wrong for most '
             'counts: ${offenders.join("; ")}');
-    for (final key in excused.keys) {
+    for (final key in countNounExceptions.keys) {
       expect(arabicCatalogue.containsKey(key), isTrue,
           reason: 'the exception for "$key" outlived its string');
     }
+  });
+
+  test('the count guard fails on a sentence that writes the noun', () {
+    // The guard is only worth its place if it bites, so it is given a string
+    // that should fail before the catalogue that should pass is trusted.
+    final planted = countNounOffenders({
+      'Planted {} tracks.': 'مزروع {} مقاطع.',
+      'Planted nothing {}': 'لا شيء {}',
+      'Planted a name {}': 'اسم {}',
+    });
+    expect(planted, hasLength(1), reason: planted.join('; '));
+    expect(planted.single, contains('مقاطع'));
   });
 
   test('the library summary puts the verb before the count in Arabic', () {
