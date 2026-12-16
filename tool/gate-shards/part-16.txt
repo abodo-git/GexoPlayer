@@ -14,3 +14,4 @@ test/up_next_sheet_layout_test.dart
 test/header_fit_arithmetic_test.dart
 test/path_shape_guard_test.dart
 test/library_key_accessor_test.dart
+test/log_teardown_guard_test.dart

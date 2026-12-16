@@ -8,6 +8,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:gexoplayer/core/app_log.dart';
 import 'package:gexoplayer/core/crash_log.dart';
 
+import 'support/log_cleanup.dart';
+
 /// Waits for [text] to appear in [f], which is written asynchronously.
 Future<String> _until(File f, String text) async {
   final end = DateTime.now().add(const Duration(seconds: 3));
@@ -39,30 +41,10 @@ void main() {
     PlatformDispatcher.instance.onError = previousPlatform;
     GxAppLog.file = null;
     // The log writes without awaiting - that is the point of it, a log line
-    // must never be the reason playback fails - so a write can still be in
-    // flight when the test ends, holding the file open. Close waits for those
-    // writes to finish rather than for a guessed delay; on Windows deleting a
-    // file somebody still holds is the failure this is about.
-    await GxAppLog.close();
-    // Second line of defence, and it says what was holding the path when it
-    // finally gives up: three identical "deletion failed" lines tell the next
-    // person nothing.
-    for (var attempt = 0; ; attempt++) {
-      try {
-        dir.deleteSync(recursive: true);
-        return;
-      } on FileSystemException catch (e) {
-        if (attempt >= 40) {
-          final held = dir
-              .listSync(recursive: true)
-              .map((f) => f.path)
-              .join(', ');
-          fail('the log directory was still held after 2s: ${e.message}; '
-              'still there: $held');
-        }
-        sleep(const Duration(milliseconds: 50));
-      }
-    }
+    // must never be the reason playback fails - so a write can still hold the
+    // file when the test ends. deleteTestDir closes the log first and then
+    // deletes, and a directory still held after that reports the path itself.
+    await deleteTestDir(dir);
   });
 
   test('a framework error the log had never seen gets a line', () async {
