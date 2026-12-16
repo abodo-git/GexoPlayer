@@ -1066,8 +1066,9 @@ reason is not necessarily wrong, but nobody has said why it is right, and that
 is the state all four of those defects were in.
 
 The numbers, on the day it was written: 45 call sites, 21 on a named side, 24 on
-the audible side, 24 with a reason and 0 without. The first defect it named has
-since moved two of those calls to a named side, so the line reads 23 and 22. `tool/gates.sh` prints that
+the audible side, 24 with a reason and 0 without. Two of the defects it named
+have since added a named-side call each, so the line reads 46 sites, 24 on a
+named side, 22 on the audible side, 22 with a reason, 0 without. `tool/gates.sh` prints that
 line every cycle, next to the guard tests, and fails when any site loses its
 reason - measured by deleting one reason, which turns the line into `23 with a
 reason, 1 without, FAIL` and names the line, and by putting it back.
@@ -1083,9 +1084,12 @@ so they cannot pass for decisions. Each is its own unit, red test first:
    the side that opened the track got nothing. Fixed by giving it the side the
    file was opened on; a restore passes none and gets the audible side, which is
    right there because there is only one.
-2. The level meter's filter. Turning the meter on during a fade rebuilds the
-   chain on the audible side only, so the side about to be adopted has no
-   measuring filter in it and the meter goes blind at the handover.
+2. The level meter's filter. Turning the meter on during a fade rebuilt the
+   chain on the audible side only, so the side about to be adopted had no
+   measuring filter in it and the meter went blind at the handover. Measured
+   before the fix: the spare's chain was empty while a meter was listening.
+   Fixed by rebuilding it on the spare as well, which is where `applyEq` already
+   wrote.
 3. The stop paths. Five of them act on the audible side only: remove the
    current track, clear the queue, or exhaust a skip run while a fade is
    running, and the spare keeps playing. This is the pause defect's twin, with

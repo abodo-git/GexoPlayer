@@ -476,8 +476,14 @@ class AudioEngine {
     _levelFilter = on;
     // astats measures and passes the audio through untouched, and it is only in
     // the chain while someone is drawing the level.
-    // one side: known defect, census row 2: the chain is rebuilt on one side only
+    // one side: the side being heard; the spare follows below
     await audible.setFilter(_afChain());
+    // A meter switched on in the middle of a fade has to reach the side that is
+    // about to take over, or it reads a decoder with no measuring filter the
+    // moment the handover happens - and a meter reading nothing looks exactly
+    // like a quiet passage.
+    final spare = _spare;
+    if (_fading && spare != null) await spare.setFilter(_afChain());
   }
 
   /// The audio filter chain: the equaliser when it is on, then the measuring
