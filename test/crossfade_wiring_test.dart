@@ -31,6 +31,22 @@ class _FailsAfterOpenBackend extends FakeBackend {
   }
 }
 
+/// Takes its first file and then reports that playback failed, and takes every
+/// file after that: the case where a decoder failed on one file and not on the
+/// next, which is what a mark that outlived the failure would hide.
+class _FailsOnceAfterOpenBackend extends FakeBackend {
+  bool done = false;
+
+  @override
+  Future<void> open(String path, {bool play = true}) async {
+    await super.open(path, play: play);
+    if (!done) {
+      done = true;
+      emitError('Failed to open $path');
+    }
+  }
+}
+
 /// Refuses the first file it is given and takes the rest, so a fade that was
 /// abandoned can be followed by one that works.
 class _RefusesOnceBackend extends FakeBackend {
@@ -657,5 +673,48 @@ void main() {
     expect(engine.playlist.current?.path, '/c.mp3',
         reason: 'next moves past the failed file rather than retrying it');
     expect(first.opened, '/c.mp3', reason: 'and opens it on the side that plays');
+  });
+
+  test('a file that will not play is marked on its track, and the mark clears',
+      () async {
+    // The mark is what tells a person which row it was. It goes on the track,
+    // not on the engine as one message, because the row has to say so after the
+    // message is gone - and it comes off when that file plays, because a mark
+    // that outlived the failure is a lie about the file.
+    final first = FakeBackend();
+    final second = _FailsOnceAfterOpenBackend();
+    final engine = AudioEngine(
+      backend: first,
+      newBackend: () => second,
+      onChanged: () {},
+      checkFiles: false,
+    );
+    addTearDown(engine.dispose);
+    await engine.setCrossfade(const Duration(milliseconds: 200));
+    final tracks = [
+      GxTrack('/a.mp3', 'A'),
+      GxTrack('/b.mp3', 'B'),
+      GxTrack('/c.mp3', 'C'),
+    ];
+    await engine.addTracks(tracks);
+    first.emitDuration(const Duration(seconds: 10));
+    await Future<void>.delayed(Duration.zero);
+
+    first.emitPosition(const Duration(milliseconds: 9900));
+    await Future<void>.delayed(const Duration(milliseconds: 400));
+    expect(engine.playlist.current?.path, '/b.mp3',
+        reason: 'the queue stayed on the file that failed');
+    expect(tracks[1].failed, isTrue,
+        reason: 'the file that would not play is marked on its own track');
+    expect(tracks[0].failed, isFalse,
+        reason: 'the track that was playing is not marked');
+
+    // Back to b and forward again: the decoder takes it this time, so the mark
+    // has to come off.
+    await engine.previous();
+    await engine.next();
+    expect(engine.playlist.current?.path, '/b.mp3');
+    expect(tracks[1].failed, isFalse,
+        reason: 'the file played, so the mark is gone');
   });
 }

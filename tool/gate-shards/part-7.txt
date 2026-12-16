@@ -11,3 +11,4 @@ test/focus_partition_test.dart
 test/queue_row_target_test.dart
 test/engine_volume_test.dart
 test/seek_scrub_test.dart
+test/failed_row_fit_test.dart
