@@ -20,6 +20,19 @@ name: Windows gate
 # run" rather than leaving the last green to speak for a tree it never saw.
 
 on:
+  # Every push to main runs this suite. The default used to be the other way
+  # round - a push ran nothing unless its message said [ci run] - and that is
+  # how main moved without a Windows verdict: the guard logged "no [ci run] in
+  # the commit: nothing is built, tested or packaged" and exited success. A job
+  # that reports green while measuring nothing, sitting in the gate itself.
+  #
+  # So skipping is the deliberate act now: [skip ci] in the message, chosen per
+  # commit, for a change that cannot reach the app. This workflow publishes
+  # nothing, so a push that runs it costs a runner and nothing else. Packaging
+  # stays opt-in in build.yml, because the owner's rule is that nothing is
+  # built without his word.
+  push:
+    branches: [main]
   schedule:
     # 03:23 UTC, once a day. A quiet hour, so the run is about the tree as it
     # stands rather than about a push that just landed.
@@ -41,7 +54,32 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  guard:
+    runs-on: ubuntu-latest
+    outputs:
+      proceed: ${{ steps.decide.outputs.proceed }}
+    steps:
+      - id: decide
+        env:
+          EVENT: ${{ github.event_name }}
+          MESSAGE: ${{ github.event.head_commit.message }}
+        run: |
+          if [ "$EVENT" = "workflow_dispatch" ] || [ "$EVENT" = "schedule" ]; then
+            echo "proceed=true" >> "$GITHUB_OUTPUT"
+            echo "$EVENT: the run was asked for"
+            exit 0
+          fi
+          if printf '%s' "$MESSAGE" | grep -qF '[skip ci]'; then
+            echo "proceed=false" >> "$GITHUB_OUTPUT"
+            echo "the commit says [skip ci]: no suite run for this push"
+            exit 0
+          fi
+          echo "proceed=true" >> "$GITHUB_OUTPUT"
+          echo "a push with no [skip ci]: running the suite"
+
   suite:
+    needs: guard
+    if: needs.guard.outputs.proceed == 'true'
     runs-on: windows-latest
     timeout-minutes: 90
     steps:

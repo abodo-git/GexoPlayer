@@ -1,11 +1,17 @@
 #!/usr/bin/env bash
-# Refuse a push that would start a workflow when no run is wanted.
+# Refuse a push that would start a build without the owner's word.
 #
 # The rule for this repo: nothing is built or packaged without the owner's
-# word, so every commit being pushed carries [skip ci] unless someone
-# deliberately asks for a run. A rule you have to remember at the moment you
-# are hurrying is a rule that fails eventually - this one failed once already,
-# and the run had to be cancelled a minute after it started.
+# word. A push now runs the suite by default and skips only when its commit
+# says [skip ci] - the suite publishes nothing, so that costs a runner and no
+# more. What still needs a deliberate act is a build: [ci run] in a commit
+# starts Build & Package, so this hook refuses a push whose commits carry it
+# unless GX_ALLOW_CI=1 says the owner asked for that build.
+#
+# This used to be the other way round - every commit carried [skip ci] or the
+# hook refused - and the reason it changed is that the old default was "no
+# verification": main could move with no suite run at all, and the guard job
+# logged green while measuring nothing.
 #
 # Every commit in the push is checked, not just HEAD. The first version read
 # `git log -1`, which is the checked-out HEAD and not the commits being pushed,
@@ -82,13 +88,14 @@ for line in "${refs[@]:-}"; do
   for c in "${commits[@]}"; do
     msg=$(git log -1 --pretty=%B "$c" 2>/dev/null) || continue
     case "$msg" in
-      *"[skip ci]"*|*"[ci skip]"*) continue ;;
+      *"[ci run]"*) ;;
+      *) continue ;;  # the suite runs on this push; nothing is built
     esac
     subject=$(git log -1 --pretty=%s "$c" 2>/dev/null)
-    echo "pre-push: ${c:0:7} '$subject' does not say [skip ci]." >&2
+    echo "pre-push: ${c:0:7} '$subject' says [ci run]." >&2
     echo "  pushing to $remote_ref would start Build & Package, which packages." >&2
-    echo "  amend it first:  git commit --amend -m \"\$(git log -1 --pretty=%B)\" -m \"[skip ci] reason\"" >&2
-    echo "  or ask for a run: GX_ALLOW_CI=1 GX_ALLOW_CI_REASON='why' git push $remote ..." >&2
+    echo "  packaging needs the owner's word: drop [ci run] for the suite alone," >&2
+    echo "  or ask for it: GX_ALLOW_CI=1 GX_ALLOW_CI_REASON='why' git push $remote ..." >&2
     status=1
     break
   done

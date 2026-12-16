@@ -177,35 +177,49 @@ test_files() {
 }
 
 # The pre-push hook is a guard, so it gets the same treatment as the gate: it
-# is checked mechanically rather than trusted. Three cases, each one crafted on
-# stdin exactly as git would pass it.
+# is checked mechanically rather than trusted. Both directions are crafted on
+# stdin exactly as git would pass it, because a guard that only ever sees the
+# case it allows proves nothing.
 #
-# The case that matters is the middle one. The hook used to read `git log -1`,
-# which is the checked-out HEAD and not the commits being pushed, so a branch
-# whose tip said [skip ci] carried a commit without it straight through - a
-# guard narrower than the rule it claimed to enforce.
+# The rule it enforces now: a push runs the suite and builds nothing, so a
+# commit with no marker passes; a commit that says [ci run] would start Build &
+# Package, which needs the owner's word, so it is refused unless GX_ALLOW_CI=1.
+# The two cases are found by reading the messages rather than assumed, because
+# a gate that hardcodes a commit which later gets rewritten is a gate that
+# quietly stops checking.
 hook_gate() {
   local hook=tool/githooks/pre-push
   [ -x "$hook" ] || { echo 'FAIL: pre-push hook is missing or not executable'; return 1; }
   local rc=0
-  local head prev
+  local head prev optin allowed
   head=$(git rev-parse HEAD)
   prev=$(git rev-parse HEAD~1 2>/dev/null) || prev=$head
-  if ! printf 'refs/heads/main %s refs/heads/main %s\n' "$head" "$prev" \
-      | GX_ALLOW_CI=0 "$hook" origin >/dev/null 2>&1; then
-    echo 'FAIL: pre-push refused a push whose commits all say [skip ci]'
-    rc=1
-  fi
-  local bad=556185b
-  if git cat-file -e "$bad^{commit}" 2>/dev/null; then
-    if printf 'refs/heads/main %s refs/heads/main %s\n' "$bad" "$bad~1" \
+  optin=$(git log --format='%H %s' -200 | grep -F '[ci run]' | head -1 | cut -d' ' -f1)
+  allowed=$(git log --format='%H %s' -200 | grep -vF '[ci run]' | grep -vF '[skip ci]' \
+    | head -1 | cut -d' ' -f1)
+
+  if [ -n "$allowed" ]; then
+    if ! printf 'refs/heads/main %s refs/heads/main %s\n' "$allowed" \
+        "$(git rev-parse "$allowed~1")" \
         | GX_ALLOW_CI=0 "$hook" origin >/dev/null 2>&1; then
-      echo 'FAIL: pre-push allowed a commit that does not say [skip ci]'
+      echo 'FAIL: pre-push refused a push that asks for no build'
       rc=1
     fi
   else
-    echo "NOTE: $bad is not in this clone, so the refusal case was not run"
+    echo 'NOTE: no commit in the last 200 is free of both markers, so the allowing case was not run'
   fi
+
+  if [ -n "$optin" ]; then
+    if printf 'refs/heads/main %s refs/heads/main %s\n' "$optin" \
+        "$(git rev-parse "$optin~1")" \
+        | GX_ALLOW_CI=0 "$hook" origin >/dev/null 2>&1; then
+      echo 'FAIL: pre-push allowed a commit that says [ci run], which packages'
+      rc=1
+    fi
+  else
+    echo 'NOTE: no commit in the last 200 says [ci run], so the refusal case was not run'
+  fi
+
   # What is not a commit range has to pass without the escape hatch: a branch
   # deletion, a tag, an up-to-date ref. A hatch that is needed for the ordinary
   # cases is a hatch that becomes routine, and a routine hatch is no guard.
@@ -226,10 +240,11 @@ hook_gate() {
   # this guard dies quietly.
   local trace="$STATE/allow-ci-check.log"
   rm -f "$trace"
-  if ! printf 'refs/heads/main %s refs/heads/main %s\n' "$head" "$prev" \
+  if [ -n "$optin" ] && ! printf 'refs/heads/main %s refs/heads/main %s\n' "$optin" \
+      "$(git rev-parse "$optin~1")" \
       | GX_ALLOW_CI=1 GX_ALLOW_CI_REASON=gates-check GX_ALLOW_CI_LOG="$trace" \
         "$hook" origin >/dev/null 2>&1; then
-    echo 'FAIL: GX_ALLOW_CI=1 did not let the push through'
+    echo 'FAIL: GX_ALLOW_CI=1 did not let the build push through'
     rc=1
   fi
   if ! grep -q 'allow-ci' "$trace" 2>/dev/null; then

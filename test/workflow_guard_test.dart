@@ -17,16 +17,49 @@ import '../tool/windows_gate_summary.dart';
 /// had to be cancelled a minute later. The same shape as the aggregate that
 /// cannot see a missing record: a check that only covers the road you took.
 ///
-/// So the refusal moved into the workflow itself. On a push the workflow
-/// proceeds only when the pushed commit says [ci run]; a manual run proceeds,
-/// because a person pressed it. Every other job needs the guard's answer, so
-/// nothing in the file can start without it.
+/// So the refusal moved into the workflow itself, and the default is now the
+/// other way round. A push to main runs the suite unless its commit says
+/// [skip ci]: skipping is the deliberate act, chosen per commit. The old
+/// default was "no verification", with [ci run] as a token someone had to
+/// remember, and it produced exactly what that shape produces - a push whose
+/// guard logged "no [ci run] in the commit: nothing is built, tested or
+/// packaged" and exited success, so main moved with no Windows verdict and a
+/// green run beside it.
+///
+/// The exception is a workflow that can publish. Packaging needs the owner's
+/// word, so a workflow that builds an artifact proceeds on a push only when
+/// the commit says [ci run], and this test holds each workflow's default to
+/// what that workflow can actually do.
 ///
 /// This test checks the shape, not the run. It cannot prove GitHub honoured the
 /// condition on a given push; that is what the run list is for. It can prove
 /// that the condition is still there, on every job, and that the check itself
 /// fails on a workflow that lacks it - which is the part that rots silently.
 const String marker = '[ci run]';
+
+/// The token that skips a suite run on a push, chosen per commit.
+const String skipMarker = '[skip ci]';
+
+/// Steps that would put a build, an archive or a release somewhere, read from
+/// live lines only: a commented-out step publishes nothing.
+const List<String> publishTokens = [
+  'upload-artifact',
+  'flutter build',
+  'Compress-Archive',
+  'gh release',
+  'softprops/action-gh-release',
+];
+
+/// Whether [text] can publish something when it runs.
+bool publishes(String text) {
+  for (final l in text.split('\n')) {
+    if (l.trimLeft().startsWith('#')) continue;
+    for (final t in publishTokens) {
+      if (l.contains(t)) return true;
+    }
+  }
+  return false;
+}
 
 /// The workflows that run on a push, by file name.
 List<String> pushTriggeredWorkflows(Map<String, String> files) => files.entries
@@ -35,7 +68,9 @@ List<String> pushTriggeredWorkflows(Map<String, String> files) => files.entries
     .toList();
 
 /// Problems with [files] (file name to text). Empty means every push-triggered
-/// workflow refuses to run itself unless a person or a commit asked for it.
+/// workflow is guarded, every job needs the guard, and each guard's default
+/// matches what the workflow does: the suite runs on a push unless the commit
+/// says [skip ci], and a workflow that can publish runs only on [ci run].
 List<String> workflowProblems(Map<String, String> files) {
   final out = <String>[];
   for (final name in pushTriggeredWorkflows(files)) {
@@ -46,8 +81,19 @@ List<String> workflowProblems(Map<String, String> files) {
       out.add('$name runs on a push and has no guard job');
       continue;
     }
-    if (!guard.contains(marker)) {
-      out.add('$name: the guard does not look for $marker');
+    final optIn = guard.contains(marker);
+    final defaultOn = guard.contains(skipMarker);
+    if (!optIn && !defaultOn) {
+      out.add('$name: the guard looks for neither $marker nor $skipMarker, so '
+          'a push starts it whatever the commit says');
+    }
+    if (optIn && defaultOn) {
+      out.add('$name: the guard looks for both $marker and $skipMarker, so its '
+          'default is not one thing');
+    }
+    if (publishes(text) && !optIn) {
+      out.add('$name can publish, so a push must not run it without $marker: '
+          'packaging needs the owner\'s word');
     }
     if (!guard.contains('workflow_dispatch')) {
       out.add('$name: the guard does not let a manual run through');
@@ -436,6 +482,42 @@ jobs:
     final problems = workflowProblems(const {'b.yml': guardNoJob});
     expect(problems.any((p) => p.contains('job test does not need the guard')),
         isTrue, reason: problems.join('; '));
+  });
+
+  test('a workflow that can publish is not run by a push by default', () {
+    // The rule that keeps the owner's boundary: a push runs the suite, not a
+    // build. Planted control, so the rule is known to bite - the same guard
+    // shape as windows-gate.yml, on a file that uploads an artifact.
+    const publishesOnPush = '''
+on:
+  push:
+    branches: [main]
+jobs:
+  guard:
+    runs-on: ubuntu-latest
+    outputs:
+      proceed: \${{ steps.decide.outputs.proceed }}
+    steps:
+      - id: decide
+        run: |
+          if [ "\$EVENT" = "workflow_dispatch" ]; then echo "proceed=true" >> "\$GITHUB_OUTPUT"; fi
+          if printf '%s' "\$MESSAGE" | grep -qF '[skip ci]'; then echo "proceed=false" >> "\$GITHUB_OUTPUT"; fi
+  pack:
+    needs: guard
+    if: needs.guard.outputs.proceed == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/upload-artifact@v4
+''';
+    final problems = workflowProblems(const {'c.yml': publishesOnPush});
+    expect(problems.any((p) => p.contains('can publish')), isTrue,
+        reason: problems.join('; '));
+
+    // And the same file with the opt-in guard is accepted, so the rule is
+    // about the marker and not about the upload step.
+    final optIn = publishesOnPush.replaceAll('[skip ci]', '[ci run]');
+    expect(workflowProblems({'c.yml': optIn}), isEmpty,
+        reason: workflowProblems({'c.yml': optIn}).join('; '));
   });
 
   test('the daily Windows gate runs the suite and publishes nothing', () {

@@ -25,8 +25,9 @@ jobs:
   # explicit URL, another clone, a button on the web - started this workflow
   # anyway: that is how a real Build & Package run began on a revert whose
   # message said nothing about CI, and had to be cancelled a minute later.
-  # So the workflow refuses to run itself. On a push it proceeds only when the
-  # pushed commit says [ci run]; a manual run proceeds, because a person had to
+  # This workflow packages, so it stays opt-in: a push runs the suite
+  # (windows-gate.yml, skipped only by [skip ci]) and never this. It proceeds
+  # only when the pushed commit says [ci run]; a manual run proceeds, because a person had to
   # press it. Every job below needs this one, so nothing here can start
   # without it.
   guard:
