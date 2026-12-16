@@ -1,3 +1,4 @@
+import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gexoplayer/core/audio_engine.dart';
 import 'package:gexoplayer/core/backend.dart';
@@ -235,5 +236,52 @@ void main() {
     expect(second.volume, greaterThan(0),
         reason: 'and the incoming side gets the write too, scaled by its own '
             'gain, instead of being left behind');
+  });
+
+  test('the sleep fade reaches both sides of a running fade', () {
+    // The sleep timer writes the volume itself, once a second, while it comes
+    // down. A ramp running through those writes is the two-writer case: the
+    // sleep fade's write has to land at the ramp's gain, and it has to reach
+    // the side that is rising, or the room gets a track at a level the timer
+    // never asked for.
+    fakeAsync((a) {
+      final first = FakeBackend();
+      final second = FakeBackend();
+      final engine = AudioEngine(
+        backend: first,
+        newBackend: () => second,
+        onChanged: () {},
+        checkFiles: false,
+      );
+      engine.setVolume(1.0);
+      engine.setCrossfade(const Duration(seconds: 3));
+      engine.addTracks(three());
+      a.flushMicrotasks();
+      first.emitDuration(const Duration(seconds: 10));
+      a.flushMicrotasks();
+
+      // Ten seconds of timer with a five second fade: from five seconds on the
+      // volume comes down a step a second.
+      engine.sleep.start(const Duration(seconds: 10));
+      a.elapse(const Duration(seconds: 7));
+      final atSeven = first.volume;
+      expect(atSeven, lessThan(80),
+          reason: 'the sleep fade is under way before the crossfade starts');
+
+      first.emitPosition(const Duration(milliseconds: 9900));
+      a.flushMicrotasks();
+      expect(second.opened, '/b.mp3', reason: 'the ramp started');
+
+      // A second later the sleep timer writes the volume again, mid-ramp.
+      a.elapse(const Duration(milliseconds: 1200));
+      expect(first.volume, lessThan(atSeven),
+          reason: 'the outgoing side is the sleep fade times its ramp gain, '
+              'not the sleep fade alone: the timer does not undo the ramp');
+      expect(second.volume, greaterThan(0),
+          reason: 'and the rising side is faded down with it');
+      expect(second.volume, lessThan(atSeven),
+          reason: 'it comes up under the sleep fade, not at full scale');
+      engine.sleep.cancel();
+    });
   });
 }
