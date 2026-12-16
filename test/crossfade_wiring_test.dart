@@ -21,6 +21,21 @@ class _RefusingBackend extends FakeBackend {
   }
 }
 
+/// Refuses the first file it is given and takes the rest, so a fade that was
+/// abandoned can be followed by one that works.
+class _RefusesOnceBackend extends FakeBackend {
+  bool refused = false;
+
+  @override
+  Future<void> open(String path, {bool play = true}) async {
+    if (!refused) {
+      refused = true;
+      throw const FileSystemException('the decoder refused the file');
+    }
+    return super.open(path, play: play);
+  }
+}
+
 void main() {
   List<GxTrack> three() => [
         GxTrack('/a.mp3', 'A'),
@@ -327,5 +342,52 @@ void main() {
     expect(first.volume, greaterThan(50),
         reason: 'and its gain came back up: the ramp does not carry on into a '
             'side that never opened');
+  });
+
+  test('a fade abandoned by a refused open leaves the next one working',
+      () async {
+    // The abandoned fade leaves a spare that has nothing open and a queue that
+    // has moved. If it also left the engine believing a fade was still running,
+    // no later fade would ever start again - a silent player that looks fine.
+    final first = FakeBackend();
+    final second = _RefusesOnceBackend();
+    final engine = AudioEngine(
+      backend: first,
+      newBackend: () => second,
+      onChanged: () {},
+      checkFiles: false,
+    );
+    addTearDown(engine.dispose);
+    await engine.setCrossfade(const Duration(milliseconds: 200));
+    await engine.addTracks([
+      GxTrack('/a.mp3', 'A'),
+      GxTrack('/b.mp3', 'B'),
+      GxTrack('/c.mp3', 'C'),
+      GxTrack('/d.mp3', 'D'),
+    ]);
+    first.emitDuration(const Duration(seconds: 10));
+    await Future<void>.delayed(Duration.zero);
+
+    // The first fade is refused and abandoned.
+    first.emitPosition(const Duration(milliseconds: 9900));
+    await Future<void>.delayed(const Duration(milliseconds: 300));
+    expect(second.refused, isTrue, reason: 'the decoder refused the file');
+
+    // The queue moved past the refused track, so the engine is on the next
+    // one, on the audible side.
+    final afterRefusal = engine.playlist.current?.path;
+    expect(afterRefusal, isNot('/b.mp3'),
+        reason: 'a refused file is passed over, not retried forever');
+    expect(first.opened, afterRefusal,
+        reason: 'and the track it passed to is open on the side that plays');
+
+    // A second fade, from the track now playing, must actually run.
+    first.emitDuration(const Duration(seconds: 10));
+    first.emitPosition(const Duration(milliseconds: 9900));
+    await Future<void>.delayed(const Duration(milliseconds: 300));
+    expect(second.opened, isNotNull,
+        reason: 'the second fade opened a track on the spare');
+    expect(engine.playlist.current?.path, isNot(afterRefusal),
+        reason: 'and the queue moved on, so the fade ran');
   });
 }
