@@ -795,4 +795,46 @@ void main() {
     expect(second.seeks, [const Duration(milliseconds: 5000)],
         reason: 'the resume seek went to the side that opened the track');
   });
+
+  test('a meter turned on during a fade reaches the side that takes over',
+      () async {
+    // The measuring filter is in the chain the meter reads. Turning the meter on
+    // rebuilds that chain, and a rebuild that lands on the audible side only
+    // leaves the side about to be adopted without it - so at the handover the
+    // meter is reading a decoder with nothing to read and goes blind, which
+    // looks exactly like a quiet passage.
+    final first = FakeBackend();
+    final second = FakeBackend();
+    final engine = AudioEngine(
+      backend: first,
+      newBackend: () => second,
+      onChanged: () {},
+      checkFiles: false,
+    );
+    addTearDown(engine.dispose);
+    await engine.setCrossfade(const Duration(milliseconds: 200));
+    await engine.addTracks(three());
+    first.emitDuration(const Duration(seconds: 10));
+    await Future<void>.delayed(Duration.zero);
+
+    // The fade starts with no meter listening.
+    first.emitPosition(const Duration(milliseconds: 9900));
+    await Future<void>.delayed(Duration.zero);
+    await Future<void>.delayed(Duration.zero);
+    expect(second.opened, '/b.mp3');
+    expect(second.filter, isNot(contains('astats')),
+        reason: 'no meter was listening when the spare was given the file');
+
+    // The meter is turned on in the middle of the ramp.
+    final sub = engine.level.listen((_) {});
+    await Future<void>.delayed(Duration.zero);
+    expect(second.filter, contains('astats'),
+        reason: 'the side taking over has the measuring filter in its chain');
+
+    await Future<void>.delayed(const Duration(milliseconds: 400));
+    expect(engine.audible, same(second));
+    expect(second.filter, contains('astats'),
+        reason: 'and the meter is still reading a filter after the handover');
+    await sub.cancel();
+  });
 }
