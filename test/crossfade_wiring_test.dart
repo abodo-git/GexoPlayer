@@ -458,4 +458,50 @@ void main() {
         reason: 'the ramp in flight keeps its own curve: the setting applies '
             'to the next fade, not to this one');
   });
+
+  test('after one fade the engine still hears the side that is playing',
+      () async {
+    // The engine listens to a backend's position, length, completion and
+    // errors. After the first handover the audible side is the other decoder,
+    // so if only the original one is heard, the second track's end is never
+    // seen: no second fade, and no advance when it finishes. The length is the
+    // harder half of it - mpv states a file's length once, when it parses it,
+    // and that happens while that side is still the one fading in.
+    final first = FakeBackend();
+    final second = FakeBackend();
+    final engine = AudioEngine(
+      backend: first,
+      newBackend: () => second,
+      onChanged: () {},
+      checkFiles: false,
+    );
+    addTearDown(engine.dispose);
+    await engine.setCrossfade(const Duration(milliseconds: 200));
+    await engine.addTracks([
+      GxTrack('/a.mp3', 'A'),
+      GxTrack('/b.mp3', 'B'),
+      GxTrack('/c.mp3', 'C'),
+      GxTrack('/d.mp3', 'D'),
+    ]);
+    first.emitDuration(const Duration(seconds: 10));
+    await Future<void>.delayed(Duration.zero);
+    first.emitPosition(const Duration(milliseconds: 9900));
+    await Future<void>.delayed(Duration.zero);
+    await Future<void>.delayed(Duration.zero);
+    expect(second.opened, '/b.mp3', reason: 'the fade opened b on the spare');
+    // b is parsed on the decoder that is fading in, which is where its length
+    // is stated and the only time it is stated.
+    second.emitDuration(const Duration(seconds: 10));
+    await Future<void>.delayed(const Duration(milliseconds: 400));
+    expect(engine.playlist.current?.path, '/b.mp3', reason: 'first fade done');
+    expect(second.isPlaying, isTrue, reason: 'b is on the second decoder');
+
+    // b plays on the second decoder and reaches its own window.
+    second.emitPosition(const Duration(milliseconds: 9900));
+    await Future<void>.delayed(const Duration(milliseconds: 400));
+    expect(engine.playlist.current?.path, '/c.mp3',
+        reason: 'the engine saw b reach its window and faded into c');
+    expect(first.opened, '/c.mp3',
+        reason: 'c opens on the decoder that is free, the original one');
+  });
 }
