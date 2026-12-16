@@ -1,5 +1,7 @@
 import 'dart:io';
 
+import 'package:path/path.dart' as p;
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gexoplayer/core/backend.dart';
@@ -51,7 +53,7 @@ void main() {
     // a smaller footprint, so this compares the whole set, read from the file.
     final tmp = Directory.systemTemp.createTempSync('gxtagsfull');
     addTearDown(() => tmp.deleteSync(recursive: true));
-    final f = File('${tmp.path}/tags.json');
+    final f = File(p.join(tmp.path, 'tags.json'));
 
     final before = GxTagOverrides()
       ..set(
@@ -83,7 +85,7 @@ void main() {
   test('a tag edit survives a save and a restart', () async {
     final tmp = Directory.systemTemp.createTempSync('gxtags');
     addTearDown(() => tmp.deleteSync(recursive: true));
-    final f = File('${tmp.path}/tags.json');
+    final f = File(p.join(tmp.path, 'tags.json'));
 
     final before = GxTagOverrides()
       ..set('/m/amber.flac', const GxTagEdit(title: 'Amber (live)', artist: 'A'));
@@ -102,7 +104,7 @@ void main() {
   test('a cleared edit stays cleared after a restart', () async {
     final tmp = Directory.systemTemp.createTempSync('gxtags');
     addTearDown(() => tmp.deleteSync(recursive: true));
-    final f = File('${tmp.path}/tags.json');
+    final f = File(p.join(tmp.path, 'tags.json'));
 
     final o = GxTagOverrides()
       ..set('/m/amber.flac', const GxTagEdit(title: 'Typo'));
@@ -124,7 +126,7 @@ void main() {
     final tmp = Directory.systemTemp.createTempSync('gxtags');
     addTearDown(() => tmp.deleteSync(recursive: true));
     // A directory where the file should be: the write cannot replace it.
-    final blocked = Directory('${tmp.path}/tags.json')..createSync();
+    final blocked = Directory(p.join(tmp.path, 'tags.json'))..createSync();
 
     final o = GxTagOverrides()..set('/m/a.mp3', const GxTagEdit(title: 'New'));
     final err = await o.save(File(blocked.path));
@@ -135,11 +137,11 @@ void main() {
     final tmp = Directory.systemTemp.createTempSync('gxtags');
     addTearDown(() => tmp.deleteSync(recursive: true));
 
-    final missing = await GxTagOverrides.load(File('${tmp.path}/none.json'));
+    final missing = await GxTagOverrides.load(File(p.join(tmp.path, 'none.json')));
     expect(missing.unreadable, isFalse, reason: 'missing means no edits');
     expect(missing.edits, isEmpty);
 
-    final bad = File('${tmp.path}/tags.json')..writeAsStringSync('{ not json');
+    final bad = File(p.join(tmp.path, 'tags.json'))..writeAsStringSync('{ not json');
     final broken = await GxTagOverrides.load(bad);
     expect(broken.unreadable, isTrue,
         reason: 'a file that cannot be read is not "no edits"');
@@ -148,7 +150,7 @@ void main() {
   test('a save refuses to write over a file it could not read', () async {
     final tmp = Directory.systemTemp.createTempSync('gxtags');
     addTearDown(() => tmp.deleteSync(recursive: true));
-    final f = File('${tmp.path}/tags.json')..writeAsStringSync('{ not json');
+    final f = File(p.join(tmp.path, 'tags.json'))..writeAsStringSync('{ not json');
     final before = f.readAsStringSync();
 
     final broken = await GxTagOverrides.load(f);
@@ -216,7 +218,7 @@ void main() {
           // An injected tags file is what makes the page take the write path;
           // the write itself is replaced, because real file IO started inside a
           // widget test never completes on its fake clock.
-          tagsFile: File('${Directory.systemTemp.path}/gx-tags-unused.json'),
+          tagsFile: File(p.join(Directory.systemTemp.path, 'gx-tags-unused.json')),
           saveTags: (file) async => fail ? 'disk full' : null,
           initialTracks: demoTracks(),
         ),

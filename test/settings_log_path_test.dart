@@ -1,5 +1,7 @@
 import 'dart:io';
 
+import 'package:path/path.dart' as p;
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -32,7 +34,7 @@ void main() {
     );
 
     final tmp = Directory.systemTemp.createTempSync('gx_settings_log');
-    final log = File('${tmp.path}/gexoplayer.log');
+    final log = File(p.join(tmp.path, 'gexoplayer.log'));
     GxAppLog.useForTesting(log);
     addTearDown(() {
       GxAppLog.file = null;

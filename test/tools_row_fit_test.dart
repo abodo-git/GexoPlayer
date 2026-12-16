@@ -8,6 +8,7 @@ import 'package:gexoplayer/ui/player_page.dart';
 
 import 'support.dart';
 
+
 /// The tools row - speed, sleep, A-B - at 2x, in the wide split and at the full
 /// floor, in both languages.
 ///

@@ -7,6 +7,7 @@ import 'package:gexoplayer/ui/player_page.dart';
 
 import 'support.dart';
 
+
 /// The smart chips' labels at 2x: is a label cut off by the row it sits in?
 ///
 /// The existing chip test asks whether each chip is inside the sheet and

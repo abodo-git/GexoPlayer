@@ -11,6 +11,7 @@ import 'package:gexoplayer/ui/theme.dart';
 
 import 'support.dart';
 
+
 /// The playlist picker at a large text setting and at the floor.
 ///
 /// The sheet is capped at 62% of the window with a pinned header, a filter field

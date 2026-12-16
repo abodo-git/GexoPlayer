@@ -7,6 +7,7 @@ import 'package:gexoplayer/ui/player_page.dart';
 
 import 'support.dart';
 
+
 /// The settings sheet at a large text setting and at the window's floor.
 ///
 /// test/text_scale_test.dart measures this sheet's rows left and right at 2x on

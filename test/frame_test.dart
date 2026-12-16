@@ -2,6 +2,8 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:path/path.dart' as p;
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gexoplayer/core/backend.dart';
@@ -72,7 +74,7 @@ void main() {
     test('is read before the first frame, from the state file alone', () async {
       final dir = await Directory.systemTemp.createTemp('gx-frame');
       addTearDown(() => dir.delete(recursive: true));
-      final f = File('${dir.path}/state.json');
+      final f = File(p.join(dir.path, 'state.json'));
 
       expect(await StateStore.savedNativeTitleBar(file: f), isFalse);
 

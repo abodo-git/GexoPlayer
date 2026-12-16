@@ -1,5 +1,7 @@
 import 'dart:io';
 
+import 'package:path/path.dart' as p;
+
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/rendering.dart';
@@ -160,7 +162,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Edit tracks'));
     await tester.pumpAndSettle();
-    await savePng(tester, key, '${dir!}/playlist_editor.png');
+    await savePng(tester, key, p.join(dir!, 'playlist_editor.png'));
   }, skip: dir == null);
 
   testWidgets('empty editor offers adding from the library or deleting', (
@@ -280,7 +282,7 @@ void main() {
     await tester.tap(find.text('Edit tracks'));
     await tester.pumpAndSettle();
     if (dir != null) {
-      await savePng(tester, key, '$dir/playlist_editor_empty.png');
+      await savePng(tester, key, p.join(dir, 'playlist_editor_empty.png'));
     }
   }, skip: dir == null);
 
@@ -335,7 +337,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
     if (dir != null) {
-      await savePng(tester, key, '$dir/playlist_editor_280.png');
+      await savePng(tester, key, p.join(dir, 'playlist_editor_280.png'));
     }
   }, skip: dir == null);
 
@@ -373,7 +375,7 @@ void main() {
     await tester.tap(find.text(tr('Edit tracks')));
     await tester.pumpAndSettle();
     if (dir != null) {
-      await savePng(tester, key, '$dir/playlist_editor_320_ar.png');
+      await savePng(tester, key, p.join(dir, 'playlist_editor_320_ar.png'));
     }
   }, skip: dir == null);
 

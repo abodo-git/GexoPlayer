@@ -1,6 +1,8 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:path/path.dart' as p;
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gexoplayer/core/library.dart';
 
@@ -54,7 +56,7 @@ void main() {
 
     final dir = Directory.systemTemp.createTempSync('gxstore');
     addTearDown(() => dir.deleteSync(recursive: true));
-    final store = GxLibraryStore(() async => File('${dir.path}/library.json'));
+    final store = GxLibraryStore(() async => File(p.join(dir.path, 'library.json')));
 
     sw
       ..reset()

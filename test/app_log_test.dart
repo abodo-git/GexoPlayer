@@ -1,12 +1,14 @@
 import 'dart:io';
 
+import 'package:path/path.dart' as p;
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gexoplayer/core/app_log.dart';
 
 void main() {
   test('writes one timestamped line, and creates the file', () async {
     final dir = await Directory.systemTemp.createTemp('gxlog');
-    final f = File('${dir.path}/gexoplayer.log');
+    final f = File(p.join(dir.path, 'gexoplayer.log'));
     GxAppLog.useForTesting(f);
     await GxAppLog.write('PLAYBACK error on /music/a.mp3: boom');
     final text = await f.readAsString();
@@ -19,7 +21,7 @@ void main() {
 
   test('rotates once at the size limit and keeps one old file', () async {
     final dir = await Directory.systemTemp.createTemp('gxlog');
-    final f = File('${dir.path}/gexoplayer.log');
+    final f = File(p.join(dir.path, 'gexoplayer.log'));
     GxAppLog.useForTesting(f);
     await f.writeAsString('x' * (GxAppLog.maxBytes + 10));
     await GxAppLog.write('after rotation');

@@ -1,5 +1,7 @@
 import 'dart:io';
 
+import 'package:path/path.dart' as p;
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gexoplayer/core/backend.dart';
@@ -154,10 +156,10 @@ void main() {
   ) async {
     final dir = Directory.systemTemp.createTempSync('gx_folder_row');
     addTearDown(() => dir.deleteSync(recursive: true));
-    final goneDir = Directory('${dir.path}/Albums')..createSync();
-    final keptDir = Directory('${dir.path}/Kept')..createSync();
-    final a = File('${goneDir.path}/one.mp3')..writeAsBytesSync([0]);
-    final b = File('${keptDir.path}/two.mp3')..writeAsBytesSync([0]);
+    final goneDir = Directory(p.join(dir.path, 'Albums'))..createSync();
+    final keptDir = Directory(p.join(dir.path, 'Kept'))..createSync();
+    final a = File(p.join(goneDir.path, 'one.mp3'))..writeAsBytesSync([0]);
+    final b = File(p.join(keptDir.path, 'two.mp3'))..writeAsBytesSync([0]);
     final lib = GxLibrary()
       ..entries[a.path] = GxEntry(a.path, 'One', durationMs: 60000)
       ..entries[b.path] = GxEntry(b.path, 'Two', durationMs: 60000);
@@ -235,8 +237,8 @@ void main() {
     addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
     final dir = Directory.systemTemp.createTempSync('gx_folder_narrow');
     addTearDown(() => dir.deleteSync(recursive: true));
-    final goneDir = Directory('${dir.path}/Albums')..createSync();
-    final a = File('${goneDir.path}/one.mp3')..writeAsBytesSync([0]);
+    final goneDir = Directory(p.join(dir.path, 'Albums'))..createSync();
+    final a = File(p.join(goneDir.path, 'one.mp3'))..writeAsBytesSync([0]);
     final lib = GxLibrary()
       ..entries[a.path] = GxEntry(a.path, 'One', durationMs: 60000);
     goneDir.deleteSync(recursive: true);

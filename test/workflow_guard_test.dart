@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import '../tool/windows_gate_freshness.dart';
 import '../tool/windows_gate_summary.dart';
 
+
 /// A guard that lives on the machine that pushed is not a guard.
 ///
 /// The pre-push hook refuses a commit that would start a build, and it was

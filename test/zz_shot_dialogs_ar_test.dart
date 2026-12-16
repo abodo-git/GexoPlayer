@@ -1,5 +1,7 @@
 import 'dart:io';
 
+import 'package:path/path.dart' as p;
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gexoplayer/core/backend.dart';
@@ -67,7 +69,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('new-from-queue')));
     await tester.pumpAndSettle();
-    await savePng(tester, key, '$dir/dialog_new_playlist_ar.png');
+    await savePng(tester, key, p.join(dir!, 'dialog_new_playlist_ar.png'));
   }, skip: dir == null);
 
   testWidgets('dialogs: delete a playlist', (tester) async {
@@ -79,7 +81,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text(tr('Delete')).last);
     await tester.pumpAndSettle();
-    await savePng(tester, key, '$dir/dialog_delete_playlist_ar.png');
+    await savePng(tester, key, p.join(dir!, 'dialog_delete_playlist_ar.png'));
   }, skip: dir == null);
 
   testWidgets('dialogs: remove a track from the queue', (tester) async {
@@ -89,7 +91,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text(tr('Remove')).last);
     await tester.pumpAndSettle();
-    await savePng(tester, key, '$dir/dialog_remove_track_ar.png');
+    await savePng(tester, key, p.join(dir!, 'dialog_remove_track_ar.png'));
   }, skip: dir == null);
 
   testWidgets('dialogs: a playlist whose tracks are all missing', (
@@ -123,6 +125,6 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('قائمة مفقودة'));
     await tester.pumpAndSettle();
-    await savePng(tester, key, '$dir/dialog_all_missing_ar.png');
+    await savePng(tester, key, p.join(dir!, 'dialog_all_missing_ar.png'));
   }, skip: dir == null);
 }

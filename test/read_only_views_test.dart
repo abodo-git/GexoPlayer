@@ -17,6 +17,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:gexoplayer/core/library.dart';
 import 'package:gexoplayer/core/saved_playlist.dart';
 
+
 void main() {
   test('the library views are unmodifiable', () {
     final lib = GxLibrary()

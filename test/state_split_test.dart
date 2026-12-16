@@ -1,6 +1,8 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:path/path.dart' as p;
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gexoplayer/core/state.dart';
 import 'package:gexoplayer/core/state_store.dart';
@@ -15,8 +17,8 @@ void main() {
 
   setUp(() {
     dir = Directory.systemTemp.createTempSync('gxsplit');
-    stateFile = File('${dir.path}/${StateStore.fileName}');
-    queueFile = File('${dir.path}/${StateStore.queueFileName}');
+    stateFile = File(p.join(dir.path, StateStore.fileName));
+    queueFile = File(p.join(dir.path, StateStore.queueFileName));
   });
 
   tearDown(() {

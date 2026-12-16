@@ -8,6 +8,7 @@ import 'package:gexoplayer/ui/player_page.dart';
 
 import 'support.dart';
 
+
 /// The queue inside the wide split, at 1x and at 2x text: can a thumb reach the
 /// last row, and does it stay in its own column?
 ///

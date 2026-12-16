@@ -7,6 +7,7 @@ import 'package:gexoplayer/ui/player_page.dart';
 
 import 'support.dart';
 
+
 Future<void> _shoot(
   WidgetTester tester, {
   required bool arabic,

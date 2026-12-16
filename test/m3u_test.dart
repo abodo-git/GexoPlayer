@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:gexoplayer/core/m3u.dart';
 import 'package:gexoplayer/core/track.dart';
 
+
 /// Paths as this machine answers them, compared as the repository writes them:
 /// a Windows build returns backslashes and that is the right answer there.
 List<String> slashed(Iterable<String> paths) => [

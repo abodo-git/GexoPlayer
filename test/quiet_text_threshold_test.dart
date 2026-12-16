@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gexoplayer/ui/theme.dart';
 
+
 /// Text holds 4.5:1; a graphic that carries meaning holds 3:1.
 ///
 /// The rule was already written in theme.dart and still had holes: two places

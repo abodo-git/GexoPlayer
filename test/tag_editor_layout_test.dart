@@ -10,6 +10,8 @@ import 'package:gexoplayer/ui/theme.dart';
 
 import 'support.dart';
 
+import 'package:path/path.dart' as p;
+
 /// The tag editor is the tallest dialog in the app: six fields, a note and up
 /// to three actions. On a small phone at large text it is the one place that
 /// can run out of height, so it gets its own layout sweep - including with the
@@ -135,7 +137,7 @@ void main() {
         await savePng(
           tester,
           key,
-          '$dir/tag_editor_${ar ? 'ar' : 'en'}${keyboard > 0 ? '_kb' : ''}.png',
+          p.join(dir, 'tag_editor_${ar ? 'ar' : 'en'}${keyboard > 0 ? '_kb' : ''}.png'),
         );
       }
 

@@ -6,6 +6,7 @@ import 'package:gexoplayer/ui/player_page.dart';
 
 import 'support.dart';
 
+
 /// The queue's selection bar at a large text setting, at the window's floor.
 ///
 /// Entering selection mode adds a bar to the bottom of the page's own column,

@@ -5,6 +5,7 @@ import 'package:gexoplayer/ui/theme.dart';
 
 import 'support.dart';
 
+
 /// GxDialogFrame's promise, tested on the frame itself.
 ///
 /// The frame's contract is that its actions are inside its surface whatever it

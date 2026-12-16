@@ -1,5 +1,7 @@
 import 'dart:io';
 
+import 'package:path/path.dart' as p;
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -100,7 +102,7 @@ void main() {
           reason: 'the menu at ${menu.bottom} must stay near the chip at ${chip.top}');
       final dir = Platform.environment['SHOTS_DIR'];
       if (dir != null) {
-        await savePng(tester, shot, '$dir/sleep_menu_${width.toInt()}.png');
+        await savePng(tester, shot, p.join(dir, 'sleep_menu_${width.toInt()}.png'));
       }
     });
   }
@@ -158,7 +160,7 @@ void main() {
     expect(cancel.hitTestable(), findsOneWidget);
     final dir = Platform.environment['SHOTS_DIR'];
     if (dir != null) {
-      await savePng(tester, shot, '$dir/sleep_menu_ar_2x.png');
+      await savePng(tester, shot, p.join(dir, 'sleep_menu_ar_2x.png'));
     }
     await tester.tap(cancel);
     await tester.pumpAndSettle();
@@ -221,7 +223,7 @@ void main() {
           reason: 'the row still stayed in one run, so nothing overflowed');
       final dir = Platform.environment['SHOTS_DIR'];
       if (dir != null) {
-        await savePng(tester, shot, '$dir/countdown_${width.toInt()}.png');
+        await savePng(tester, shot, p.join(dir, 'countdown_${width.toInt()}.png'));
       }
     });
   }

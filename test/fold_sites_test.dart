@@ -1,5 +1,7 @@
 import 'dart:io';
 
+import 'package:path/path.dart' as p;
+
 import 'package:flutter_test/flutter_test.dart';
 
 /// Folding text that is searched *in* at the call site is a fold-per-entry
@@ -68,7 +70,7 @@ void main() {
   test('the scan fails on a planted call', () {
     // The control: the same check, on a file that has the call it forbids.
     final dir = Directory.systemTemp.createTempSync('gxfold');
-    final f = File('${dir.path}/planted.dart')
+    final f = File(p.join(dir.path, 'planted.dart'))
       ..writeAsStringSync('final x = foldForSearch(row.title);');
     final bad = offenders([f], 'foldForSearch(');
     expect(bad, hasLength(1), reason: 'the scan cannot see a raw fold');

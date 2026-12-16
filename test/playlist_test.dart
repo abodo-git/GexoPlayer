@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:gexoplayer/core/playlist.dart';
 import 'package:gexoplayer/core/track.dart';
 
+
 GxPlaylist make(int n) =>
     GxPlaylist(rng: Random(1))
       ..add(List.generate(n, (i) => GxTrack('/m/$i.mp3', 't$i')));

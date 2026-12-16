@@ -1,5 +1,7 @@
 import 'dart:io';
 
+import 'package:path/path.dart' as p;
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gexoplayer/core/lyrics.dart';
 
@@ -16,7 +18,7 @@ import 'package:gexoplayer/core/lyrics.dart';
 /// listing the directory on every track change, which a library of fifty
 /// thousand tracks would pay for on a network share.
 Future<String> _track(String dir) async {
-  final out = '$dir/song.flac';
+  final out = p.join(dir, 'song.flac');
   final r = await Process.run('ffmpeg', [
     '-hide_banner', '-loglevel', 'error', '-f', 'lavfi',
     '-i', 'sine=frequency=440:duration=1', '-y', out,
@@ -30,7 +32,7 @@ void main() {
     final dir = Directory.systemTemp.createTempSync('gxcase1');
     addTearDown(() => dir.deleteSync(recursive: true));
     final track = await _track(dir.path);
-    File('${dir.path}/song.LRC').writeAsStringSync('[00:01.00]upper case\n');
+    File(p.join(dir.path, 'song.LRC')).writeAsStringSync('[00:01.00]upper case\n');
 
     final l = await GxLyrics.forTrack(track);
     expect(l, isNotNull, reason: 'these bytes are lyrics whatever the case');
@@ -43,8 +45,8 @@ void main() {
     final dir = Directory.systemTemp.createTempSync('gxcase2');
     addTearDown(() => dir.deleteSync(recursive: true));
     final track = await _track(dir.path);
-    File('${dir.path}/song.LRC').writeAsStringSync('[00:01.00]upper case\n');
-    File('${dir.path}/song.lrc').writeAsStringSync('[00:01.00]lower case\n');
+    File(p.join(dir.path, 'song.LRC')).writeAsStringSync('[00:01.00]upper case\n');
+    File(p.join(dir.path, 'song.lrc')).writeAsStringSync('[00:01.00]lower case\n');
 
     final l = await GxLyrics.forTrack(track);
     expect(l!.lines.single.text, 'lower case');

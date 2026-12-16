@@ -8,6 +8,7 @@ import 'package:gexoplayer/ui/player_page.dart';
 
 import 'support.dart';
 
+
 /// The full layout at its own floor, at 1x and at 2x.
 ///
 /// The full layout declares 900x620 as its minimum and the window enforces it.

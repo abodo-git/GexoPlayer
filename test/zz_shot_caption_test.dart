@@ -8,6 +8,7 @@ import 'package:gexoplayer/ui/player_page.dart';
 
 import 'support.dart';
 
+
 void main() {
   testWidgets('shot: the app\'s own title bar over the player', (tester) async {
     await loadTestFonts();

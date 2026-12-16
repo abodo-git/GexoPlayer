@@ -7,6 +7,7 @@ import 'package:gexoplayer/ui/theme.dart';
 
 import 'support.dart';
 
+
 /// The library's search field at 2x, inside the app bar.
 ///
 /// The field replaces the app bar's title while searching, and an AppBar's

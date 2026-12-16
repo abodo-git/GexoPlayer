@@ -9,6 +9,8 @@ import 'package:gexoplayer/ui/player_page.dart';
 
 import 'support.dart';
 
+import 'package:path/path.dart' as p;
+
 /// The playlist sheet at the two narrowest widths, in Arabic, at both ends of
 /// the list: nothing to choose from, and thirty lists whose names are long.
 ///
@@ -124,7 +126,7 @@ void main() {
         'the empty-playlist row',
       );
       if (dir.isNotEmpty) {
-        await savePng(tester, key, '$dir/sheet_empty_${label}_ar.png');
+        await savePng(tester, key, p.join(dir, 'sheet_empty_${label}_ar.png'));
       }
     });
 

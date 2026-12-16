@@ -1,6 +1,8 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:path/path.dart' as p;
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gexoplayer/core/lyrics.dart';
 
@@ -16,7 +18,7 @@ import 'package:gexoplayer/core/lyrics.dart';
 /// under test is what a person's disk looks like, not what a string can be made
 /// to say.
 Future<String> _track(String dir) async {
-  final out = '$dir/song.flac';
+  final out = p.join(dir, 'song.flac');
   final r = await Process.run('ffmpeg', [
     '-hide_banner', '-loglevel', 'error', '-f', 'lavfi',
     '-i', 'sine=frequency=440:duration=1', '-y', out,

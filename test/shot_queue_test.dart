@@ -1,5 +1,7 @@
 import 'dart:io';
 
+import 'package:path/path.dart' as p;
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gexoplayer/core/backend.dart';
@@ -88,7 +90,7 @@ void main() {
     expect(find.byKey(const ValueKey('empty-scan-folder')), findsOneWidget);
     expect(find.text('Scan a folder'), findsOneWidget);
     if (dir.isNotEmpty) {
-      await savePng(tester, key, '$dir/queue_empty_first_run.png');
+      await savePng(tester, key, p.join(dir, 'queue_empty_first_run.png'));
     }
   });
 
@@ -110,7 +112,7 @@ void main() {
     await tester.pump();
     expect(find.byKey(const ValueKey('empty-add-files')), findsOneWidget);
     if (dir.isNotEmpty) {
-      await savePng(tester, key, '$dir/queue_empty.png');
+      await savePng(tester, key, p.join(dir, 'queue_empty.png'));
     }
   }, skip: dir.isEmpty);
 
@@ -127,7 +129,7 @@ void main() {
     );
     await tester.pumpAndSettle();
     if (dir.isNotEmpty) {
-      await savePng(tester, key, '$dir/queue_select_420.png');
+      await savePng(tester, key, p.join(dir, 'queue_select_420.png'));
     }
   }, skip: dir.isEmpty);
 
@@ -144,7 +146,7 @@ void main() {
     );
     await tester.pumpAndSettle();
     if (dir.isNotEmpty) {
-      await savePng(tester, key, '$dir/queue_select_320.png');
+      await savePng(tester, key, p.join(dir, 'queue_select_320.png'));
     }
   }, skip: dir.isEmpty);
 
@@ -153,7 +155,7 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('playlist-chip')));
     await tester.pumpAndSettle();
     if (dir.isNotEmpty) {
-      await savePng(tester, key, '$dir/playlist_sheet_420.png');
+      await savePng(tester, key, p.join(dir, 'playlist_sheet_420.png'));
     }
   }, skip: dir.isEmpty);
 
@@ -172,7 +174,7 @@ void main() {
     );
     await tester.pumpAndSettle();
     if (dir.isNotEmpty) {
-      await savePng(tester, key, '$dir/queue_select_320_ar.png');
+      await savePng(tester, key, p.join(dir, 'queue_select_320_ar.png'));
     }
   }, skip: dir.isEmpty);
 
@@ -191,7 +193,7 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('playlist-chip')));
     await tester.pumpAndSettle();
     if (dir.isNotEmpty) {
-      await savePng(tester, key, '$dir/playlist_sheet_dirty_420.png');
+      await savePng(tester, key, p.join(dir, 'playlist_sheet_dirty_420.png'));
     }
   }, skip: dir.isEmpty);
 
@@ -199,7 +201,7 @@ void main() {
     for (final w in [320.0, 420.0]) {
       final key = await pump(tester, Size(w, 700));
       if (dir.isNotEmpty) {
-        await savePng(tester, key, '$dir/header_${w.toInt()}.png');
+        await savePng(tester, key, p.join(dir, 'header_${w.toInt()}.png'));
       }
     }
   }, skip: dir.isEmpty);
@@ -211,7 +213,7 @@ void main() {
     await tester.tap(find.text('Keyboard shortcuts'));
     await tester.pumpAndSettle();
     if (dir.isNotEmpty) {
-      await savePng(tester, key, '$dir/shortcuts_320.png');
+      await savePng(tester, key, p.join(dir, 'shortcuts_320.png'));
     }
   }, skip: dir.isEmpty);
 
@@ -222,7 +224,7 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('playlist-chip')));
     await tester.pumpAndSettle();
     if (dir.isNotEmpty) {
-      await savePng(tester, key, '$dir/playlist_sheet_280_ar16.png');
+      await savePng(tester, key, p.join(dir, 'playlist_sheet_280_ar16.png'));
     }
   }, skip: dir.isEmpty);
 
@@ -231,7 +233,7 @@ void main() {
     await tester.tap(find.text('Blue Hour'));
     await tester.pumpAndSettle();
     if (dir.isNotEmpty) {
-      await savePng(tester, key, '$dir/now_playing_420.png');
+      await savePng(tester, key, p.join(dir, 'now_playing_420.png'));
     }
   }, skip: dir.isEmpty);
 
@@ -240,7 +242,7 @@ void main() {
     await tester.tap(find.byIcon(Icons.more_horiz).first);
     await tester.pumpAndSettle();
     if (dir.isNotEmpty) {
-      await savePng(tester, key, '$dir/queue_menu_1000.png');
+      await savePng(tester, key, p.join(dir, 'queue_menu_1000.png'));
     }
   }, skip: dir.isEmpty);
 }

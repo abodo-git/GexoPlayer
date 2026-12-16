@@ -11,6 +11,8 @@
 // are the ones a change could break with nothing going red.
 
 import 'dart:io';
+
+import 'package:path/path.dart' as p;
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -25,7 +27,7 @@ void main() {
       final dir = Directory.systemTemp.createTempSync('gxtagpromise');
       addTearDown(() => dir.deleteSync(recursive: true));
       // Bytes that are not valid audio: the point is that they survive.
-      final audio = File('${dir.path}/a.mp3')..writeAsBytesSync([1, 2, 3, 4, 5]);
+      final audio = File(p.join(dir.path, 'a.mp3'))..writeAsBytesSync([1, 2, 3, 4, 5]);
       final before = audio.readAsBytesSync();
       final beforeStamp = audio.lastModifiedSync();
 
@@ -33,7 +35,7 @@ void main() {
         ..set(audio.path, const GxTagEdit(title: 'Renamed', artist: 'Someone'));
       o.applyTo(GxTrack(audio.path, 'Original'));
       // Saving the overrides goes to the tags file, never to the audio.
-      final tags = File('${dir.path}/tags.json');
+      final tags = File(p.join(dir.path, 'tags.json'));
       expect(await o.save(tags), isNull, reason: 'the tags file is writable');
 
       expect(audio.readAsBytesSync(), before,
@@ -62,7 +64,7 @@ void main() {
     test('does not throw when the file cannot be written', () async {
       final dir = Directory.systemTemp.createTempSync('gxlibpromise2');
       addTearDown(() => dir.deleteSync(recursive: true));
-      final blocked = Directory('${dir.path}/library.json')..createSync();
+      final blocked = Directory(p.join(dir.path, 'library.json'))..createSync();
       final store = GxLibraryStore(() async => File(blocked.path));
       final lib = GxLibrary()..entries['/m/a.mp3'] = GxEntry('/m/a.mp3', 'A');
       expect(await store.save(lib), GxSaveResult.failed,

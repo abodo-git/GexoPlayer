@@ -1,5 +1,7 @@
 import 'dart:io';
 
+import 'package:path/path.dart' as p;
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gexoplayer/core/audio_engine.dart';
@@ -79,7 +81,7 @@ void main() {
       await savePng(
         tester,
         key,
-        '$dir/audit_${label.replaceAll(' ', '_')}_ar.png',
+        p.join(dir!, 'audit_${label.replaceAll(' ', '_')}_ar.png'),
       );
     }, skip: dir == null);
   }
@@ -97,7 +99,7 @@ void main() {
     // different marks; a frame of the default only proves the ring.
     await tester.tap(find.byKey(ValueKey('accent-${accentChoices[1]}')));
     await tester.pumpAndSettle();
-    await savePng(tester, key, '$dir/audit_Appearance_accent_ar.png');
+    await savePng(tester, key, p.join(dir!, 'audit_Appearance_accent_ar.png'));
   }, skip: dir == null);
 
   testWidgets('route audit: unsaved changes', (tester) async {
@@ -116,7 +118,7 @@ void main() {
     await tester.tap(find.text('قائمة 1'));
     await tester.pumpAndSettle();
     expect(find.text(tr('Unsaved changes')), findsOneWidget);
-    await savePng(tester, key, '$dir/audit_unsaved_ar.png');
+    await savePng(tester, key, p.join(dir!, 'audit_unsaved_ar.png'));
   }, skip: dir == null);
 
   testWidgets('gaps: keyboard shortcuts', (tester) async {
@@ -126,7 +128,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text(tr('Keyboard shortcuts')));
     await tester.pumpAndSettle();
-    await savePng(tester, key, '$dir/gaps_shortcuts_ar.png');
+    await savePng(tester, key, p.join(dir!, 'gaps_shortcuts_ar.png'));
   }, skip: dir == null);
 
   testWidgets('gaps: rename dialog', (tester) async {
@@ -139,14 +141,14 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text(tr('Rename')).last);
     await tester.pumpAndSettle();
-    await savePng(tester, key, '$dir/gaps_rename_ar.png');
+    await savePng(tester, key, p.join(dir!, 'gaps_rename_ar.png'));
   }, skip: dir == null);
 
   testWidgets('gaps: empty queue', (tester) async {
     GxL10n.lang = GxLang.ar;
     final key = await pumpPlayer(tester, empty: true);
     await tester.pumpAndSettle();
-    await savePng(tester, key, '$dir/gaps_empty_ar.png');
+    await savePng(tester, key, p.join(dir!, 'gaps_empty_ar.png'));
   }, skip: dir == null);
 
   testWidgets('gaps: equalizer', (tester) async {
@@ -186,7 +188,7 @@ void main() {
     );
     await tester.tap(find.text('open'));
     await tester.pumpAndSettle();
-    await savePng(tester, key, '$dir/gaps_eq_ar.png');
+    await savePng(tester, key, p.join(dir!, 'gaps_eq_ar.png'));
   }, skip: dir == null);
 
   testWidgets('gaps: add to playlist picker', (tester) async {
@@ -222,6 +224,6 @@ void main() {
     );
     await tester.tap(find.text('open'));
     await tester.pumpAndSettle();
-    await savePng(tester, key, '$dir/gaps_picker_ar.png');
+    await savePng(tester, key, p.join(dir!, 'gaps_picker_ar.png'));
   }, skip: dir == null);
 }

@@ -10,6 +10,7 @@ import 'package:gexoplayer/ui/theme.dart';
 
 import 'support.dart';
 
+
 /// The up-next sheet's empty state at a large text setting and at the floor.
 ///
 /// This is the container the empty state's own scroll exists for. The sheet hugs

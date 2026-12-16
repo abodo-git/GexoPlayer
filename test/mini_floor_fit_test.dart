@@ -8,6 +8,7 @@ import 'package:gexoplayer/ui/player_page.dart';
 
 import 'support.dart';
 
+
 /// The mini player at the window's floor and at its own declared minimum.
 ///
 /// The mini layout declares its own minimum as 560x300 and the window enforces

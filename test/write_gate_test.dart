@@ -1,6 +1,8 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:path/path.dart' as p;
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gexoplayer/core/library.dart';
 import 'package:gexoplayer/core/state.dart';
@@ -19,7 +21,7 @@ void main() {
       jsonDecode(f.readAsStringSync()) as Map<String, dynamic>;
 
   test('library: a save while the load is in flight is refused', () async {
-    final file = File('${tmp.path}/lib.json');
+    final file = File(p.join(tmp.path, 'lib.json'));
     final good = GxLibrary()..favorites.add('/a.mp3');
     final store = GxLibraryStore(() async => file);
     await store.save(good);
@@ -38,14 +40,14 @@ void main() {
   });
 
   test('library: a failed load still releases the gate', () async {
-    final file = File('${tmp.path}/lib.json')..writeAsStringSync('{not json');
+    final file = File(p.join(tmp.path, 'lib.json'))..writeAsStringSync('{not json');
     final store = GxLibraryStore(() async => file);
     await store.load();
     expect(store.open, isTrue);
   });
 
   test('state: restoring holds the gate until released', () async {
-    final file = File('${tmp.path}/state.json');
+    final file = File(p.join(tmp.path, 'state.json'));
     final store = StateStore(file: file);
     await store.save(GxPlayerState()..positionMs = 4242);
     store.hold('restoring');
@@ -57,7 +59,7 @@ void main() {
   });
 
   test('state: two holds need two releases', () async {
-    final store = StateStore(file: File('${tmp.path}/s.json'));
+    final store = StateStore(file: File(p.join(tmp.path, 's.json')));
     store.hold('loading');
     store.hold('restoring');
     store.release('loading');
@@ -68,7 +70,7 @@ void main() {
   });
 
   test('library: an unreadable file is moved aside, not overwritten', () async {
-    final file = File('${tmp.path}/lib.json')
+    final file = File(p.join(tmp.path, 'lib.json'))
       ..writeAsStringSync('{"favorites": ["/precious.mp3"], broken');
     final store = GxLibraryStore(() async => file);
     final lib = await store.load();
@@ -86,7 +88,7 @@ void main() {
   });
 
   test('library: a good file reports no error', () async {
-    final file = File('${tmp.path}/lib.json');
+    final file = File(p.join(tmp.path, 'lib.json'));
     final store = GxLibraryStore(() async => file);
     await store.save(GxLibrary()..favorites.add('/a.mp3'));
     await store.load();
@@ -95,7 +97,7 @@ void main() {
   });
 
   test('state: an unreadable file is moved aside too', () async {
-    final file = File('${tmp.path}/state.json')..writeAsStringSync('nope');
+    final file = File(p.join(tmp.path, 'state.json'))..writeAsStringSync('nope');
     final store = StateStore(file: file);
     await store.load();
     expect(store.loadError, isNotNull);
@@ -104,7 +106,7 @@ void main() {
   });
 
   test('asides are capped: only the newest three are kept', () async {
-    final file = File('${tmp.path}/lib.json');
+    final file = File(p.join(tmp.path, 'lib.json'));
     final store = GxLibraryStore(() async => file);
     final kept = <String>[];
     for (var n = 0; n < 5; n++) {

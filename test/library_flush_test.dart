@@ -2,6 +2,8 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:path/path.dart' as p;
+
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
@@ -33,7 +35,7 @@ void main() {
   setUp(() {
     resetInputState();
     tmp = Directory.systemTemp.createTempSync('gxflush');
-    file = File('${tmp.path}/library.json');
+    file = File(p.join(tmp.path, 'library.json'));
   });
   tearDown(() => tmp.deleteSync(recursive: true));
 
@@ -369,10 +371,10 @@ void main() {
   test('a scan does not hold the library write gate', () async {
     final store = GxLibraryStore(() async => file);
     final lib = await store.load();
-    final dir = Directory('${tmp.path}/music')..createSync();
+    final dir = Directory(p.join(tmp.path, 'music'))..createSync();
     for (final f in ['tagged.mp3', 'untagged_song.mp3', 'tagged.flac']) {
       File('test/fixtures/$f')
-          .copySync('${dir.path}/$f');
+          .copySync(p.join(dir.path, f));
     }
     final scanning = lib.scan(dir);
     expect(
@@ -390,10 +392,10 @@ void main() {
     tester.view.physicalSize = const Size(420, 820);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.resetPhysicalSize);
-    final music = Directory('${tmp.path}/music')..createSync();
-    final locked = File('${music.path}/locked.mp3')
+    final music = Directory(p.join(tmp.path, 'music'))..createSync();
+    final locked = File(p.join(music.path, 'locked.mp3'))
       ..writeAsBytesSync(File('test/fixtures/tagged.mp3').readAsBytesSync());
-    File('test/fixtures/tagged.flac').copySync('${music.path}/Amber.flac');
+    File('test/fixtures/tagged.flac').copySync(p.join(music.path, 'Amber.flac'));
     final chmod = Process.runSync('chmod', ['000', locked.path]);
     expect(chmod.exitCode, 0, reason: 'the test needs the file unreadable');
     addTearDown(() => Process.runSync('chmod', ['644', locked.path]));

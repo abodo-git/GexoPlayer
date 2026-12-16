@@ -7,6 +7,7 @@ import 'package:gexoplayer/ui/theme.dart';
 
 import 'support.dart';
 
+
 /// The library's tab strip at 2x, in both languages.
 ///
 /// Seven tabs in a scrolling strip. The strip's height is the tab bar's own fixed

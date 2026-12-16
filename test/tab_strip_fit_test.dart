@@ -7,6 +7,7 @@ import 'package:gexoplayer/ui/theme.dart';
 
 import 'support.dart';
 
+
 /// The library's tab strip at a large text setting and at the floor.
 ///
 /// Seven tabs in a strip that scrolls, with a chevron for the reader who does not

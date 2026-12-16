@@ -9,6 +9,7 @@ import 'package:gexoplayer/ui/player_page.dart';
 
 import 'support.dart';
 
+
 /// The window at the smallest size the app allows itself.
 ///
 /// The app declares a floor of [gxMinWindow] and asks the window manager for it,

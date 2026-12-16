@@ -1,4 +1,6 @@
 import 'dart:io';
+
+import 'package:path/path.dart' as p;
 import 'dart:ui' as ui;
 
 import 'package:material_ui/material_ui.dart';
@@ -143,7 +145,7 @@ void main() {
 
     final shots = Platform.environment['SHOTS_DIR'];
     if (shots != null) {
-      await savePng(tester, shot, '$shots/strip_scrolled_ar.png');
+      await savePng(tester, shot, p.join(shots, 'strip_scrolled_ar.png'));
     }
 
     // Measured, not assumed: at the edge the strip cuts a tab at, the panel

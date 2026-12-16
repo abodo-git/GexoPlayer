@@ -7,6 +7,7 @@ import 'package:gexoplayer/core/strings.dart';
 import 'package:gexoplayer/core/track.dart';
 import 'package:gexoplayer/core/tray.dart';
 
+
 /// The tray icon and the window it hides.
 ///
 /// No test here can see a tray icon: the icon is drawn by the Windows shell,

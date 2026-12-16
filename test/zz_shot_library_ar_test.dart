@@ -1,5 +1,7 @@
 import 'dart:io';
 
+import 'package:path/path.dart' as p;
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gexoplayer/core/library.dart';
@@ -61,7 +63,7 @@ void main() {
 
   testWidgets('library in Arabic: albums', (tester) async {
     final key = await pump(tester);
-    await savePng(tester, key, '$dir/library_albums_ar.png');
+    await savePng(tester, key, p.join(dir!, 'library_albums_ar.png'));
   }, skip: dir == null);
 
   testWidgets('library in Arabic: playlists', (tester) async {
@@ -69,7 +71,7 @@ void main() {
     await tester.ensureVisible(find.text(tr('Playlists')));
     await tester.tap(find.text(tr('Playlists')));
     await tester.pumpAndSettle();
-    await savePng(tester, key, '$dir/library_playlists_ar.png');
+    await savePng(tester, key, p.join(dir!, 'library_playlists_ar.png'));
   }, skip: dir == null);
 
   testWidgets('library in Arabic: artists', (tester) async {
@@ -77,7 +79,7 @@ void main() {
     await tester.ensureVisible(find.text(tr('Artists')));
     await tester.tap(find.text(tr('Artists')));
     await tester.pumpAndSettle();
-    await savePng(tester, key, '$dir/library_artists_ar.png');
+    await savePng(tester, key, p.join(dir!, 'library_artists_ar.png'));
   }, skip: dir == null);
 
   testWidgets('library in Arabic: track list sheet', (tester) async {
@@ -88,7 +90,7 @@ void main() {
     await tester.tap(find.text('Tone Poems'));
     await tester.pumpAndSettle();
     expect(find.text('Blue Hour'), findsOneWidget);
-    await savePng(tester, key, '$dir/library_tracks_ar.png');
+    await savePng(tester, key, p.join(dir!, 'library_tracks_ar.png'));
   }, skip: dir == null);
 
   testWidgets('library in Arabic: scan result', (tester) async {
@@ -117,7 +119,7 @@ void main() {
     await tester.tap(find.byTooltip(tr('Add folder to library')));
     await tester.pumpAndSettle();
     expect(find.text(trScanResult(12, 2, 1, 3)), findsOneWidget);
-    await savePng(tester, key, '$dir/library_scan_ar.png');
+    await savePng(tester, key, p.join(dir!, 'library_scan_ar.png'));
   }, skip: dir == null);
 
   testWidgets('library in Arabic: remove confirmation', (tester) async {
@@ -129,7 +131,7 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('lib-forget')));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('lib-forget-confirm')), findsOneWidget);
-    await savePng(tester, key, '$dir/library_forget_ar.png');
+    await savePng(tester, key, p.join(dir!, 'library_forget_ar.png'));
   }, skip: dir == null);
 
   testWidgets('library in Arabic: rename dialog', (tester) async {
@@ -141,7 +143,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text(tr('Rename')));
     await tester.pumpAndSettle();
-    await savePng(tester, key, '$dir/library_rename_ar.png');
+    await savePng(tester, key, p.join(dir!, 'library_rename_ar.png'));
   }, skip: dir == null);
 
   for (final label in ['Genres', 'Folders', 'Favorites', 'Recent']) {
@@ -150,7 +152,7 @@ void main() {
       await tester.ensureVisible(find.text(tr(label)));
       await tester.tap(find.text(tr(label)));
       await tester.pumpAndSettle();
-      await savePng(tester, key, '$dir/library_${label.toLowerCase()}_ar.png');
+      await savePng(tester, key, p.join(dir!, 'library_${label.toLowerCase()}_ar.png'));
     }, skip: dir == null);
   }
 
@@ -160,6 +162,6 @@ void main() {
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField).first, 'أحمد');
     await tester.pumpAndSettle();
-    await savePng(tester, key, '$dir/library_search_ar.png');
+    await savePng(tester, key, p.join(dir!, 'library_search_ar.png'));
   }, skip: dir == null);
 }

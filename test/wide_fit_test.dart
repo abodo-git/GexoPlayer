@@ -8,6 +8,7 @@ import 'package:gexoplayer/ui/player_page.dart';
 
 import 'support.dart';
 
+
 /// The wide, two-column layout at 1200x800, at 1x and at 2x.
 ///
 /// Above 1000 wide the page splits: a fixed 380-wide pane on the left (cover,

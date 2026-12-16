@@ -1,5 +1,7 @@
 import 'dart:io';
 
+import 'package:path/path.dart' as p;
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gexoplayer/core/audio_engine.dart';
@@ -73,10 +75,10 @@ void main() {
       () => Future.delayed(const Duration(milliseconds: 300)),
     );
     await tester.pumpAndSettle();
-    await savePng(tester, key, '$dir/np_upnext_closed_ar.png');
+    await savePng(tester, key, p.join(dir!, 'np_upnext_closed_ar.png'));
 
     await tester.tap(find.byKey(const ValueKey('np-up-next')));
     await tester.pumpAndSettle();
-    await savePng(tester, key, '$dir/np_upnext_sheet_ar.png');
+    await savePng(tester, key, p.join(dir, 'np_upnext_sheet_ar.png'));
   }, skip: dir == null);
 }

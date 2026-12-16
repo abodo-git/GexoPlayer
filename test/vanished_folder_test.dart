@@ -14,12 +14,12 @@ void main() {
   late FakeBackend fake;
   late AudioEngine e;
 
-  GxTrack f(String name) => GxTrack.fromPath('${dir.path}/$name');
+  GxTrack f(String name) => GxTrack.fromPath(p.join(dir.path, name));
 
   setUp(() {
     dir = Directory.systemTemp.createTempSync('gexo_vanished_');
     for (final n in ['a.mp3', 'b.mp3', 'c.mp3']) {
-      File('${dir.path}/$n').writeAsBytesSync([0, 1, 2, 3]);
+      File(p.join(dir.path, n)).writeAsBytesSync([0, 1, 2, 3]);
     }
     fake = FakeBackend();
     e = AudioEngine(backend: fake, onChanged: () {});

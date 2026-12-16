@@ -39,6 +39,8 @@
 // the switch's own value off the rebuilt screen.
 
 import 'dart:io';
+
+import 'package:path/path.dart' as p;
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
@@ -460,17 +462,17 @@ void main() {
     // debugPrint, which a shipped Windows build writes to nowhere.
     final dir = Directory.systemTemp.createTempSync('gxrec');
     addTearDown(() => dir.deleteSync(recursive: true));
-    final log = File('${dir.path}/gexoplayer.log');
+    final log = File(p.join(dir.path, 'gexoplayer.log'));
     GxAppLog.useForTesting(log);
     addTearDown(() => GxAppLog.file = null);
 
     // A file where the folder should be: the parent is not a directory, so the
     // write cannot land however deep the path goes.
-    File('${dir.path}/gone').writeAsStringSync('not a folder');
-    final state = StateStore(file: File('${dir.path}/gone/state.json'));
+    File(p.join(dir.path, 'gone')).writeAsStringSync('not a folder');
+    final state = StateStore(file: File(p.join(dir.path, 'gone', 'state.json')));
     await state.saveRecovery(GxPlayerState());
     final lib = GxLibraryStore(
-      () async => File('${dir.path}/gone/gexoplayer_library.json'),
+      () async => File(p.join(dir.path, 'gone', 'gexoplayer_library.json')),
     );
     await lib.saveRecovery(GxLibrary());
     await Future<void>.delayed(const Duration(milliseconds: 100));
@@ -491,8 +493,8 @@ void main() {
     // here is the settings file's own.
     final dir = Directory.systemTemp.createTempSync('gxstate');
     addTearDown(() => dir.deleteSync(recursive: true));
-    Directory('${dir.path}/state.json').createSync();
-    final store = StateStore(file: File('${dir.path}/state.json'));
+    Directory(p.join(dir.path, 'state.json')).createSync();
+    final store = StateStore(file: File(p.join(dir.path, 'state.json')));
     final s = GxPlayerState()..volume = 55;
     await expectLater(store.save(s), throwsA(isA<FileSystemException>()));
   });

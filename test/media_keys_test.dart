@@ -9,6 +9,7 @@ import 'package:gexoplayer/ui/player_page.dart';
 
 import 'support.dart';
 
+
 void main() {
   const cued = MediaKeyState(hasTrack: true);
   const playing = MediaKeyState(hasTrack: true, playing: true);

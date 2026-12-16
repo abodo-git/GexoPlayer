@@ -10,6 +10,7 @@ import 'package:gexoplayer/ui/theme.dart';
 
 import 'support.dart';
 
+
 /// The up-next line on the now-playing page, at 1x and at 2x.
 ///
 /// The line is one row of small text between the level strip and the lyrics, and

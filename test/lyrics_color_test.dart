@@ -1,4 +1,6 @@
 import 'dart:io';
+
+import 'package:path/path.dart' as p;
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -66,10 +68,10 @@ void main() {
       () async {
         final d = Directory.systemTemp.createTempSync('lrc');
         addTearDown(() => d.deleteSync(recursive: true));
-        File('${d.path}/a.mp3').writeAsStringSync('x');
-        expect(await GxLyrics.forTrack('${d.path}/a.mp3'), isNull);
-        File('${d.path}/a.lrc').writeAsStringSync('[00:01.00]hi');
-        final l = await GxLyrics.forTrack('${d.path}/a.mp3');
+        File(p.join(d.path, 'a.mp3')).writeAsStringSync('x');
+        expect(await GxLyrics.forTrack(p.join(d.path, 'a.mp3')), isNull);
+        File(p.join(d.path, 'a.lrc')).writeAsStringSync('[00:01.00]hi');
+        final l = await GxLyrics.forTrack(p.join(d.path, 'a.mp3'));
         expect(l!.lines.single.text, 'hi');
       },
     );

@@ -7,6 +7,7 @@ import 'package:gexoplayer/ui/theme.dart';
 
 import 'support.dart';
 
+
 /// The library's album sheet at a large text setting and at the floor.
 ///
 /// Tapping an album opens a sheet capped at 62% of the window's height, with a

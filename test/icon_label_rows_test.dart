@@ -10,6 +10,7 @@ import 'package:gexoplayer/ui/theme.dart';
 
 import 'support.dart';
 
+
 /// A row that leads with an icon and then says something keeps the two together
 /// in Arabic as well as English.
 ///

@@ -8,6 +8,7 @@ import 'package:gexoplayer/ui/player_page.dart';
 
 import 'support.dart';
 
+
 /// The transport's buttons at 2x: do they still measure 44?
 ///
 /// The row of buttons is wrapped in a FittedBox with BoxFit.scaleDown, so when

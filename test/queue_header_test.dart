@@ -12,6 +12,7 @@ import 'package:gexoplayer/ui/player_page.dart';
 
 import 'support.dart';
 
+
 /// The queue header prints a count and a length, and the length is a sum of
 /// what the tracks actually carry. It is asserted as rendered text, because
 /// what breaks in a header is the layout and the assembled string, not the

@@ -1,5 +1,7 @@
 import 'dart:io';
 
+import 'package:path/path.dart' as p;
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gexoplayer/core/backend.dart';
@@ -54,7 +56,7 @@ void main() {
           () => Future.delayed(const Duration(milliseconds: 200)),
         );
         await tester.pumpAndSettle();
-        await savePng(tester, key, '$dir/mini_mode.png');
+        await savePng(tester, key, p.join(dir, 'mini_mode.png'));
       }
       await tester.tap(find.byKey(const ValueKey('mini-toggle')));
       await tester.pumpAndSettle();

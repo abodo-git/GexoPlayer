@@ -7,6 +7,7 @@ import 'package:gexoplayer/ui/theme.dart';
 
 import 'support.dart';
 
+
 /// The Artists tab's rows at 2x, in both languages.
 ///
 /// A different tile from the track row: a circle avatar, a name and a subtitle

@@ -9,6 +9,7 @@ import 'package:gexoplayer/ui/theme.dart';
 
 import 'support.dart';
 
+
 /// The up-next sheet at a large text setting and at the window's floor.
 ///
 /// test/text_scale_test.dart measures this sheet's rows left and right at 2x on

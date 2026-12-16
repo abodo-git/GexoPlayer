@@ -4,6 +4,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:gexoplayer/core/library.dart';
 import 'package:gexoplayer/core/tag_overrides.dart';
 
+import 'package:path/path.dart' as p;
+
 /// A real library, at a size a person would actually have, built the way the
 /// app builds one: files on disk and `scan()`, not rows pushed into the index.
 ///
@@ -21,7 +23,7 @@ void main() {
     final artists = ['Alpha Trio', 'Beta Quartet', 'Gamma Band', 'Delta Duo'];
     for (var i = 0; i < n; i++) {
       final a = artists[i % artists.length];
-      File('${dir.path}/$a - Track ${i.toString().padLeft(4, '0')}.mp3')
+      File(p.join(dir.path, '$a - Track ${i.toString().padLeft(4, '0')}.mp3'))
           .writeAsBytesSync(List.filled(64, 0));
     }
     lib = GxLibrary();

@@ -10,6 +10,7 @@ import 'package:gexoplayer/ui/player_page.dart';
 
 import 'support.dart';
 
+
 /// Arabic is typed several ways and tagged several ways. A search box that
 /// only does `toLowerCase().contains()` finds almost none of it: this pins the
 /// fold down with real pairs rather than with the function's own output.

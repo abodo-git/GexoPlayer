@@ -9,6 +9,7 @@ import 'package:gexoplayer/ui/player_page.dart';
 
 import 'support.dart';
 
+
 /// The playlists library sheet at a large text setting and at the medium floor.
 ///
 /// The sheet is 78% of the window's height with a scrolling list inside it: a

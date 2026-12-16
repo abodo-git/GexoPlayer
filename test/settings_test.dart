@@ -1,5 +1,7 @@
 import 'dart:io';
 
+import 'package:path/path.dart' as p;
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gexoplayer/core/backend.dart';
@@ -64,7 +66,7 @@ void main() {
         () => Future.delayed(const Duration(milliseconds: 200)),
       );
       await tester.pumpAndSettle();
-      await savePng(tester, key, '$dir/arabic_settings.png');
+      await savePng(tester, key, p.join(dir, 'arabic_settings.png'));
     }
     // RTL applied to the page.
     final d = tester.widget<Directionality>(

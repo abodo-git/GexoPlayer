@@ -6,6 +6,7 @@ import 'package:gexoplayer/ui/player_page.dart';
 
 import 'support.dart';
 
+
 /// The appearance sheet's controls at 2x and in Arabic: are they big enough to
 /// hit, and does every label fit the box it is given?
 ///

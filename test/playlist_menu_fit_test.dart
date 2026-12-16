@@ -7,6 +7,7 @@ import 'package:gexoplayer/ui/player_page.dart';
 
 import 'support.dart';
 
+
 /// The playlists menu at a large text setting and at the medium layout's floor.
 ///
 /// test/text_scale_test.dart measures this menu's item labels at 2x on a roomy

@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:path/path.dart' as p;
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gexoplayer/ui/level_bars.dart';
@@ -109,7 +111,7 @@ void main() {
         () => Future.delayed(const Duration(milliseconds: 200)),
       );
       await tester.pump(const Duration(milliseconds: 300));
-      await savePng(tester, key, '$dir/level_bars.png');
+      await savePng(tester, key, p.join(dir, 'level_bars.png'));
     }
   });
 }

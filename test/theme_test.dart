@@ -10,6 +10,8 @@ import 'package:gexoplayer/ui/theme.dart';
 
 import 'support.dart';
 
+import 'package:path/path.dart' as p;
+
 void main() {
   setUpAll(loadTestFonts);
 
@@ -163,7 +165,7 @@ void main() {
         () => Future.delayed(const Duration(milliseconds: 200)),
       );
       await tester.pumpAndSettle();
-      await savePng(tester, key, '${dir!}/theme_${m.name}_sheet.png');
+      await savePng(tester, key, p.join(dir!, 'theme_${m.name}_sheet.png'));
     }, skip: dir == null);
   }
 }

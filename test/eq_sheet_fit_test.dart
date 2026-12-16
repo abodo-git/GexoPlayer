@@ -9,6 +9,7 @@ import 'package:gexoplayer/ui/theme.dart';
 
 import 'support.dart';
 
+
 /// The equalizer sheet at a large text setting and at the medium floor.
 ///
 /// The sheet is a scroll view over a 190 tall band row: a preamp and ten bands,

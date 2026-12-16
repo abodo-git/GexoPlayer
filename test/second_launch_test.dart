@@ -1,5 +1,7 @@
 import 'dart:io';
 
+import 'package:path/path.dart' as p;
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -250,7 +252,7 @@ void main() {
 
     final dir = Directory.systemTemp.createTempSync('gx_flag');
     addTearDown(() => dir.deleteSync(recursive: true));
-    final exe = '${dir.path}/start_hidden_flag_test';
+    final exe = p.join(dir.path, 'start_hidden_flag_test');
     // Run the compiler through the shell that found it. On Windows `command -v`
     // answers with a POSIX path like /c/mingw64/bin/g++, which the process
     // launcher cannot execute; the shell that printed it can.

@@ -14,6 +14,8 @@
 
 import 'dart:io';
 
+import 'package:path/path.dart' as p;
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gexoplayer/core/backend.dart';
@@ -104,13 +106,13 @@ void main() {
     final tmp = Directory.systemTemp.createTempSync('gxlib');
     addTearDown(() => tmp.deleteSync(recursive: true));
 
-    final ok = GxLibraryStore(() async => File('${tmp.path}/library.json'));
+    final ok = GxLibraryStore(() async => File(p.join(tmp.path, 'library.json')));
     final lib = GxLibrary()..entries['/m/a.mp3'] = GxEntry('/m/a.mp3', 'A');
     expect(await ok.save(lib), GxSaveResult.saved);
-    expect(File('${tmp.path}/library.json').existsSync(), isTrue);
+    expect(File(p.join(tmp.path, 'library.json')).existsSync(), isTrue);
 
     // A directory where the file should be: the write cannot replace it.
-    final blockedDir = Directory('${tmp.path}/blocked.json')..createSync();
+    final blockedDir = Directory(p.join(tmp.path, 'blocked.json'))..createSync();
     final blocked = GxLibraryStore(() async => File(blockedDir.path));
     expect(
       await blocked.save(lib),
@@ -121,10 +123,10 @@ void main() {
     // The third answer: the gate is holding, so nothing was attempted. That is
     // not a failure - it is a write that never happened - and the caller can
     // tell the two apart.
-    final held = GxLibraryStore(() async => File('${tmp.path}/held.json'))
+    final held = GxLibraryStore(() async => File(p.join(tmp.path, 'held.json')))
       ..hold('restoring');
     expect(await held.save(lib), GxSaveResult.refused);
-    expect(File('${tmp.path}/held.json').existsSync(), isFalse);
+    expect(File(p.join(tmp.path, 'held.json')).existsSync(), isFalse);
   });
 
   testWidgets('a library save that fails says so on screen', (tester) async {

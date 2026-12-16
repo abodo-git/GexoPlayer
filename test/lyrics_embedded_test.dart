@@ -6,6 +6,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:gexoplayer/core/id3_lyrics.dart';
 import 'package:gexoplayer/core/lyrics.dart';
 
+import 'package:path/path.dart' as p;
+
 /// Lyrics that live inside the audio file, not beside it.
 ///
 /// A library ripped in one pass usually has its lyrics in the tags and no .lrc
@@ -24,7 +26,7 @@ Future<String> _makeTrack(
   String name = 'a.flac',
   List<String> extra = const [],
 }) async {
-  final out = '$dir/$name';
+  final out = p.join(dir, name);
   final args = <String>[
     '-hide_banner',
     '-loglevel', 'error',

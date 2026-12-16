@@ -1,5 +1,7 @@
 import 'dart:io';
 
+import 'package:path/path.dart' as p;
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gexoplayer/core/backend.dart';
@@ -64,7 +66,7 @@ void main() {
             await savePng(
               tester,
               key,
-              '$dir/layout_${e.value.width.toInt()}x${e.value.height.toInt()}.png',
+              p.join(dir, 'layout_${e.value.width.toInt()}x${e.value.height.toInt()}.png'),
             );
           }
         });
@@ -89,7 +91,7 @@ void main() {
       addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
       final dir = Directory.systemTemp.createTempSync('gx_layout_dead');
       addTearDown(() => dir.deleteSync(recursive: true));
-      final gone = GxTrack('${dir.path}/gone.mp3', 'Gone One')
+      final gone = GxTrack(p.join(dir.path, 'gone.mp3'), 'Gone One')
         ..duration = const Duration(minutes: 1)
         ..metaLoaded = true
         ..missing = true;

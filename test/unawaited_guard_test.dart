@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 
+
 /// A bare `unawaited(` in lib/ has to say why its failure is not reportable.
 ///
 /// `unawaited(f)` drops a rejection. A survey on 2026-12-10 found 64 sites: 24

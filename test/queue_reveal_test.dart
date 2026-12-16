@@ -10,6 +10,7 @@ import 'package:gexoplayer/ui/player_page.dart';
 
 import 'support.dart';
 
+
 /// The queue used to have no controller at all: the playing row was marked, but
 /// a track change left the listener looking at rows that had stopped playing.
 void main() {

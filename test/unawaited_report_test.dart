@@ -12,6 +12,8 @@
 
 import 'dart:io';
 
+import 'package:path/path.dart' as p;
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gexoplayer/core/app_log.dart';
@@ -41,7 +43,7 @@ void main() {
 
     setUp(() {
       dir = Directory.systemTemp.createTempSync('gxun');
-      log = File('${dir.path}/gexoplayer.log');
+      log = File(p.join(dir.path, 'gexoplayer.log'));
       GxAppLog.useForTesting(log);
     });
 

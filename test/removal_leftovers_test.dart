@@ -1,6 +1,8 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:path/path.dart' as p;
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gexoplayer/core/backend.dart';
@@ -22,7 +24,7 @@ void main() {
     test('loads, keeps what it knows, and drops the two dead keys', () async {
       final dir = Directory.systemTemp.createTempSync('gxstate');
       addTearDown(() => dir.deleteSync(recursive: true));
-      final f = File('${dir.path}/gexoplayer_state.json');
+      final f = File(p.join(dir.path, 'gexoplayer_state.json'));
       // A blob as the previous version wrote it: the two fields this version
       // no longer has, next to fields it still reads.
       f.writeAsStringSync(
@@ -151,7 +153,7 @@ void main() {
       expect(gap, greaterThan(0), reason: 'the controls are touching');
 
       if (dir != null) {
-        await savePng(tester, key, '$dir/settings_after_removal_ar.png');
+        await savePng(tester, key, p.join(dir, 'settings_after_removal_ar.png'));
       }
     }, skip: false);
   });

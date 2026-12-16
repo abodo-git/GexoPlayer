@@ -1,5 +1,7 @@
 import 'dart:io';
 
+import 'package:path/path.dart' as p;
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -441,13 +443,13 @@ void main() {
       () => Future.delayed(const Duration(milliseconds: 300)),
     );
     await tester.pumpAndSettle();
-    await savePng(tester, key, '${dir!}/library_albums.png');
+    await savePng(tester, key, p.join(dir!, 'library_albums.png'));
   }, skip: dir == null);
   testWidgets('screenshot library album sheet', (tester) async {
     final key = await pumpLib(tester, demoLib());
     await tester.tap(find.text('Tone Poems'));
     await tester.pumpAndSettle();
-    await savePng(tester, key, '${dir!}/library_album_sheet.png');
+    await savePng(tester, key, p.join(dir!, 'library_album_sheet.png'));
   }, skip: dir == null);
 
   testWidgets('screenshot library row menu', (tester) async {
@@ -456,7 +458,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip(tr('Song actions')).first);
     await tester.pumpAndSettle();
-    await savePng(tester, key, '${dir!}/library_row_menu.png');
+    await savePng(tester, key, p.join(dir!, 'library_row_menu.png'));
   }, skip: dir == null);
 
   testWidgets('screenshot empty library', (tester) async {
@@ -482,7 +484,7 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('empty-scan')), findsOneWidget);
-    await savePng(tester, key, '${dir!}/library_empty.png');
+    await savePng(tester, key, p.join(dir!, 'library_empty.png'));
   }, skip: dir == null);
 
   testWidgets('screenshot all-missing playlist', (tester) async {
@@ -494,7 +496,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Night shift'));
     await tester.pumpAndSettle();
-    await savePng(tester, key, '${dir!}/all_missing_dialog.png');
+    await savePng(tester, key, p.join(dir!, 'all_missing_dialog.png'));
   }, skip: dir == null);
 
   testWidgets('screenshot library multi-select', (tester) async {
@@ -505,7 +507,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Amber'));
     await tester.pumpAndSettle();
-    await savePng(tester, key, '${dir!}/library_multiselect.png');
+    await savePng(tester, key, p.join(dir!, 'library_multiselect.png'));
   }, skip: dir == null);
 
   testWidgets('screenshot library search', (tester) async {
@@ -514,7 +516,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField), 'neon');
     await tester.pumpAndSettle();
-    await savePng(tester, key, '${dir!}/library_search.png');
+    await savePng(tester, key, p.join(dir!, 'library_search.png'));
   }, skip: dir == null);
 
   testWidgets('deleting an all-missing playlist can be undone', (tester) async {

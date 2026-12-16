@@ -7,6 +7,7 @@ import 'package:gexoplayer/ui/theme.dart';
 
 import 'support.dart';
 
+
 /// The Recent and Playlists tabs at 2x, in both languages.
 ///
 /// The Playlists tab is the richest row in the library: a name, and a subtitle

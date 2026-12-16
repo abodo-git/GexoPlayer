@@ -1,6 +1,8 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:path/path.dart' as p;
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
@@ -115,8 +117,8 @@ void main() {
   setUp(() {
     stubPathProvider();
     tmp = Directory.systemTemp.createTempSync('gxfail');
-    stateFile = File('${tmp.path}/state.json');
-    libFile = File('${tmp.path}/library.json');
+    stateFile = File(p.join(tmp.path, 'state.json'));
+    libFile = File(p.join(tmp.path, 'library.json'));
     // A saved queue with something in it, and a healthy library.
     stateFile.writeAsStringSync(jsonEncode({'tracks': [], 'positionMs': 4242}));
     final lib = GxLibrary()..favorites.add('/demo/blue_hour.mp3');
@@ -292,7 +294,7 @@ void main() {
       () => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
           .setMockMethodCallHandler(SystemChannels.platform, null),
     );
-    final log = File('${tmp.path}/gexoplayer.log');
+    final log = File(p.join(tmp.path, 'gexoplayer.log'));
     GxAppLog.useForTesting(log);
     addTearDown(() => GxAppLog.file = null);
 
@@ -384,9 +386,9 @@ void main() {
     // mode, which is where this is measured. The name here is long enough that
     // the prefix has to ellipsize, so the suffix is the only thing that could
     // have been clipped.
-    final long = '${tmp.path}/'
+    final long = p.join(tmp.path,
         '${'a-very-long-saved-state-file-name-that-must-flex-' * 2}'
-        '1796558510591862.json.corrupt-1796558510591862';
+        '1796558510591862.json.corrupt-1796558510591862');
     final store = _LongAsideStore(stateFile, long);
     await pump(tester, store);
 

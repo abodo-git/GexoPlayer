@@ -1,5 +1,7 @@
 import 'dart:io';
 
+import 'package:path/path.dart' as p;
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gexoplayer/core/library.dart';
@@ -16,10 +18,10 @@ void main() {
   late Directory away;
   setUp(() {
     root = Directory.systemTemp.createTempSync('gxrescan');
-    card = Directory('${root.path}/card')..createSync();
-    away = Directory('${root.path}/card_removed');
-    File('test/fixtures/tagged.mp3').copySync('${card.path}/Blue Hour.mp3');
-    File('test/fixtures/tagged.flac').copySync('${card.path}/Amber.flac');
+    card = Directory(p.join(root.path, 'card'))..createSync();
+    away = Directory(p.join(root.path, 'card_removed'));
+    File('test/fixtures/tagged.mp3').copySync(p.join(card.path, 'Blue Hour.mp3'));
+    File('test/fixtures/tagged.flac').copySync(p.join(card.path, 'Amber.flac'));
   });
   tearDown(() {
     if (card.existsSync()) Process.runSync('chmod', ['755', card.path]);
@@ -31,9 +33,9 @@ void main() {
 
   test('a file whose tags cannot be read is named, and is not the same as a '
       'file with no tags', () async {
-    final bare = File('${card.path}/bare.mp3')
+    final bare = File(p.join(card.path, 'bare.mp3'))
       ..writeAsBytesSync(File('test/fixtures/untagged_song.mp3').readAsBytesSync());
-    final locked = File('${card.path}/locked.mp3')
+    final locked = File(p.join(card.path, 'locked.mp3'))
       ..writeAsBytesSync(File('test/fixtures/tagged.mp3').readAsBytesSync());
     final chmod = Process.runSync('chmod', ['000', locked.path]);
     expect(chmod.exitCode, 0, reason: 'the test needs the file unreadable');
@@ -64,7 +66,7 @@ void main() {
     expect(again.found, 2);
     expect(again.added + again.updated + again.removed, 0);
 
-    final empty = Directory('${root.path}/empty')..createSync();
+    final empty = Directory(p.join(root.path, 'empty'))..createSync();
     final nothing = await lib.scan(empty);
     expect(nothing.found, 0);
   });
@@ -104,9 +106,9 @@ void main() {
     // nothing, and say which of the two happened.
     final lib = GxLibrary();
     await lib.scan(card);
-    final blue = '${card.path}/Blue Hour.mp3';
+    final blue = p.join(card.path, 'Blue Hour.mp3');
     final r = await lib.scan(card,
-        listed: [blue], listedError: 'Permission denied: ${card.path}/sub');
+        listed: [blue], listedError: 'Permission denied: ${p.join(card.path, 'sub')}');
     debugPrint('RESCAN half read: error=${r.error != null} found=${r.found} '
         'added=${r.added} removed=${r.removed} entries=${lib.length}');
     expect(r.found, 1, reason: 'the file that could be read is still a result');
@@ -120,7 +122,7 @@ void main() {
     // would be a second answer to a question already answered - and the one a
     // test could not fake.
     final lib = GxLibrary();
-    final blue = '${card.path}/Blue Hour.mp3';
+    final blue = p.join(card.path, 'Blue Hour.mp3');
     final r = await lib.scan(card, listed: [blue]);
     debugPrint('RESCAN listed one: found=${r.found} added=${r.added} '
         'keys=${lib.entries.keys.toList()}');

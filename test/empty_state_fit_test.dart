@@ -7,6 +7,7 @@ import 'package:gexoplayer/ui/theme.dart';
 
 import 'support.dart';
 
+
 /// The library's empty state at a large text setting and at the floor.
 ///
 /// An empty state is an icon, a title, a sentence and a button, centred in

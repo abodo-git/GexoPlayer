@@ -10,6 +10,8 @@ import 'package:gexoplayer/core/strings.dart';
 
 import 'support.dart';
 
+import 'package:path/path.dart' as p;
+
 Future<FakeBackend> pump(
   WidgetTester tester, {
   GxThemeMode theme = GxThemeMode.modern,
@@ -168,7 +170,7 @@ void main() {
         () => Future.delayed(const Duration(milliseconds: 300)),
       );
       await tester.pumpAndSettle();
-      await savePng(tester, key, '${dir!}/phone_${t.name}.png');
+      await savePng(tester, key, p.join(dir!, 'phone_${t.name}.png'));
     }, skip: dir == null);
     testWidgets('screenshot desktop ${t.name}', (tester) async {
       final key = GlobalKey();
@@ -177,7 +179,7 @@ void main() {
         () => Future.delayed(const Duration(milliseconds: 300)),
       );
       await tester.pumpAndSettle();
-      await savePng(tester, key, '${dir!}/desktop_${t.name}.png');
+      await savePng(tester, key, p.join(dir!, 'desktop_${t.name}.png'));
     }, skip: dir == null);
   }
 }

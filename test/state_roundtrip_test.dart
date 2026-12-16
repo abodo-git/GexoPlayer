@@ -28,6 +28,7 @@ import 'package:gexoplayer/core/playlist.dart';
 import 'package:gexoplayer/core/state.dart';
 import 'package:gexoplayer/core/strings.dart';
 
+
 /// Every key the saved state is allowed to contain. Adding a key to
 /// toJson() without adding it here is a test failure, not a silent gap.
 const knownKeys = <String>{

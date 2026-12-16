@@ -7,6 +7,7 @@ import 'package:gexoplayer/core/backend.dart';
 import 'package:gexoplayer/core/sleep_timer.dart';
 import 'package:gexoplayer/core/track.dart';
 
+
 /// The sleep timer's last five seconds.
 ///
 /// The timer fires while nobody is looking, which is the whole point of it, so

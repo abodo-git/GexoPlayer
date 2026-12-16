@@ -9,6 +9,7 @@ import 'package:gexoplayer/core/strings.dart';
 import 'menu_clamp.dart';
 import 'support.dart';
 
+
 /// Every menu in the player, at the narrowest width the app supports and at a
 /// wide one, in the app's Arabic direction. See test/menu_clamp.dart for why
 /// this is shared rather than one menu's private check.

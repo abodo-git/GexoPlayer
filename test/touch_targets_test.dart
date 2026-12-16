@@ -15,6 +15,7 @@ import 'package:gexoplayer/ui/theme.dart';
 
 import 'support.dart';
 
+
 /// How big a thumb's target actually is.
 ///
 /// Measured on the box the control paints and hits in. Checked against a real

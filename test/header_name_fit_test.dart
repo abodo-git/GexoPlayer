@@ -7,6 +7,7 @@ import 'package:gexoplayer/ui/player_page.dart';
 
 import 'support.dart';
 
+
 /// The header's name at 2x.
 ///
 /// The header declares a rule about its own name: the wordmark is painted at its

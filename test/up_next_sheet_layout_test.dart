@@ -9,6 +9,7 @@ import 'package:gexoplayer/ui/theme.dart';
 
 import 'support.dart';
 
+
 /// The up-next sheet's geometry, in both reading directions.
 ///
 /// Two readings of a frame were wrong until these numbers existed: that the

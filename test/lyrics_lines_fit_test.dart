@@ -9,6 +9,7 @@ import 'package:gexoplayer/ui/theme.dart';
 
 import 'support.dart';
 
+
 /// The lyric lines at a large text setting, in both languages.
 ///
 /// Then the floor, 360x480 at 2x in both languages, and what it found: the band

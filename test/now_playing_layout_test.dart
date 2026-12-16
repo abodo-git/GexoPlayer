@@ -16,6 +16,7 @@ import 'package:gexoplayer/ui/theme.dart';
 
 import 'support.dart';
 
+
 const _lrc =
     '[ti:Blue Hour]\n[00:00.00]Streetlights hum along the shore\n[00:05.00]Waves keep time on the empty pier\n'
     '[00:10.00]Hold the colour of the evening\n[00:15.00]Before it fades from here\n';

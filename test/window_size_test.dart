@@ -1,4 +1,6 @@
 import 'dart:io';
+
+import 'package:path/path.dart' as p;
 import 'dart:ui' show Size;
 
 import 'package:flutter_test/flutter_test.dart';
@@ -87,7 +89,7 @@ void main() {
 
     setUp(() {
       dir = Directory.systemTemp.createTempSync('gx_window_size');
-      log = File('${dir.path}/gexoplayer.log');
+      log = File(p.join(dir.path, 'gexoplayer.log'));
       GxAppLog.useForTesting(log);
     });
 
@@ -97,14 +99,14 @@ void main() {
     });
 
     test('a size written comes back', () async {
-      final store = GxWindowSizeStore(File('${dir.path}/window.json'));
+      final store = GxWindowSizeStore(File(p.join(dir.path, 'window.json')));
       expect(await store.read(), isNull, reason: 'first launch has no file');
       await store.write(const Size(1280, 720));
       expect(await store.read(), const Size(1280, 720));
     });
 
     test('a file that is not a size says so instead of guessing', () async {
-      final f = File('${dir.path}/window.json');
+      final f = File(p.join(dir.path, 'window.json'));
       await f.writeAsString('{"width": "wide", "height": 720}');
       final store = GxWindowSizeStore(f);
       expect(await store.read(), isNull);
@@ -113,7 +115,7 @@ void main() {
     });
 
     test('a file that is not JSON at all says so', () async {
-      final f = File('${dir.path}/window.json');
+      final f = File(p.join(dir.path, 'window.json'));
       await f.writeAsString('not json');
       final store = GxWindowSizeStore(f);
       expect(await store.read(), isNull);

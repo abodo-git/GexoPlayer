@@ -1,5 +1,7 @@
 import 'dart:io';
 
+import 'package:path/path.dart' as p;
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -112,7 +114,7 @@ void main() {
     // find nothing left to show rather than posting a duplicate.
     expect(find.byType(SnackBar), findsOneWidget);
     if (dir.isNotEmpty) {
-      await savePng(tester, key, '$dir/undo_toast.png');
+      await savePng(tester, key, p.join(dir, 'undo_toast.png'));
     }
     // The action label defaulted to black on this surface (1.25:1), which is
     // invisible: it has to be a tone that reads on the snackbar.

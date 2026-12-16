@@ -7,6 +7,7 @@ import 'package:gexoplayer/ui/player_page.dart';
 
 import 'support.dart';
 
+
 /// The playlists sheet's smart chips at a large text setting and at the floor.
 ///
 /// The chips are a horizontal row inside a sheet: each one is a name and a count,

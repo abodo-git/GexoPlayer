@@ -1,4 +1,6 @@
 import 'dart:io';
+
+import 'package:path/path.dart' as p;
 import 'dart:ui' show ErrorCallback, PlatformDispatcher;
 
 import 'package:flutter/foundation.dart';
@@ -26,7 +28,7 @@ void main() {
 
   setUp(() {
     dir = Directory.systemTemp.createTempSync('gx_crash_log');
-    log = File('${dir.path}/gexoplayer.log');
+    log = File(p.join(dir.path, 'gexoplayer.log'));
     GxAppLog.useForTesting(log);
     previous = FlutterError.onError;
     previousPlatform = PlatformDispatcher.instance.onError;

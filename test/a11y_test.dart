@@ -12,6 +12,7 @@ import 'package:gexoplayer/ui/theme.dart';
 
 import 'support.dart';
 
+
 /// The colour a piece of text is actually painted with.
 Color? painted(WidgetTester tester, Finder f) =>
     tester.renderObject<RenderParagraph>(f).text.style?.color;

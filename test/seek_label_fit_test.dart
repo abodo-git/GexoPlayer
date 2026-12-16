@@ -8,6 +8,7 @@ import 'package:gexoplayer/ui/seek_slider.dart';
 
 import 'support.dart';
 
+
 /// The seek row's two time labels at 2x, in the wide split and at the floor.
 ///
 /// The row is a slider with two labels under it: the position on one side, the

@@ -8,6 +8,7 @@ import 'package:gexoplayer/ui/player_page.dart';
 
 import 'support.dart';
 
+
 /// The medium layout at its own floor, at 1x and at 2x.
 ///
 /// The medium layout declares 420x600 as its minimum and the window enforces it,

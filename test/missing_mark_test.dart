@@ -1,5 +1,7 @@
 import 'dart:io';
 
+import 'package:path/path.dart' as p;
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gexoplayer/core/audio_engine.dart';
 import 'package:gexoplayer/core/backend.dart';
@@ -24,7 +26,7 @@ void main() {
   });
 
   File file(String name, {bool create = true}) {
-    final f = File('${tmp.path}/$name');
+    final f = File(p.join(tmp.path, name));
     if (create && !f.existsSync()) f.writeAsStringSync('not really audio');
     return f;
   }

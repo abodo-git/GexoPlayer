@@ -10,6 +10,7 @@ import 'package:gexoplayer/ui/theme.dart';
 
 import 'support.dart';
 
+
 /// Keyboard focus has to be visible.
 ///
 /// Measured off the pixels before this ring existed: the framework's own focus

@@ -13,6 +13,7 @@ import 'package:gexoplayer/ui/theme.dart';
 
 import 'support.dart';
 
+
 /// The now playing page at the window's floor and at a large text setting.
 ///
 /// The page's cover is sized from the space left after the rows above and below

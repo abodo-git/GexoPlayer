@@ -11,6 +11,7 @@ import 'package:gexoplayer/ui/player_page.dart';
 
 import 'support.dart';
 
+
 GxTrack tk(String path, String title, {int? sec}) => GxTrack(path, title)
   ..duration = sec == null ? null : Duration(seconds: sec)
   ..metaLoaded = true;

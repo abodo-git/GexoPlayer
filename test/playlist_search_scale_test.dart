@@ -3,6 +3,7 @@ import 'package:gexoplayer/core/playlist.dart';
 import 'package:gexoplayer/core/text_fold.dart';
 import 'package:gexoplayer/core/track.dart';
 
+
 /// The playlist search was the same defect as the library search, one layer
 /// down: every keystroke folded every track's title, artist, album and file
 /// name again. These are counts, not timings, so a slow machine cannot turn

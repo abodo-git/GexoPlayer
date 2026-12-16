@@ -1,6 +1,8 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:path/path.dart' as p;
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gexoplayer/core/library.dart';
 import 'package:gexoplayer/core/m3u.dart';
@@ -25,18 +27,18 @@ void main() {
 
   for (final e in garbage.entries) {
     test('state store survives ${e.key}', () async {
-      final f = File('${tmp.path}/state.json')..writeAsStringSync(e.value);
+      final f = File(p.join(tmp.path, 'state.json'))..writeAsStringSync(e.value);
       final s = await StateStore(file: f).load();
       expect(s.tracks, isEmpty);
       expect(s.volume, 0.8);
     });
     test('library store survives ${e.key}', () async {
-      final f = File('${tmp.path}/lib.json')..writeAsStringSync(e.value);
+      final f = File(p.join(tmp.path, 'lib.json'))..writeAsStringSync(e.value);
       final l = await GxLibraryStore(() async => f).load();
       expect(l.length, 0);
     });
     test('tag overrides survive ${e.key}', () async {
-      final f = File('${tmp.path}/tags.json')..writeAsStringSync(e.value);
+      final f = File(p.join(tmp.path, 'tags.json'))..writeAsStringSync(e.value);
       expect((await GxTagOverrides.load(f)).edits, isEmpty);
     });
   }
@@ -58,7 +60,7 @@ void main() {
   });
 
   test('save is atomic: round trip leaves no temp file', () async {
-    final f = File('${tmp.path}/sub/state.json');
+    final f = File(p.join(tmp.path, 'sub', 'state.json'));
     final store = StateStore(file: f);
     final s = GxPlayerState()
       ..tracks = ['/a.mp3']
@@ -103,7 +105,7 @@ void main() {
     // a restart would run, and every collection is compared with the original -
     // a field that toJson forgets is a field the person loses at the next
     // launch, with nothing said.
-    final file = File('${tmp.path}/library.json');
+    final file = File(p.join(tmp.path, 'library.json'));
     final lib = GxLibrary();
     lib.roots.addAll(['/music', '/more music']);
     lib.entries['/music/one.mp3'] = GxEntry(

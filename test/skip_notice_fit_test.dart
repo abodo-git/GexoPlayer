@@ -12,6 +12,7 @@ import 'package:gexoplayer/ui/theme.dart';
 
 import 'support.dart';
 
+
 /// The skip notice inside its reserved row, at 1x and at 2x.
 ///
 /// The notice is the one line on this screen that appears and disappears, and

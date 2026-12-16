@@ -1,6 +1,8 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:path/path.dart' as p;
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gexoplayer/core/library.dart';
 
@@ -8,16 +10,16 @@ void main() {
   late Directory tmp;
   setUp(() {
     tmp = Directory.systemTemp.createTempSync('gxlib');
-    Directory('${tmp.path}/Albums/Poems').createSync(recursive: true);
-    Directory('${tmp.path}/Loose').createSync();
+    Directory(p.join(tmp.path, 'Albums', 'Poems')).createSync(recursive: true);
+    Directory(p.join(tmp.path, 'Loose')).createSync();
     File('test/fixtures/tagged.mp3')
-        .copySync('${tmp.path}/Albums/Poems/02 Blue Hour.mp3');
+        .copySync(p.join(tmp.path, 'Albums', 'Poems', '02 Blue Hour.mp3'));
     File('test/fixtures/tagged.flac')
-        .copySync('${tmp.path}/Albums/Poems/01 Amber.flac');
+        .copySync(p.join(tmp.path, 'Albums', 'Poems', '01 Amber.flac'));
     File('test/fixtures/untagged_song.mp3')
-        .copySync('${tmp.path}/Loose/untagged_song.mp3');
-    File('test/fixtures/broken.mp3').copySync('${tmp.path}/Loose/broken.mp3');
-    File('${tmp.path}/Loose/notes.txt').writeAsStringSync('ignore me');
+        .copySync(p.join(tmp.path, 'Loose', 'untagged_song.mp3'));
+    File('test/fixtures/broken.mp3').copySync(p.join(tmp.path, 'Loose', 'broken.mp3'));
+    File(p.join(tmp.path, 'Loose', 'notes.txt')).writeAsStringSync('ignore me');
   });
   tearDown(() => tmp.deleteSync(recursive: true));
 
@@ -47,8 +49,8 @@ void main() {
     final again = await lib.scan(tmp);
     expect(again.added, 0);
     expect(again.updated, 0);
-    File('${tmp.path}/Loose/untagged_song.mp3').deleteSync();
-    File('test/fixtures/tagged.flac').copySync('${tmp.path}/Loose/new.flac');
+    File(p.join(tmp.path, 'Loose', 'untagged_song.mp3')).deleteSync();
+    File('test/fixtures/tagged.flac').copySync(p.join(tmp.path, 'Loose', 'new.flac'));
     final r = await lib.scan(tmp);
     expect(r.added, 1);
     expect(r.removed, 1);
@@ -188,7 +190,7 @@ void main() {
   });
 
   test('store survives missing and corrupt files', () async {
-    final f = File('${tmp.path}/lib.json');
+    final f = File(p.join(tmp.path, 'lib.json'));
     final store = GxLibraryStore(() async => f);
     expect((await store.load()).length, 0);
     f.writeAsStringSync('{not json');

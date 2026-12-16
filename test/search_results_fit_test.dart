@@ -7,6 +7,7 @@ import 'package:gexoplayer/ui/theme.dart';
 
 import 'support.dart';
 
+
 /// The library's search results at a large text setting and at the floor.
 ///
 /// Searching replaces the whole body with a result list under the app bar's

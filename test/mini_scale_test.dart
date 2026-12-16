@@ -10,6 +10,7 @@ import 'package:gexoplayer/ui/player_page.dart';
 
 import 'support.dart';
 
+
 /// The mini player at a large text setting.
 ///
 /// The mini player sizes itself from its own layout - it asks the window for the

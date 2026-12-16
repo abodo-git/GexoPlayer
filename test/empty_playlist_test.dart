@@ -1,5 +1,7 @@
 import 'dart:io';
 
+import 'package:path/path.dart' as p;
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gexoplayer/core/backend.dart';
@@ -73,7 +75,7 @@ void main() {
       findsOneWidget,
     );
     if (dir.isNotEmpty) {
-      await savePng(tester, key, '$dir/playlist_empty_row.png');
+      await savePng(tester, key, p.join(dir, 'playlist_empty_row.png'));
     }
   });
 
@@ -91,7 +93,7 @@ void main() {
     expect(find.byKey(const ValueKey('empty-add-library')), findsOneWidget);
     expect(find.byKey(const ValueKey('empty-add-files')), findsNothing);
     if (dir.isNotEmpty) {
-      await savePng(tester, key, '$dir/queue_empty_playlist.png');
+      await savePng(tester, key, p.join(dir, 'queue_empty_playlist.png'));
     }
   });
 }

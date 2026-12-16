@@ -1,5 +1,7 @@
 import 'dart:io';
 
+import 'package:path/path.dart' as p;
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gexoplayer/core/library.dart';
 import 'package:gexoplayer/core/tag_overrides.dart';
@@ -106,7 +108,7 @@ void main() {
   test('a scan invalidates it', () async {
     final dir = Directory.systemTemp.createTempSync('gxgroup');
     addTearDown(() => dir.deleteSync(recursive: true));
-    File('${dir.path}/one.mp3').writeAsBytesSync(List.filled(16, 0));
+    File(p.join(dir.path, 'one.mp3')).writeAsBytesSync(List.filled(16, 0));
 
     final l = GxLibrary();
     await l.scan(dir);
@@ -114,7 +116,7 @@ void main() {
     expect(albums, hasLength(1));
     expect(albums.single.tracks, hasLength(1));
 
-    File('${dir.path}/two.mp3').writeAsBytesSync(List.filled(16, 0));
+    File(p.join(dir.path, 'two.mp3')).writeAsBytesSync(List.filled(16, 0));
     await l.scan(dir);
     expect(
       l.albums().single.tracks.length,

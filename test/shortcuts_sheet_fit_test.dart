@@ -7,6 +7,7 @@ import 'package:gexoplayer/ui/shortcuts_sheet.dart';
 
 import 'support.dart';
 
+
 /// The keyboard shortcuts sheet at a large text setting and at the medium floor.
 ///
 /// Each row is a fixed 148 wide key column and a description beside it, in a

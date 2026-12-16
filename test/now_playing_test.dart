@@ -1,5 +1,7 @@
 import 'dart:io';
 
+import 'package:path/path.dart' as p;
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gexoplayer/core/audio_engine.dart';
@@ -146,7 +148,7 @@ void main() {
     final key = await pump(tester);
     pos.value = const Duration(seconds: 12);
     await tester.pumpAndSettle();
-    await savePng(tester, key, '${dir!}/now_playing.png');
+    await savePng(tester, key, p.join(dir!, 'now_playing.png'));
   }, skip: dir == null);
 
   testWidgets('a lyric line past the end of the track says so instead of seeking',

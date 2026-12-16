@@ -5,6 +5,7 @@ import 'package:gexoplayer/core/playlist.dart';
 import 'package:gexoplayer/core/state.dart';
 import 'package:gexoplayer/core/track.dart';
 
+
 void main() {
   late FakeBackend fake;
   late AudioEngine e;
