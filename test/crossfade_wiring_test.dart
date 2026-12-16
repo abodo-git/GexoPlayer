@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gexoplayer/core/audio_engine.dart';
@@ -10,6 +12,15 @@ import 'package:gexoplayer/core/track.dart';
 /// enters the window the next track opens on the *other* side, that the side
 /// fading in starts silent and rises while the other falls, and that the side
 /// which rose is the one the engine calls audible afterwards.
+/// A decoder that refuses the file it is given, the way mpv does when it will
+/// not parse one: the open itself throws.
+class _RefusingBackend extends FakeBackend {
+  @override
+  Future<void> open(String path, {bool play = true}) async {
+    throw const FileSystemException('the decoder refused the file');
+  }
+}
+
 void main() {
   List<GxTrack> three() => [
         GxTrack('/a.mp3', 'A'),
@@ -283,5 +294,38 @@ void main() {
           reason: 'it comes up under the sleep fade, not at full scale');
       engine.sleep.cancel();
     });
+  });
+
+  test('a fade whose incoming track will not open leaves the old one playing',
+      () async {
+    // The ramp is only worth starting if the other side can actually take the
+    // track. When the decoder refuses it, swapping to that side leaves the
+    // player on a decoder with nothing open, having stopped the track that was
+    // playing, which is silence with the screen still saying it is playing.
+    final first = FakeBackend();
+    final second = _RefusingBackend();
+    final engine = AudioEngine(
+      backend: first,
+      newBackend: () => second,
+      onChanged: () {},
+      checkFiles: false,
+    );
+    addTearDown(engine.dispose);
+    await engine.setCrossfade(const Duration(milliseconds: 200));
+    await engine.addTracks(three());
+    first.emitDuration(const Duration(seconds: 10));
+    await Future<void>.delayed(Duration.zero);
+
+    first.emitPosition(const Duration(milliseconds: 9900));
+    await Future<void>.delayed(const Duration(milliseconds: 400));
+
+    expect(first.stops, 0,
+        reason: 'the track that was playing was never stopped: the fade had '
+            'nothing to swap to');
+    expect(first.isPlaying, isTrue,
+        reason: 'it is still the audible side and it is still playing');
+    expect(first.volume, greaterThan(50),
+        reason: 'and its gain came back up: the ramp does not carry on into a '
+            'side that never opened');
   });
 }
