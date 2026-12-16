@@ -1075,3 +1075,30 @@ matters, so the local line is for catching obvious breakage in seconds.
 What the rule costs, and what keeps it honest: one push, then the Windows
 verdict is the next thing read, before any other commit. A red run is the only
 work until it is green, and the red is reported when it is seen.
+
+## The local line, defined
+
+Every cycle runs these five things before a push, whatever the change is:
+
+1. the analyzer, through `tool/gates.sh --shard 1/16`, on its zero budget for
+errors, warnings and infos;
+2. the pre-push hook gate, through `tool/gates.sh`;
+3. shard 1 of the suite;
+4. the adjacent tests of the files the change touches;
+5. the guard tests: `test/log_teardown_guard_test.dart`,
+`test/path_shape_guard_test.dart`, `test/semantics_finder_guard_test.dart`,
+`test/unawaited_guard_test.dart` and `test/workflow_guard_test.dart`.
+
+The guard tests are in that list for every change, not only when a change lands
+in the shard that holds them. They are the cheapest tests in the repository and
+they hold the rules the rest of the work depends on, so a guard that only runs
+when someone happens to touch its shard is the same defect as a check that
+cannot run.
+
+That is not hypothetical. The first engine change after the adjacent-set rule
+was written - e2987af, the fade that aborts when the side fading in fails -
+passed the analyzer, shard 1 and ten adjacent files locally, and the Windows
+suite refused it on `test/unawaited_guard_test.dart`: a log write on the side
+that is not audible dropped its rejection with no comment saying why. The local
+line had a hole where the guard tests live, and the first change through it
+found the hole. The fix was one comment. The lesson is the list above.
