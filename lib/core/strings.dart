@@ -395,6 +395,7 @@ const _ar = <String, String>{
   'Nothing playing': 'لا شيء قيد التشغيل',
   'Skipped': 'تم التخطي',
   '(file missing)': '(الملف غير موجود)',
+  '(playback failed)': '(تعذر التشغيل)',
   'Scan a folder': 'فحص مجلد',
   'Add files': 'إضافة ملفات',
   'Add folder': 'إضافة مجلد',

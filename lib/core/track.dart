@@ -60,6 +60,16 @@ class GxTrack {
   /// Set when the file could not be found or played; skipped on advance.
   bool missing = false;
 
+  /// Set when the file was there and would not play.
+  ///
+  /// A different mark from [missing] on purpose: a file on a drive that is not
+  /// mounted comes back, and a rescan clears that mark because a rescan can fix
+  /// it. A file that will not parse is present and broken, a rescan will not
+  /// touch it, and offering to remove it from the queue as if it were gone is
+  /// the wrong offer. From the person's side the two are one thing - this row
+  /// will not play - so they are marked the same way and said differently.
+  bool failed = false;
+
   GxTrack(this.path, this._title);
 
   factory GxTrack.fromPath(String path) =>
