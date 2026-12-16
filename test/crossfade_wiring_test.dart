@@ -903,4 +903,35 @@ void main() {
             'engine that disposes one of its two leaves the other alive for the '
             'life of the process');
   });
+
+  test('the spare is given the same backend options as the first decoder',
+      () async {
+    // gapless and prefetch are set on the decoder the engine is made with, and
+    // the spare is made later, by newBackend. A decoder made without them is a
+    // decoder that behaves differently from the one it replaces - which is the
+    // shape of every defect this evening.
+    final first = FakeBackend();
+    final second = FakeBackend();
+    final engine = AudioEngine(
+      backend: first,
+      newBackend: () => second,
+      onChanged: () {},
+      checkFiles: false,
+    );
+    addTearDown(engine.dispose);
+    expect(first.options['gapless-audio'], 'yes');
+    expect(first.options['prefetch-playlist'], 'yes');
+
+    await engine.setCrossfade(const Duration(milliseconds: 200));
+    await engine.addTracks(three());
+    first.emitDuration(const Duration(seconds: 10));
+    await Future<void>.delayed(Duration.zero);
+    first.emitPosition(const Duration(milliseconds: 9900));
+    await Future<void>.delayed(const Duration(milliseconds: 400));
+
+    expect(second.opened, '/b.mp3', reason: 'the spare exists');
+    expect(second.options['gapless-audio'], 'yes',
+        reason: 'the spare was given the option the first decoder has');
+    expect(second.options['prefetch-playlist'], 'yes');
+  });
 }
