@@ -1,12 +1,13 @@
 /// The guard tests, and whether a run of them passed, as plain Dart with no
 /// I/O of its own.
 ///
-/// The files whose names end in `_guard_test.dart` hold the rules the rest of
-/// the work depends on: the unawaited rule, the path shape, the log teardown,
-/// the semantics finder and the workflow guard. They used to run only when a
-/// change happened to land in the shard that holds them. The engine change at
-/// e2987af passed the analyzer, shard 1 and ten adjacent files locally and was
-/// refused on Windows by the unawaited guard: the local line had a hole where
+/// The guard tests hold the rules the rest of the work depends on: the
+/// unawaited rule, the path shape, the log teardown, the semantics finder, the
+/// workflow guard, and the rule that every path named in a comment exists. They
+/// used to run only when a change happened to land in the shard that holds
+/// them. Two engine changes in one evening passed the analyzer, shard 1 and ten
+/// adjacent files locally and were refused on Windows - first by the unawaited
+/// guard, then by the comment-paths guard - so the local line had a hole where
 /// the guard tests live.
 ///
 /// They are seconds of work, so the gate runs them every cycle. This is the
@@ -16,15 +17,26 @@
 /// Windows.
 library;
 
-/// The guard tests in [names], a listing of the test directory's file names.
+/// The line a test file carries to be in the guard set, anywhere in its first
+/// few lines: `// gate: guard`.
 ///
-/// Derived from the directory rather than typed into a list: a guard test added
-/// tomorrow is in the set the same day, and one deleted is gone from the line
-/// rather than silently still named.
-List<String> guardTests(Iterable<String> names) {
-  final out = names
-      .where((n) => n.endsWith('_guard_test.dart'))
-      .map((n) => 'test/$n')
+/// A marker rather than a list, because the set has to grow without anyone
+/// editing the gate, and a name suffix alone was not enough: the guard that
+/// caught the second failure that evening was `comment_refs_test.dart`, which
+/// follows no naming rule at all. A test file that holds a rule says so.
+const guardMarker = '// gate: guard';
+
+/// The guard tests in [sources], which maps a test file's name to the text at
+/// the top of it.
+///
+/// A file is in the set when its name ends in `_guard_test.dart` - the shape
+/// the first five share - or when it carries [guardMarker]. Both are read from
+/// the directory: nothing here is a list somebody maintains.
+List<String> guardTests(Map<String, String> sources) {
+  final out = sources.entries
+      .where((e) =>
+          e.key.endsWith('_guard_test.dart') || e.value.contains(guardMarker))
+      .map((e) => 'test/${e.key}')
       .toList()
     ..sort();
   return out;
@@ -66,5 +78,12 @@ List<String> guardTests(Iterable<String> names) {
 /// The short name of a guard test file: `test/unawaited_guard_test.dart` reads
 /// as `unawaited` in the line, which is what a person looking at a failure
 /// wants to see.
-String guardName(String path) =>
-    path.split('/').last.replaceAll('_guard_test.dart', '');
+String guardName(String path) {
+  final name = path.split('/').last;
+  for (final suffix in ['_guard_test.dart', '_test.dart']) {
+    if (name.endsWith(suffix)) {
+      return name.substring(0, name.length - suffix.length);
+    }
+  }
+  return name;
+}

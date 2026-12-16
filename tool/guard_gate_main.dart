@@ -19,11 +19,16 @@ void main(List<String> args) {
         stderr.writeln('no such directory: ${args[1]}');
         exit(3);
       }
-      final names = dir
-          .listSync()
-          .map((e) => e.uri.pathSegments.last)
-          .where((n) => n.endsWith('.dart'));
-      stdout.writeln(guardTests(names).join(' '));
+      final sources = <String, String>{};
+      for (final e in dir.listSync()) {
+        final name = e.uri.pathSegments.last;
+        if (!name.endsWith('.dart')) continue;
+        // The top of the file is where a marker lives; reading the whole of
+        // every test file to find one line would be work for nothing.
+        final text = (e as File).readAsLinesSync();
+        sources[name] = text.take(12).join('\n');
+      }
+      stdout.writeln(guardTests(sources).join(' '));
     case '--line':
       if (args.length < 3) {
         stderr.writeln('usage: guard_gate_main --line OUTPUT EXITCODE FILE...');

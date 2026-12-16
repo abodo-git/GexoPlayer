@@ -16,13 +16,13 @@ import '../tool/guard_gate.dart';
 ///     the defect this whole file exists for.
 void main() {
   test('the set is every guard test in the directory, and only those', () {
-    final set = guardTests([
-      'audio_engine_test.dart',
-      'unawaited_guard_test.dart',
-      'workflow_guard_test.dart',
-      'path_shape_guard_test.dart',
-      'support.dart',
-    ]);
+    final set = guardTests({
+      'audio_engine_test.dart': 'import ...;',
+      'unawaited_guard_test.dart': 'import ...;',
+      'workflow_guard_test.dart': 'import ...;',
+      'path_shape_guard_test.dart': 'import ...;',
+      'support.dart': 'class Support {}',
+    });
     expect(set, [
       'test/path_shape_guard_test.dart',
       'test/unawaited_guard_test.dart',
@@ -33,8 +33,22 @@ void main() {
   test('a guard test added to the directory is in the set the same day', () {
     // The plant: a name nobody wrote into the gate. A set kept as a list would
     // miss it, and the line would be shorter without saying so.
-    final set = guardTests(['a_new_guard_test.dart']);
+    final set = guardTests({'a_new_guard_test.dart': 'import ...;'});
     expect(set, ['test/a_new_guard_test.dart']);
+  });
+
+  test('a rule test that follows no naming rule is in the set by its marker',
+      () {
+    // The guard that caught the second failure of that evening was
+    // comment_refs_test.dart, which ends in no guard suffix. A suffix alone
+    // would have left it out of the cycle it was needed in.
+    final set = guardTests({
+      'comment_refs_test.dart': '// gate: guard\nimport ...;',
+      'queue_edit_test.dart': 'import ...;',
+    });
+    expect(set, ['test/comment_refs_test.dart']);
+    expect(guardName(set.single), 'comment_refs',
+        reason: 'the line names it by what it holds, not by its file name');
   });
 
   test('a passing run names every file it ran', () {
