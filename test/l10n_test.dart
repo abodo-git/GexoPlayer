@@ -163,6 +163,14 @@ void main() {
     }
   });
 
+  test('the library summary puts the verb before the count in Arabic', () {
+    GxL10n.lang = GxLang.ar;
+    expect(trScanResult(12, 3, 1, 0), 'المكتبة: أُضيف 12، حُدّث 3، حُذف 1');
+    GxL10n.lang = GxLang.en;
+    expect(trScanResult(12, 3, 1, 0), 'Library: 12 added, 3 updated, 1 removed');
+    GxL10n.lang = GxLang.en;
+  });
+
   test('Arabic lookup falls back to English for unknown keys', () {
     GxL10n.lang = GxLang.ar;
     addTearDown(() => GxL10n.lang = GxLang.en);

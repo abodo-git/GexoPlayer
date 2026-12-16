@@ -627,8 +627,10 @@ const _ar = <String, String>{
   'Soft': 'ناعم',
   'Soft rock': 'روك ناعم',
   'Techno': 'تكنو',
+  // Arabic puts the verb first: "أُضيف 12" is how a count is reported, and
+  // "12 أضيف" is the English order wearing Arabic words.
   'Library: {} added, {} updated, {} removed':
-      'المكتبة: {} أضيف، {} حُدّث، {} حُذف',
+      'المكتبة: أُضيف {}، حُدّث {}، حُذف {}',
   ', {} with no tags': '، {} بلا وسوم',
   'Nothing queued after this track': 'لا شيء بعد هذا المقطع',
   'Repeat the list and it starts again.': 'كرّر القائمة لتعود من البداية.',
