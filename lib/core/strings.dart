@@ -191,6 +191,11 @@ String trSkippedMissing(int n) => tr(
 String trRemovedUnplayable(int n) =>
     tr('Removed {} that could not play.').replaceFirst('{}', trTracks(n));
 
+/// The lines a playlist file carried that could not be read, in the form the
+/// count takes.
+String trUnreadableLines(int n) =>
+    tr('{} in that playlist could not be read').replaceFirst('{}', trLines(n));
+
 String trNotWritten(int n) => tr(
       '{} were not written: their names contain a line break',
     ).replaceFirst('{}', trTracks(n));
@@ -243,6 +248,20 @@ String trAlbums(int n) => _count(
   few: 'albums',
   many: 'album (eleven or more)',
   other: 'album',
+);
+
+/// "3 lines" / "3 أسطر", by the same rules. A playlist file is counted in
+/// lines, not tracks, and Arabic inflects this noun differently from tracks.
+String trLines(int n) => _count(
+  n,
+  enOne: 'line',
+  enMany: 'lines',
+  zero: 'No lines',
+  one: 'One line',
+  two: 'Two lines',
+  few: 'lines',
+  many: 'line (eleven or more)',
+  other: 'line',
 );
 
 /// "3 results" / "3 نتائج", by the same rules.
@@ -577,8 +596,8 @@ const _ar = <String, String>{
   'Imported {}': 'تم استيراد {}',
   '{} were not written: their names contain a line break':
       'لم تُكتب {}: أسماؤها تحتوي على سطر جديد',
-  '{} lines in that playlist could not be read':
-      '{} سطرًا في قائمة التشغيل هذه تعذرت قراءته',
+  '{} in that playlist could not be read':
+      'تعذّرت قراءة {} في قائمة التشغيل هذه',
   'Playlist saved: {}': 'تم حفظ القائمة: {}',
   'Saved playlist "{}"': 'تم حفظ القائمة «{}»',
   'Stop after {} min': 'الإيقاف بعد {} دقيقة',
@@ -621,6 +640,12 @@ const _ar = <String, String>{
       'افتح قائمة أي مقطع واختر إضافة إلى المفضلة ليصل إلى هنا.',
   'Play something and it shows up here.': 'شغّل أي شيء ليظهر هنا.',
   'results': 'نتائج',
+  'lines': 'أسطر',
+  'line (eleven or more)': 'سطرًا',
+  'line': 'سطر',
+  'No lines': 'لا أسطر',
+  'One line': 'سطر واحد',
+  'Two lines': 'سطران',
   'result': 'نتيجة',
   'Keyboard shortcuts': 'اختصارات لوحة المفاتيح',
   'Play or pause': 'تشغيل أو إيقاف مؤقت',

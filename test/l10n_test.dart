@@ -86,6 +86,22 @@ void main() {
     GxL10n.lang = GxLang.en;
   });
 
+  test('a playlist file is counted in lines, in the form the count takes', () {
+    GxL10n.lang = GxLang.ar;
+    expect(trLines(3), '3 أسطر');
+    expect(trLines(15), '15 سطرًا');
+    expect(trLines(2), 'سطران');
+    expect(trLines(1), 'سطر واحد');
+    expect(trLines(0), 'لا أسطر');
+    expect(trUnreadableLines(3), 'تعذّرت قراءة 3 أسطر في قائمة التشغيل هذه');
+    expect(trUnreadableLines(15), 'تعذّرت قراءة 15 سطرًا في قائمة التشغيل هذه');
+    GxL10n.lang = GxLang.en;
+    expect(trLines(3), '3 lines');
+    expect(trUnreadableLines(3),
+        '3 lines in that playlist could not be read');
+    GxL10n.lang = GxLang.en;
+  });
+
   test('Arabic lookup falls back to English for unknown keys', () {
     GxL10n.lang = GxLang.ar;
     addTearDown(() => GxL10n.lang = GxLang.en);

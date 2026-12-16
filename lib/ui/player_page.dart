@@ -1453,8 +1453,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
       if (read2.unreadable > 0) {
         // Seven of ten is not the whole file: the sentence names the lines it
         // could not use, or the person believes the playlist was imported.
-        final lost = tr('{} lines in that playlist could not be read')
-            .replaceFirst('{}', '${read2.unreadable}');
+        final lost = trUnreadableLines(read2.unreadable);
         said = '$said $lost';
       }
       messenger.showSnackBar(SnackBar(content: Text(said)));
