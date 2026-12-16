@@ -1092,10 +1092,12 @@ errors, warnings and infos;
 The guard tests are in that list for every change, not only when a change lands
 in the shard that holds them, and `tool/gates.sh` runs them itself - on a full
 run and on a `--shard` run alike - so the line says which ones ran rather than
-relying on the person running them to remember. The set is every file in `test/`
-whose name ends in `_guard_test.dart`, derived from the directory, and the line
-names each one: `guard tests: log_teardown, path_shape, semantics_finder,
-unawaited, workflow - 26 tests, 0 failing, pass`. They are the cheapest tests in the repository and
+relying on the person running them to remember. The set is derived from the test
+directory by name rather than typed into the gate, so a sixth guard is in it the
+day it is written, and the line names each one:
+
+    guard tests: log_teardown, path_shape, semantics_finder, unawaited,
+    workflow - 26 tests, 0 failing, pass They are the cheapest tests in the repository and
 they hold the rules the rest of the work depends on, so a guard that only runs
 when someone happens to touch its shard is the same defect as a check that
 cannot run.
