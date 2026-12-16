@@ -1031,6 +1031,11 @@ class AudioEngine {
     if (t.missing) _noteMissingChanged();
     t.missing = false;
     playbackError = null;
+    // The mark is about the last attempt, so a new attempt clears it here -
+    // before the open, not after it. After it would be a race with the failure
+    // itself: a side that takes the file and then reports a failure can be
+    // marked and then un-marked by the same call that opened it.
+    _clearFailed(t);
     noteProgress(); // leaving the previous track
     _lastPos = Duration.zero;
     _lastDur = Duration.zero;
@@ -1055,7 +1060,15 @@ class AudioEngine {
       await into.open(t.path, play: play);
       // A side that is being faded in starts silent: the ramp is what brings
       // it up, and starting at the app's volume would be a step, not a fade.
-      if (side != null) await into.setVolume(level);
+      if (side != null) {
+        await into.setVolume(level);
+        // The rate and the filter belong to the side being heard, and this side
+        // is heard from the first step of the ramp, not from the handover: set
+        // here, beside the volume the fade already sets, a ramp cannot blend
+        // two rates or drop the equalizer halfway through.
+        await into.setSpeed(_speed);
+        await into.setFilter(_afChain());
+      }
     } catch (e) {
       // A backend can refuse the open itself, and that is the same news as an
       // error on its stream: mark it, log it, skip what is gone - the work the
@@ -1065,9 +1078,6 @@ class AudioEngine {
       await _onPlayError('$e');
       rethrow;
     }
-    // It opened, so it plays: whatever it did last time is not what it is doing
-    // now, and a mark that outlived the failure would be a lie about the file.
-    _clearFailed(t);
     final at = resume[t.path];
     if (at != null) {
       // The same rule as a restore: a seek waits for the backend to say the
@@ -1366,6 +1376,10 @@ class AudioEngine {
   Future<void> setSpeed(double s) async {
     _speed = s.clamp(0.5, 2.0).toDouble();
     await audible.setSpeed(_speed);
+    // During a fade the person is hearing both sides, so a rate that landed on
+    // one of them would change at the handover rather than now.
+    final spare = _spare;
+    if (_fading && spare != null) await spare.setSpeed(_speed);
     onChanged();
   }
 
@@ -1455,6 +1469,10 @@ class AudioEngine {
   /// Push the current EQ bands to the backend and re-apply volume (preamp).
   Future<void> applyEq() async {
     await audible.setFilter(_afChain());
+    // Same reason as the speed: both sides are audible during a fade, and a
+    // filter that reached only one of them would come and go at the handover.
+    final spare = _spare;
+    if (_fading && spare != null) await spare.setFilter(_afChain());
     await _applyVolume();
     onChanged();
   }
