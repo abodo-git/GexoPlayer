@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gexoplayer/core/m3u.dart';
 import 'package:gexoplayer/core/track.dart';
@@ -50,21 +52,32 @@ void main() {
     expect(decoded, tracks.map((t) => t.path).toList());
   });
 
-  test('a line that cannot become a path is counted, not passed over', () {
+  test('a file URI with an authority: a share on Windows, no path elsewhere',
+      () {
     // The importer's sentence says "imported N tracks", which reads as the
     // whole file unless the lines that were dropped are counted somewhere. They
     // are counted here; the screen says the number.
-    // A file URI with an authority has no path on this platform: that is the
-    // shape of line the parser drops, and it is the one a shared playlist from
-    // Windows carries.
+    //
+    // What such a line means depends on the platform. On Windows
+    // `file://host/x.mp3` is a share - `//host/x.mp3`, the UNC path for
+    // `\\host\x.mp3` - which is a real file a playlist can name, so it imports
+    // and nothing is lost. On POSIX there is no local path behind it, so it is
+    // dropped and counted.
     final report =
         GxM3u.decodeReport('a.mp3\nfile://host/x.mp3\nb.mp3\n');
-    expect(slashed(report.paths), ['a.mp3', 'b.mp3']);
-    expect(report.unreadable, 1,
-        reason: 'one line named a file:// that has no path to give');
+    if (Platform.isWindows) {
+      expect(slashed(report.paths), ['a.mp3', '//host/x.mp3', 'b.mp3'],
+          reason: 'a share path is a path here, so it is kept');
+      expect(report.unreadable, 0,
+          reason: 'the line named a file this machine can reach');
+    } else {
+      expect(slashed(report.paths), ['a.mp3', 'b.mp3']);
+      expect(report.unreadable, 1,
+          reason: 'one line named a file:// that has no path to give');
+    }
     expect(slashed(GxM3u.decode('a.mp3\nfile://host/x.mp3\nb.mp3\n')),
-        ['a.mp3', 'b.mp3'],
-        reason: 'the paths-only answer stays what it always was');
+        slashed(report.paths),
+        reason: 'the paths-only answer agrees with the report');
   });
 
   test('a track whose name carries a line break is left out and counted', () {

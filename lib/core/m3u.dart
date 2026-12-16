@@ -61,6 +61,13 @@ class GxM3u {
           unreadable++;
           continue;
         }
+        // On Windows a file URI with an authority is a share, and
+        // `//host/share/x.mp3` is the UNC path for `\\host\share\x.mp3`. It
+        // is normalized so it matches the separator the library stores. Only
+        // that shape is touched: on POSIX this line never runs because
+        // toFilePath() throws above, and a plain path is left exactly as it
+        // was read.
+        if (line.startsWith('//')) line = p.normalize(line);
       }
       if (line.isEmpty || line.startsWith('#')) continue;
       final isRemote = line.contains('://');
