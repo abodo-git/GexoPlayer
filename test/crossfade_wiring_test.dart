@@ -871,4 +871,36 @@ void main() {
             'empty queue with one decoder still playing is silence the screen '
             'does not explain');
   });
+
+  test('disposing the engine disposes the spare too', () async {
+    // The spare is a decoder with a file open on it. An engine that disposes one
+    // of its two decoders leaves the other alive for the life of the process,
+    // and nothing in the suite would ever notice.
+    final first = FakeBackend();
+    final second = FakeBackend();
+    final engine = AudioEngine(
+      backend: first,
+      newBackend: () => second,
+      onChanged: () {},
+      checkFiles: false,
+    );
+    await engine.setCrossfade(const Duration(milliseconds: 200));
+    await engine.addTracks(three());
+    first.emitDuration(const Duration(seconds: 10));
+    await Future<void>.delayed(Duration.zero);
+    first.emitPosition(const Duration(milliseconds: 9900));
+    await Future<void>.delayed(const Duration(milliseconds: 400));
+    expect(second.opened, '/b.mp3', reason: 'the spare exists and has a file');
+    final heardIsFirst = identical(engine.audible, first);
+    final heard = heardIsFirst ? first : second;
+    final spare = heardIsFirst ? second : first;
+
+    await engine.dispose();
+
+    expect(heard.disposes, 1, reason: 'the side being heard was disposed');
+    expect(spare.disposes, 1,
+        reason: 'and so was the spare: it is a decoder with a file open, and an '
+            'engine that disposes one of its two leaves the other alive for the '
+            'life of the process');
+  });
 }

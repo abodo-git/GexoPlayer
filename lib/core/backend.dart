@@ -268,6 +268,10 @@ class FakeBackend implements AudioBackend {
   /// stream is a gap, and a fade must not add one.
   int stops = 0;
 
+  /// Disposals, counted because a decoder that is never disposed is a leak the
+  /// rest of the suite cannot see.
+  int disposes = 0;
+
   /// Every seek the engine was asked for, in order. Tests assert on the count:
   /// a drag is one seek, not one per frame.
   final List<Duration> seeks = [];
@@ -397,5 +401,7 @@ class FakeBackend implements AudioBackend {
   @override
   Stream<String> get errors => _err.stream;
   @override
-  Future<void> dispose() async {}
+  Future<void> dispose() async {
+    disposes++;
+  }
 }
