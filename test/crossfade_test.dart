@@ -57,6 +57,66 @@ void main() {
     expect(g.in_, 1.0);
   });
 
+  test('a fade starts inside the last window of a known length', () {
+    const fade = GxCrossfade(Duration(seconds: 2));
+    bool start(int ms, {int durMs = 10000, bool afterSeek = false}) =>
+        fade.shouldStart(
+          position: Duration(milliseconds: ms),
+          duration: Duration(milliseconds: durMs),
+          afterSeek: afterSeek,
+        );
+    expect(start(7000), isFalse, reason: 'three seconds left is too early');
+    expect(start(8000), isTrue, reason: 'the window opens at the fade length');
+    expect(start(9999), isTrue);
+  });
+
+  test('an unknown length is a cut, not a fade at a guessed time', () {
+    const fade = GxCrossfade(Duration(seconds: 2));
+    expect(
+      fade.shouldStart(
+        position: const Duration(minutes: 5),
+        duration: Duration.zero,
+      ),
+      isFalse,
+      reason: 'a stream reports no length, so no tick approaches an end',
+    );
+  });
+
+  test('a track shorter than the fade is a cut', () {
+    const fade = GxCrossfade(Duration(seconds: 2));
+    expect(
+      fade.shouldStart(
+        position: const Duration(milliseconds: 900),
+        duration: const Duration(seconds: 1),
+      ),
+      isFalse,
+    );
+  });
+
+  test('a seek into the window does not start a fade', () {
+    const fade = GxCrossfade(Duration(seconds: 2));
+    expect(
+      fade.shouldStart(
+        position: const Duration(milliseconds: 8500),
+        duration: const Duration(seconds: 10),
+        afterSeek: true,
+      ),
+      isFalse,
+      reason: 'dragging to the end is not a request to blend',
+    );
+  });
+
+  test('a fade that is off never starts, whatever the position', () {
+    const off = GxCrossfade(Duration.zero);
+    expect(
+      off.shouldStart(
+        position: const Duration(seconds: 9),
+        duration: const Duration(seconds: 10),
+      ),
+      isFalse,
+    );
+  });
+
   test('the step interval spreads the ramp rather than writing every frame', () {
     const fade = GxCrossfade(Duration(seconds: 2));
     expect(fade.stepInterval.inMilliseconds, 50,

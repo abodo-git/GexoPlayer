@@ -35,6 +35,30 @@ class GxCrossfade {
     return (out: math.cos(angle), in_: math.sin(angle));
   }
 
+  /// Whether a fade should start at [position] in a track of [duration].
+  ///
+  /// Three cases are decided here rather than at the call site, because each of
+  /// them has bitten a player somewhere:
+  ///
+  /// - **Unknown length.** A stream or a live source reports no duration, so no
+  ///   tick ever approaches an end. There is nothing to trigger on, and the
+  ///   honest answer is a hard cut - not a fade started at a guessed time.
+  /// - **A track shorter than the fade.** There is no room for a ramp; a cut.
+  /// - **A seek into the window.** Someone dragging to the last two seconds is
+  ///   not asking for a blend, so a caller that knows it just seeked passes
+  ///   [afterSeek] and no fade starts.
+  bool shouldStart({
+    required Duration position,
+    required Duration duration,
+    bool afterSeek = false,
+  }) {
+    if (isOff) return false;
+    if (duration <= Duration.zero) return false;
+    if (duration <= fade) return false;
+    if (afterSeek) return false;
+    return position >= duration - fade;
+  }
+
   /// How long to wait between gain writes for [steps] writes across the fade.
   ///
   /// A ramp written in one step is a step, and a ramp written every frame is a
