@@ -242,6 +242,11 @@ class AudioEngine {
   /// rather than at full scale.
   Duration _rampElapsed = Duration.zero;
 
+  /// The curve the running ramp started with. The setting can change while a
+  /// ramp is half done; that applies to the next fade, so the volume writer
+  /// reads this and not the setting.
+  GxCrossfade _rampCurve = const GxCrossfade(Duration.zero);
+
   /// The file whose fade was suppressed because a seek had just landed inside
   /// the window. Cleared when the track changes: a drag to the end is not a
   /// request to blend, but the next track is entitled to its own fade.
@@ -652,12 +657,13 @@ class AudioEngine {
     if (spare == null) return;
     _fading = true;
     _rampElapsed = Duration.zero;
+    _rampCurve = crossfadeCurve;
     _fadeDone = Completer<void>();
     gxUnawaited(_runCrossfade(spare, from), 'CROSSFADE into the next track');
   }
 
   Future<void> _runCrossfade(AudioBackend spare, String from) async {
-    final curve = crossfadeCurve;
+    final curve = _rampCurve;
     // The advance is taken here, before the old track ends: the playlist and
     // the audible side are briefly different things, which is exactly what the
     // audible door answers.
@@ -1134,7 +1140,7 @@ class AudioEngine {
     // they scale the ramp instead of undoing it, and a volume change made
     // during a fade is not thrown away by the next step.
     if (_fading) {
-      final g = crossfadeCurve.at(_rampElapsed);
+      final g = _rampCurve.at(_rampElapsed);
       final spare = _spare;
       if (spare != null) {
         await spare.setVolume((base * g.in_).clamp(0.0, 130.0).toDouble());
