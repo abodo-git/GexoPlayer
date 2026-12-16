@@ -19,3 +19,4 @@ test/audible_side_test.dart
 test/crossfade_test.dart
 test/advance_token_test.dart
 test/crossfade_setting_test.dart
+test/crossfade_wiring_test.dart

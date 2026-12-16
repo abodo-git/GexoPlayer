@@ -139,6 +139,7 @@ class AudioEngine {
   AudioEngine({
     required this.onChanged,
     AudioBackend? backend,
+    this.newBackend,
     this.checkFiles = true,
   }) : backend = backend ?? MediaKitBackend() {
     // The engine's subscriptions to its own backend are not cancelled: it owns
@@ -163,6 +164,7 @@ class AudioEngine {
     this.backend.position.listen((p) {
       _lastPos = p;
       if (_applyTrackGain(p)) gxUnawaited(_applyVolume(), 'VOLUME after seek');
+      _maybeStartCrossfade(p);
     });
     this.backend.duration.listen((d) {
       final firstLength = _lastDur == Duration.zero && d > Duration.zero;
@@ -211,7 +213,22 @@ class AudioEngine {
   /// constructor's own wiring names `backend` directly, because a subscription
   /// belongs to a side, not to the audible one.
   AudioBackend get audible => _audible;
-  late final AudioBackend _audible = backend;
+  late AudioBackend _audible = backend;
+
+  /// How to make the other side of a fade. Null means no second decoder can be
+  /// made, and then there is no fade: a cut is what the app does. It is called
+  /// at most once, and only when a fade is actually about to start, so a
+  /// listener with the fade off never pays for a second decoder.
+  final AudioBackend Function()? newBackend;
+
+  /// The side a fade is preparing, and the one it will hand over from.
+  AudioBackend? _spare;
+  bool _fading = false;
+
+  /// The file whose fade was suppressed because a seek had just landed inside
+  /// the window. Cleared when the track changes: a drag to the end is not a
+  /// request to blend, but the next track is entitled to its own fade.
+  String? _fadeSuppressedFor;
 
 
   /// How long two tracks overlap when one hands over to the next.
@@ -595,6 +612,65 @@ class AudioEngine {
     _cuedWithoutPlayback = track;
   }
 
+  /// Start a fade if this position is inside the window, a fade is on, and
+  /// there is a second decoder to fade into.
+  ///
+  /// This is the second caller of [_advance], and the reason the advance had to
+  /// get one owner: it takes the advance early, while the old track is still
+  /// playing, so the completion arriving afterwards for that track finds the
+  /// token spent.
+  void _maybeStartCrossfade(Duration p) {
+    if (_fading) return;
+    final from = _playingPath;
+    if (from == null) return;
+    if (!crossfadeCurve.shouldStart(
+      position: p,
+      duration: _lastDur,
+      afterSeek: _fadeSuppressedFor == from,
+    )) {
+      return;
+    }
+    final spare = _spare ??= newBackend?.call();
+    // No way to make a second decoder means no fade. A cut, said plainly.
+    if (spare == null) return;
+    _fading = true;
+    gxUnawaited(_runCrossfade(spare, from), 'CROSSFADE into the next track');
+  }
+
+  Future<void> _runCrossfade(AudioBackend spare, String from) async {
+    final curve = crossfadeCurve;
+    final base = (_muted ? 0.0 : _volume * 100) *
+        _fade *
+        eq.preampGain *
+        _rgGain;
+    // The advance is taken here, before the old track ends: the playlist and
+    // the audible side are briefly different things, which is exactly what the
+    // audible door answers.
+    _advance(auto: true, finished: from, side: spare, level: 0);
+    var elapsed = Duration.zero;
+    while (elapsed < curve.fade) {
+      await Future<void>.delayed(curve.stepInterval);
+      elapsed += curve.stepInterval;
+      final g = curve.at(elapsed);
+      await spare.setVolume((base * g.in_).clamp(0.0, 130.0).toDouble());
+      await audible.setVolume((base * g.out).clamp(0.0, 130.0).toDouble());
+    }
+    await _adoptSpare(spare);
+  }
+
+  /// Hand over: the side that was fading in becomes the audible one, and the
+  /// one that was playing becomes the spare for next time.
+  Future<void> _adoptSpare(AudioBackend spare) async {
+    final old = _audible;
+    _audible = spare;
+    _spare = old;
+    _fading = false;
+    _fadeSuppressedFor = null;
+    await old.stop();
+    await _applyVolume();
+    onChanged();
+  }
+
   /// The one owner of "move to the next track".
   ///
   /// The completion callback is one caller; the crossfade trigger will be the
@@ -604,7 +680,12 @@ class AudioEngine {
   /// That is what stops a fade that began before the end from being followed by
   /// a second advance when the end arrives, and it is a fact about which file
   /// was advanced rather than a flag someone has to remember to clear.
-  void _advance({required bool auto, String? finished}) {
+  void _advance({
+    required bool auto,
+    String? finished,
+    AudioBackend? side,
+    double level = 1.0,
+  }) {
     final from = finished ?? playlist.current?.path;
     final next = playlist.next(auto: auto);
     // The queue running out is not a stop: nobody pressed anything and the
@@ -620,14 +701,27 @@ class AudioEngine {
     // _play reports its own failure through the same path as a backend error,
     // so the notice lands where a skip lands - and an open that is refused
     // rethrows, so this call cannot be the one that drops it.
-    gxUnawaited(_play(next), 'PLAY next after a track finished');
+    gxUnawaited(
+      _play(next, side: side, level: level),
+      'PLAY next after a track finished',
+    );
   }
 
-  Future<void> _play(GxTrack? t, {bool forward = true, bool play = true}) async {
+  Future<void> _play(
+    GxTrack? t, {
+    bool forward = true,
+    bool play = true,
+    AudioBackend? side,
+    double level = 1.0,
+  }) async {
+    // The side this track opens on. Everything below names it rather than the
+    // audible one, so a fade can open the next track on the other side while
+    // the current one is still playing.
+    final into = side ?? audible;
     _cuedWithoutPlayback = null;
     clearLoop();
     if (t == null) {
-      await audible.stop();
+      await into.stop();
       onChanged();
       return;
     }
@@ -672,7 +766,10 @@ class AudioEngine {
     // and after a throw there is no second chance to ask.
     _intendsPlay = play;
     try {
-      await audible.open(t.path, play: play);
+      await into.open(t.path, play: play);
+      // A side that is being faded in starts silent: the ramp is what brings
+      // it up, and starting at the app's volume would be a step, not a fade.
+      if (side != null) await into.setVolume(level);
     } catch (e) {
       // A backend can refuse the open itself, and that is the same news as an
       // error on its stream: mark it, log it, skip what is gone - the work the
@@ -881,6 +978,13 @@ class AudioEngine {
 
   Future<void> seek(Duration d) async {
     _ended = false;
+    // A seek that lands inside the fade window is not a request to blend: the
+    // next tick would otherwise start a crossfade into the following track
+    // because someone dragged to the end. The mark is per track, so the next
+    // track still gets its own fade.
+    if (crossfadeCurve.shouldStart(position: d, duration: _lastDur)) {
+      _fadeSuppressedFor = _playingPath;
+    }
     await audible.seek(d);
   }
 

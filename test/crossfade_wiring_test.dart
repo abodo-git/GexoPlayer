@@ -1,0 +1,117 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:gexoplayer/core/audio_engine.dart';
+import 'package:gexoplayer/core/backend.dart';
+import 'package:gexoplayer/core/track.dart';
+
+/// The fade, wired: two sides, one ramp, and the handover.
+///
+/// The audible judgement is not here. What is held is that when the position
+/// enters the window the next track opens on the *other* side, that the side
+/// fading in starts silent and rises while the other falls, and that the side
+/// which rose is the one the engine calls audible afterwards.
+void main() {
+  List<GxTrack> three() => [
+        GxTrack('/a.mp3', 'A'),
+        GxTrack('/b.mp3', 'B'),
+        GxTrack('/c.mp3', 'C'),
+      ];
+
+  test('inside the window the next track opens on the other side, silently',
+      () async {
+    final first = FakeBackend();
+    final second = FakeBackend();
+    final engine = AudioEngine(
+      backend: first,
+      newBackend: () => second,
+      onChanged: () {},
+      checkFiles: false,
+    );
+    addTearDown(engine.dispose);
+    await engine.setCrossfade(const Duration(milliseconds: 200));
+    await engine.addTracks(three());
+    expect(first.opened, '/a.mp3');
+    expect(second.opened, isNull, reason: 'no second decoder until a fade');
+
+    first.emitDuration(const Duration(seconds: 10));
+    await Future<void>.delayed(Duration.zero);
+    // Two seconds before the end is outside a 200ms window.
+    first.emitPosition(const Duration(seconds: 7));
+    await Future<void>.delayed(Duration.zero);
+    expect(second.opened, isNull, reason: 'too early to blend');
+
+    first.emitPosition(const Duration(milliseconds: 9900));
+    await Future<void>.delayed(Duration.zero);
+    await Future<void>.delayed(Duration.zero);
+    expect(second.opened, '/b.mp3',
+        reason: 'the next track opens on the other side');
+    expect(second.volume, 0,
+        reason: 'the side fading in starts silent, not at the app volume');
+  });
+
+  test('the side that faded in becomes the audible one', () async {
+    final first = FakeBackend();
+    final second = FakeBackend();
+    final engine = AudioEngine(
+      backend: first,
+      newBackend: () => second,
+      onChanged: () {},
+      checkFiles: false,
+    );
+    addTearDown(engine.dispose);
+    await engine.setCrossfade(const Duration(milliseconds: 100));
+    await engine.addTracks(three());
+    first.emitDuration(const Duration(seconds: 10));
+    await Future<void>.delayed(Duration.zero);
+    first.emitPosition(const Duration(milliseconds: 9950));
+    // Long enough for the ramp to run out and the handover to happen.
+    await Future<void>.delayed(const Duration(milliseconds: 400));
+
+    expect(engine.audible, same(second),
+        reason: 'the engine reports the side it is now playing through');
+    expect(second.volume, greaterThan(0),
+        reason: 'and it is no longer silent');
+    expect(first.stops, greaterThan(0), reason: 'the old side is stopped');
+  });
+
+  test('with no way to make a second decoder there is no fade, just a cut',
+      () async {
+    final only = FakeBackend();
+    final engine = AudioEngine(
+      backend: only,
+      onChanged: () {},
+      checkFiles: false,
+    );
+    addTearDown(engine.dispose);
+    await engine.setCrossfade(const Duration(milliseconds: 100));
+    await engine.addTracks(three());
+    only.emitDuration(const Duration(seconds: 10));
+    await Future<void>.delayed(Duration.zero);
+    only.emitPosition(const Duration(milliseconds: 9950));
+    await Future<void>.delayed(const Duration(milliseconds: 300));
+    expect(engine.audible, same(only));
+    expect(engine.playlist.current?.path, '/a.mp3',
+        reason: 'nothing advanced: the track will end and cut, as before');
+  });
+
+  test('a seek into the window does not start a fade', () async {
+    final first = FakeBackend();
+    final second = FakeBackend();
+    final engine = AudioEngine(
+      backend: first,
+      newBackend: () => second,
+      onChanged: () {},
+      checkFiles: false,
+    );
+    addTearDown(engine.dispose);
+    await engine.setCrossfade(const Duration(milliseconds: 200));
+    await engine.addTracks(three());
+    first.emitDuration(const Duration(seconds: 10));
+    await Future<void>.delayed(Duration.zero);
+
+    await engine.seek(const Duration(milliseconds: 9900));
+    first.emitPosition(const Duration(milliseconds: 9900));
+    await Future<void>.delayed(const Duration(milliseconds: 100));
+    expect(second.opened, isNull,
+        reason: 'dragging to the end is not a request to blend');
+  });
+}
