@@ -94,6 +94,45 @@ void main() {
     });
   }
 
+  // The empty player is the first screen a person sees, and it is the screen a
+  // layout change is least likely to be tried on, because every test that has
+  // a queue looks like a better test. Measured at 2x in both languages on a
+  // 360x640 window: the sentence, the add-files button and the tools row all
+  // fit, the button is on screen and hit-testable, and nothing overflowed.
+  for (final lang in [GxLang.en, GxLang.ar]) {
+    testWidgets('the empty player holds at 2x, ${lang.name}', (tester) async {
+      tester.view.physicalSize = const Size(360, 640);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      tester.platformDispatcher.textScaleFactorTestValue = 2.0;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      GxL10n.lang = lang;
+      await tester.pumpWidget(
+        MaterialApp(
+          debugShowCheckedModeBanner: false,
+          home: PlayerPage(backend: FakeBackend(), persist: false),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        MediaQuery.textScalerOf(tester.element(find.byType(PlayerPage)))
+            .scale(10),
+        closeTo(20, 0.01),
+        reason: 'the 2x setting arrived',
+      );
+      final add = find.text(tr('Add files'));
+      expect(add, findsOneWidget, reason: 'the way to add music is on screen');
+      expect(add.hitTestable(), findsOneWidget);
+      final rect = tester.getRect(add);
+      expect(rect.left, greaterThanOrEqualTo(0));
+      expect(rect.right, lessThanOrEqualTo(360));
+      expect(rect.top, greaterThanOrEqualTo(0));
+      expect(rect.bottom, lessThanOrEqualTo(640));
+      expect(tester.takeException(), isNull, reason: 'nothing overflowed');
+    });
+  }
+
   testWidgets('the reveal measures the row it is centring, at 2x', (tester) async {
     // Proved at 2x only, and that is the point: at 1.0 the declared 40 and the
     // rendered 40 are the same number, so a test written there passes whether
