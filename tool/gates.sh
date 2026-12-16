@@ -556,7 +556,7 @@ aggregate() {
   # shard had run against the uncommitted tree and the commit moved the key.
   local want n missing=()
   want=$(ls tool/gate-shards/part-*.txt 2>/dev/null | wc -l)
-  local required='' bychoice=()
+  local required='' bychoice=() docs_only=0
   if [ -n "$touched" ]; then
     if ! required=$(required_shards); then
       fail=1
@@ -564,7 +564,15 @@ aggregate() {
       required=''
     else
       echo "changed files put these shards on the hook: ${required:-none}"
-      if [ -z "$required" ]; then
+      if [ "$required" = "docs" ]; then
+        # Documentation only: no test covers a markdown file, so there is no
+        # shard to require - and the line says that rather than closing quietly
+        # on nothing.
+        docs_only=1
+        required=''
+        echo 'documentation only: no test covers a markdown file, so no shard is required; the analyzer and the hook gate still ran, and the suite is not measured locally'
+      fi
+      if [ -z "$required" ] && [ "$docs_only" = 0 ]; then
         # Nothing to compare is not a licence to measure nothing: an empty set
         # would close the gate on zero shards and print a pass, which is the
         # defect this whole file exists to catch, one level up.

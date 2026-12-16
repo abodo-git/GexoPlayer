@@ -45,11 +45,44 @@ walking a menu entry that no longer exists), and it prints how many tests ran
 and how that compares with the last run, so a suite going quiet is a line
 rather than a feeling.
 
+## Crossfade (built, off by default, 2026-12-16)
+
+Two decoders, one ramp. The next track opens on the spare at silence, the ramp
+runs on its own step interval, and at the end the side that rose is the audible
+one while the other becomes the spare for next time. The advance has one owner
+and a token that names the file it was made from, so a completion arriving late
+for a track already advanced from is refused by a fact rather than a flag.
+
+What is measured: the seam itself, as an instrument rather than a listen. Two
+known tones rendered through the curve with the gains held per block, the way
+the engine writes them - no gap (the lowest 5 ms window anywhere in the seam is
+95.5% of a single tone's RMS) and no jump (the largest sample-to-sample step
+across the fade is 0.1129, against a bound of 0.1130 built from the two tones'
+own slopes weighted by the gains in force; each tone alone steps 0.0627 and
+0.0940 away from the fade). A control that hard cuts at the peak of the first
+tone steps 0.3256, so the instrument is known to see a seam when there is one.
+The ramp had to get denser for that: at forty writes it stepped 0.1318, above
+the bound.
+
+Four things that used to go wrong and are now held by tests: a skip during the
+fade (it ends the ramp and hands over, one press one track), a pause during the
+fade (both sides stop, because pause is about the room), a fade whose incoming
+decoder refuses the file (the fade abandons itself and the playing side keeps
+its gain), and the volume's two writers (the ramp, and the sleep timer's own
+fade - now one writer, so a level change during a fade scales the ramp instead
+of undoing it).
+
+What is NOT measured: whether it sounds right. The seam is measured at the
+sample level and the states are measured on the fakes; a listen on a real
+machine is still the evidence for the ear, and the setting stays off until the
+owner asks for it.
+
 ## What is left, and why each is waiting
 
-- **Crossfade**: needs two files open at once. One mpv stream cannot, and the
-  fade that exists is a fade at the join, not a crossfade. Honest name, honest
-  limit.
+- **Crossfade**: built, behind a setting that defaults off (2026-12-16). It
+  needed two decoders open at once, which the backend seam now allows: the next
+  track opens on a spare side at zero and the ramp is what brings it up. See
+  the section below for what is measured and what is not.
 - **Spectrum visualiser**: decided, not waiting (2026-12-16). It needs a PCM
   tap for an FFT, and the only routes to raw samples are an mpv audio output to
   a pipe or file, which replaces the real output, or a native tap through

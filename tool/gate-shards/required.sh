@@ -75,7 +75,22 @@ required_shards() {
       done < "$p"
     done
   done <<< "$changed"
-  [ ${#req[@]} -gt 0 ] || { echo ''; return 0; }
+  if [ ${#req[@]} -eq 0 ]; then
+    # Nothing holds a test. If every changed file is documentation, that is a
+    # fact worth naming rather than an empty answer: a markdown file is not
+    # measured by any test, and the caller says so out loud instead of closing
+    # on nothing. Anything else with no shard is refused there.
+    local all_docs=1 f2
+    while IFS= read -r f2; do
+      [ -n "$f2" ] || continue
+      case "$f2" in
+        *.md) ;;
+        *) all_docs=0; break ;;
+      esac
+    done <<< "$changed"
+    [ "$all_docs" = 1 ] && echo 'docs'
+    return 0
+  fi
   printf '%s\n' "${req[@]}" | LC_ALL=C sort -un | tr '\n' ' '
 }
 
