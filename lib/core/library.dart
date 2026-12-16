@@ -304,25 +304,64 @@ enum GxSmart { favorites, recentlyPlayed, mostPlayed, recentlyAdded }
 /// grouping cache depending on callers to announce their writes, which is the
 /// shape that shows a renamed album under its old name: the write happened,
 /// the cache never heard about it.
+/// The form a path is compared in.
+///
+/// A Windows path is compared with forward slashes, so the same file written
+/// either way is one row: a scan stores what the machine walked, and a
+/// playlist, a drop or an argument can hand the other spelling. Everything
+/// else is compared as it is, because a backslash is an ordinary character in
+/// a POSIX file name and folding it would turn two different files into one.
+final _driveShape = RegExp(r'^[A-Za-z]:[\\/]');
+
+String libraryKey(String path) {
+  final windowsShape = _driveShape.hasMatch(path) ||
+      path.startsWith(r'\\') ||
+      path.startsWith('//');
+  return windowsShape ? path.replaceAll(r'\', '/') : path;
+}
+
 class _GxEntryMap extends MapBase<String, GxEntry> {
   _GxEntryMap(this._onChange);
 
   final Map<String, GxEntry> _inner = {};
+
+  /// The key each row is stored under, by the form it is compared in. The rows
+  /// keep the spelling they were stored with - a path is a path - and this is
+  /// only how a lookup written the other way finds one.
+  final Map<String, String> _byKey = {};
   final void Function() _onChange;
 
   @override
-  GxEntry? operator [](Object? key) => _inner[key];
+  GxEntry? operator [](Object? key) {
+    final asked = '$key';
+    final direct = _inner[asked];
+    if (direct != null) return direct;
+    final stored = _byKey[libraryKey(asked)];
+    return stored == null ? null : _inner[stored];
+  }
+
+  /// The key the row for [path] is stored under, or [path] itself when there
+  /// is no row. Callers that keep their own set keyed by path use this so the
+  /// set agrees with the index.
+  String storedKey(String path) => _byKey[libraryKey(path)] ?? path;
 
   @override
   void operator []=(String key, GxEntry value) {
     _inner[key] = value;
+    _byKey[libraryKey(key)] = key;
     value.attachChanges(_onChange);
     _onChange();
   }
 
   @override
   GxEntry? remove(Object? key) {
-    final e = _inner.remove(key);
+    final asked = '$key';
+    final stored = _inner.containsKey(asked)
+        ? asked
+        : _byKey[libraryKey(asked)];
+    if (stored == null) return null;
+    final e = _inner.remove(stored);
+    _byKey.remove(libraryKey(stored));
     if (e == null) return null;
     e.detachChanges();
     _onChange();
@@ -335,6 +374,7 @@ class _GxEntryMap extends MapBase<String, GxEntry> {
       e.detachChanges();
     }
     _inner.clear();
+    _byKey.clear();
     _onChange();
   }
 
@@ -351,7 +391,7 @@ class _GxEntryMap extends MapBase<String, GxEntry> {
   bool get isNotEmpty => _inner.isNotEmpty;
 
   @override
-  bool containsKey(Object? key) => _inner.containsKey(key);
+  bool containsKey(Object? key) => this[key] != null;
 }
 
 /// The media library: indexed tracks plus favorites, history and playlists.
@@ -595,8 +635,13 @@ class GxLibrary {
   }
 
   bool toggleFavorite(String path) {
-    if (!favorites.remove(path)) {
-      favorites.add(path);
+    // Recorded against the key the row is stored under, so a favourite added
+    // through the other spelling is still that row's favourite.
+    final key = entries is _GxEntryMap
+        ? (entries as _GxEntryMap).storedKey(path)
+        : path;
+    if (!favorites.remove(key)) {
+      favorites.add(key);
       return true;
     }
     return false;
