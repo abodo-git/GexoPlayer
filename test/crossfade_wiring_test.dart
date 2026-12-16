@@ -390,4 +390,37 @@ void main() {
     expect(engine.playlist.current?.path, isNot(afterRefusal),
         reason: 'and the queue moved on, so the fade ran');
   });
+
+  test('a seek during the fade lands on the track the screen is showing',
+      () async {
+    // The fade has taken the advance, so the queue and the screen are already
+    // on the incoming track while the outgoing one is still the audible side.
+    // A seek goes to whichever side the engine calls audible; mid-ramp that is
+    // the track being left, so the drag moved the wrong decoder.
+    final first = FakeBackend();
+    final second = FakeBackend();
+    final engine = AudioEngine(
+      backend: first,
+      newBackend: () => second,
+      onChanged: () {},
+      checkFiles: false,
+    );
+    addTearDown(engine.dispose);
+    await engine.setCrossfade(const Duration(milliseconds: 200));
+    await engine.addTracks(three());
+    first.emitDuration(const Duration(seconds: 10));
+    await Future<void>.delayed(Duration.zero);
+
+    first.emitPosition(const Duration(milliseconds: 9900));
+    await Future<void>.delayed(Duration.zero);
+    await Future<void>.delayed(Duration.zero);
+    expect(second.opened, '/b.mp3', reason: 'the fade is running');
+
+    await engine.seek(const Duration(seconds: 3));
+
+    expect(second.seeks, [const Duration(seconds: 3)],
+        reason: 'the seek is about b, the track on screen');
+    expect(first.seeks, isEmpty,
+        reason: 'and the track being left is not moved');
+  });
 }
