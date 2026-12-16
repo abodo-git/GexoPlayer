@@ -598,13 +598,18 @@ class AudioEngine {
   /// every open paid the wait anyway. The path is checked again after the wait
   /// because a slow load can outlive the person changing track, and a seek that
   /// lands on the next track would move a track they never asked about.
-  Future<void> _seekWhenReady(String path, Duration at) async {
+  Future<void> _seekWhenReady(String path, Duration at,
+      {AudioBackend? side}) async {
+    // The side the file was opened on, not the side being heard: a fade opens
+    // the next track on the spare, and a resume seek sent to the audible side
+    // moves the track being faded out while the track that arrives starts at
+    // zero. Defaults to the audible side, which is right for a restore, where
+    // there is only one.
+    final into = side ?? audible;
     try {
-      // one side: known defect, census row 1: it seeks the audible side, even for a track opened on the spare
-      await audible.whenSeekable();
+      await into.whenSeekable();
       if (_playingPath != path) return;
-      // one side: known defect, census row 1: see the line above
-      await audible.seek(at);
+      await into.seek(at);
     } catch (e) {
       // write() is the log; it swallows its own failure.
       unawaited(GxAppLog.write('RESTORE could not seek to $at on $path, '
@@ -1092,7 +1097,8 @@ class AudioEngine {
       // The same rule as a restore: a seek waits for the backend to say the
       // file can take one, because a seek that arrives early is dropped and the
       // track then starts at the beginning.
-      unawaited(_seekWhenReady(t.path, Duration(milliseconds: at)));
+      unawaited(
+          _seekWhenReady(t.path, Duration(milliseconds: at), side: into));
     }
     if (skippedInBurst > 0 && play) {
       onSkipRunEnded?.call(skippedInBurst, lastSkipped, false);

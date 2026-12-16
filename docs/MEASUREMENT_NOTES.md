@@ -1066,7 +1066,8 @@ reason is not necessarily wrong, but nobody has said why it is right, and that
 is the state all four of those defects were in.
 
 The numbers, on the day it was written: 45 call sites, 21 on a named side, 24 on
-the audible side, 24 with a reason and 0 without. `tool/gates.sh` prints that
+the audible side, 24 with a reason and 0 without. The first defect it named has
+since moved two of those calls to a named side, so the line reads 23 and 22. `tool/gates.sh` prints that
 line every cycle, next to the guard tests, and fails when any site loses its
 reason - measured by deleting one reason, which turns the line into `23 with a
 reason, 1 without, FAIL` and names the line, and by putting it back.
@@ -1077,7 +1078,11 @@ so they cannot pass for decisions. Each is its own unit, red test first:
 1. The resume seek. `_seekWhenReady` seeks the audible side, and `_play` asks
    for it after opening the next track on the spare - so a fade into a track
    with a resume point seeks the track being faded out. The path guard passes
-   because the playing path was already set to the new track.
+   because the playing path was already set to the new track. Measured before
+   the fix: the resume seek arrived on the side being faded out, at 5.000s, and
+   the side that opened the track got nothing. Fixed by giving it the side the
+   file was opened on; a restore passes none and gets the audible side, which is
+   right there because there is only one.
 2. The level meter's filter. Turning the meter on during a fade rebuilds the
    chain on the audible side only, so the side about to be adopted has no
    measuring filter in it and the meter goes blind at the handover.
