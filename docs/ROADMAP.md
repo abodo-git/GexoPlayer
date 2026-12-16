@@ -64,13 +64,20 @@ tone steps 0.3256, so the instrument is known to see a seam when there is one.
 The ramp had to get denser for that: at forty writes it stepped 0.1318, above
 the bound.
 
-Four things that used to go wrong and are now held by tests: a skip during the
-fade (it ends the ramp and hands over, one press one track), a pause during the
-fade (both sides stop, because pause is about the room), a fade whose incoming
-decoder refuses the file (the fade abandons itself and the playing side keeps
-its gain), and the volume's two writers (the ramp, and the sleep timer's own
+Five things that used to go wrong and are now held by tests: a skip during
+the fade (it ends the ramp and hands over, one press one track), a pause during
+the fade (both sides stop, because pause is about the room), a fade whose
+incoming decoder refuses the file (the fade abandons itself and the playing side
+keeps its gain), the volume's two writers (the ramp, and the sleep timer's own
 fade - now one writer, so a level change during a fade scales the ramp instead
-of undoing it).
+of undoing it), and the second fade in a row.
+
+That last one is the shape a single fade hides. The side that becomes audible
+after a handover is the one that was never wired, so its position, its length,
+its end and its errors were said to nobody: the track played on and the queue
+never moved again. Ten consecutive fades are measured now, and a track shorter
+than the fade window is measured as the cut it is - no second decoder, one
+step, the same level either side, nothing left open.
 
 What is NOT measured: whether it sounds right. The seam is measured at the
 sample level and the states are measured on the fakes; a listen on a real
