@@ -207,9 +207,22 @@ class AudioEngine {
     );
   }
 
-  Stream<Duration> get position => backend.position;
-  Stream<Duration> get duration => backend.duration;
-  bool get playing => backend.isPlaying;
+  /// Which side is audible right now.
+  ///
+  /// Every reader and driver of the player's state goes through here: position,
+  /// duration, playing, seek, speed, volume, the A-B loop and the level
+  /// filter. Today there is one backend, so this is that backend. The crossfade
+  /// brings a second one, and then this is whichever side the person is
+  /// hearing; nothing outside this class has to learn which that is. The
+  /// constructor's own wiring names `backend` directly, because a subscription
+  /// belongs to a side, not to the audible one.
+  AudioBackend get audible => _audible;
+  late final AudioBackend _audible = backend;
+
+
+  Stream<Duration> get position => audible.position;
+  Stream<Duration> get duration => audible.duration;
+  bool get playing => audible.isPlaying;
 
   /// Whether playback was asked for. Not the same as [playing]: a restore opens
   /// the saved track without playing it, and the difference decides whether a
@@ -284,7 +297,7 @@ class AudioEngine {
       _levelCtl.add(meter.step(null));
       return;
     }
-    final raw = await backend.property(levelProperty());
+    final raw = await audible.property(levelProperty());
     _levelCtl.add(meter.step(parseDbfs(raw)));
   }
 
@@ -293,7 +306,7 @@ class AudioEngine {
     _levelFilter = on;
     // astats measures and passes the audio through untouched, and it is only in
     // the chain while someone is drawing the level.
-    await backend.setFilter(_afChain());
+    await audible.setFilter(_afChain());
   }
 
   /// The audio filter chain: the equaliser when it is on, then the measuring
@@ -354,7 +367,7 @@ class AudioEngine {
       }
     }
     gxUnawaited(loadAllMetadata(), 'TAGS read for the queue');
-    await backend.setSpeed(_speed);
+    await audible.setSpeed(_speed);
     await applyEq();
     onChanged();
   }
@@ -415,9 +428,9 @@ class AudioEngine {
   /// lands on the next track would move a track they never asked about.
   Future<void> _seekWhenReady(String path, Duration at) async {
     try {
-      await backend.whenSeekable();
+      await audible.whenSeekable();
       if (_playingPath != path) return;
-      await backend.seek(at);
+      await audible.seek(at);
     } catch (e) {
       // write() is the log; it swallows its own failure.
       unawaited(GxAppLog.write('RESTORE could not seek to $at on $path, '
@@ -558,7 +571,7 @@ class AudioEngine {
     _cuedWithoutPlayback = null;
     _intendsPlay = false;
     _playingPath = track.path;
-    await backend.open(track.path, play: false);
+    await audible.open(track.path, play: false);
     _cuedWithoutPlayback = track;
   }
 
@@ -566,7 +579,7 @@ class AudioEngine {
     _cuedWithoutPlayback = null;
     clearLoop();
     if (t == null) {
-      await backend.stop();
+      await audible.stop();
       onChanged();
       return;
     }
@@ -611,7 +624,7 @@ class AudioEngine {
     // and after a throw there is no second chance to ask.
     _intendsPlay = play;
     try {
-      await backend.open(t.path, play: play);
+      await audible.open(t.path, play: play);
     } catch (e) {
       // A backend can refuse the open itself, and that is the same news as an
       // error on its stream: mark it, log it, skip what is gone - the work the
@@ -647,7 +660,7 @@ class AudioEngine {
       // Every file in the list was passed over: the run ends here, with a
       // missing track still current and nothing loaded.
       _playingPath = null;
-      await backend.stop();
+      await audible.stop();
       onSkipRunEnded?.call(skippedInBurst, lastSkipped, true);
       onChanged();
       return;
@@ -688,7 +701,7 @@ class AudioEngine {
     }
     playbackError = message.trim().isEmpty ? 'Playback failed' : message;
     _playingPath = null;
-    await backend.stop();
+    await audible.stop();
     onChanged();
   }
 
@@ -704,7 +717,7 @@ class AudioEngine {
     } else if (loopB == null) {
       if (pos <= loopA!) return;
       loopB = pos;
-      await backend.setAbLoop(loopA, loopB);
+      await audible.setAbLoop(loopA, loopB);
     } else {
       clearLoop();
     }
@@ -715,7 +728,7 @@ class AudioEngine {
     if (loopA == null && loopB == null) return;
     loopA = loopB = null;
     // setAbLoop logs its own failure; the loop state is already cleared.
-    unawaited(backend.setAbLoop(null, null));
+    unawaited(audible.setAbLoop(null, null));
   }
 
   // Tracks scanned in bulk skip cover art; fetch it when they start playing.
@@ -738,7 +751,7 @@ class AudioEngine {
       final next = pl.current;
       if (next == null) {
         clearLoop();
-        await backend.stop();
+        await audible.stop();
         _playingPath = null;
       } else if (wasPlaying) {
         await _play(next);
@@ -769,7 +782,7 @@ class AudioEngine {
       if (next == null) {
         clearLoop();
         _playingPath = null;
-        await backend.stop();
+        await audible.stop();
       } else if (wasPlaying) {
         await _play(next);
       } else {
@@ -787,7 +800,7 @@ class AudioEngine {
     clearLoop();
     _ended = false;
     _playingPath = null;
-    await backend.stop();
+    await audible.stop();
     onChanged();
   }
 
@@ -804,8 +817,8 @@ class AudioEngine {
   /// completed on a player that is now running.
   Future<void> toggle() async {
     final cued = _cuedWithoutPlayback;
-    await backend.playOrPause();
-    _intendsPlay = backend.isPlaying;
+    await audible.playOrPause();
+    _intendsPlay = audible.isPlaying;
     if (!_intendsPlay) return;
     _ended = false;
     // A restored or otherwise cued track starts on the first successful play.
@@ -820,7 +833,7 @@ class AudioEngine {
 
   Future<void> seek(Duration d) async {
     _ended = false;
-    await backend.seek(d);
+    await audible.seek(d);
   }
 
   /// How long the fade at each end of a track lasts. Zero - the default -
@@ -881,7 +894,7 @@ class AudioEngine {
 
   Future<void> setSpeed(double s) async {
     _speed = s.clamp(0.5, 2.0).toDouble();
-    await backend.setSpeed(_speed);
+    await audible.setSpeed(_speed);
     onChanged();
   }
 
@@ -891,7 +904,7 @@ class AudioEngine {
         : (_volume * 100 * _fade * _trackGain * eq.preampGain * _rgGain)
               .clamp(0.0, 130.0)
               .toDouble();
-    await backend.setVolume(out);
+    await audible.setVolume(out);
   }
 
   /// Turn ReplayGain on or off, and act on it now.
@@ -923,7 +936,7 @@ class AudioEngine {
     if (!_replayGain || path == null) return;
     final String? raw;
     try {
-      raw = await backend.property('metadata');
+      raw = await audible.property('metadata');
     } catch (e) {
       replayGainNote = 'the metadata could not be read';
       gxUnawaited(
@@ -958,7 +971,7 @@ class AudioEngine {
 
   /// Push the current EQ bands to the backend and re-apply volume (preamp).
   Future<void> applyEq() async {
-    await backend.setFilter(_afChain());
+    await audible.setFilter(_afChain());
     await _applyVolume();
     onChanged();
   }
@@ -967,6 +980,6 @@ class AudioEngine {
     _levelTimer?.cancel();
     _levelTimer = null;
     sleep.cancel();
-    await backend.dispose();
+    await audible.dispose();
   }
 }
