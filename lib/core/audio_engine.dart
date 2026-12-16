@@ -159,9 +159,7 @@ class AudioEngine {
     this.newBackend,
     this.checkFiles = true,
   }) : backend = backend ?? MediaKitBackend() {
-    // setOption logs its own failure.
-    unawaited(this.backend.setOption('gapless-audio', 'yes'));
-    unawaited(this.backend.setOption('prefetch-playlist', 'yes'));
+    _prepare(this.backend);
     _listen(this.backend);
     sleep = GxSleepTimer(
       // The last five seconds come down rather than stop: the timer exists to
@@ -181,6 +179,18 @@ class AudioEngine {
       },
       onTick: onChanged,
     );
+  }
+
+  /// The options every decoder gets, whoever it is and whenever it is made.
+  ///
+  /// They were set on the decoder the engine was constructed with, and the spare
+  /// is made later, by newBackend - so the side a fade hands over to was a
+  /// decoder without the settings the one it replaced had. One place, called for
+  /// both, is the only shape that cannot drift again.
+  void _prepare(AudioBackend side) {
+    // setOption logs its own failure.
+    unawaited(side.setOption('gapless-audio', 'yes'));
+    unawaited(side.setOption('prefetch-playlist', 'yes'));
   }
 
   /// Wire one decoder's streams to the engine.
@@ -792,8 +802,10 @@ class AudioEngine {
       // No way to make a second decoder means no fade. A cut, said plainly.
       if (spare == null) return;
       _spare = spare;
-      // Wired before it is given a file, so nothing it says about that file is
-      // said to nobody.
+      // Prepared and wired before it is given a file, so it behaves like the
+      // decoder it replaces and nothing it says about that file is said to
+      // nobody.
+      _prepare(spare);
       _listen(spare);
     }
     _fading = true;
