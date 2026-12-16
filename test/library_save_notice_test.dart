@@ -26,6 +26,8 @@ import 'package:gexoplayer/core/strings.dart';
 
 import 'support.dart';
 
+import 'support/log_cleanup.dart';
+
 /// A library store whose write always succeeds, in memory: a widget test's
 /// clock never finishes real file IO, so the store is the seam.
 class _MemoryLibrary extends GxLibraryStore {
@@ -104,7 +106,7 @@ void main() {
 
   test('the store says whether the library reached the disk', () async {
     final tmp = Directory.systemTemp.createTempSync('gxlib');
-    addTearDown(() => tmp.deleteSync(recursive: true));
+    addTearDown(() => deleteTestDir(tmp));
 
     final ok = GxLibraryStore(() async => File(p.join(tmp.path, 'library.json')));
     final lib = GxLibrary()..entries['/m/a.mp3'] = GxEntry('/m/a.mp3', 'A');

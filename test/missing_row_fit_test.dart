@@ -15,6 +15,8 @@ import 'package:gexoplayer/ui/theme.dart';
 
 import 'support.dart';
 
+import 'support/log_cleanup.dart';
+
 /// A queue row whose file is missing, at 2x, in the wide split and at the full
 /// floor, in both languages.
 ///
@@ -155,7 +157,7 @@ void main() {
     tester,
   ) async {
     final dir = Directory.systemTemp.createTempSync('gx_folder_row');
-    addTearDown(() => dir.deleteSync(recursive: true));
+    addTearDown(() => deleteTestDir(dir));
     final goneDir = Directory(p.join(dir.path, 'Albums'))..createSync();
     final keptDir = Directory(p.join(dir.path, 'Kept'))..createSync();
     final a = File(p.join(goneDir.path, 'one.mp3'))..writeAsBytesSync([0]);
@@ -236,7 +238,7 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
     final dir = Directory.systemTemp.createTempSync('gx_folder_narrow');
-    addTearDown(() => dir.deleteSync(recursive: true));
+    addTearDown(() => deleteTestDir(dir));
     final goneDir = Directory(p.join(dir.path, 'Albums'))..createSync();
     final a = File(p.join(goneDir.path, 'one.mp3'))..writeAsBytesSync([0]);
     final lib = GxLibrary()

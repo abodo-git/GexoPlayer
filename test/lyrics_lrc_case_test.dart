@@ -5,6 +5,8 @@ import 'package:path/path.dart' as p;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gexoplayer/core/lyrics.dart';
 
+import 'support/log_cleanup.dart';
+
 /// The case of an .lrc's extension decides whether it is found at all.
 ///
 /// Windows does not distinguish the case of a file name, so this never mattered
@@ -30,7 +32,7 @@ Future<String> _track(String dir) async {
 void main() {
   test('a .LRC beside the track is found', () async {
     final dir = Directory.systemTemp.createTempSync('gxcase1');
-    addTearDown(() => dir.deleteSync(recursive: true));
+    addTearDown(() => deleteTestDir(dir));
     final track = await _track(dir.path);
     File(p.join(dir.path, 'song.LRC')).writeAsStringSync('[00:01.00]upper case\n');
 
@@ -43,7 +45,7 @@ void main() {
     // Possible on a case-sensitive filesystem, and the lower-case spelling is
     // the one this app and every tagger writes, so it is the one to trust.
     final dir = Directory.systemTemp.createTempSync('gxcase2');
-    addTearDown(() => dir.deleteSync(recursive: true));
+    addTearDown(() => deleteTestDir(dir));
     final track = await _track(dir.path);
     File(p.join(dir.path, 'song.LRC')).writeAsStringSync('[00:01.00]upper case\n');
     File(p.join(dir.path, 'song.lrc')).writeAsStringSync('[00:01.00]lower case\n');
@@ -54,7 +56,7 @@ void main() {
 
   test('no .lrc in either spelling is still no lyrics', () async {
     final dir = Directory.systemTemp.createTempSync('gxcase3');
-    addTearDown(() => dir.deleteSync(recursive: true));
+    addTearDown(() => deleteTestDir(dir));
     final track = await _track(dir.path);
     expect(await GxLyrics.forTrack(track), isNull);
   });

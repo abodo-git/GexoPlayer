@@ -11,6 +11,8 @@ import 'package:gexoplayer/ui/player_page.dart';
 
 import 'support.dart';
 
+import 'support/log_cleanup.dart';
+
 /// Pumps the player at awkward sizes and fails on any layout overflow.
 void main() {
   setUpAll(loadTestFonts);
@@ -90,7 +92,7 @@ void main() {
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
       final dir = Directory.systemTemp.createTempSync('gx_layout_dead');
-      addTearDown(() => dir.deleteSync(recursive: true));
+      addTearDown(() => deleteTestDir(dir));
       final gone = GxTrack(p.join(dir.path, 'gone.mp3'), 'Gone One')
         ..duration = const Duration(minutes: 1)
         ..metaLoaded = true

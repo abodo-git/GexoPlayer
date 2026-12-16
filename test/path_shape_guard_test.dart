@@ -3,6 +3,8 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 
+import 'support/log_cleanup.dart';
+
 /// A path built by gluing a slash onto a string is right on Linux and mixed on
 /// Windows, where it is a key that never matches the key the scan stored, or an
 /// expectation that disagrees with the path the app reports. Four Windows
@@ -182,7 +184,7 @@ void main() {
 
   test('the scan catches the shape it exists for', () {
     final dir = Directory.systemTemp.createTempSync('gexo_path_shape_');
-    addTearDown(() => dir.deleteSync(recursive: true));
+    addTearDown(() => deleteTestDir(dir));
     final planted = File(p.join(dir.path, 'planted_test.dart'))
       ..writeAsStringSync(
         'final f = File(\'\${dir.path}/a.mp3\');\n'

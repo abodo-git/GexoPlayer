@@ -6,6 +6,8 @@ import 'package:path/path.dart' as p;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gexoplayer/core/library.dart';
 
+import 'support/log_cleanup.dart';
+
 /// What the library costs at the size the plan says SQLite would be for:
 /// fifty thousand tracks.
 ///
@@ -55,7 +57,7 @@ void main() {
     final decodeMs = sw.elapsedMilliseconds;
 
     final dir = Directory.systemTemp.createTempSync('gxstore');
-    addTearDown(() => dir.deleteSync(recursive: true));
+    addTearDown(() => deleteTestDir(dir));
     final store = GxLibraryStore(() async => File(p.join(dir.path, 'library.json')));
 
     sw

@@ -13,6 +13,8 @@ import 'package:gexoplayer/ui/player_page.dart';
 
 import 'support.dart';
 
+import 'support/log_cleanup.dart';
+
 /// What subtracting ReplayGain and the level meter left behind: a settings
 /// sheet with a hole where they were, and saved files from older versions that
 /// still carry the two keys. Both are quiet - neither throws - so both are
@@ -23,7 +25,7 @@ void main() {
   group('a saved file from before the removal', () {
     test('loads, keeps what it knows, and drops the two dead keys', () async {
       final dir = Directory.systemTemp.createTempSync('gxstate');
-      addTearDown(() => dir.deleteSync(recursive: true));
+      addTearDown(() => deleteTestDir(dir));
       final f = File(p.join(dir.path, 'gexoplayer_state.json'));
       // A blob as the previous version wrote it: the two fields this version
       // no longer has, next to fields it still reads.

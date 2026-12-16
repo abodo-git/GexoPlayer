@@ -6,6 +6,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:gexoplayer/core/library.dart';
 import 'package:gexoplayer/core/tag_overrides.dart';
 
+import 'support/log_cleanup.dart';
+
 /// The grouping is cached, and the cache is invalidated by the write itself.
 ///
 /// The failure this is written against is not a slow screen: it is a cache keyed
@@ -107,7 +109,7 @@ void main() {
 
   test('a scan invalidates it', () async {
     final dir = Directory.systemTemp.createTempSync('gxgroup');
-    addTearDown(() => dir.deleteSync(recursive: true));
+    addTearDown(() => deleteTestDir(dir));
     File(p.join(dir.path, 'one.mp3')).writeAsBytesSync(List.filled(16, 0));
 
     final l = GxLibrary();

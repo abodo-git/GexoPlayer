@@ -6,6 +6,8 @@ import 'package:gexoplayer/core/backend.dart';
 import 'package:gexoplayer/core/track.dart';
 import 'package:path/path.dart' as p;
 
+import 'support/log_cleanup.dart';
+
 /// The library a person actually has: files on disk that can stop being there
 /// between one track and the next. No frame proves any of this, because it is
 /// not what is drawn, it is what happens when the thing is used.
@@ -25,8 +27,8 @@ void main() {
     e = AudioEngine(backend: fake, onChanged: () {});
   });
 
-  tearDown(() {
-    if (dir.existsSync()) dir.deleteSync(recursive: true);
+  tearDown(() async {
+    await deleteTestDir(dir);
   });
 
   test('one file gone: playback skips it and lands on the next one', () async {

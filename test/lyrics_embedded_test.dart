@@ -8,6 +8,8 @@ import 'package:gexoplayer/core/lyrics.dart';
 
 import 'package:path/path.dart' as p;
 
+import 'support/log_cleanup.dart';
+
 /// Lyrics that live inside the audio file, not beside it.
 ///
 /// A library ripped in one pass usually has its lyrics in the tags and no .lrc
@@ -92,7 +94,7 @@ List<int> _utf16(String s, {bool little = true}) => <int>[
 void main() {
   test('a file with lyrics in its tags shows them, unsynced', () async {
     final dir = Directory.systemTemp.createTempSync('gxemb1');
-    addTearDown(() => dir.deleteSync(recursive: true));
+    addTearDown(() => deleteTestDir(dir));
     final path = await _makeTrack(dir.path, lyrics: 'first line\nsecond line');
 
     final l = await GxLyrics.forTrack(path);
@@ -105,7 +107,7 @@ void main() {
 
   test('an .lrc beside the track still wins over the tag', () async {
     final dir = Directory.systemTemp.createTempSync('gxemb2');
-    addTearDown(() => dir.deleteSync(recursive: true));
+    addTearDown(() => deleteTestDir(dir));
     final path = await _makeTrack(dir.path, lyrics: 'tag line');
     File(path.replaceAll(RegExp(r'\.flac$'), '.lrc'))
         .writeAsStringSync('[00:01.00]file line\n');
@@ -118,7 +120,7 @@ void main() {
 
   test('a file with no lyrics anywhere is still no lyrics', () async {
     final dir = Directory.systemTemp.createTempSync('gxemb3');
-    addTearDown(() => dir.deleteSync(recursive: true));
+    addTearDown(() => deleteTestDir(dir));
     final path = await _makeTrack(dir.path);
     expect(await GxLyrics.forTrack(path), isNull);
   });
@@ -128,7 +130,7 @@ void main() {
     // description "USLT" and TSSE, and no USLT frame at all. Before this
     // reader knew TXXX, this file showed no lyrics.
     final dir = Directory.systemTemp.createTempSync('gxemb4');
-    addTearDown(() => dir.deleteSync(recursive: true));
+    addTearDown(() => deleteTestDir(dir));
     final path = await _makeTrack(
       dir.path,
       lyrics: 'mp3 line',
@@ -144,7 +146,7 @@ void main() {
 
   test('a real USLT frame is read too, and wins over a TXXX one', () async {
     final dir = Directory.systemTemp.createTempSync('gxemb5');
-    addTearDown(() => dir.deleteSync(recursive: true));
+    addTearDown(() => deleteTestDir(dir));
     final plain = await _makeTrack(dir.path, name: 'plain.mp3');
     final path = _retag(File(plain), [
       _frame('TXXX', <int>[0, ...ascii.encode('USLT'), 0, ...latin1.encode('from txxx')]),
@@ -162,7 +164,7 @@ void main() {
     // checking the description would put a replay gain number in the lyrics
     // band.
     final dir = Directory.systemTemp.createTempSync('gxemb6');
-    addTearDown(() => dir.deleteSync(recursive: true));
+    addTearDown(() => deleteTestDir(dir));
     final plain = await _makeTrack(dir.path, name: 'plain.mp3');
     final path = _retag(File(plain), [
       _frame('TXXX',

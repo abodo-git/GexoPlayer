@@ -21,11 +21,13 @@ import 'package:gexoplayer/core/tag_overrides.dart';
 import 'package:gexoplayer/core/track.dart';
 import 'package:gexoplayer/ui/cover_cache.dart';
 
+import 'support/log_cleanup.dart';
+
 void main() {
   group('a tag edit', () {
     test('never touches the audio file', () async {
       final dir = Directory.systemTemp.createTempSync('gxtagpromise');
-      addTearDown(() => dir.deleteSync(recursive: true));
+      addTearDown(() => deleteTestDir(dir));
       // Bytes that are not valid audio: the point is that they survive.
       final audio = File(p.join(dir.path, 'a.mp3'))..writeAsBytesSync([1, 2, 3, 4, 5]);
       final before = audio.readAsBytesSync();
@@ -63,7 +65,7 @@ void main() {
 
     test('does not throw when the file cannot be written', () async {
       final dir = Directory.systemTemp.createTempSync('gxlibpromise2');
-      addTearDown(() => dir.deleteSync(recursive: true));
+      addTearDown(() => deleteTestDir(dir));
       final blocked = Directory(p.join(dir.path, 'library.json'))..createSync();
       final store = GxLibraryStore(() async => File(blocked.path));
       final lib = GxLibrary()..entries['/m/a.mp3'] = GxEntry('/m/a.mp3', 'A');

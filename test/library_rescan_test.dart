@@ -6,6 +6,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gexoplayer/core/library.dart';
 
+import 'support/log_cleanup.dart';
+
 // A folder that goes away (SD card out, drive unplugged, permission lost) and
 // comes back. A listing that fails is not an empty listing: scan() must keep
 // what it knows, say it could not read, and remove nothing. And the marks a
@@ -23,9 +25,9 @@ void main() {
     File('test/fixtures/tagged.mp3').copySync(p.join(card.path, 'Blue Hour.mp3'));
     File('test/fixtures/tagged.flac').copySync(p.join(card.path, 'Amber.flac'));
   });
-  tearDown(() {
+  tearDown(() async {
     if (card.existsSync()) Process.runSync('chmod', ['755', card.path]);
-    root.deleteSync(recursive: true);
+    await deleteTestDir(root);
   });
 
   String keyOf(GxLibrary l, String part) =>

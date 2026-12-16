@@ -18,6 +18,8 @@ import 'package:gexoplayer/core/strings.dart';
 
 import 'support.dart';
 
+import 'support/log_cleanup.dart';
+
 // An edit to a playlist is saved on a 1 s debounce. Android can kill a
 // backgrounded app without running dispose, so what the debounce still holds
 // at that moment is lost. Leaving the app must write it out, now.
@@ -37,7 +39,7 @@ void main() {
     tmp = Directory.systemTemp.createTempSync('gxflush');
     file = File(p.join(tmp.path, 'library.json'));
   });
-  tearDown(() => tmp.deleteSync(recursive: true));
+  tearDown(() => deleteTestDir(tmp));
 
   GxLibrary library() {
     final l = GxLibrary();

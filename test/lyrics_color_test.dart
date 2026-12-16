@@ -7,6 +7,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:gexoplayer/core/cover_color.dart';
 import 'package:gexoplayer/core/lyrics.dart';
 
+import 'support/log_cleanup.dart';
+
 Uint8List solid(int r, int g, int b, int n, {int a = 255}) =>
     Uint8List.fromList([
       for (var i = 0; i < n; i++) ...[r, g, b, a],
@@ -67,7 +69,7 @@ void main() {
       'forTrack reads a sidecar .lrc and returns null when missing',
       () async {
         final d = Directory.systemTemp.createTempSync('lrc');
-        addTearDown(() => d.deleteSync(recursive: true));
+        addTearDown(() => deleteTestDir(d));
         File(p.join(d.path, 'a.mp3')).writeAsStringSync('x');
         expect(await GxLyrics.forTrack(p.join(d.path, 'a.mp3')), isNull);
         File(p.join(d.path, 'a.lrc')).writeAsStringSync('[00:01.00]hi');

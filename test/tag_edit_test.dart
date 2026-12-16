@@ -13,6 +13,8 @@ import 'package:gexoplayer/core/strings.dart';
 
 import 'support.dart';
 
+import 'support/log_cleanup.dart';
+
 void main() {
   setUpAll(loadTestFonts);
   setUp(() => GxTagOverrides.instance = GxTagOverrides());
@@ -52,7 +54,7 @@ void main() {
     // and drops the year, the album or the track number is the same defect with
     // a smaller footprint, so this compares the whole set, read from the file.
     final tmp = Directory.systemTemp.createTempSync('gxtagsfull');
-    addTearDown(() => tmp.deleteSync(recursive: true));
+    addTearDown(() => deleteTestDir(tmp));
     final f = File(p.join(tmp.path, 'tags.json'));
 
     final before = GxTagOverrides()
@@ -84,7 +86,7 @@ void main() {
 
   test('a tag edit survives a save and a restart', () async {
     final tmp = Directory.systemTemp.createTempSync('gxtags');
-    addTearDown(() => tmp.deleteSync(recursive: true));
+    addTearDown(() => deleteTestDir(tmp));
     final f = File(p.join(tmp.path, 'tags.json'));
 
     final before = GxTagOverrides()
@@ -103,7 +105,7 @@ void main() {
   // the next start brings the old value back.
   test('a cleared edit stays cleared after a restart', () async {
     final tmp = Directory.systemTemp.createTempSync('gxtags');
-    addTearDown(() => tmp.deleteSync(recursive: true));
+    addTearDown(() => deleteTestDir(tmp));
     final f = File(p.join(tmp.path, 'tags.json'));
 
     final o = GxTagOverrides()
@@ -124,7 +126,7 @@ void main() {
   test('a save that cannot write reports the failure instead of hiding it',
       () async {
     final tmp = Directory.systemTemp.createTempSync('gxtags');
-    addTearDown(() => tmp.deleteSync(recursive: true));
+    addTearDown(() => deleteTestDir(tmp));
     // A directory where the file should be: the write cannot replace it.
     final blocked = Directory(p.join(tmp.path, 'tags.json'))..createSync();
 
@@ -135,7 +137,7 @@ void main() {
 
   test('an unreadable file is not the same answer as no file', () async {
     final tmp = Directory.systemTemp.createTempSync('gxtags');
-    addTearDown(() => tmp.deleteSync(recursive: true));
+    addTearDown(() => deleteTestDir(tmp));
 
     final missing = await GxTagOverrides.load(File(p.join(tmp.path, 'none.json')));
     expect(missing.unreadable, isFalse, reason: 'missing means no edits');
@@ -149,7 +151,7 @@ void main() {
 
   test('a save refuses to write over a file it could not read', () async {
     final tmp = Directory.systemTemp.createTempSync('gxtags');
-    addTearDown(() => tmp.deleteSync(recursive: true));
+    addTearDown(() => deleteTestDir(tmp));
     final f = File(p.join(tmp.path, 'tags.json'))..writeAsStringSync('{ not json');
     final before = f.readAsStringSync();
 

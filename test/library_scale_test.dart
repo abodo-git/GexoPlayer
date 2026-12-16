@@ -6,6 +6,8 @@ import 'package:gexoplayer/core/tag_overrides.dart';
 
 import 'package:path/path.dart' as p;
 
+import 'support/log_cleanup.dart';
+
 /// A real library, at a size a person would actually have, built the way the
 /// app builds one: files on disk and `scan()`, not rows pushed into the index.
 ///
@@ -30,8 +32,8 @@ void main() {
     await lib.scan(dir);
   });
 
-  tearDownAll(() {
-    if (dir.existsSync()) dir.deleteSync(recursive: true);
+  tearDownAll(() async {
+    await deleteTestDir(dir);
   });
 
   test('the library is the size the rest of this file assumes', () {

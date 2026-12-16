@@ -8,6 +8,8 @@ import 'package:gexoplayer/core/backend.dart';
 import 'package:gexoplayer/core/library.dart';
 import 'package:gexoplayer/core/track.dart';
 
+import 'support/log_cleanup.dart';
+
 /// Where the "cannot play" number comes from, and when it changes.
 ///
 /// It used to come from stat-ing every file in the playlist on every render: a
@@ -21,8 +23,8 @@ void main() {
   setUp(() {
     tmp = Directory.systemTemp.createTempSync('gexo-miss-');
   });
-  tearDown(() {
-    if (tmp.existsSync()) tmp.deleteSync(recursive: true);
+  tearDown(() async {
+    await deleteTestDir(tmp);
   });
 
   File file(String name, {bool create = true}) {

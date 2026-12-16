@@ -16,6 +16,8 @@ import 'package:gexoplayer/core/track.dart';
 import 'package:gexoplayer/ui/player_page.dart';
 import 'package:path/path.dart' as p;
 
+import 'support/log_cleanup.dart';
+
 // The saved queue is a list of paths. The index is the only thing that knows
 // how long those files are, and a restore that rebuilds the queue without it
 // produces a queue whose every length is unknown - which the header then had
@@ -153,7 +155,7 @@ void main() {
   testWidgets('a saved track that is gone is left where it is, and play moves it',
       (tester) async {
     final dir = Directory.systemTemp.createTempSync('gx_restore_play');
-    addTearDown(() => dir.deleteSync(recursive: true));
+    addTearDown(() => deleteTestDir(dir));
     final here = File(p.join(dir.path, 'here.mp3'))..writeAsBytesSync([0, 1, 2]);
     final gone = p.join(dir.path, 'gone.mp3');
     final lib = GxLibrary()
@@ -220,7 +222,7 @@ void main() {
   // part that gives way: it ellipsizes, the mark stays whole.
   testWidgets('the mark fits the strip at 360 with 2x text', (tester) async {
     final dir = Directory.systemTemp.createTempSync('gx_restore_fit');
-    addTearDown(() => dir.deleteSync(recursive: true));
+    addTearDown(() => deleteTestDir(dir));
     final gone = p.join(dir.path, 'gone.mp3');
     // The queue needs something that can play, or the strip says the app is
     // ready instead of naming the track that is gone.
@@ -273,7 +275,7 @@ void main() {
     tester,
   ) async {
     final dir = Directory.systemTemp.createTempSync('gx_restore_np');
-    addTearDown(() => dir.deleteSync(recursive: true));
+    addTearDown(() => deleteTestDir(dir));
     final here = File(p.join(dir.path, 'here.mp3'))..writeAsBytesSync([0, 1, 2]);
     final gone = p.join(dir.path, 'gone.mp3');
     final lib = GxLibrary()
@@ -320,7 +322,7 @@ void main() {
     tester,
   ) async {
     final dir = Directory.systemTemp.createTempSync('gx_restore_index2');
-    addTearDown(() => dir.deleteSync(recursive: true));
+    addTearDown(() => deleteTestDir(dir));
     final here = File(p.join(dir.path, 'here.mp3'))..writeAsBytesSync([0, 1, 2]);
     final gone1 = p.join(dir.path, 'gone-1.mp3');
     final gone2 = p.join(dir.path, 'gone-2.mp3');
@@ -361,7 +363,7 @@ void main() {
   // them. The queue is checked when it arrives, the same way a restored one is.
   test('a queue that arrives is checked before anything plays', () async {
     final dir = Directory.systemTemp.createTempSync('gx_arrive');
-    addTearDown(() => dir.deleteSync(recursive: true));
+    addTearDown(() => deleteTestDir(dir));
     final here = File(p.join(dir.path, 'here.mp3'))..writeAsBytesSync([0, 1, 2]);
     final gone = p.join(dir.path, 'gone.mp3');
     final e = AudioEngine(backend: FakeBackend(), onChanged: () {});
@@ -385,7 +387,7 @@ void main() {
   // engine's own version is that signal.
   test('the queue says when its missing flags have changed', () async {
     final dir = Directory.systemTemp.createTempSync('gx_version');
-    addTearDown(() => dir.deleteSync(recursive: true));
+    addTearDown(() => deleteTestDir(dir));
     final here = File(p.join(dir.path, 'here.mp3'))..writeAsBytesSync([0, 1, 2]);
     final e = AudioEngine(backend: FakeBackend(), onChanged: () {});
     await e.replaceAndPlay([GxTrack(here.path, 'Here')], 0);
@@ -411,7 +413,7 @@ void main() {
   // the old flag back over it.
   test('a scan that finds a file clears the queue\'s mark for it', () async {
     final dir = Directory.systemTemp.createTempSync('gx_scan_back');
-    addTearDown(() => dir.deleteSync(recursive: true));
+    addTearDown(() => deleteTestDir(dir));
     final back = File(p.join(dir.path, 'back.mp3'))..writeAsBytesSync([0, 1, 2]);
     final still = p.join(dir.path, 'still-gone.mp3');
     final lib = GxLibrary()
@@ -452,7 +454,7 @@ void main() {
   // looked at.
   test('a scan that finds nothing leaves every mark standing', () async {
     final dir = Directory.systemTemp.createTempSync('gx_scan_nothing');
-    addTearDown(() => dir.deleteSync(recursive: true));
+    addTearDown(() => deleteTestDir(dir));
     final a = p.join(dir.path, 'a.mp3');
     final b = p.join(dir.path, 'b.mp3');
     final lib = GxLibrary()
@@ -488,7 +490,7 @@ void main() {
   // rows that are gone. One file really on disk, two really not.
   testWidgets('only the rows whose files are gone are marked', (tester) async {
     final dir = Directory.systemTemp.createTempSync('gx_restore_mixed');
-    addTearDown(() => dir.deleteSync(recursive: true));
+    addTearDown(() => deleteTestDir(dir));
     final here = File(p.join(dir.path, 'here.mp3'))..writeAsBytesSync([0, 1, 2]);
     final lib = GxLibrary()..entries[here.path] = GxEntry(here.path, 'Here');
     await tester.pumpWidget(

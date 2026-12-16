@@ -6,6 +6,8 @@ import 'package:path/path.dart' as p;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gexoplayer/core/library.dart';
 
+import 'support/log_cleanup.dart';
+
 void main() {
   late Directory tmp;
   setUp(() {
@@ -21,7 +23,7 @@ void main() {
     File('test/fixtures/broken.mp3').copySync(p.join(tmp.path, 'Loose', 'broken.mp3'));
     File(p.join(tmp.path, 'Loose', 'notes.txt')).writeAsStringSync('ignore me');
   });
-  tearDown(() => tmp.deleteSync(recursive: true));
+  tearDown(() => deleteTestDir(tmp));
 
   test('scan indexes audio files with tags and reports progress', () async {
     final lib = GxLibrary();

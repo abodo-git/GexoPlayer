@@ -6,6 +6,8 @@ import 'package:path/path.dart' as p;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gexoplayer/core/lyrics.dart';
 
+import 'support/log_cleanup.dart';
+
 /// An .lrc has no declared encoding, and the tools that write one beside an
 /// album use the system code page. The reader used to call readAsString, which
 /// is a strict UTF-8 read: on an Arabic .lrc saved by an Arabic Windows it threw,
@@ -30,7 +32,7 @@ Future<String> _track(String dir) async {
 void main() {
   test('an Arabic .lrc saved in cp1256 is read as Arabic', () async {
     final dir = Directory.systemTemp.createTempSync('gxenc1');
-    addTearDown(() => dir.deleteSync(recursive: true));
+    addTearDown(() => deleteTestDir(dir));
     final track = await _track(dir.path);
     // "كلمات الأغنية" in cp1256, byte for byte as an Arabic Windows writes it.
     const arabic = 'كلمات الأغنية';
@@ -50,7 +52,7 @@ void main() {
 
   test('a Latin-1 .lrc keeps its accented letters', () async {
     final dir = Directory.systemTemp.createTempSync('gxenc2');
-    addTearDown(() => dir.deleteSync(recursive: true));
+    addTearDown(() => deleteTestDir(dir));
     final track = await _track(dir.path);
     // "Été à Paris" in latin-1: high bytes, but not Arabic ones, so the reading
     // has to stay latin-1 rather than being taken for cp1256.
@@ -71,7 +73,7 @@ void main() {
     // The other shape Windows writes: Notepad's UTF-8 with a BOM and CRLF. The
     // BOM must not eat the first timestamp.
     final dir = Directory.systemTemp.createTempSync('gxenc3');
-    addTearDown(() => dir.deleteSync(recursive: true));
+    addTearDown(() => deleteTestDir(dir));
     final track = await _track(dir.path);
     File(track.replaceAll(RegExp(r'\.flac$'), '.lrc')).writeAsBytesSync(<int>[
       0xEF, 0xBB, 0xBF,

@@ -15,6 +15,8 @@ import 'package:gexoplayer/ui/player_page.dart';
 
 import 'support.dart';
 
+import 'support/log_cleanup.dart';
+
 /// A second launch, from the message to the window.
 ///
 /// What he reported: he opens the app while it is already running and hidden in
@@ -251,7 +253,7 @@ void main() {
             'this machine - install one rather than skipping this');
 
     final dir = Directory.systemTemp.createTempSync('gx_flag');
-    addTearDown(() => dir.deleteSync(recursive: true));
+    addTearDown(() => deleteTestDir(dir));
     final exe = p.join(dir.path, 'start_hidden_flag_test');
     // Run the compiler through the shell that found it. On Windows `command -v`
     // answers with a POSIX path like /c/mingw64/bin/g++, which the process

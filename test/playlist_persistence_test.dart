@@ -5,6 +5,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:gexoplayer/core/library.dart';
 import 'package:path/path.dart' as p;
 
+import 'support/log_cleanup.dart';
+
 // A playlist edit is only real if it survives the file. The widget tests prove
 // the sheet changes the object in memory; these prove the object comes back
 // the same way after a save and a load, which is what he sees after a restart.
@@ -25,7 +27,7 @@ void main() {
     File('test/fixtures/tagged.flac').copySync(p.join(card.path, 'Amber.flac'));
     File('test/fixtures/tagged.mp3').copySync(p.join(card.path, 'Night Drive.mp3'));
   });
-  tearDown(() => tmp.deleteSync(recursive: true));
+  tearDown(() => deleteTestDir(tmp));
 
   Future<GxLibrary> reopen(GxLibrary l) async {
     final store = GxLibraryStore(() async => file);

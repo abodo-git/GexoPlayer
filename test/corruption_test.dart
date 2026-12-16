@@ -11,10 +11,12 @@ import 'package:gexoplayer/core/state_store.dart';
 import 'package:gexoplayer/core/tag_overrides.dart';
 import 'package:gexoplayer/core/track.dart';
 
+import 'support/log_cleanup.dart';
+
 void main() {
   late Directory tmp;
   setUp(() => tmp = Directory.systemTemp.createTempSync('gxcor'));
-  tearDown(() => tmp.deleteSync(recursive: true));
+  tearDown(() => deleteTestDir(tmp));
 
   final garbage = {
     'empty': '',

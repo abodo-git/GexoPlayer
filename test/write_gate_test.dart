@@ -8,6 +8,8 @@ import 'package:gexoplayer/core/library.dart';
 import 'package:gexoplayer/core/state.dart';
 import 'package:gexoplayer/core/state_store.dart';
 
+import 'support/log_cleanup.dart';
+
 // The rule "never write while the state is not the saved state yet" lives in
 // the store's write entry point, so every caller inherits it. These tests call
 // save() directly: no UI, no debounce, no lifecycle, which is the point.
@@ -15,7 +17,7 @@ import 'package:gexoplayer/core/state_store.dart';
 void main() {
   late Directory tmp;
   setUp(() => tmp = Directory.systemTemp.createTempSync('gxgate'));
-  tearDown(() => tmp.deleteSync(recursive: true));
+  tearDown(() => deleteTestDir(tmp));
 
   Map<String, dynamic> read(File f) =>
       jsonDecode(f.readAsStringSync()) as Map<String, dynamic>;

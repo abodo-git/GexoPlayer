@@ -7,6 +7,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:gexoplayer/core/state.dart';
 import 'package:gexoplayer/core/state_store.dart';
 
+import 'support/log_cleanup.dart';
+
 /// The state file on his machine right now was written by the old code, with
 /// the queue inside it. Splitting the queue out has to read that file, keep
 /// his queue and his position, and survive being interrupted.
@@ -21,8 +23,8 @@ void main() {
     queueFile = File(p.join(dir.path, StateStore.queueFileName));
   });
 
-  tearDown(() {
-    if (dir.existsSync()) dir.deleteSync(recursive: true);
+  tearDown(() async {
+    await deleteTestDir(dir);
   });
 
   /// An old-format file, written by the code that writes it today: the same

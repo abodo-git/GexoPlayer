@@ -21,6 +21,8 @@ import 'package:gexoplayer/ui/theme.dart';
 import 'support.dart';
 import 'package:path/path.dart' as gx_path;
 
+import 'support/log_cleanup.dart';
+
 /// A file that is not there, and what the screen says about it.
 ///
 /// Skipping is right - a missing file must not stop the music - but the screen
@@ -385,7 +387,7 @@ void main() {
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.resetPhysicalSize);
     final dir = Directory.systemTemp.createTempSync('gxskip');
-    addTearDown(() => dir.deleteSync(recursive: true));
+    addTearDown(() => deleteTestDir(dir));
     final good = File(gx_path.join(dir.path, 'good.mp3'))
       ..writeAsBytesSync(File('test/fixtures/tagged.mp3').readAsBytesSync());
     await pumpFresh(
@@ -422,7 +424,7 @@ void main() {
 
   test('the deck is empty only while no track in the queue could open', () async {
     final dir = Directory.systemTemp.createTempSync('gxdeck');
-    addTearDown(() => dir.deleteSync(recursive: true));
+    addTearDown(() => deleteTestDir(dir));
     final real = File(gx_path.join(dir.path, 'real.mp3'))..writeAsStringSync('audio');
     final engine = AudioEngine(
       backend: FakeBackend(),
@@ -456,7 +458,7 @@ void main() {
   test('a run of skips is reported once, and a rescan does not repeat it',
       () async {
     final dir = Directory.systemTemp.createTempSync('gxrun');
-    addTearDown(() => dir.deleteSync(recursive: true));
+    addTearDown(() => deleteTestDir(dir));
     final engine = AudioEngine(
       backend: FakeBackend(),
       onChanged: () {},
@@ -573,7 +575,7 @@ void main() {
     tester,
   ) async {
     final dir = Directory.systemTemp.createTempSync('gexo-save-');
-    addTearDown(() => dir.deleteSync(recursive: true));
+    addTearDown(() => deleteTestDir(dir));
     final g1 = gx_path.join(dir.path, 'gone-1.mp3');
     final g2 = gx_path.join(dir.path, 'gone-2.mp3');
     final lib = GxLibrary()
@@ -631,7 +633,7 @@ void main() {
     tester,
   ) async {
     final dir = Directory.systemTemp.createTempSync('gexo-kbd-');
-    addTearDown(() => dir.deleteSync(recursive: true));
+    addTearDown(() => deleteTestDir(dir));
     final gone = gx_path.join(dir.path, 'gone.mp3');
     final lib = GxLibrary()
       ..entries[gone] = GxEntry(gone, 'Gone One', durationMs: 60000);
@@ -694,7 +696,7 @@ void main() {
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.resetPhysicalSize);
     final dir = Directory.systemTemp.createTempSync('gexo-lib-');
-    addTearDown(() => dir.deleteSync(recursive: true));
+    addTearDown(() => deleteTestDir(dir));
     final here = File(gx_path.join(dir.path, 'here.mp3'))..writeAsBytesSync([0, 1, 2]);
     final lib = GxLibrary()
       ..entries[here.path] = GxEntry(here.path, 'Here', durationMs: 60000);
@@ -735,7 +737,7 @@ void main() {
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.resetPhysicalSize);
     final dir = Directory.systemTemp.createTempSync('gexo-addfolder-');
-    addTearDown(() => dir.deleteSync(recursive: true));
+    addTearDown(() => deleteTestDir(dir));
     File(gx_path.join(dir.path, 'one.mp3')).writeAsBytesSync([0, 1, 2]);
     File(gx_path.join(dir.path, 'two.mp3')).writeAsBytesSync([0, 1, 2]);
     var asked = 0;
@@ -889,7 +891,7 @@ void main() {
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.resetPhysicalSize);
     final dir = Directory.systemTemp.createTempSync('gexo-rescan-');
-    addTearDown(() => dir.deleteSync(recursive: true));
+    addTearDown(() => deleteTestDir(dir));
     final gone = gx_path.join(dir.path, 'gone.mp3');
     final lib = GxLibrary()
       ..entries[gone] = GxEntry(gone, 'Gone One', durationMs: 60000);
@@ -945,7 +947,7 @@ void main() {
     // missing file before the backend ever sees it. A test that only drives the
     // backend error covers the branch the app does not take.
     final dir = Directory.systemTemp.createTempSync('gexo-skip-');
-    addTearDown(() => dir.deleteSync(recursive: true));
+    addTearDown(() => deleteTestDir(dir));
     final real = File(gx_path.join(dir.path, 'real.mp3'))..writeAsStringSync('audio');
     tester.view.physicalSize = const Size(393, 852);
     tester.view.devicePixelRatio = 1.0;

@@ -3,6 +3,8 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 
+import 'support/log_cleanup.dart';
+
 /// A test that points the log at a temporary file and then deletes the
 /// directory has to close the log first.
 ///
@@ -83,7 +85,7 @@ void main() {
 
   test('the scan catches the shape it exists for', () {
     final dir = Directory.systemTemp.createTempSync('gexo_log_teardown_');
-    addTearDown(() => dir.deleteSync(recursive: true));
+    addTearDown(() => deleteTestDir(dir));
     final planted = File(p.join(dir.path, 'planted_test.dart'))
       ..writeAsStringSync('GxAppLog.useForTesting(File("x"));\n'
           'dir.deleteSync(recursive: true);\n');
