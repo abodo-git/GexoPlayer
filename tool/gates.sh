@@ -33,19 +33,30 @@ say() { printf '\n== %s\n' "$*"; }
 # message-only amend does not change a byte of what was tested, so it must not
 # throw the measurement away; a change to any file still does.
 # The key is derived from bytes and from nothing else:
-#   - the tracked content tree, so a commit that only rewrites its message is
-#     the same tree;
-#   - the diff against it, so any edit to a tracked file is a new tree;
+#   - the working tree as content, committed or not, so the same bytes give the
+#     same key before and after the commit that names them. The previous key
+#     hashed HEAD's tree *plus* the diff against it, which gave one key to a
+#     dirty tree and a different key to the identical content once committed:
+#     a pass recorded before the commit did not carry to the commit it became,
+#     and `tool/gates.sh` on the fresh commit reported 0 shards while the same
+#     bytes had passed a minute earlier. `git stash create` builds a commit for
+#     the working tree without touching the index, the refs or the files, so
+#     the key no longer depends on whether the work has been committed yet;
 #   - every untracked file that is not ignored, by name and by content, so a
 #     test file that has been written but not added is measured and cannot slip
-#     past the key.
+#     past the key (stash does not carry untracked files, so they are hashed
+#     beside it).
 # .gates/ itself is gitignored, which is what keeps the records out of the key
 # they produce - a key that hashed its own output would change every time it
 # was used.
 tree_key() {
   {
-    git rev-parse HEAD^{tree} 2>/dev/null
-    git diff HEAD 2>/dev/null
+    wip=$(git stash create 2>/dev/null)
+    if [ -n "$wip" ]; then
+      git rev-parse "$wip^{tree}" 2>/dev/null
+    else
+      git rev-parse HEAD^{tree} 2>/dev/null
+    fi
     git ls-files -o --exclude-standard -z 2>/dev/null
     git ls-files -o --exclude-standard -z 2>/dev/null | xargs -0 -r sha256sum 2>/dev/null
   } | sha256sum | cut -c1-16
