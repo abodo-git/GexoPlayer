@@ -34,21 +34,32 @@ void main() {
     previousPlatform = PlatformDispatcher.instance.onError;
   });
 
-  tearDown(() {
+  tearDown(() async {
     FlutterError.onError = previous;
     PlatformDispatcher.instance.onError = previousPlatform;
     GxAppLog.file = null;
     // The log writes without awaiting - that is the point of it, a log line
     // must never be the reason playback fails - so a write can still be in
-    // flight when the test ends. On Windows that write holds the file open and
-    // the delete fails with "being used by another process". Wait for the
-    // handle to go rather than asserting that it already has.
+    // flight when the test ends, holding the file open. Close waits for those
+    // writes to finish rather than for a guessed delay; on Windows deleting a
+    // file somebody still holds is the failure this is about.
+    await GxAppLog.close();
+    // Second line of defence, and it says what was holding the path when it
+    // finally gives up: three identical "deletion failed" lines tell the next
+    // person nothing.
     for (var attempt = 0; ; attempt++) {
       try {
         dir.deleteSync(recursive: true);
         return;
-      } on FileSystemException {
-        if (attempt >= 40) rethrow;
+      } on FileSystemException catch (e) {
+        if (attempt >= 40) {
+          final held = dir
+              .listSync(recursive: true)
+              .map((f) => f.path)
+              .join(', ');
+          fail('the log directory was still held after 2s: ${e.message}; '
+              'still there: $held');
+        }
         sleep(const Duration(milliseconds: 50));
       }
     }

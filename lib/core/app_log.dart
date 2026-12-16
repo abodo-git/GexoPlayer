@@ -61,8 +61,33 @@ class GxAppLog {
     }
   }
 
+  /// The writes that have started and not finished.
+  ///
+  /// [write] returns a future and its callers do not await it, which is the
+  /// point: a log line must never be the reason playback fails. But a write
+  /// that has not finished still holds the file open, and on Windows deleting
+  /// the directory underneath it fails with "being used by another process".
+  /// This is how a caller that is about to delete the file waits for the
+  /// handle to be gone - for a real end, not for a clock.
+  static final Set<Future<void>> _inFlight = {};
+
+  /// Wait until every write started so far has finished. Returns when the
+  /// handle is closed, not after a guessed delay.
+  static Future<void> close() async {
+    while (_inFlight.isNotEmpty) {
+      await Future.wait(_inFlight.toList());
+    }
+  }
+
   /// Append one line, rotating first if the file is full. Never throws.
-  static Future<void> write(String message) async {
+  static Future<void> write(String message) {
+    final done = _append(message);
+    _inFlight.add(done);
+    done.whenComplete(() => _inFlight.remove(done));
+    return done;
+  }
+
+  static Future<void> _append(String message) async {
     debugPrint(message);
     try {
       final f = await target();
