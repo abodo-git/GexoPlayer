@@ -163,6 +163,11 @@ void main() {
     });
   }
 
+  // persist: true makes the page reach for the app support directory for its
+  // tag file. A test has none, so without this the load fails and every frame
+  // carries a banner about tag edits the test never made.
+  setUpAll(stubPathProvider);
+
   testWidgets('a play goes to the library that loaded, not the startup copy', (
     tester,
   ) async {

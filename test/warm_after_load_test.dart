@@ -61,6 +61,9 @@ void main() {
           persist: true,
           libraryStore: store,
           stateStore: StateStore(file: File(p.join(dir.path, 'state.json'))),
+          // persist: true makes the page reach for the app support directory for
+          // its tag file, which a test does not have.
+          tagsFile: File(p.join(dir.path, 'tags.json')),
         ),
       ),
     );

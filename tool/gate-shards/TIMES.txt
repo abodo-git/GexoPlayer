@@ -130,3 +130,4 @@ test/zz_shot_upnext_test.dart 1.0
 test/warm_after_load_test.dart 1.5
 test/library_rows_scale_test.dart 2.0
 test/zz_shot_first_run_test.dart 1.0
+test/persist_double_guard_test.dart 1.0

@@ -16,6 +16,7 @@ import 'package:gexoplayer/core/track.dart';
 import 'package:gexoplayer/ui/player_page.dart';
 import 'package:path/path.dart' as p;
 
+import 'support.dart';
 import 'support/log_cleanup.dart';
 
 // The saved queue is a list of paths. The index is the only thing that knows
@@ -49,6 +50,11 @@ void main() {
   GxLibrary indexed() => GxLibrary()
     ..entries[a] = GxEntry(a, 'Blue Hour', durationMs: 180000)
     ..entries[b] = GxEntry(b, 'Amber', durationMs: 240000);
+
+  // persist: true makes the page reach for the app support directory for its
+  // tag file. A test has none, so without this the load fails and every frame
+  // carries a banner about tag edits the test never made.
+  setUpAll(stubPathProvider);
 
   test('a restored track takes its length from the index, not the disk',
       () async {

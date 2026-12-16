@@ -97,6 +97,11 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  // persist: true makes the page reach for the app support directory for its
+  // tag file. A test has none, so without this the load fails and every frame
+  // carries a banner about tag edits the test never made.
+  setUpAll(stubPathProvider);
+
   testWidgets('a skipped file is named on the screen and struck through', (
     tester,
   ) async {
