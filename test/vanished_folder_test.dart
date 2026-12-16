@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:gexoplayer/core/audio_engine.dart';
 import 'package:gexoplayer/core/backend.dart';
 import 'package:gexoplayer/core/track.dart';
+import 'package:path/path.dart' as p;
 
 /// The library a person actually has: files on disk that can stop being there
 /// between one track and the next. No frame proves any of this, because it is
@@ -30,13 +31,13 @@ void main() {
 
   test('one file gone: playback skips it and lands on the next one', () async {
     await e.addTracks([f('a.mp3'), f('b.mp3'), f('c.mp3')]);
-    expect(fake.opened, '${dir.path}/a.mp3');
+    expect(fake.opened, p.join(dir.path, 'a.mp3'));
 
-    File('${dir.path}/b.mp3').deleteSync();
+    File(p.join(dir.path, 'b.mp3')).deleteSync();
     fake.finishTrack();
     await Future<void>.delayed(Duration.zero);
 
-    expect(fake.opened, '${dir.path}/c.mp3', reason: 'skipped the gone file');
+    expect(fake.opened, p.join(dir.path, 'c.mp3'), reason: 'skipped the gone file');
     expect(e.playlist.tracks[1].missing, isTrue, reason: 'b is marked');
     expect(e.playlist.tracks[2].missing, isFalse);
     expect(fake.isPlaying, isTrue);
@@ -64,7 +65,7 @@ void main() {
   test('a gone file in the middle does not reorder the queue', () async {
     await e.addTracks([f('a.mp3'), f('b.mp3'), f('c.mp3')]);
     final order = e.playlist.tracks.map((t) => t.path).toList();
-    File('${dir.path}/b.mp3').deleteSync();
+    File(p.join(dir.path, 'b.mp3')).deleteSync();
     fake.finishTrack();
     await Future<void>.delayed(Duration.zero);
 

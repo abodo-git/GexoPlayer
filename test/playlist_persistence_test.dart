@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gexoplayer/core/library.dart';
+import 'package:path/path.dart' as p;
 
 // A playlist edit is only real if it survives the file. The widget tests prove
 // the sheet changes the object in memory; these prove the object comes back
@@ -17,12 +18,12 @@ void main() {
 
   setUp(() {
     tmp = Directory.systemTemp.createTempSync('gxplist');
-    file = File('${tmp.path}/library.json');
-    card = Directory('${tmp.path}/card')..createSync();
-    away = Directory('${tmp.path}/card_removed');
-    File('test/fixtures/tagged.mp3').copySync('${card.path}/Blue Hour.mp3');
-    File('test/fixtures/tagged.flac').copySync('${card.path}/Amber.flac');
-    File('test/fixtures/tagged.mp3').copySync('${card.path}/Night Drive.mp3');
+    file = File(p.join(tmp.path, 'library.json'));
+    card = Directory(p.join(tmp.path, 'card'))..createSync();
+    away = Directory(p.join(tmp.path, 'card_removed'));
+    File('test/fixtures/tagged.mp3').copySync(p.join(card.path, 'Blue Hour.mp3'));
+    File('test/fixtures/tagged.flac').copySync(p.join(card.path, 'Amber.flac'));
+    File('test/fixtures/tagged.mp3').copySync(p.join(card.path, 'Night Drive.mp3'));
   });
   tearDown(() => tmp.deleteSync(recursive: true));
 

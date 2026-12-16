@@ -19,6 +19,7 @@ import 'package:gexoplayer/ui/player_page.dart';
 import 'package:gexoplayer/ui/theme.dart';
 
 import 'support.dart';
+import 'package:path/path.dart' as gx_path;
 
 /// A file that is not there, and what the screen says about it.
 ///
@@ -385,7 +386,7 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     final dir = Directory.systemTemp.createTempSync('gxskip');
     addTearDown(() => dir.deleteSync(recursive: true));
-    final good = File('${dir.path}/good.mp3')
+    final good = File(gx_path.join(dir.path, 'good.mp3'))
       ..writeAsBytesSync(File('test/fixtures/tagged.mp3').readAsBytesSync());
     await pumpFresh(
       tester,
@@ -422,14 +423,14 @@ void main() {
   test('the deck is empty only while no track in the queue could open', () async {
     final dir = Directory.systemTemp.createTempSync('gxdeck');
     addTearDown(() => dir.deleteSync(recursive: true));
-    final real = File('${dir.path}/real.mp3')..writeAsStringSync('audio');
+    final real = File(gx_path.join(dir.path, 'real.mp3'))..writeAsStringSync('audio');
     final engine = AudioEngine(
       backend: FakeBackend(),
       onChanged: () {},
       checkFiles: true,
     );
     engine.playlist.add([
-      GxTrack('${dir.path}/gone.mp3', 'Gone'),
+      GxTrack(gx_path.join(dir.path, 'gone.mp3'), 'Gone'),
       GxTrack(real.path, 'Real'),
     ]);
     expect(engine.loadedTrack?.title, 'Gone',
@@ -468,8 +469,8 @@ void main() {
       lastCount = n;
     };
     engine.playlist.add([
-      GxTrack('${dir.path}/gone1.mp3', 'Gone One'),
-      GxTrack('${dir.path}/gone2.mp3', 'Gone Two'),
+      GxTrack(gx_path.join(dir.path, 'gone1.mp3'), 'Gone One'),
+      GxTrack(gx_path.join(dir.path, 'gone2.mp3'), 'Gone Two'),
     ]);
     await engine.playIndex(0);
     expect(runs, 1, reason: 'one run, one line');
@@ -573,8 +574,8 @@ void main() {
   ) async {
     final dir = Directory.systemTemp.createTempSync('gexo-save-');
     addTearDown(() => dir.deleteSync(recursive: true));
-    final g1 = '${dir.path}/gone-1.mp3';
-    final g2 = '${dir.path}/gone-2.mp3';
+    final g1 = gx_path.join(dir.path, 'gone-1.mp3');
+    final g2 = gx_path.join(dir.path, 'gone-2.mp3');
     final lib = GxLibrary()
       ..entries[g1] = GxEntry(g1, 'Gone One', durationMs: 60000)
       ..entries[g2] = GxEntry(g2, 'Gone Two', durationMs: 60000);
@@ -631,7 +632,7 @@ void main() {
   ) async {
     final dir = Directory.systemTemp.createTempSync('gexo-kbd-');
     addTearDown(() => dir.deleteSync(recursive: true));
-    final gone = '${dir.path}/gone.mp3';
+    final gone = gx_path.join(dir.path, 'gone.mp3');
     final lib = GxLibrary()
       ..entries[gone] = GxEntry(gone, 'Gone One', durationMs: 60000);
     final fake = FakeBackend();
@@ -694,7 +695,7 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     final dir = Directory.systemTemp.createTempSync('gexo-lib-');
     addTearDown(() => dir.deleteSync(recursive: true));
-    final here = File('${dir.path}/here.mp3')..writeAsBytesSync([0, 1, 2]);
+    final here = File(gx_path.join(dir.path, 'here.mp3'))..writeAsBytesSync([0, 1, 2]);
     final lib = GxLibrary()
       ..entries[here.path] = GxEntry(here.path, 'Here', durationMs: 60000);
     await pumpFresh(
@@ -735,8 +736,8 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     final dir = Directory.systemTemp.createTempSync('gexo-addfolder-');
     addTearDown(() => dir.deleteSync(recursive: true));
-    File('${dir.path}/one.mp3').writeAsBytesSync([0, 1, 2]);
-    File('${dir.path}/two.mp3').writeAsBytesSync([0, 1, 2]);
+    File(gx_path.join(dir.path, 'one.mp3')).writeAsBytesSync([0, 1, 2]);
+    File(gx_path.join(dir.path, 'two.mp3')).writeAsBytesSync([0, 1, 2]);
     var asked = 0;
     await pumpFresh(
       tester,
@@ -889,7 +890,7 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     final dir = Directory.systemTemp.createTempSync('gexo-rescan-');
     addTearDown(() => dir.deleteSync(recursive: true));
-    final gone = '${dir.path}/gone.mp3';
+    final gone = gx_path.join(dir.path, 'gone.mp3');
     final lib = GxLibrary()
       ..entries[gone] = GxEntry(gone, 'Gone One', durationMs: 60000);
     final fake = FakeBackend();
@@ -945,7 +946,7 @@ void main() {
     // backend error covers the branch the app does not take.
     final dir = Directory.systemTemp.createTempSync('gexo-skip-');
     addTearDown(() => dir.deleteSync(recursive: true));
-    final real = File('${dir.path}/real.mp3')..writeAsStringSync('audio');
+    final real = File(gx_path.join(dir.path, 'real.mp3'))..writeAsStringSync('audio');
     tester.view.physicalSize = const Size(393, 852);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.resetPhysicalSize);
@@ -955,7 +956,7 @@ void main() {
       checkFiles: true,
     );
     shipped.playlist.add([
-      GxTrack('${dir.path}/not-there.mp3', 'Not There')..artist = 'Nobody',
+      GxTrack(gx_path.join(dir.path, 'not-there.mp3'), 'Not There')..artist = 'Nobody',
       GxTrack(real.path, 'Real')..artist = 'Somebody',
     ]);
     await pumpFresh(
