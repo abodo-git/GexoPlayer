@@ -21,9 +21,16 @@ name: Windows gate
 
 on:
   schedule:
-    # 03:17 UTC, once a day. A quiet hour, so the run is about the tree as it
+    # 03:23 UTC, once a day. A quiet hour, so the run is about the tree as it
     # stands rather than about a push that just landed.
-    - cron: '17 3 * * *'
+    #
+    # The minute was 17 until this re-registration. The schedule never fired:
+    # one hour and twelve minutes past 03:17 UTC on 2026-12-16 there were still
+    # zero runs with event=schedule anywhere in the repository, while the
+    # workflow read as active, the file was on main, and a manual dispatch ran
+    # the same file to completion. Moving the minute is how a stuck schedule is
+    # re-registered; nothing about when the gate runs has changed.
+    - cron: '23 3 * * *'
   workflow_dispatch:
 
 permissions:
