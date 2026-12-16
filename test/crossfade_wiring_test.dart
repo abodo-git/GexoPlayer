@@ -21,6 +21,16 @@ class _RefusingBackend extends FakeBackend {
   }
 }
 
+/// Takes the file it is given and then reports that playback failed, which is
+/// what mpv does with a file it parses and then cannot play.
+class _FailsAfterOpenBackend extends FakeBackend {
+  @override
+  Future<void> open(String path, {bool play = true}) async {
+    await super.open(path, play: play);
+    emitError('Failed to open $path');
+  }
+}
+
 /// Refuses the first file it is given and takes the rest, so a fade that was
 /// abandoned can be followed by one that works.
 class _RefusesOnceBackend extends FakeBackend {
@@ -597,5 +607,45 @@ void main() {
           reason: 'fade ${i + 1}: the side handed over from is stopped');
       side = next;
     }
+  });
+
+  test('a failure on the side fading in aborts the fade, not the handover',
+      () async {
+    // The side fading in took the file and then failed on it. Handing over
+    // anyway is the worst of the three outcomes: the screen says playing and
+    // the room is silent, on a decoder with nothing to play. The fade has to
+    // end there - the side that was playing keeps its gain and its place, the
+    // failed side is stopped and dropped, and the failure is reported like any
+    // other. Remove the abort and this test adopts the silent side.
+    final first = FakeBackend();
+    final second = _FailsAfterOpenBackend();
+    final engine = AudioEngine(
+      backend: first,
+      newBackend: () => second,
+      onChanged: () {},
+      checkFiles: false,
+    );
+    addTearDown(engine.dispose);
+    await engine.setCrossfade(const Duration(milliseconds: 200));
+    await engine.addTracks(three());
+    first.emitDuration(const Duration(seconds: 10));
+    await Future<void>.delayed(Duration.zero);
+
+    first.emitPosition(const Duration(milliseconds: 9900));
+    await Future<void>.delayed(const Duration(milliseconds: 400));
+
+    expect(engine.audible, same(first),
+        reason: 'the side that was playing is still the side being heard');
+    expect(first.isPlaying, isTrue, reason: 'and it is still playing');
+    expect(first.volume, greaterThan(50),
+        reason: 'its gain came back: the ramp did not carry on into a side '
+            'that failed');
+    expect(second.stops, greaterThan(0), reason: 'the failed side was stopped');
+    final playing = engine.playlist.current?.path;
+    expect(playing, isNot('/b.mp3'),
+        reason: 'the file that failed is not left as the one the screen says '
+            'is playing');
+    expect(first.opened, playing,
+        reason: 'the track the queue settled on is open on the side that plays');
   });
 }
