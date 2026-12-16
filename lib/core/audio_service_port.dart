@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:audio_service/audio_service.dart';
+import 'package:path/path.dart' as p;
 
 import 'app_log.dart';
 import 'async_guard.dart';
@@ -58,9 +59,13 @@ class AudioServicePort implements MediaSessionPort {
     if (bytes == null) return null;
     return _artCache.putIfAbsent(t.path, () {
       try {
-        final f = File(
-          '${Directory.systemTemp.path}/gx_cover_${t.path.hashCode}.img',
-        );
+        // Built with the platform's own join: a glued separator is a path
+        // that works on Linux and is mixed on Windows, and this one is handed
+        // to the platform as a file URI for the notification's artwork.
+        final f = File(p.join(
+          Directory.systemTemp.path,
+          'gx_cover_${t.path.hashCode}.img',
+        ));
         f.writeAsBytesSync(bytes);
         return Uri.file(f.path);
       } catch (e) {

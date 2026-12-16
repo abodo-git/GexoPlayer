@@ -116,6 +116,61 @@ void main() {
     expect(stale, isEmpty, reason: 'stale allow-list entries: $stale');
   });
 
+  /// Strings in lib/ with the same shape that are not paths, each with the
+  /// reason and the date it was judged.
+  const libAllowed = <({String file, String contains, String why})>[
+    (
+      file: 'player_page.dart',
+      contains: "\${hits.length}/\${p.length}",
+      why: 'a count drawn as "3/12", not a path',
+    ),
+    (
+      file: 'playlist_picker.dart',
+      contains: "\${shown.length}/\${all.length}",
+      why: 'a count drawn as "3/12", not a path',
+    ),
+    (
+      file: 'player_page.dart',
+      contains: "'\$found / \$n'",
+      why: 'a count drawn as "3 / 12" in the search line, not a path',
+    ),
+    (
+      file: 'audio_engine.dart',
+      contains: 'af-metadata/\$label/\$levelPropertyKey',
+      why: 'an mpv property name the filter answers on, not a path',
+    ),
+  ];
+  const libAllowedCount = 4;
+
+  test('no lib code builds a path with a glued separator', () {
+    final files = Directory('lib')
+        .listSync(recursive: true)
+        .whereType<File>()
+        .where((f) => f.path.endsWith('.dart'))
+        .toList();
+    expect(files.length, greaterThan(30),
+        reason: 'scanned ${files.length} lib files');
+    final found = sites(files);
+    expect(found, isNotEmpty,
+        reason: 'the allowed strings are still there, so a scan that finds '
+            'nothing is not reading the tree');
+    final unexplained = found
+        .where((s) => !libAllowed.any((a) => s.file == a.file && s.text.contains(a.contains)))
+        .toList();
+    expect(unexplained, isEmpty,
+        reason: 'a path in the app goes through p.join, both sides of any '
+            'comparison:\n'
+            '${unexplained.map((s) => '${s.file}:${s.line}: ${s.text}').join('\n')}');
+    final stale = libAllowed
+        .where((a) => !found.any((s) => s.file == a.file && s.text.contains(a.contains)))
+        .map((a) => '${a.file}: ${a.contains}')
+        .toList();
+    expect(stale, isEmpty, reason: 'stale allow-list entries: $stale');
+    expect(libAllowed, hasLength(libAllowedCount),
+        reason: 'a new entry needs a reason, a date and this count going up in '
+            'the same commit');
+  });
+
   test('the allow-list cannot grow without being noticed', () {
     expect(allowed, hasLength(allowedCount),
         reason: 'a new synthetic key needs a reason, a date and this count '
