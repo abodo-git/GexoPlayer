@@ -14,3 +14,4 @@ test/seek_scrub_test.dart
 test/failed_row_fit_test.dart
 test/guard_gate_test.dart
 test/decoder_census_test.dart
+test/scale_probe_test.dart
