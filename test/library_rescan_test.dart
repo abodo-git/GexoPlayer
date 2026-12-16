@@ -37,9 +37,28 @@ void main() {
       ..writeAsBytesSync(File('test/fixtures/untagged_song.mp3').readAsBytesSync());
     final locked = File(p.join(card.path, 'locked.mp3'))
       ..writeAsBytesSync(File('test/fixtures/tagged.mp3').readAsBytesSync());
+    // The precondition is a capability, not a platform: prove the file is
+    // readable, take its mode away, then prove it is not. Where the machine
+    // refuses to make it unreadable - NTFS has no mode bits, and a process with
+    // root's rights ignores them anywhere - the test skips with that reason
+    // rather than asserting a state this machine cannot produce. The skip shows
+    // in the run's counts; it is never folded into a pass.
+    expect(locked.readAsBytesSync(), isNotEmpty,
+        reason: 'the file is readable before the mode changes');
     final chmod = Process.runSync('chmod', ['000', locked.path]);
-    expect(chmod.exitCode, 0, reason: 'the test needs the file unreadable');
     addTearDown(() => Process.runSync('chmod', ['644', locked.path]));
+    var stillReadable = true;
+    try {
+      locked.readAsBytesSync();
+    } catch (_) {
+      stillReadable = false;
+    }
+    if (stillReadable) {
+      markTestSkipped('chmod ${chmod.exitCode == 0 ? 'exited 0 but did not ' : 'could not '}'
+          'make a file unreadable on this machine: NTFS has no mode bits, and '
+          'rights above them ignore them, so the test cannot run here');
+      return;
+    }
 
     final lib = GxLibrary();
     final r = await lib.scan(card);
