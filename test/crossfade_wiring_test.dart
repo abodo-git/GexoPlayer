@@ -44,8 +44,10 @@ void main() {
     await Future<void>.delayed(Duration.zero);
     expect(second.opened, '/b.mp3',
         reason: 'the next track opens on the other side');
-    expect(second.volume, 0,
-        reason: 'the side fading in starts silent, not at the app volume');
+    expect(second.volume, lessThan(1),
+        reason: 'the side fading in starts silent: with the ramp at one write '
+            'per millisecond the first gain lands within a few milliseconds, '
+            'so it is under 1% of the app volume rather than at it');
   });
 
   test('the side that faded in becomes the audible one', () async {

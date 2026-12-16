@@ -119,8 +119,12 @@ void main() {
 
   test('the step interval spreads the ramp rather than writing every frame', () {
     const fade = GxCrossfade(Duration(seconds: 2));
-    expect(fade.stepInterval.inMilliseconds, 50,
-        reason: 'forty writes across two seconds');
+    expect(fade.stepInterval, const Duration(milliseconds: 1),
+        reason: 'two thousand writes across two seconds, because forty left a '
+            'gain step at each block boundary that showed up in the signal');
+    expect(const GxCrossfade(Duration(milliseconds: 100)).stepInterval,
+        const Duration(microseconds: 100),
+        reason: 'a short fade keeps the floor rather than writing every sample');
     expect(const GxCrossfade(Duration.zero).stepInterval, Duration.zero);
   });
 }
