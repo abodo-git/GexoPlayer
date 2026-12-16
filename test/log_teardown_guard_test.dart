@@ -74,6 +74,71 @@ void main() {
     expect(stale, isEmpty, reason: 'stale allow-list entries: $stale');
   });
 
+  /// Deletes that are not teardowns, each with the reason and the date it was
+  /// judged. A test that removes a directory in the middle of its own body is
+  /// doing it on purpose and does not need the log closed first.
+  const inlineDeletes = <({String file, String contains, String why})>[
+    (
+      file: 'fold_sites_test.dart',
+      contains: 'dir.deleteSync(recursive: true)',
+      why: 'a planted directory removed inside the test that made it',
+    ),
+    (
+      file: 'load_failure_test.dart',
+      contains: 'tmp.deleteSync(recursive: true)',
+      why: 'the teardown delete sits inside a catch-all, so a held handle '
+          'cannot fail the test and closing there would wait for nothing',
+    ),
+    (
+      file: 'missing_row_fit_test.dart',
+      contains: 'goneDir.deleteSync(recursive: true)',
+      why: 'a directory removed mid-test to make its files vanish',
+    ),
+    (
+      file: 'vanished_folder_test.dart',
+      contains: 'dir.deleteSync(recursive: true)',
+      why: 'the test removes the folder on purpose: that is what it is about',
+    ),
+  ];
+  const inlineDeletesCount = 4;
+
+  test('no test deletes a directory except through the helper or on purpose', () {
+    final files = Directory('test')
+        .listSync(recursive: true)
+        .whereType<File>()
+        .where((f) => f.path.endsWith('_test.dart'))
+        .where((f) => !f.path.endsWith('log_teardown_guard_test.dart'))
+        .toList();
+    final raw = <({String file, int line, String text})>[];
+    for (final f in files) {
+      final lines = f.readAsLinesSync();
+      for (var i = 0; i < lines.length; i++) {
+        if (lines[i].contains('deleteSync(recursive: true)')) {
+          raw.add((file: p.basename(f.path), line: i + 1, text: lines[i].trim()));
+        }
+      }
+    }
+    expect(raw, isNotEmpty,
+        reason: 'the allowed deletes are still there, so a scan that finds '
+            'nothing is not reading the tree');
+    final unexplained = raw
+        .where((r) => !inlineDeletes
+            .any((a) => r.file == a.file && r.text.contains(a.contains)))
+        .toList();
+    expect(unexplained, isEmpty,
+        reason: 'delete a temp directory with deleteTestDir, which closes the '
+            'log first, or add an allow-list entry with the reason:\n'
+            '${unexplained.map((r) => '${r.file}:${r.line}: ${r.text}').join('\n')}');
+    final stale = inlineDeletes
+        .where((a) => !raw.any((r) => r.file == a.file && r.text.contains(a.contains)))
+        .map((a) => '${a.file}: ${a.contains}')
+        .toList();
+    expect(stale, isEmpty, reason: 'stale allow-list entries: $stale');
+    expect(inlineDeletes, hasLength(inlineDeletesCount),
+        reason: 'a new entry needs a reason, a date and this count going up in '
+            'the same commit');
+  });
+
   test('the allow-list cannot grow without being noticed', () {
     expect(allowed, hasLength(allowedCount),
         reason: 'a new entry needs a reason and a date and this count going up '
