@@ -45,6 +45,19 @@ in that state. A real signing keystore is the owner's to buy and hold. Shipping 
 half-signed APK would look like an Android release without being one, so this
 release is Windows only and says so.
 
+## Known defect, unchanged from v0.41.0
+
+**The equaliser and the level meter do not work on the engine this build
+carries.** mpv refuses the filter chain (`af=astats=metadata=1:reset=1`) with
+`MPV_ERROR_UNSUPPORTED`, which means the filter is not compiled into the bundled
+libmpv, and the app's own guard then refuses to play the file when a filter is
+asked for. Turning the equaliser on meets "this track will not play".
+
+This is the same engine v0.41.0 shipped, so nothing regressed here and nothing
+about it is new: it is a defect that was already there, measured now rather than
+assumed. The fix is a different libmpv build - the swap that exists in the
+repository (`tool/libmpv-swap.ps1`) and is disabled. It is not in this release.
+
 ## Known limits
 
 - The installer is **not code signed**, so Windows SmartScreen will warn the first

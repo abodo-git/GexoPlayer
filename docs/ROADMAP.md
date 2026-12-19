@@ -114,6 +114,13 @@ owner asks for it.
   needed two decoders open at once, which the backend seam now allows: the next
   track opens on a spare side at zero and the ramp is what brings it up. See
   the section below for what is measured and what is not.
+- **Equaliser and level meter on Windows**: measured broken on 2026-12-19. The
+  bundled libmpv has no libavfilter, so `af=astats=metadata=1:reset=1` comes back
+  `MPV_ERROR_UNSUPPORTED` (run 50473519307, `tool/astats-smoke.ps1` against the
+  unswapped DLL of 15,525,902 bytes), and the engine's own guard then refuses to
+  play the file when a filter is asked for. The fix is the swap already in the
+  repo, `tool/libmpv-swap.ps1`, which is gated to `feat/engine-swap`; it needs the
+  smoke to pass and a listen on real hardware before it can ship.
 - **Spectrum visualiser**: decided, not waiting (2026-12-16). It needs a PCM
   tap for an FFT, and the only routes to raw samples are an mpv audio output to
   a pipe or file, which replaces the real output, or a native tap through
