@@ -176,6 +176,18 @@ jobs:
             exit 1
           fi
 
+      # Several tests build their audio fixtures by running ffmpeg, and this
+      # image does not carry it. A fixture that cannot be built fails the test
+      # with a process error that says nothing about the app: the dry run for
+      # v0.42.0 failed twelve lyrics tests on "ffmpeg: No such file or
+      # directory" while the same suite was green on Windows, where the gate
+      # installs it. The Windows gate has had this step since its first manual
+      # run; the packaging path never did, because it had never been run with
+      # packaging on until now.
+      - name: Install ffmpeg
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ffmpeg
       - run: flutter test
 
   android:
