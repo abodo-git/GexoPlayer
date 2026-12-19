@@ -252,6 +252,14 @@ jobs:
       # is deleting them. The smoke test runs before anything is packaged, so a
       # dll that does not load or a filter that is not compiled in fails the job
       # here instead of arriving on his machine as a build to try.
+      # The smoke test that decides what the shipped engine can do. It runs
+      # against the DLL that is actually in the bundle - no swap above it - so
+      # the answer is about the engine this build would ship. Present on this
+      # branch only; it moves to main once the answer is in.
+      - name: Smoke test - astats against the engine as shipped
+        if: github.event_name == 'workflow_dispatch' && inputs.package
+        shell: pwsh
+        run: pwsh -File tool/astats-smoke.ps1
       - name: Swap in the full libmpv (libavfilter present)
         # The swap is an experiment, not the shipped engine. Every other branch
         # builds the engine it ships, unchanged, so a branch that is not testing
