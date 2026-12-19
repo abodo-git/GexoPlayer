@@ -12,33 +12,35 @@ without his direct instruction - and `build.yml` gates every Windows step on
 `workflow_dispatch` with `inputs.package` for exactly that reason. The cost of
 honouring it is this file: Windows-only breakage has to be found by reading.
 
-## Known, not compiled: a second launch does nothing when the first is in the tray
+## Fixed and driven on a real desktop: a second launch while the first is in the tray
+
+This was the one known Windows defect, and it is closed. The record stays here
+because the way it was closed is the pattern for the next one.
 
 `windows/runner/main.cpp` holds the single-instance guard: a named mutex, and if
 it already exists, `FindWindowW(L"FLUTTER_RUNNER_WIN32_WINDOW", L"GexoPlayer")`
-then `IsIconic` / `SW_RESTORE` / `SetForegroundWindow`, then exit.
+and then exit. The window class and the title were right, so the lookup found the
+first instance. What it did next did nothing: a window hidden to the tray is
+neither iconic nor visible, so `IsIconic` was false, no restore happened, and
+`SetForegroundWindow` on a hidden window shows nobody anything. The second launch
+exited having done nothing a person could see.
 
-The window class is right (`kWindowClassName` in `windows/runner/win32_window.cpp`
-is that exact string) and the title is the one `window.Create` is given, so the
-lookup finds the first instance. The gap is what happens next: a window hidden to
-the tray is neither iconic nor visible. `IsIconic` is false, so nothing restores
-it, and `SetForegroundWindow` on a hidden window does not show it. The second
-launch exits having done nothing anyone can see.
+The fix, applied in 131843f and 2f2d0e3 (2026-12-11): the running copy is told to
+come back rather than moved around from outside. `main.cpp` posts
+`kGexoActivateMessage` (`WM_APP + 0x11`, declared in `flutter_window.h`) to the
+existing window; `flutter_window.cpp` handles it and invokes `activate` on the
+`gexo/activate` channel; the Dart side listens on that channel
+(`lib/core/second_launch.dart`) and brings the window back with the app's own
+logic, so the tray state and the tray menu stay true. The two Win32 calls after
+the post are a fallback for a copy that cannot take the message.
 
-The fix is one branch, using only Win32 calls that file already uses:
-
-```cpp
-if (existing != nullptr) {
-  if (!::IsWindowVisible(existing)) ::ShowWindow(existing, SW_SHOW);
-  if (::IsIconic(existing)) ::ShowWindow(existing, SW_RESTORE);
-  ::SetForegroundWindow(existing);
-}
-```
-
-It is written out here rather than applied because nothing in CI would compile
-it. An unverified edit to the runner is the one kind of change that can break his
-build silently, which is worse than a second launch that looks like it did
-nothing.
+It is not a read-only claim. `windows-verify.yml` builds the runner on
+`windows-latest` and `tool/win/verify-second-launch.ps1` drives a real second
+launch on a real desktop, settling ten seconds first so the app's startup cannot
+be credited to the second launch. That job ran green on 2026-12-11 (runs
+48900965912 and 48901827979, branch `win-verify`), which is the same day the fix
+landed. `windows-verify.yml` is triggered only by pushes to that branch, so a
+push to `main` still compiles nothing - which is the rest of this file's point.
 
 ## What a compile-only job would be, and what it would cost
 
