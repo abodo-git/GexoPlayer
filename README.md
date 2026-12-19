@@ -131,3 +131,10 @@ A destructive action reachable from two places carries the same promise and the 
 A filename, a path or a hash is LTR content in an RTL flow, and the bidi algorithm will reorder it without complaint: a name split into two halves renders as the suffix then the name, and no width or count assertion notices. Give the identifier half its own `Directionality(textDirection: TextDirection.ltr)`. This is also why the frames are looked at and not only measured.
 
 See [docs/ROADMAP.md](docs/ROADMAP.md) and [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+
+## License
+
+GexoPlayer is free software, licensed under the GNU General Public License,
+version 3 or later (GPL-3.0-or-later). The full text is in [LICENSE](LICENSE).
+The Windows build bundles libmpv, which is GPL, so the combined work is GPL too;
+the third-party components and their sources are listed in [NOTICE](NOTICE).
