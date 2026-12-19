@@ -1,0 +1,48 @@
+GexoPlayer - third-party notices
+================================
+
+GexoPlayer is distributed under the GNU General Public License, version 3 or
+later. The full text is in LICENSE. The corresponding source for a released
+build is the repository at https://github.com/abodo-git/GexoPlayer, at the tag
+named in that release.
+
+The Windows build bundles the following third-party components. Each keeps its
+own license; nothing here relicenses them.
+
+mpv / libmpv
+  License: GNU General Public License, version 2 or later (the libmpv build used
+           here is the GPL build; mpv also offers an LGPL build, which this does
+           not use).
+  Component: libmpv-2.dll, from the mpv Windows dev builds,
+             mpv-dev-x86_64-20230924-git-140d018.7z.
+  Source:    https://github.com/mpv-player/mpv at revision 140d018,
+             and the build recipe at https://github.com/shinchiro/mpv-winbuild-cmake.
+  Because libmpv is GPL, the combined work distributed here is GPL too. That is
+  why GexoPlayer's own license is GPL-3.0-or-later rather than a permissive one.
+
+FFmpeg (inside the libmpv build above)
+  License: LGPL-2.1-or-later for most components, GPL for the parts enabled in
+           the GPL build.
+  Source:  https://ffmpeg.org and https://github.com/FFmpeg/FFmpeg
+
+media_kit 1.2.6, media_kit_libs_audio 1.0.7
+  License: MIT. Source: https://github.com/media-kit/media-kit
+
+Flutter and the Dart SDK
+  License: BSD-3-Clause. Source: https://github.com/flutter/flutter
+
+Material Icons and Cupertino Icons fonts
+  License: Apache-2.0. Source: https://github.com/google/material-design-icons
+
+Inno Setup (used to build the installer, not part of the app)
+  License: Inno Setup License, which permits distributing installers it built.
+  Source:  https://jrsoftware.org/isinfo.php
+
+Other Dart packages listed in pubspec.yaml and pinned in pubspec.lock
+  Licenses are declared by each package on pub.dev; all of them are permissive
+  (MIT, BSD or Apache-2.0) at the versions pinned there.
+
+No warranty
+  This program is distributed in the hope that it will be useful, but WITHOUT ANY
+  WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A
+  PARTICULAR PURPOSE. See LICENSE for the full terms.
