@@ -531,6 +531,54 @@ jobs:
         reason: windowsGateProblems(text).join('; '));
   });
 
+  /// The file list the release step attaches, as written under `files:` in
+  /// build.yml. Returns the globs, one per line, in order.
+  List<String> releaseFileGlobs(String text) {
+    final lines = text.split('\n');
+    final start = lines.indexWhere((l) => l.trim() == 'files: |');
+    if (start < 0) return const [];
+    final out = <String>[];
+    for (var i = start + 1; i < lines.length; i++) {
+      final l = lines[i];
+      if (l.trim().isEmpty) continue;
+      if (!l.startsWith('            ')) break;
+      out.add(l.trim());
+    }
+    return out;
+  }
+
+  test('a release attaches the Windows files and nothing Android', () {
+    // v0.42.0 shipped four debug-signed Android files on a release whose own
+    // notes said Android was out, because this list globbed every apk and aab
+    // the build produced. The Android build stays - an APK that stops building
+    // is a break nobody hears about otherwise - but its files stop at the
+    // workflow.
+    final text = File('.github/workflows/build.yml').readAsStringSync();
+    final globs = releaseFileGlobs(text);
+    expect(globs, isNotEmpty,
+        reason: 'no files: list found in build.yml, so this test proves nothing');
+    expect(globs, contains('dist/**/*.zip'));
+    expect(globs, contains('dist/**/*.exe'));
+    final android = [for (final g in globs) if (g.endsWith('.apk') || g.endsWith('.aab')) g];
+    expect(android, isEmpty,
+        reason: 'a release would attach Android files: $android');
+
+    // The scan has to catch the shape it exists for: the list this release had.
+    const planted = """
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            dist/**/*.zip
+            dist/**/*.exe
+            dist/**/*.apk
+            dist/**/*.aab
+""";
+    final caught = releaseFileGlobs(planted);
+    expect(caught.where((g) => g.endsWith('.apk') || g.endsWith('.aab')),
+        isNotEmpty,
+        reason: 'the planted list is the shape the guard refuses');
+  });
+
   test('the gate check fails on a workflow that only mentions the suite', () {
     // A guard that greps the file for "flutter test" passes on a line that is
     // commented out, which is the shape of every check that measured the text

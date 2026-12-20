@@ -309,11 +309,16 @@ jobs:
         with:
           path: dist
           merge-multiple: true
+      # A release carries the Windows installer and the portable zip, and
+      # nothing else. The Android job still builds, because an APK that stops
+      # building is a break nobody would hear about otherwise, but its artifacts
+      # stop at the workflow: v0.42.0 attached four debug-signed Android files to
+      # a release whose own notes said Android was out, and they had to be
+      # deleted by hand. The list below is asserted by the workflow guard, so
+      # adding a glob back is a failing test rather than a quiet mistake.
       - uses: softprops/action-gh-release@v2
         with:
           files: |
             dist/**/*.zip
             dist/**/*.exe
-            dist/**/*.apk
-            dist/**/*.aab
           generate_release_notes: true
