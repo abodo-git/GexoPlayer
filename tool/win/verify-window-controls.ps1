@@ -34,6 +34,7 @@ param(
 
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Drawing
+Add-Type -AssemblyName System.Windows.Forms
 Add-Type -AssemblyName UIAutomationClient
 Add-Type -AssemblyName UIAutomationTypes
 Add-Type @"
@@ -114,7 +115,7 @@ function Find-CloseCentre([string]$path) {
     }
   }
   $img.Dispose()
-  if ($n -eq 0) { throw "no red pixel in the top strip of $path: the close button was not found" }
+  if ($n -eq 0) { throw "no red pixel in the top strip of ${path}: the close button was not found" }
   return [pscustomobject]@{ X = [int]($sumX / $n); Y = [int]($sumY / $n); Pixels = $n }
 }
 
@@ -203,11 +204,15 @@ Click-At $squareX $y
 $p = Get-Placement $h
 Assert-That ($p.showCmd -eq 3) "the square maximises the window (showCmd=$($p.showCmd), 3 is SW_SHOWMAXIMIZED)"
 
+# A maximised window's rect is the screen plus the invisible resize borders,
+# which can sit at a negative coordinate: the screen is what is actually there
+# to photograph, so the screen is what this takes.
 $maxRect = Get-WindowRect $h
+Write-Host "MAXIMISED rect $($maxRect.Left),$($maxRect.Top) x $($maxRect.Right - $maxRect.Left) y $($maxRect.Bottom - $maxRect.Top)"
+$screen = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
 $maxShot = Join-Path $Shots 'window_maximised.png'
-Save-Screen $maxShot $maxRect.Left $maxRect.Top ($maxRect.Right - $maxRect.Left) ($maxRect.Bottom - $maxRect.Top)
-$mw = $maxRect.Right - $maxRect.Left
-Save-Zoom $maxShot (Join-Path $Shots 'window_maximised_bar.png') ([Math]::Max(0, $mw - 260)) 0 260 ([Math]::Min(80, ($maxRect.Bottom - $maxRect.Top))) 3
+Save-Screen $maxShot $screen.X $screen.Y $screen.Width $screen.Height
+Save-Zoom $maxShot (Join-Path $Shots 'window_maximised_bar.png') ([Math]::Max(0, $screen.Width - 260)) 0 260 80 3
 
 Click-At $squareX $y
 $p = Get-Placement $h
