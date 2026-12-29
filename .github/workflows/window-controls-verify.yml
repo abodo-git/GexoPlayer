@@ -1,0 +1,53 @@
+name: Window controls verification
+
+# Four buttons in a title bar, driven on a real Windows window.
+#
+# Why a Windows job and not a widget test: the widget test says which glyph is
+# drawn and which call a tap makes. It cannot say that the window the OS holds
+# went iconic, went invisible, or came back - those are Win32 facts about a
+# Win32 window. tool/win/verify-window-controls.ps1 drives them and asserts each
+# one, and takes a screenshot of the top bar in the normal state and the
+# maximised state so the four glyphs can be looked at instead of described.
+#
+# It publishes nothing: no release, no tag, no installer. What it keeps is the
+# screenshots and the built folder, inside the run.
+on:
+  push:
+    branches: [win-controls]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  drive:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          # The same pin as build.yml and windows-verify.yml: a run on another
+          # SDK is a measurement of another program.
+          flutter-version: '3.50.2'
+          cache: true
+      - run: flutter pub get
+      - name: Build the Windows exe
+        run: flutter build windows --release
+      - name: Drive the four window controls
+        shell: pwsh
+        run: ./tool/win/verify-window-controls.ps1 -Exe "build/windows/x64/runner/Release/gexoplayer.exe" -Shots "shots"
+      - name: Keep the screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: window-controls-shots
+          path: shots/
+          if-no-files-found: warn
+      - name: Keep the built folder
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: gexoplayer-windows-x64
+          path: build/windows/x64/runner/Release/
+          if-no-files-found: warn
+          retention-days: 7

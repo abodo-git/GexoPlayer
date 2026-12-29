@@ -29,6 +29,12 @@ void main() {
       'appearance': FocusSlots.topBarAppearance,
       'playlists': FocusSlots.topBarPlaylists,
       'more': FocusSlots.topBarMore,
+      // The window's own controls come after the app's, in the order a caption
+      // reads: dash, tray, square, X.
+      'window dash': FocusSlots.topBarWindowMinimize,
+      'window tray': FocusSlots.topBarWindowMinimizeToTray,
+      'window square': FocusSlots.topBarWindowMaximize,
+      'window close': FocusSlots.topBarWindowClose,
     };
     final numbers = order.values.toList();
     expect(numbers.toSet(), hasLength(numbers.length),
@@ -310,6 +316,9 @@ void main() {
     final stops = <String, Rect>{
       'remaining-time': tester.getRect(find.byKey(const ValueKey('remaining-toggle'))),
       'window-minimize': tester.getRect(find.byKey(const ValueKey('window-minimize'))),
+      'window-minimize-to-tray':
+          tester.getRect(find.byKey(const ValueKey('window-minimize-to-tray'))),
+      'window-maximize': tester.getRect(find.byKey(const ValueKey('window-maximize'))),
       'window-close': tester.getRect(find.byKey(const ValueKey('window-close'))),
     };
     String? atFocusedStop() {
@@ -329,8 +338,15 @@ void main() {
       final stop = atFocusedStop();
       if (stop != null) reached.add(stop);
     }
-    expect(reached, containsAll(<String>['window-minimize', 'window-close']),
-        reason: 'a keyboard cannot reach the window buttons: $reached');
+    expect(
+        reached,
+        containsAll(<String>[
+          'window-minimize',
+          'window-minimize-to-tray',
+          'window-maximize',
+          'window-close',
+        ]),
+        reason: 'a keyboard cannot reach every window button: $reached');
     expect(reached, contains('remaining-time'),
         reason: 'a keyboard cannot reach the remaining-time label: $reached');
 

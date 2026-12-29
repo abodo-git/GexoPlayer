@@ -4061,7 +4061,11 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
         (showSearch ? _iconControl : 0.0) +
         2 * _menuControl +
         (compact ? 0.0 : 2 * _iconControl) +
-        (widget.frame == null ? 0.0 : 2 * _iconControl + _windowClusterGap);
+        // Four window buttons, not two: the dash, the tray button, the square
+        // and the X. Counted as four full icon controls, which is wider than
+        // the 32 they actually take, so the row gives things up a little early
+        // rather than overflowing at a floor.
+        (widget.frame == null ? 0.0 : 4 * _iconControl + _windowClusterGap);
     if (chrome() > avail) showSearch = false;
     if (chrome() > avail) showMark = false;
     final space = avail - chrome();
@@ -4228,12 +4232,17 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
             ),
           ),
           // The window's own controls, at the trailing edge where a Windows
-          // hand looks for them: the dash hides to the tray, the X closes the
-          // app. Both only exist when the app draws its own frame - with the
-          // system title bar these would be a second set of the same buttons.
+          // hand looks for them, in the order a caption reads: the dash, the
+          // tray button, the square, the X. Each is a different answer - the
+          // dash puts the window in the taskbar, the tray button takes it out
+          // of the taskbar and leaves only the tray icon, the square maximises
+          // and restores - so each is a button of its own with its own glyph
+          // and its own label, which is what he asked for. All of them exist
+          // only when the app draws its own frame: with the system title bar
+          // these would be a second set of the same buttons.
           // The window's own controls are chrome, not app controls, so they
           // sit apart from the rest of the row behind a hairline: the eye
-          // should read "these end the window" before it reads three more
+          // should read "these end the window" before it reads four more
           // icons.
           if (widget.frame != null) ...[
             const SizedBox(width: 8),
@@ -4242,17 +4251,54 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
             GxFocusSlot(
               slot: FocusSlots.topBarWindowMinimize,
               child: _WindowButton(
-              key: const ValueKey('window-minimize'),
-              button: GxWindowButton.minimize,
-              palette: palette,
+                key: const ValueKey('window-minimize'),
+                button: GxWindowButton.minimize,
+                palette: palette,
+                // Down to the taskbar, which is what Windows' own dash does:
+                // the window is still there, one click away.
+                // Nothing to report: a minimise the OS refused leaves the
+                // window where it was.
+                onTap: () => unawaited(widget.frame!.minimize()),
+              ),
+            ),
+            GxFocusSlot(
+              slot: FocusSlots.topBarWindowMinimizeToTray,
+              child: _WindowButton(
+                key: const ValueKey('window-minimize-to-tray'),
+                button: GxWindowButton.minimizeToTray,
+                palette: palette,
+                // Out of the taskbar altogether. The tray icon is the way back
+                // - its left click and its show line - and the menu it carries
+                // is refreshed by hideToTray.
                 onTap: () {
                   final t = widget.tray;
-                  // Nothing to report: a hide the OS refused leaves the window visible,
-      // which is the state it was already in.
-      if (t != null) unawaited(t.hideToTray());
+                  // Nothing to report: a hide the OS refused leaves the window
+                  // visible, which is the state it was already in.
+                  if (t != null) unawaited(t.hideToTray());
                 },
               ),
             ),
+            // A window that cannot be resized has no square on its caption
+            // either, so the button follows the window rather than being drawn
+            // to do nothing.
+            if (widget.frame!.resizable)
+              ValueListenableBuilder<bool>(
+                valueListenable: widget.frame!.maximized,
+                builder: (context, maximized, _) => GxFocusSlot(
+                  slot: FocusSlots.topBarWindowMaximize,
+                  child: _WindowButton(
+                    key: const ValueKey('window-maximize'),
+                    button: GxWindowButton.maximize,
+                    palette: palette,
+                    maximized: maximized,
+                    // The toggle every other window's square is: maximise, and
+                    // restore from there. The glyph and the label come from the
+                    // window's state, so a snap or a double click moves them
+                    // too.
+                    onTap: () => unawaited(widget.frame!.toggleMaximize()),
+                  ),
+                ),
+              ),
             GxFocusSlot(
               slot: FocusSlots.topBarWindowClose,
               child: _WindowButton(
@@ -4260,11 +4306,12 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
                 button: GxWindowButton.close,
                 palette: palette,
                 // Nothing to report: a close the frame refused leaves the window open.
-                  onTap: () => unawaited(widget.frame!.close()),
+                onTap: () => unawaited(widget.frame!.close()),
               ),
             ),
           ],
         ],
+
         ),
       ),
     );
@@ -6330,21 +6377,32 @@ class _GxChipBar extends SliverPersistentHeaderDelegate {
       oldDelegate.child != child;
 }
 
-/// One of the window's two toolbar buttons.
+/// One of the window's toolbar buttons.
 ///
 /// Close is red and stays red: it is the only control in the row that ends the
-/// app, and it should not look like the others. Both fill on hover, which is
-/// what makes a small icon read as a button at all.
+/// app, and it should not look like the others. All of them fill on hover,
+/// which is what makes a small icon read as a button at all.
+///
+/// The glyph is the button's own: a dash for the taskbar, a down arrow for the
+/// tray, a square for maximise and two overlapping squares for restore, an X
+/// for close. The dash and the tray arrow are the pair that has to be told
+/// apart at a glance, which is why they are not the same shape at different
+/// sizes.
 class _WindowButton extends StatefulWidget {
   final GxWindowButton button;
   final GxPalette palette;
   final VoidCallback onTap;
+
+  /// Whether the window is maximised, which the square reads: it draws the
+  /// restore glyph and says Restore while the window fills the screen.
+  final bool maximized;
 
   const _WindowButton({
     super.key,
     required this.button,
     required this.palette,
     required this.onTap,
+    this.maximized = false,
   });
 
   @override
@@ -6359,13 +6417,24 @@ class _WindowButtonState extends State<_WindowButton> {
 
   bool get _isClose => widget.button == GxWindowButton.close;
 
+  IconData get _glyph => switch (widget.button) {
+    GxWindowButton.minimize => Icons.remove,
+    GxWindowButton.minimizeToTray => Icons.arrow_downward,
+    GxWindowButton.maximize =>
+      widget.maximized ? Icons.filter_none : Icons.crop_square,
+    GxWindowButton.close => Icons.close,
+  };
+
   @override
   Widget build(BuildContext context) {
     final base = _isClose ? _closeRed : widget.palette.text;
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 2),
       child: Tooltip(
-        message: windowButtonTooltip(widget.button),
+        message: windowButtonTooltip(
+          widget.button,
+          maximized: widget.maximized,
+        ),
         waitDuration: const Duration(milliseconds: 500),
         child: MouseRegion(
           cursor: SystemMouseCursors.basic,
@@ -6388,7 +6457,7 @@ class _WindowButtonState extends State<_WindowButton> {
                 borderRadius: BorderRadius.circular(8),
               ),
               child: Icon(
-                _isClose ? Icons.close : Icons.remove,
+                _glyph,
                 size: 16,
                 color: _hover && _isClose ? Colors.white : base,
               ),

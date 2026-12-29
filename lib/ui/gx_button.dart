@@ -33,7 +33,13 @@ class FocusSlots {
   static const int topBarAppearance = 130;
   static const int topBarPlaylists = 140;
   static const int topBarMore = 150;
+  /// The window's own controls, in the order they read: the dash, the tray
+  /// button, the square, then the X. Two numbers used to sit here for two
+  /// buttons; the tray button and the square are buttons of their own now, and
+  /// each needs its own stop or the keyboard walks past it.
   static const int topBarWindowMinimize = 160;
+  static const int topBarWindowMinimizeToTray = 163;
+  static const int topBarWindowMaximize = 166;
   static const int topBarWindowClose = 170;
 
   /// Reserved bases for the sections still to be given slots, in the order the

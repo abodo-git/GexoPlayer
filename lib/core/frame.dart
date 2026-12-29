@@ -33,16 +33,31 @@ GxFrameMode frameModeFor({
   required bool supported,
 }) => (!supported || nativeRequested) ? GxFrameMode.native : GxFrameMode.custom;
 
-/// The window's two buttons, in the toolbar: minimise to the tray, and close.
+/// The window's buttons, in the toolbar, in the order they read.
 ///
-/// No maximise button and no double click: maximise and restore come from the
-/// snap gestures, which the native move loop already provides.
-enum GxWindowButton { minimize, close }
+/// Minimise and minimise-to-tray are two answers, not one: the dash puts the
+/// window down in the taskbar, where a click brings it back, and the tray
+/// button takes it off the taskbar altogether and leaves the tray icon as the
+/// way in. They used to be one button doing the second, which is the button he
+/// asked to split. Maximise is the caption's own square, between the tray
+/// button and the close, and it toggles to restore the way every other window's
+/// does.
+enum GxWindowButton { minimize, minimizeToTray, maximize, close }
 
-String windowButtonTooltip(GxWindowButton button) => switch (button) {
-  GxWindowButton.minimize => tr('Minimise'),
-  GxWindowButton.close => tr('Close'),
-};
+/// What a button is called, in the person's language. This is also the label a
+/// screen reader reads, so each button has its own.
+///
+/// [maximized] is the window's state, not the last thing the button did: the
+/// square toggles, so while the window is maximised the same button says
+/// Restore and draws the restore glyph. The window can be maximised by a double
+/// click or by a snap as well, so the label follows the window.
+String windowButtonTooltip(GxWindowButton button, {bool maximized = false}) =>
+    switch (button) {
+      GxWindowButton.minimize => tr('Minimise'),
+      GxWindowButton.minimizeToTray => tr('Minimise to tray'),
+      GxWindowButton.maximize => maximized ? tr('Restore') : tr('Maximise'),
+      GxWindowButton.close => tr('Close'),
+    };
 
 /// The window as the app's own frame needs it.
 ///

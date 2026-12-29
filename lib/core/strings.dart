@@ -519,6 +519,13 @@ const _ar = <String, String>{
   'Pause': 'إيقاف مؤقت',
   'Quit': 'خروج',
   'Minimise': 'تصغير',
+  // Two buttons, so two labels: the dash puts the window in the taskbar, and
+  // this one takes it out of the taskbar and leaves the tray icon. The wording
+  // is the tray menu's own ("منطقة الإشعارات"), so the button and the menu line
+  // it mirrors say the same thing.
+  'Minimise to tray': 'تصغير إلى منطقة الإشعارات',
+  'Maximise': 'تكبير',
+  'Restore': 'استعادة',
   'System title bar': 'شريط عنوان النظام',
   'Could not play this track': 'تعذّر تشغيل هذه المقطوعة',
   "Use the Windows title bar instead of the app's own":
