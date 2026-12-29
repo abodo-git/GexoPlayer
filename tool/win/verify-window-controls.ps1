@@ -50,6 +50,8 @@ public class GxWin {
   [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr h);
   [DllImport("user32.dll")] public static extern bool IsIconic(IntPtr h);
   [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out RECT r);
+  [DllImport("user32.dll")] public static extern bool GetClientRect(IntPtr h, out RECT r);
+  [DllImport("user32.dll")] public static extern bool ClientToScreen(IntPtr h, ref POINT p);
   [DllImport("user32.dll")] public static extern bool GetWindowPlacement(IntPtr h, ref WINDOWPLACEMENT p);
   [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
   [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
@@ -65,6 +67,20 @@ function Get-WindowRect([IntPtr]$h) {
   $r = New-Object GxWin+RECT
   if (-not [GxWin]::GetWindowRect($h, [ref]$r)) { throw 'GetWindowRect failed' }
   return $r
+}
+
+function Get-ClientRectOnScreen([IntPtr]$h) {
+  $r = New-Object GxWin+RECT
+  if (-not [GxWin]::GetClientRect($h, [ref]$r)) { throw 'GetClientRect failed' }
+  $origin = New-Object GxWin+POINT
+  $origin.X = 0; $origin.Y = 0
+  if (-not [GxWin]::ClientToScreen($h, [ref]$origin)) { throw 'ClientToScreen failed' }
+  $out = New-Object GxWin+RECT
+  $out.Left = $origin.X
+  $out.Top = $origin.Y
+  $out.Right = $origin.X + ($r.Right - $r.Left)
+  $out.Bottom = $origin.Y + ($r.Bottom - $r.Top)
+  return $out
 }
 
 function Get-Placement([IntPtr]$h) {
@@ -155,18 +171,26 @@ Write-Host "WINDOW handle=$h"
 # makes the next measurement a measurement of the app rather than of startup.
 Start-Sleep -Seconds $SettleSeconds
 
-# A known size and position: the geometry below is derived from the window, and
-# a window that opens at whatever the last size was would put the buttons
-# somewhere else on the screen than the screenshot says.
-[GxWin]::SetWindowPos($h, [IntPtr]::Zero, 80, 80, 1200, 800, 0x0004) | Out-Null
+# A known size and position, inside the screen: the geometry below is derived
+# from the window, and a window that opens at whatever the last size was would
+# put the buttons somewhere else than the screenshot says. It is also held to
+# the work area, because the first run of this driver asked for 1200x800 on a
+# 1024x768 runner: the window took it, the two trailing buttons went off the
+# screen with it, and the picture showed a bar with two buttons and no red X to
+# find. The window has to fit for the row to be photographable.
+$work = [System.Windows.Forms.Screen]::PrimaryScreen.WorkingArea
+Write-Host "SCREEN work area $($work.Width)x$($work.Height) at $($work.X),$($work.Y)"
+$winW = [Math]::Min(1200, $work.Width - 20)
+$winH = [Math]::Min(800, $work.Height - 20)
+[GxWin]::SetWindowPos($h, [IntPtr]::Zero, ($work.X + 10), ($work.Y + 10), $winW, $winH, 0x0004) | Out-Null
 Start-Sleep -Seconds 2
 [GxWin]::SetForegroundWindow($h) | Out-Null
 Start-Sleep -Milliseconds 800
 
-$rect = Get-WindowRect $h
+$rect = Get-ClientRectOnScreen $h
 $w = $rect.Right - $rect.Left
 $hgt = $rect.Bottom - $rect.Top
-Write-Host "RECT $($rect.Left),$($rect.Top) ${w}x${hgt}"
+Write-Host "CLIENT $($rect.Left),$($rect.Top) ${w}x${hgt}"
 
 $normalShot = Join-Path $Shots 'window_normal.png'
 Save-Screen $normalShot $rect.Left $rect.Top $w $hgt
