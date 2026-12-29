@@ -57,6 +57,7 @@ const knownKeys = <String>{
   'defaultRepeat',
   'defaultShuffle',
   'resumePosition',
+  'skipSeconds',
   'manualOrder',
   'sort',
 };
@@ -88,6 +89,7 @@ GxPlayerState stateWithEveryFieldSet() {
   s.defaultRepeat = GxRepeat.one;
   s.defaultShuffle = true;
   s.resumePosition = true;
+  s.skipSeconds = 15;
   s.manualOrder = ['/music/two.mp3', '/music/one.mp3'];
   s.sort = 'artist';
   s.resume['/music/one.mp3'] = 12_000;

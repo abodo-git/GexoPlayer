@@ -65,6 +65,11 @@ class GxPlayerState {
   GxRepeat defaultRepeat = GxRepeat.off;
   bool defaultShuffle = false;
 
+  /// How far the skip buttons jump, in seconds. Zero is off, and off is the
+  /// default: two buttons that move the playhead by a number nobody chose are
+  /// two buttons that look like they might do anything.
+  int skipSeconds = 0;
+
   /// Open each file where it was left. Off by default: a player that jumps
   /// into the middle of a track nobody has heard is a surprise, and the
   /// long-track rule already covers what people actually resume.
@@ -111,6 +116,7 @@ class GxPlayerState {
     'defaultRepeat': defaultRepeat.name,
     'defaultShuffle': defaultShuffle,
     'resumePosition': resumePosition,
+    'skipSeconds': skipSeconds,
   };
 
   /// Tolerant parse: any missing or malformed field falls back to default.
@@ -154,6 +160,8 @@ class GxPlayerState {
         GxRepeat.values.asNameMap()[j['defaultRepeat']] ?? GxRepeat.off;
     s.defaultShuffle = j['defaultShuffle'] == true;
     s.resumePosition = j['resumePosition'] == true;
+    final sk = j['skipSeconds'];
+    if (sk is int) s.skipSeconds = const [0, 5, 10, 15, 30].contains(sk) ? sk : 0;
     final mo = j['manualOrder'];
     if (mo is List) s.manualOrder = mo.whereType<String>().toList();
     final so = j['sort'];

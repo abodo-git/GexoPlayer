@@ -94,7 +94,12 @@ class FocusSlots {
   /// because it is the only control there that takes arrow keys itself.
   static const int transportShuffle = 500;
   static const int transportPrevious = 510;
+  /// The two seek-by-a-step buttons, either side of play. They exist only when
+  /// the skip duration is set, and they sit where they read: back before play,
+  /// forward after it.
+  static const int transportSkipBack = 515;
   static const int transportPlayPause = 520;
+  static const int transportSkipForward = 525;
   static const int transportNext = 530;
   static const int transportRepeat = 540;
   static const int transportMute = 550;

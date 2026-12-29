@@ -720,6 +720,9 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
   /// The speeds a file may open at. The same five the chip offers.
   static const List<double> defaultSpeedChoices = [0.75, 1.0, 1.25, 1.5, 2.0];
 
+  /// The steps the skip buttons offer. Off, then four a person can tell apart.
+  static const List<int> skipChoices = [0, 5, 10, 15, 30];
+
   /// The frame on the window now, and the saved choice behind it.
   late GxFrameMode _frameMode = widget.frameMode;
   bool _nativeTitleBar = false;
@@ -733,6 +736,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
   GxRepeat defaultRepeat = GxRepeat.off;
   bool defaultShuffle = false;
   bool resumePosition = false;
+  int skipSeconds = 0;
   bool _restored = false;
 
   Timer? _saveTimer;
@@ -958,6 +962,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
       defaultRepeat = s.defaultRepeat;
       defaultShuffle = s.defaultShuffle;
       resumePosition = s.resumePosition;
+      skipSeconds = s.skipSeconds;
       // The default speed is the one every file opens at, so it outranks the
       // speed the chip was left on. A file that is already playing is left
       // alone: this is a default, not a correction.
@@ -1346,6 +1351,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
       ..defaultRepeat = defaultRepeat
       ..defaultShuffle = defaultShuffle
       ..resumePosition = resumePosition
+      ..skipSeconds = skipSeconds
       ..notifNoticeShown = _notifNoticeShown
       ..playlistId = _playlistId
       ..manualOrder = List.of(pl.manualOrder)
@@ -2131,6 +2137,35 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
                                 // like a setting that did nothing.
                                 gxUnawaited(engine.setSpeed(v), 'DEFAULT speed');
                               }),
+                            ),
+                        ],
+                      ),
+                      const SizedBox(height: 10),
+                      Text(
+                        tr('Skip duration'),
+                        style: TextStyle(color: palette.text),
+                      ),
+                      const SizedBox(height: 6),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 4,
+                        children: [
+                          for (final sec in skipChoices)
+                            ChoiceChip(
+                              key: ValueKey('skip-$sec'),
+                              label: Text(
+                                sec == 0
+                                    ? tr('Off')
+                                    : tr('{} s').replaceFirst('{}', '$sec'),
+                                style: TextStyle(color: palette.text),
+                              ),
+                              backgroundColor: palette.panelBg,
+                              selectedColor: palette.playlistSelectedBg,
+                              checkmarkColor: GxPalette.onColor(
+                                palette.playlistSelectedBg,
+                              ),
+                              selected: skipSeconds == sec,
+                              onSelected: (_) => apply(() => skipSeconds = sec),
                             ),
                         ],
                       ),
@@ -4955,6 +4990,19 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     }
   }
 
+  /// Move the playhead by [seconds], held inside the track.
+  ///
+  /// The shortcut keys seek by five and thirty; this is the same arithmetic
+  /// with the number the person chose, and it stops at both ends instead of
+  /// running past them.
+  void _skipBy(int seconds) {
+    final by = Duration(seconds: seconds);
+    var to = pos + by;
+    if (to < Duration.zero) to = Duration.zero;
+    if (dur > Duration.zero && to > dur) to = dur;
+    engine.seek(to);
+  }
+
   /// The bar a sort change raises: which order is on now, and the one tap back
   /// to the person's own.
   ///
@@ -6502,6 +6550,15 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
               _persistSoon();
             },
           ),
+          if (skipSeconds > 0)
+            GxIconButton(
+              tooltip: tr('Skip back {} seconds')
+                  .replaceFirst('{}', '$skipSeconds'),
+              traversalOrder: FocusSlots.transportSkipBack,
+              visualDensity: gxCompact,
+              icon: Icon(Icons.replay_10, size: 20, color: palette.text),
+              onPressed: () => _skipBy(-skipSeconds),
+            ),
           GxIconButton(
             // A player that keeps saying "playing" through a stall is telling
             // the person something it cannot know. The glyph becomes a spinner
@@ -6532,6 +6589,15 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
               _persistSoon();
             },
           ),
+          if (skipSeconds > 0)
+            GxIconButton(
+              tooltip: tr('Skip forward {} seconds')
+                  .replaceFirst('{}', '$skipSeconds'),
+              traversalOrder: FocusSlots.transportSkipForward,
+              visualDensity: gxCompact,
+              icon: Icon(Icons.forward_10, size: 20, color: palette.text),
+              onPressed: () => _skipBy(skipSeconds),
+            ),
           GxIconButton(
             tooltip: tr('Next'),
             traversalOrder: FocusSlots.transportNext,
