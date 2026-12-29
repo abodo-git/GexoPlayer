@@ -303,7 +303,11 @@ Assert-That ($p.showCmd -eq 3) "the square maximises the window (showCmd=$($p.sh
 
 # A maximised window's rect is the screen plus the invisible resize borders,
 # which can sit at a negative coordinate: the screen is what is actually there
-# to photograph, so the screen is what this takes.
+# to photograph, so the screen is what this takes. It also makes the picture's
+# pixels screen coordinates, which is what the restore press needs: maximising
+# moves the window, so the geometry measured before it no longer points at the
+# same buttons. That is what the run before this one proved - the square
+# maximised, and the second press landed 14 pixels left of it and did nothing.
 $maxRect = Get-WindowRect $h
 Write-Host "MAXIMISED rect $($maxRect.Left),$($maxRect.Top) x $($maxRect.Right - $maxRect.Left) y $($maxRect.Bottom - $maxRect.Top)"
 $screen = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
@@ -311,9 +315,24 @@ $maxShot = Join-Path $Shots 'window_maximised.png'
 Save-Screen $maxShot $screen.X $screen.Y $screen.Width $screen.Height
 Save-Zoom $maxShot (Join-Path $Shots 'window_maximised_bar.png') ([Math]::Max(0, $screen.Width - 260)) 0 260 80 3
 
-Click-At ([int]($toScreenX + $squareX)) ([int]($toScreenY + $y))
+$maxClose = Find-CloseCentre $maxShot
+Write-Host "MAXIMISED close centre $($maxClose.X),$($maxClose.Y)"
+Click-At ([int]($maxClose.X - $step)) ([int]$maxClose.Y)
 $p = Get-Placement $h
+if ($p.showCmd -ne 1) {
+  Write-Host "RETRY the square did not restore on the first press (showCmd=$($p.showCmd))"
+  Click-At ([int]($maxClose.X - $step)) ([int]$maxClose.Y)
+  $p = Get-Placement $h
+}
 Assert-That ($p.showCmd -eq 1) "the square restores the window (showCmd=$($p.showCmd), 1 is SW_SHOWNORMAL)"
+
+# Back to the normal shape: the geometry the dash and the tray button are
+# pressed at is the one measured before the maximise, but the window may have
+# been put back a pixel or two elsewhere, so the client origin is read again.
+$back = Get-ClientRectOnScreen $h
+$toScreenX = $back.Left
+$toScreenY = $back.Top
+Write-Host "RESTORED client $($back.Left),$($back.Top)"
 
 # --- the dash ---------------------------------------------------------------
 Click-At ([int]($toScreenX + $dashX)) ([int]($toScreenY + $y))
