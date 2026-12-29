@@ -56,6 +56,17 @@ public class GxWin {
   [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
   [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
   [DllImport("user32.dll")] public static extern void mouse_event(uint f, uint dx, uint dy, uint d, UIntPtr extra);
+  [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
+  [DllImport("user32.dll")] public static extern IntPtr SetActiveWindow(IntPtr h);
+  [DllImport("user32.dll")] public static extern bool BringWindowToTop(IntPtr h);
+  [StructLayout(LayoutKind.Sequential)] public struct MOUSEINPUT {
+    public int dx; public int dy; public uint mouseData; public uint dwFlags; public uint time; public IntPtr dwExtraInfo;
+  }
+  [StructLayout(LayoutKind.Sequential)] public struct INPUT {
+    public uint type; public MOUSEINPUT mi;
+  }
+  [DllImport("user32.dll", SetLastError = true)] public static extern uint SendInput(uint n, INPUT[] inputs, int size);
+  [DllImport("user32.dll")] public static extern int GetSystemMetrics(int index);
   [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int cx, int cy, uint flags);
   [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int cmd);
 }
@@ -135,13 +146,57 @@ function Find-CloseCentre([string]$path) {
   return [pscustomobject]@{ X = [int]($sumX / $n); Y = [int]($sumY / $n); Pixels = $n }
 }
 
+# A left click at a screen point, through SendInput with absolute coordinates.
+#
+# The first version used SetCursorPos + mouse_event and the window did not take
+# the click. An absolute SendInput carries its own coordinates, so there is no
+# cursor position to lose and no second call to race with the first.
 function Click-At([int]$x, [int]$y) {
-  [GxWin]::SetCursorPos($x, $y) | Out-Null
-  Start-Sleep -Milliseconds 120
-  [GxWin]::mouse_event(0x0002, 0, 0, 0, [UIntPtr]::Zero)  # left down
-  Start-Sleep -Milliseconds 60
-  [GxWin]::mouse_event(0x0004, 0, 0, 0, [UIntPtr]::Zero)  # left up
+  $screenW = [GxWin]::GetSystemMetrics(0)
+  $screenH = [GxWin]::GetSystemMetrics(1)
+  $absX = [int]([Math]::Round($x * 65535.0 / ($screenW - 1)))
+  $absY = [int]([Math]::Round($y * 65535.0 / ($screenH - 1)))
+  $size = [System.Runtime.InteropServices.Marshal]::SizeOf([type][GxWin+INPUT])
+  $sent = 0
+  foreach ($flags in @(0x8001, 0x8002, 0x8004)) {   # move, left down, left up
+    $mi = New-Object GxWin+MOUSEINPUT
+    $mi.dx = $absX
+    $mi.dy = $absY
+    $mi.mouseData = 0
+    $mi.dwFlags = $flags
+    $mi.time = 0
+    $mi.dwExtraInfo = [IntPtr]::Zero
+    $one = New-Object GxWin+INPUT
+    $one.type = 0
+    $one.mi = $mi
+    $sent += [GxWin]::SendInput(1, @($one), $size)
+    Start-Sleep -Milliseconds 90
+  }
+  if ($sent -ne 3) {
+    # SendInput refused (it does when the session will not take synthetic
+    # input). The older pair is the fallback, and it is worth saying which one
+    # ran, because they fail in different ways.
+    Write-Host "CLICK SendInput sent $sent of 3, falling back to the cursor pair at $x,$y"
+    [GxWin]::SetCursorPos($x, $y) | Out-Null
+    Start-Sleep -Milliseconds 120
+    [GxWin]::mouse_event(0x0002, 0, 0, 0, [UIntPtr]::Zero)
+    Start-Sleep -Milliseconds 60
+    [GxWin]::mouse_event(0x0004, 0, 0, 0, [UIntPtr]::Zero)
+  }
   Start-Sleep -Milliseconds 600
+}
+
+# Bring the window forward by clicking the empty middle of the header, which
+# presses no control: the first click of a run can land on a window that is not
+# in front, and a window that is not in front is a click the app never hears.
+function Activate-Window([IntPtr]$h, [int]$x, [int]$y) {
+  [GxWin]::BringWindowToTop($h) | Out-Null
+  [GxWin]::SetActiveWindow($h) | Out-Null
+  [GxWin]::SetForegroundWindow($h) | Out-Null
+  Start-Sleep -Milliseconds 400
+  Click-At $x $y
+  Start-Sleep -Milliseconds 400
+  Write-Host "FOREGROUND $([GxWin]::GetForegroundWindow()) (window $h)"
 }
 
 function Assert-That([bool]$condition, [string]$what) {
@@ -212,20 +267,29 @@ $dashX = $closeX - 3 * $step
 # knowing about even though the click below still works.
 try {
   $root = [System.Windows.Automation.AutomationElement]::FromHandle($h)
+  Start-Sleep -Seconds 1
   $all = $root.FindAll([System.Windows.Automation.TreeScope]::Descendants, [System.Windows.Automation.Condition]::TrueCondition)
   $names = @()
   foreach ($e in $all) {
     $n = $e.Current.Name
-    if ($n -and ($n -match 'Minimise|Minimize|Maximise|Maximize|Restore|Close|tray')) { $names += $n }
+    if ($n) { $names += $n }
   }
-  Write-Host "UIA names: $($names -join ' | ')"
+  Write-Host "UIA count $($names.Count): $((($names | Select-Object -First 40) -join ' | '))"
 } catch {
   Write-Host "UIA names: could not be read: $($_.Exception.Message)"
 }
 
 # --- the square -------------------------------------------------------------
+Activate-Window $h ([int]($w / 2)) $y
 Click-At $squareX $y
 $p = Get-Placement $h
+if ($p.showCmd -ne 3) {
+  # One more press, far enough after the first not to read as a double click:
+  # the first press may have been the one that brought the window forward.
+  Write-Host "RETRY the square did not maximise on the first press (showCmd=$($p.showCmd))"
+  Click-At $squareX $y
+  $p = Get-Placement $h
+}
 Assert-That ($p.showCmd -eq 3) "the square maximises the window (showCmd=$($p.showCmd), 3 is SW_SHOWMAXIMIZED)"
 
 # A maximised window's rect is the screen plus the invisible resize borders,
