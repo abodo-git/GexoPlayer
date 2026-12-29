@@ -51,6 +51,25 @@ class GxPlayerState {
   /// Saved positions (ms) for long tracks, keyed by path.
   Map<String, int> resume = {};
 
+  /// Windows: the app opens in the tray instead of in front of the person.
+  /// The flag the runner takes does the same thing for one launch; this is the
+  /// setting, so it survives the next one.
+  bool startInTray = false;
+
+  /// The speed every file opens at. The chip beside the seek bar still changes
+  /// the speed of the track being heard; this is what the next one opens with.
+  double defaultSpeed = 1.0;
+
+  /// The queue a fresh start gets. Saved, because a default nobody can keep is
+  /// a default that has to be chosen again every evening.
+  GxRepeat defaultRepeat = GxRepeat.off;
+  bool defaultShuffle = false;
+
+  /// Open each file where it was left. Off by default: a player that jumps
+  /// into the middle of a track nobody has heard is a surprise, and the
+  /// long-track rule already covers what people actually resume.
+  bool resumePosition = false;
+
   /// The saved playlist this queue belongs to, if any. Edits to the queue are
   /// offered back to that playlist instead of silently forking a new one.
   String? playlistId;
@@ -78,6 +97,11 @@ class GxPlayerState {
     'eq': eq.toJson(),
     'resume': resume,
     'playlistId': playlistId,
+    'startInTray': startInTray,
+    'defaultSpeed': defaultSpeed,
+    'defaultRepeat': defaultRepeat.name,
+    'defaultShuffle': defaultShuffle,
+    'resumePosition': resumePosition,
   };
 
   /// Tolerant parse: any missing or malformed field falls back to default.
@@ -114,6 +138,13 @@ class GxPlayerState {
         }
       }
     }
+    s.startInTray = j['startInTray'] == true;
+    final ds = j['defaultSpeed'];
+    if (ds is num) s.defaultSpeed = ds.toDouble().clamp(0.5, 2.0).toDouble();
+    s.defaultRepeat =
+        GxRepeat.values.asNameMap()[j['defaultRepeat']] ?? GxRepeat.off;
+    s.defaultShuffle = j['defaultShuffle'] == true;
+    s.resumePosition = j['resumePosition'] == true;
     final pid = j['playlistId'];
     if (pid is String && pid.isNotEmpty) s.playlistId = pid;
     final e = j['eq'];

@@ -461,9 +461,9 @@ void main() {
     expect(measured, greaterThan(0));
     expect(tester.takeException(), isNull,
         reason: 'the settings sheet overflowed at 2x');
-    // The row that says how to open in the tray is in this sheet, so a person
-    // reading it at 2x is reading the feature that came with the fix.
-    expect(find.byKey(const ValueKey('start-hidden-flag')), findsOneWidget);
+    // The tray setting is in this sheet, so a person reading it at 2x is
+    // reading the feature that came with the fix.
+    expect(find.byKey(const ValueKey('start-in-tray')), findsOneWidget);
   });
 
   testWidgets('now-playing and the equalizer hold together at 2x',

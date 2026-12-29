@@ -210,11 +210,16 @@ void main() {
     await tester.tap(find.text(tr('Settings')));
     await tester.pumpAndSettle();
 
-    final row = find.byKey(const ValueKey('start-hidden-flag'));
+    // The row that used to name the flag is a switch now: a person asked to
+    // add --start-hidden to a shortcut by hand is being handed the source
+    // rather than a setting, and he said so.
+    final row = find.byKey(const ValueKey('start-in-tray'));
     expect(row, findsOneWidget,
-        reason: 'nothing in the app says how to open straight to the tray');
-    expect(find.textContaining(gxStartHiddenFlag), findsOneWidget,
-        reason: 'the row does not name the flag it is about');
+        reason: 'nothing in the app opens straight to the tray');
+    expect(find.textContaining(gxStartHiddenFlag), findsNothing,
+        reason: 'the settings sheet still tells a person to edit a shortcut');
+    expect(tester.widget<SwitchListTile>(row).value, isFalse,
+        reason: 'the app opens in front of the person until they say so');
   });
 
   test('the flag is parsed by a function, before the vector is moved', () {

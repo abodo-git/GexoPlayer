@@ -93,6 +93,11 @@ class AudioEngine {
 
   /// Resume points for long tracks (podcasts, mixes, audiobooks).
   static const resumeMinLength = Duration(minutes: 20);
+
+  /// The length a track has to reach before its position is remembered.
+  /// Twenty minutes is the rule for a podcast or a mix; "resume every file" is
+  /// the setting, and it lowers this to nothing.
+  Duration resumeFloor = resumeMinLength;
   final Map<String, int> resume = {};
   Duration _lastPos = Duration.zero, _lastDur = Duration.zero;
   String? _playingPath;
@@ -167,7 +172,7 @@ class AudioEngine {
   /// forget it once it is nearly finished.
   void noteProgress() {
     final path = _playingPath;
-    if (path == null || _lastDur < resumeMinLength) return;
+    if (path == null || _lastDur < resumeFloor) return;
     if (_lastPos > const Duration(seconds: 10) &&
         _lastPos < _lastDur - const Duration(seconds: 15)) {
       resume[path] = _lastPos.inMilliseconds;

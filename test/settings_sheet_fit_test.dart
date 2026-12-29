@@ -131,7 +131,7 @@ void main() {
             w is FilledButton),
       );
       final count = controls.evaluate().length;
-      final last = find.byKey(const ValueKey('start-hidden-flag'));
+      final last = find.byKey(const ValueKey('default-shuffle'));
       // ignore: avoid_print
       print('settings ${c.$1.width.toInt()}x${c.$1.height.toInt()} at ${c.$2}x: '
           'sheet ${sheet.top.toStringAsFixed(0)}..'
@@ -161,8 +161,8 @@ void main() {
                 'of the sheet at ${c.$2}x');
       }
 
-      // The tray row is the last thing in this sheet, so it is the control that
-      // a window too short strands. Drag the scroll to its end and it has to be
+      // The last row in this sheet is the control that a window too short
+      // strands. Drag the scroll to its end and it has to be
       // inside the sheet.
       expect(last, findsOneWidget,
           reason: 'the sheet has no tray row, so there is nothing at the end of '
@@ -195,7 +195,7 @@ void main() {
       for (final k in const [
         'show-remaining',
         'native-title-bar',
-        'start-hidden-flag',
+        'start-in-tray',
       ]) {
         final row = find.byKey(ValueKey(k));
         if (row.evaluate().isEmpty) continue;

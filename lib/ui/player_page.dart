@@ -717,9 +717,22 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
   /// a series of swells, and shorter than two is not heard as a fade at all.
   static const List<int> fadeChoices = [0, 2000, 4000, 6000, 8000];
 
+  /// The speeds a file may open at. The same five the chip offers.
+  static const List<double> defaultSpeedChoices = [0.75, 1.0, 1.25, 1.5, 2.0];
+
   /// The frame on the window now, and the saved choice behind it.
   late GxFrameMode _frameMode = widget.frameMode;
   bool _nativeTitleBar = false;
+
+  /// The settings that shape the next launch rather than this one: where the
+  /// window opens, at what speed, in which repeat and shuffle, and whether a
+  /// file opens where it was left. Each of them is applied the moment it is
+  /// chosen as well as saved, so the switch is never a promise about later.
+  bool startInTray = false;
+  double defaultSpeed = 1.0;
+  GxRepeat defaultRepeat = GxRepeat.off;
+  bool defaultShuffle = false;
+  bool resumePosition = false;
   bool _restored = false;
 
   Timer? _saveTimer;
@@ -940,6 +953,19 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
       gxUnawaited(engine.setTrackFade(Duration(milliseconds: s.fadeMs)),
           'FADE setting');
       _nativeTitleBar = s.nativeTitleBar;
+      startInTray = s.startInTray;
+      defaultSpeed = s.defaultSpeed;
+      defaultRepeat = s.defaultRepeat;
+      defaultShuffle = s.defaultShuffle;
+      resumePosition = s.resumePosition;
+      // The default speed is the one every file opens at, so it outranks the
+      // speed the chip was left on. A file that is already playing is left
+      // alone: this is a default, not a correction.
+      engine.resumeFloor =
+          resumePosition ? Duration.zero : AudioEngine.resumeMinLength;
+      if (defaultSpeed != 1.0) {
+        gxUnawaited(engine.setSpeed(defaultSpeed), 'DEFAULT speed');
+      }
       _notifNoticeShown = s.notifNoticeShown;
       _playlistId = s.playlistId;
       // Wait for the index before rebuilding the queue: a track the index
@@ -961,6 +987,15 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
             library.entries[path]?.toTrack() ?? GxTrack.fromPath(path),
       );
       if (!mounted) return;
+      // A fresh start has no queue of its own, so it takes the defaults he
+      // chose. A restored queue keeps the mode it was left in: those are two
+      // different questions, and the saved queue is the answer to the other
+      // one.
+      if (engine.playlist.tracks.isEmpty) {
+        engine.playlist
+          ..shuffle = defaultShuffle
+          ..repeat = defaultRepeat;
+      }
       // What the restored queue actually knows, in one line: the length of a
       // queue rebuilt from paths is the thing that went wrong, and a number
       // here beats a screenshot of the header.
@@ -1306,6 +1341,11 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
       ..replayGain = replayGain
       ..fadeMs = fadeMs
       ..nativeTitleBar = _nativeTitleBar
+      ..startInTray = startInTray
+      ..defaultSpeed = defaultSpeed
+      ..defaultRepeat = defaultRepeat
+      ..defaultShuffle = defaultShuffle
+      ..resumePosition = resumePosition
       ..notifNoticeShown = _notifNoticeShown
       ..playlistId = _playlistId;
     engine.noteProgress();
@@ -2029,55 +2069,141 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     unawaited(_setNativeTitleBar(v));
                           }),
                         ),
-                      // Where the flag is written down. The tray is the state
-                      // he reported - already running, hidden, and a second
-                      // launch that did nothing - so a person needs to be able
-                      // to reach it without reading the source. Windows only:
-                      // the flag is the runner's, and there is no other tray.
+                      // The tray, as a switch. The row that used to sit here
+                      // told a person to add --start-hidden to a shortcut by
+                      // hand, which is not a setting: it did nothing on its
+                      // own, and the flag it named was the runner's. The app
+                      // has a real tray - it hides to it and comes back from
+                      // it - so this is the setting, and the launch reads it.
                       if (widget.frame != null)
-                        ListTile(
-                          key: const ValueKey('start-hidden-flag'),
+                        SwitchListTile(
+                          key: const ValueKey('start-in-tray'),
                           contentPadding: EdgeInsets.zero,
-                          leading: Icon(
-                            Icons.minimize_outlined,
-                            size: 20,
-                            color: palette.text.withValues(alpha: 0.8),
-                          ),
                           title: Text(
                             tr('Open in the tray'),
                             style: TextStyle(color: palette.text),
                           ),
                           subtitle: Text(
                             tr(
-                              'Add --start-hidden to the shortcut, or to the '
-                              'app at login',
+                              'The window starts hidden, and the tray icon '
+                              'brings it back',
                             ),
                             style: TextStyle(
                               color: palette.quietText,
                               fontSize: 11,
                             ),
                           ),
+                          value: startInTray,
+                          onChanged: (v) => apply(() => startInTray = v),
                         ),
-                      // The same action the load banner offers, here because a
-                      // player can misbehave without failing to load: no
-                      // notification, a track that will not play, a window that
-                      // opens the wrong shape. The log is what a person sends,
-                      // and this is where they would look for it.
-                      Padding(
-                        padding: const EdgeInsetsDirectional.only(top: 8),
-                        child: TextButton.icon(
-                          key: const ValueKey('settings-copy-log'),
-                          onPressed: _copyLogPath,
-                          icon: Icon(
-                            Icons.description_outlined,
-                            size: 18,
-                            color: palette.text.withValues(alpha: 0.8),
+                      // Every file opens at this speed. The chip under the seek
+                      // bar still changes the track being heard; this is what
+                      // the next one opens with, and the two are not the same
+                      // question.
+                      Text(
+                        tr('Default speed'),
+                        style: TextStyle(color: palette.text),
+                      ),
+                      const SizedBox(height: 6),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 4,
+                        children: [
+                          for (final v in defaultSpeedChoices)
+                            ChoiceChip(
+                              key: ValueKey('default-speed-$v'),
+                              label: Text(
+                                _speedLabel(v),
+                                style: TextStyle(color: palette.text),
+                              ),
+                              backgroundColor: palette.panelBg,
+                              selectedColor: palette.playlistSelectedBg,
+                              checkmarkColor: GxPalette.onColor(
+                                palette.playlistSelectedBg,
+                              ),
+                              selected: defaultSpeed == v,
+                              onSelected: (_) => apply(() {
+                                defaultSpeed = v;
+                                // The track being heard takes it too: a default
+                                // that only arrives with the next file looks
+                                // like a setting that did nothing.
+                                gxUnawaited(engine.setSpeed(v), 'DEFAULT speed');
+                              }),
+                            ),
+                        ],
+                      ),
+                      const SizedBox(height: 10),
+                      SwitchListTile(
+                        key: const ValueKey('resume-position'),
+                        contentPadding: EdgeInsets.zero,
+                        title: Text(
+                          tr('Resume where you left off'),
+                          style: TextStyle(color: palette.text),
+                        ),
+                        subtitle: Text(
+                          tr(
+                            'Each file opens at the point it was last left, '
+                            'not only the long ones',
                           ),
-                          label: Text(
-                            tr('Copy the log path'),
-                            style: TextStyle(color: palette.text),
+                          style: TextStyle(
+                            color: palette.quietText,
+                            fontSize: 11,
                           ),
                         ),
+                        value: resumePosition,
+                        onChanged: (v) => apply(() {
+                          resumePosition = v;
+                          engine.resumeFloor = v
+                              ? Duration.zero
+                              : AudioEngine.resumeMinLength;
+                        }),
+                      ),
+                      const SizedBox(height: 10),
+                      Text(
+                        tr('Default repeat'),
+                        style: TextStyle(color: palette.text),
+                      ),
+                      const SizedBox(height: 6),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 4,
+                        children: [
+                          for (final r in GxRepeat.values)
+                            ChoiceChip(
+                              key: ValueKey('default-repeat-${r.name}'),
+                              label: Text(
+                                tr(switch (r) {
+                                  GxRepeat.off => 'Repeat off (R)',
+                                  GxRepeat.all => 'Repeat all (R)',
+                                  GxRepeat.one => 'Repeat one (R)',
+                                }),
+                                style: TextStyle(color: palette.text),
+                              ),
+                              backgroundColor: palette.panelBg,
+                              selectedColor: palette.playlistSelectedBg,
+                              checkmarkColor: GxPalette.onColor(
+                                palette.playlistSelectedBg,
+                              ),
+                              selected: defaultRepeat == r,
+                              onSelected: (_) => apply(() {
+                                defaultRepeat = r;
+                                engine.playlist.repeat = r;
+                              }),
+                            ),
+                        ],
+                      ),
+                      SwitchListTile(
+                        key: const ValueKey('default-shuffle'),
+                        contentPadding: EdgeInsets.zero,
+                        title: Text(
+                          tr('Default shuffle'),
+                          style: TextStyle(color: palette.text),
+                        ),
+                        value: defaultShuffle,
+                        onChanged: (v) => apply(() {
+                          defaultShuffle = v;
+                          engine.playlist.shuffle = v;
+                        }),
                       ),
                     ],
                   ),

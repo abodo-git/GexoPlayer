@@ -55,6 +55,23 @@ class StateStore with GxWriteGate {
     return false;
   }
 
+  /// The saved tray choice, read on its own, for the same reason the title bar
+  /// is: the window is hidden before the first frame or not at all, and that is
+  /// earlier than the state load.
+  static Future<bool> savedStartInTray({File? file}) async {
+    try {
+      final f =
+          file ??
+          File(p.join((await getApplicationSupportDirectory()).path, fileName));
+      if (!await f.exists()) return false;
+      final raw = jsonDecode(await f.readAsString());
+      if (raw is Map<String, dynamic>) return raw['startInTray'] == true;
+    } catch (_) {
+      // Best-effort: an unreadable file is the state load's problem to report.
+    }
+    return false;
+  }
+
   /// The queue as last read or written, so a save can tell whether the queue
   /// changed at all.
   List<String>? _queue;

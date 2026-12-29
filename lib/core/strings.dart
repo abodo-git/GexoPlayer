@@ -542,9 +542,13 @@ const _ar = <String, String>{
   "Use the Windows title bar instead of the app's own":
       'استخدم شريط عنوان ويندوز بدلًا من شريط التطبيق',
   'Open in the tray': 'افتح في شريط النظام',
+  'The window starts hidden, and the tray icon brings it back': 'النافذة تبدأ مخفية، وأيقونة شريط النظام ترجّعها',
+  'Default speed': 'السرعة الافتراضية',
+  'Resume where you left off': 'استكمال من آخر موضع',
+  'Each file opens at the point it was last left, not only the long ones': 'كل ملف يُفتح من النقطة التي تُرك عندها، وليس الملفات الطويلة فقط',
+  'Default repeat': 'التكرار الافتراضي',
+  'Default shuffle': 'العشوائي الافتراضي',
   'Stalled': 'متوقف مؤقتًا',
-  'Add --start-hidden to the shortcut, or to the app at login':
-      'أضف ‎--start-hidden‎ إلى الاختصار أو إلى تشغيل التطبيق',
   'Show window': 'إظهار النافذة',
   'Hide to tray': 'إخفاء إلى منطقة الإشعارات',
   'Search (Ctrl+F)': 'بحث (Ctrl+F)',
