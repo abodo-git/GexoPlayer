@@ -723,6 +723,9 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
   /// The steps the skip buttons offer. Off, then four a person can tell apart.
   static const List<int> skipChoices = [0, 5, 10, 15, 30];
 
+  /// The three sizes the list may be drawn at, as factors of the app's own.
+  static const List<double> listFontChoices = [0.9, 1.0, 1.15];
+
   /// The frame on the window now, and the saved choice behind it.
   late GxFrameMode _frameMode = widget.frameMode;
   bool _nativeTitleBar = false;
@@ -737,6 +740,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
   bool defaultShuffle = false;
   bool resumePosition = false;
   int skipSeconds = 0;
+  double listFontScale = 1.0;
   bool _restored = false;
 
   Timer? _saveTimer;
@@ -963,6 +967,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
       defaultShuffle = s.defaultShuffle;
       resumePosition = s.resumePosition;
       skipSeconds = s.skipSeconds;
+      listFontScale = s.listFontScale;
       // The default speed is the one every file opens at, so it outranks the
       // speed the chip was left on. A file that is already playing is left
       // alone: this is a default, not a correction.
@@ -1352,6 +1357,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
       ..defaultShuffle = defaultShuffle
       ..resumePosition = resumePosition
       ..skipSeconds = skipSeconds
+      ..listFontScale = listFontScale
       ..notifNoticeShown = _notifNoticeShown
       ..playlistId = _playlistId
       ..manualOrder = List.of(pl.manualOrder)
@@ -2229,6 +2235,37 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
                             ),
                         ],
                       ),
+                      const SizedBox(height: 10),
+                      Text(
+                        tr('List font size'),
+                        style: TextStyle(color: palette.text),
+                      ),
+                      const SizedBox(height: 6),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 4,
+                        children: [
+                          for (final f in listFontChoices)
+                            ChoiceChip(
+                              key: ValueKey('list-font-$f'),
+                              label: Text(
+                                switch (f) {
+                                  0.9 => tr('Small'),
+                                  1.0 => tr('Normal'),
+                                  _ => tr('Large'),
+                                },
+                                style: TextStyle(color: palette.text),
+                              ),
+                              backgroundColor: palette.panelBg,
+                              selectedColor: palette.playlistSelectedBg,
+                              checkmarkColor: GxPalette.onColor(
+                                palette.playlistSelectedBg,
+                              ),
+                              selected: listFontScale == f,
+                              onSelected: (_) => apply(() => listFontScale = f),
+                            ),
+                        ],
+                      ),
                       SwitchListTile(
                         key: const ValueKey('default-shuffle'),
                         contentPadding: EdgeInsets.zero,
@@ -2241,6 +2278,34 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
                           defaultShuffle = v;
                           engine.playlist.shuffle = v;
                         }),
+                      ),
+                      const Divider(height: 24),
+                      // Last, and drawn as the one row that takes things away:
+                      // every other control in this sheet is a preference, and
+                      // this one throws them all out. It asks first, and the
+                      // question names what it does rather than saying "are you
+                      // sure".
+                      ListTile(
+                        key: const ValueKey('reset-settings'),
+                        contentPadding: EdgeInsets.zero,
+                        leading: Icon(
+                          Icons.restart_alt,
+                          size: 20,
+                          color: palette.dangerText,
+                        ),
+                        title: Text(
+                          tr('Reset all settings'),
+                          style: TextStyle(color: palette.dangerText),
+                        ),
+                        subtitle: Text(
+                          tr('Back to the app as it was installed. Your files, '
+                              'playlists and queue are not touched.'),
+                          style: TextStyle(
+                            color: palette.quietText,
+                            fontSize: 11,
+                          ),
+                        ),
+                        onTap: () => _confirmResetSettings(apply),
                       ),
                     ],
                   ),
@@ -5003,6 +5068,63 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     engine.seek(to);
   }
 
+  /// Put every setting back to what the app ships with, after asking.
+  ///
+  /// The queue, the playlists and the library are not settings and are left
+  /// alone: a person who wants the app fresh is not asking for their music to
+  /// be forgotten. The language is left alone for the same kind of reason -
+  /// resetting someone into a language they do not read is a trap, not a
+  /// default - and the sheet is told to redraw so the chips show the defaults
+  /// they have just been put back to.
+  Future<void> _confirmResetSettings(void Function(VoidCallback) apply) async {
+    final ok = await showGxDialog<bool>(
+      context: context,
+      palette: palette,
+      builder: (d) => GxDialogFrame(
+        palette: palette,
+        title: Text(tr('Reset all settings')),
+        body: Text(
+          tr('Every setting goes back to how the app was installed. Your '
+              'files, playlists and queue stay.'),
+          style: TextStyle(color: palette.text.withValues(alpha: 0.8)),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(d).pop(false),
+            child: Text(tr('Cancel')),
+          ),
+          FilledButton(
+            key: const ValueKey('reset-settings-confirm'),
+            style: dangerFilledStyle(palette),
+            onPressed: () => Navigator.of(d).pop(true),
+            child: Text(tr('Reset')),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    apply(() {
+      themeMode = GxThemeMode.modern;
+      accentColor = null;
+      showRemaining = false;
+      replayGain = false;
+      gxUnawaited(engine.setReplayGain(false), 'REPLAYGAIN reset');
+      fadeMs = 0;
+      gxUnawaited(engine.setTrackFade(Duration.zero), 'FADE reset');
+      _nativeTitleBar = false;
+      gxUnawaited(_setNativeTitleBar(false), 'TITLEBAR reset');
+      startInTray = false;
+      defaultSpeed = 1.0;
+      gxUnawaited(engine.setSpeed(1.0), 'DEFAULT speed reset');
+      defaultRepeat = GxRepeat.off;
+      defaultShuffle = false;
+      resumePosition = false;
+      engine.resumeFloor = AudioEngine.resumeMinLength;
+      skipSeconds = 0;
+      listFontScale = 1.0;
+    });
+  }
+
   /// The bar a sort change raises: which order is on now, and the one tap back
   /// to the person's own.
   ///
@@ -5362,6 +5484,21 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
   }
 
   Widget _row(GxPlaylist pl, int i, {Key? key}) {
+    // The list's own size, applied where the list is drawn rather than to the
+    // whole page: the settings sheet that changes it is not the list, and a
+    // person reading one at 2x should not have the other shrink under them.
+    final row = _rowAt(pl, i, key: key);
+    if (listFontScale == 1.0) return row;
+    final ambient = MediaQuery.textScalerOf(context).scale(13) / 13;
+    return MediaQuery(
+      data: MediaQuery.of(context).copyWith(
+        textScaler: TextScaler.linear(ambient * listFontScale),
+      ),
+      child: row,
+    );
+  }
+
+  Widget _rowAt(GxPlaylist pl, int i, {Key? key}) {
     final t = pl.tracks[i];
     final selected = i == pl.index;
     final queued = pl.queue.indexOf(t);

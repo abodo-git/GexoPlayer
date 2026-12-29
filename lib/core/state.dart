@@ -65,6 +65,11 @@ class GxPlayerState {
   GxRepeat defaultRepeat = GxRepeat.off;
   bool defaultShuffle = false;
 
+  /// How big the list's text is drawn, as a factor. One is the size the rest of
+  /// the app uses; the two either side are for a person who reads the queue
+  /// from further away or wants more rows in the same window.
+  double listFontScale = 1.0;
+
   /// How far the skip buttons jump, in seconds. Zero is off, and off is the
   /// default: two buttons that move the playhead by a number nobody chose are
   /// two buttons that look like they might do anything.
@@ -117,6 +122,7 @@ class GxPlayerState {
     'defaultShuffle': defaultShuffle,
     'resumePosition': resumePosition,
     'skipSeconds': skipSeconds,
+    'listFontScale': listFontScale,
   };
 
   /// Tolerant parse: any missing or malformed field falls back to default.
@@ -160,6 +166,11 @@ class GxPlayerState {
         GxRepeat.values.asNameMap()[j['defaultRepeat']] ?? GxRepeat.off;
     s.defaultShuffle = j['defaultShuffle'] == true;
     s.resumePosition = j['resumePosition'] == true;
+    final lf = j['listFontScale'];
+    if (lf is num) {
+      s.listFontScale =
+          const [0.9, 1.0, 1.15].contains(lf.toDouble()) ? lf.toDouble() : 1.0;
+    }
     final sk = j['skipSeconds'];
     if (sk is int) s.skipSeconds = const [0, 5, 10, 15, 30].contains(sk) ? sk : 0;
     final mo = j['manualOrder'];
