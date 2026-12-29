@@ -255,12 +255,21 @@ $close = Find-CloseCentre $normalShot
 Write-Host "CLOSE centre $($close.X),$($close.Y) from $($close.Pixels) red pixels"
 
 # 32px buttons with 2px padding each side, laid out at the trailing edge.
+#
+# The centroid came from the screenshot, so it is measured in the client area;
+# the clicks go to the screen. The two are not the same origin - the client
+# area starts where the window's frame put it - and the run that clicked at the
+# client coordinate while the window sat 18 pixels right of the screen's edge
+# pressed nothing at all.
 $step = 36
 $y = $close.Y
 $closeX = $close.X
 $squareX = $closeX - $step
 $trayX = $closeX - 2 * $step
 $dashX = $closeX - 3 * $step
+$toScreenX = $rect.Left
+$toScreenY = $rect.Top
+Write-Host "BUTTONS client dash=$dashX tray=$trayX square=$squareX close=$closeX at y=$y, client origin $toScreenX,$toScreenY"
 
 # What a screen reader sees, printed rather than asserted: Flutter's own UIA
 # tree is the evidence for the labels, and a name that is missing here is worth
@@ -280,14 +289,14 @@ try {
 }
 
 # --- the square -------------------------------------------------------------
-Activate-Window $h ([int]($w / 2)) $y
-Click-At $squareX $y
+Activate-Window $h ([int]($toScreenX + $w / 2)) ([int]($toScreenY + $y))
+Click-At ([int]($toScreenX + $squareX)) ([int]($toScreenY + $y))
 $p = Get-Placement $h
 if ($p.showCmd -ne 3) {
   # One more press, far enough after the first not to read as a double click:
   # the first press may have been the one that brought the window forward.
   Write-Host "RETRY the square did not maximise on the first press (showCmd=$($p.showCmd))"
-  Click-At $squareX $y
+  Click-At ([int]($toScreenX + $squareX)) ([int]($toScreenY + $y))
   $p = Get-Placement $h
 }
 Assert-That ($p.showCmd -eq 3) "the square maximises the window (showCmd=$($p.showCmd), 3 is SW_SHOWMAXIMIZED)"
@@ -302,12 +311,12 @@ $maxShot = Join-Path $Shots 'window_maximised.png'
 Save-Screen $maxShot $screen.X $screen.Y $screen.Width $screen.Height
 Save-Zoom $maxShot (Join-Path $Shots 'window_maximised_bar.png') ([Math]::Max(0, $screen.Width - 260)) 0 260 80 3
 
-Click-At $squareX $y
+Click-At ([int]($toScreenX + $squareX)) ([int]($toScreenY + $y))
 $p = Get-Placement $h
 Assert-That ($p.showCmd -eq 1) "the square restores the window (showCmd=$($p.showCmd), 1 is SW_SHOWNORMAL)"
 
 # --- the dash ---------------------------------------------------------------
-Click-At $dashX $y
+Click-At ([int]($toScreenX + $dashX)) ([int]($toScreenY + $y))
 Start-Sleep -Seconds 1
 Assert-That ([GxWin]::IsIconic($h)) 'the dash puts the window down in the taskbar (IsIconic)'
 Assert-That ([GxWin]::IsWindowVisible($h)) 'the dash leaves the window visible, not hidden'
@@ -318,7 +327,7 @@ Assert-That (-not [GxWin]::IsIconic($h)) 'the taskbar brings it back up'
 # --- the tray button --------------------------------------------------------
 [GxWin]::SetForegroundWindow($h) | Out-Null
 Start-Sleep -Milliseconds 500
-Click-At $trayX $y
+Click-At ([int]($toScreenX + $trayX)) ([int]($toScreenY + $y))
 Start-Sleep -Seconds 1
 Assert-That (-not [GxWin]::IsWindowVisible($h)) 'the tray button hides the window (IsWindowVisible false)'
 Assert-That (-not $app.HasExited) 'the app is still running while it is in the tray'
