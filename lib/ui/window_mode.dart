@@ -30,7 +30,12 @@ extension GxWindowModeSize on GxWindowMode {
   /// layout at its floor and fails on an overflow. A mode whose own minimum
   /// breaks its layout is worse than one with a larger floor.
   Size get minimumSize => switch (this) {
-        GxWindowMode.mini => const Size(560, 300),
+        // 580, not 560: the title bar's fourth button - the maximise square
+        // between the tray button and the X - took 36 pixels of the row, and
+        // at 560 the header overflowed by 15. The floor is the smallest window
+        // the layout still reads in, so it moves with the layout rather than
+        // the layout being squeezed to keep a number.
+        GxWindowMode.mini => const Size(580, 300),
         GxWindowMode.medium => const Size(420, 600),
         GxWindowMode.full => const Size(900, 620),
       };

@@ -98,7 +98,7 @@ One release covering 22 version increments and 200 commits, published as v0.40.0
 - Core logic (playlist, EQ, M3U, state) is pure Dart and unit tested
 
 ## Known limitations
-- Every window mode declares the smallest window its layout still reads in, and the Windows window enforces it: mini 560x300, medium 420x600, full 900x620, set before the resize that needs it, so a desktop window cannot be dragged below the layout it was measured for. A test renders each mode at its own floor in both languages and fails on an overflow. Still not handled: that check is overflow only, not every element at its smallest, and the Linux dev build applies no floor at all because the window port is Windows-only.
+- Every window mode declares the smallest window its layout still reads in, and the Windows window enforces it: mini 580x300, medium 420x600, full 900x620, set before the resize that needs it, so a desktop window cannot be dragged below the layout it was measured for. A test renders each mode at its own floor in both languages and fails on an overflow. Still not handled: that check is overflow only, not every element at its smallest, and the Linux dev build applies no floor at all because the window port is Windows-only.
 - The "copy the file name" button on the load-failure banner is verified at the platform channel (the test reads back what the app hands `Clipboard.setData`) and has not been exercised on a real device. The Android clipboard is the same API a desktop build uses, so a device check is still owed.
 - The Android notification permission and the media-session controls (Stop ending the session, a call pausing and returning the music) are covered by tests and by CI, not by a phone in hand; a device pass is owed.
 

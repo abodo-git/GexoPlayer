@@ -11,10 +11,10 @@ import 'support.dart';
 
 /// The mini player at the window's floor and at its own declared minimum.
 ///
-/// The mini layout declares its own minimum as 560x300 and the window enforces
+/// The mini layout declares its own minimum as 580x300 and the window enforces
 /// it, so those are the two cases that matter: its floor at 1x and at 2x, plus
 /// its default size at 2x. A 360x480 mini window is not a configuration a user
-/// can reach - the frame's minimum for the mode is 560 wide - which is why the
+/// can reach - the frame's minimum for the mode is 580 wide - which is why the
 /// app's own 360x480 floor is measured by test/window_floor_test.dart on the
 /// layout the app actually draws there.
 ///
@@ -23,7 +23,7 @@ import 'support.dart';
 /// zero, and every one of them is at least 44 square - a control the strip
 /// shrinks to fit is a control a thumb cannot hit.
 ///
-/// Measured, 14 controls in every case: at 560x300 at 1x and 2x and at 760x410 at
+/// Measured, 14 controls in every case: at 580x300 at 1x and 2x and at 760x410 at
 /// 2x, in English and in Arabic, none outside the window and none under 44. The
 /// Arabic cases were added last and found nothing; the strip is the same height,
 /// the words are not the same length, and the buttons keep their size.
@@ -38,7 +38,7 @@ Future<void> openMini(WidgetTester tester, Size size, double scale,
   GxL10n.lang = lang;
   // Open roomy, switch to the mini layout, then resize to the case. The page
   // picks its layout from its saved mode, not from the window's shape: pumping
-  // straight into 560x300 drew the full layout squeezed into 300 tall, which is
+  // straight into 580x300 drew the full layout squeezed into 300 tall, which is
   // not the configuration this file is about and not one the app promises.
   tester.view.physicalSize = const Size(760, 600);
   tester.view.devicePixelRatio = 1.0;
@@ -68,13 +68,13 @@ void main() {
   tearDown(() => GxL10n.lang = GxLang.en);
 
   for (final c in [
-    (const Size(560, 300), 1.0, GxLang.en),
-    (const Size(560, 300), 2.0, GxLang.en),
+    (const Size(580, 300), 1.0, GxLang.en),
+    (const Size(580, 300), 2.0, GxLang.en),
     (const Size(760, 410), 2.0, GxLang.en),
     // Arabic at the floor and at the default size: the strip is the same height,
     // the words are not the same length, and a control that has to be 44 square
     // has less room beside them.
-    (const Size(560, 300), 2.0, GxLang.ar),
+    (const Size(580, 300), 2.0, GxLang.ar),
     (const Size(760, 410), 2.0, GxLang.ar),
   ]) {
     testWidgets('the mini player fits at ${c.$1.width.toInt()}x'

@@ -20,7 +20,35 @@ permissions:
   contents: read
 
 jobs:
+  # The same guard every push-triggered workflow here carries, for the same
+  # reason: this one builds and uploads artifacts, so a push may only start it
+  # when the commit asks for it by name. A manual run is a person asking.
+  guard:
+    runs-on: ubuntu-latest
+    outputs:
+      proceed: ${{ steps.decide.outputs.proceed }}
+    steps:
+      - id: decide
+        env:
+          EVENT: ${{ github.event_name }}
+          MESSAGE: ${{ github.event.head_commit.message }}
+        run: |
+          if [ "$EVENT" = "workflow_dispatch" ]; then
+            echo "proceed=true" >> "$GITHUB_OUTPUT"
+            echo "manual run: a person asked for this"
+            exit 0
+          fi
+          if printf '%s' "$MESSAGE" | grep -qF '[ci run]'; then
+            echo "proceed=true" >> "$GITHUB_OUTPUT"
+            echo "the commit says [ci run]: driving the window"
+            exit 0
+          fi
+          echo "proceed=false" >> "$GITHUB_OUTPUT"
+          echo "no [ci run] in the commit: nothing is built and nothing is driven"
+
   drive:
+    needs: guard
+    if: needs.guard.outputs.proceed == 'true'
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4

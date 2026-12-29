@@ -19,7 +19,7 @@ proves it is not on the list.
 | item | state | what settles it |
 | --- | --- | --- |
 | spectrum / visualiser | not built, by decision | the section below records why: it needs a PCM tap, and the only routes to raw samples trade playback for a drawing. What exists instead is a level meter - `lib/core/audio_level.dart`, polled in the engine and drawn by the player |
-| mini mode | exists and is covered | `lib/ui/window_mode.dart` (three shapes, mini at 760x410 with a 560x300 floor), drawn through the mini bar in `lib/ui/player_page.dart`, with nine tests in `test/mini_test.dart`, `test/mini_fit_test.dart`, `test/mini_floor_fit_test.dart`, `test/mini_scale_test.dart` and `test/window_mode_test.dart`, plus an Arabic frame in `test/zz_shot_mini_ar_test.dart` |
+| mini mode | exists and is covered | `lib/ui/window_mode.dart` (three shapes, mini at 760x410 with a 580x300 floor), drawn through the mini bar in `lib/ui/player_page.dart`, with nine tests in `test/mini_test.dart`, `test/mini_fit_test.dart`, `test/mini_floor_fit_test.dart`, `test/mini_scale_test.dart` and `test/window_mode_test.dart`, plus an Arabic frame in `test/zz_shot_mini_ar_test.dart` |
 | app icon refresh | exists | `windows/runner/resources/app_icon.ico` (six sizes) and `assets/tray_icon.png` (32x32) are a custom mark - a purple tile with white bars - not the stock one. Whether it wants a *refresh* is his taste, and it is not a missing item |
 | more Classic-theme fidelity (skin textures) | partial | `classicPalette` in `lib/ui/theme.dart` carries the Winamp colours, and no bitmap skin textures exist. The colours are engineering; the textures are design, and he has not asked for them |
 

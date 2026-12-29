@@ -23,6 +23,14 @@ reader says which is which: تصغير, تصغير إلى منطقة الإشع�
 while the window is maximised), إغلاق. Sizes, hit areas and the hover fill are
 unchanged, and all four are Tab stops in the order they read.
 
+## One number moved with the row
+
+**The mini strip's smallest width is 580, not 560.** The fourth button needed 36
+pixels of the title bar, and at 560 the header came up 15 short. The floor is
+the smallest window the layout still reads in, so it moved with the layout
+rather than the layout being squeezed to keep a number. Nothing else about the
+mini strip changed.
+
 ## What is not in this release
 
 Nothing else changed. The rest of the app is v0.42.0's.
