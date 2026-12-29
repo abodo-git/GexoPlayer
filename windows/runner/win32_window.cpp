@@ -197,6 +197,49 @@ Win32Window::MessageHandler(HWND hwnd,
 
       return 0;
     }
+    // A borderless window is not laid out by the shell the way a framed one
+    // is: maximised, it covers the whole monitor and the taskbar is drawn over
+    // its bottom - which is exactly where the transport bar lives. The
+    // maximised rect is the monitor's work area instead, asked for each time
+    // the shell asks, so a taskbar that has been moved to another edge or
+    // resized is answered with the work area as it is now.
+    case WM_GETMINMAXINFO: {
+      auto* info = reinterpret_cast<MINMAXINFO*>(lparam);
+      HMONITOR monitor = MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST);
+      MONITORINFO monitor_info{};
+      monitor_info.cbSize = sizeof(MONITORINFO);
+      if (GetMonitorInfo(monitor, &monitor_info)) {
+        const RECT& work = monitor_info.rcWork;
+        const RECT& full = monitor_info.rcMonitor;
+        info->ptMaxPosition.x = work.left - full.left;
+        info->ptMaxPosition.y = work.top - full.top;
+        info->ptMaxSize.x = work.right - work.left;
+        info->ptMaxSize.y = work.bottom - work.top;
+      }
+      return 0;
+    }
+
+    // The taskbar moved, was resized, or started auto-hiding while the window
+    // was already maximised. A framed window is re-laid-out by the shell; this
+    // one is not, so it is put back inside the work area here. An auto-hiding
+    // taskbar reports the whole monitor, which is the right answer: nothing is
+    // being kept from the window.
+    case WM_SETTINGCHANGE:
+    case WM_DISPLAYCHANGE: {
+      if (IsZoomed(hwnd)) {
+        HMONITOR monitor = MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST);
+        MONITORINFO monitor_info{};
+        monitor_info.cbSize = sizeof(MONITORINFO);
+        if (GetMonitorInfo(monitor, &monitor_info)) {
+          const RECT& work = monitor_info.rcWork;
+          SetWindowPos(hwnd, nullptr, work.left, work.top,
+                       work.right - work.left, work.bottom - work.top,
+                       SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED);
+        }
+      }
+      break;
+    }
+
     case WM_SIZE: {
       RECT rect = GetClientArea();
       if (child_content_ != nullptr) {

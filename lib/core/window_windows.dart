@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 import 'dart:io' show exit;
 import 'dart:ui' show Size;
 
@@ -73,19 +74,10 @@ class WindowsWindow with WindowListener implements WindowPort, FramePort {
     if (store == null) return;
     final saved = await store.read();
     if (saved == null) return;
-    Size? display;
-    try {
-      display = (await screenRetriever.getPrimaryDisplay()).size;
-    } catch (e) {
-      // A display that cannot be asked is not a reason to skip the restore; the
-      // saved size is still held to the ceiling.
-      unawaited(GxAppLog.write('WINDOW display size unknown, the saved size is '
-          'held to the ceiling instead: $e'));
-    }
     final sized = restoreWindowSize(
       width: saved.width,
       height: saved.height,
-      display: display,
+      display: await _workArea(),
     );
     if (sized == null) return;
     await windowManager.setSize(sized);
@@ -133,7 +125,42 @@ class WindowsWindow with WindowListener implements WindowPort, FramePort {
     // A maximised window ignores a size change, and a mode switch on a
     // maximised window should still land the shape he asked for.
     if (await windowManager.isMaximized()) await windowManager.unmaximize();
-    await windowManager.setSize(size);
+    await windowManager.setSize(await _heldToWorkArea(size));
+  }
+
+  /// The area a window may use: the display minus what the shell keeps for
+  /// itself - the taskbar, on whichever edge it is docked, at whatever size.
+  ///
+  /// A window sized to the display instead put its own bottom row behind the
+  /// taskbar: medium mode asks for 540x860, a 768-high screen took the 768, and
+  /// the transport - the one row a listener is always reaching for - was the
+  /// part that disappeared under it. `visibleSize` is the work area, and it
+  /// follows a taskbar that moves, is resized, or is set to auto-hide (in which
+  /// case it reports the whole monitor, which is right: nothing is being kept
+  /// from the window). Null when the platform cannot say, and then nothing is
+  /// clamped rather than guessed.
+  Future<Size?> _workArea() async {
+    try {
+      final display = await screenRetriever.getPrimaryDisplay();
+      return display.visibleSize ?? display.size;
+    } catch (e) {
+      // write() is the log; it swallows its own failure.
+      unawaited(GxAppLog.write(
+          'WINDOW work area unknown, sizes are not held to it: $e'));
+      return null;
+    }
+  }
+
+  /// [size], held inside the work area. A size the work area cannot hold is
+  /// clamped to it, because a window taller than the space it is shown in puts
+  /// its own controls where nobody can reach them.
+  Future<Size> _heldToWorkArea(Size size) async {
+    final work = await _workArea();
+    if (work == null) return size;
+    return Size(
+      math.min(size.width, work.width),
+      math.min(size.height, work.height),
+    );
   }
 
   @override
