@@ -564,6 +564,20 @@ class AudioEngine {
     playlist.index = s.index;
     playlist.shuffle = s.shuffle;
     playlist.repeat = s.repeat;
+    // The hand order, and the sort that was over it. A saved order that does
+    // not name every track - an older state, a file added by hand - still
+    // restores: the tracks it does name come first in that order, and the rest
+    // keep the order they were saved in behind them.
+    final known = {for (final t in playlist.tracks) t.path};
+    playlist.manualOrder
+      ..clear()
+      ..addAll(s.manualOrder.where(known.contains));
+    for (final t in playlist.tracks) {
+      if (!playlist.manualOrder.contains(t.path)) {
+        playlist.manualOrder.add(t.path);
+      }
+    }
+    playlist.sort = GxSort.values.asNameMap()[s.sort];
     final current = playlist.current;
     if (current != null) {
       try {

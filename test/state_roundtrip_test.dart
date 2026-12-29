@@ -52,6 +52,13 @@ const knownKeys = <String>{
   'eq',
   'resume',
   'playlistId',
+  'startInTray',
+  'defaultSpeed',
+  'defaultRepeat',
+  'defaultShuffle',
+  'resumePosition',
+  'manualOrder',
+  'sort',
 };
 
 /// The same, for the nested equalizer snapshot.
@@ -76,6 +83,13 @@ GxPlayerState stateWithEveryFieldSet() {
   s.speed = 1.25;
   s.fadeMs = 500;
   s.playlistId = 'pl-roundtrip';
+  s.startInTray = true;
+  s.defaultSpeed = 1.5;
+  s.defaultRepeat = GxRepeat.one;
+  s.defaultShuffle = true;
+  s.resumePosition = true;
+  s.manualOrder = ['/music/two.mp3', '/music/one.mp3'];
+  s.sort = 'artist';
   s.resume['/music/one.mp3'] = 12_000;
   s.eq.enabled = true;
   s.eq.preampDb = 3.5;

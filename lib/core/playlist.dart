@@ -15,6 +15,21 @@ class GxPlaylist {
   GxRepeat repeat = GxRepeat.off;
   final Random _rng;
 
+  /// The order the person arranged by hand, as paths, and the one thing a sort
+  /// never overwrites.
+  ///
+  /// It is kept from the first track added - with nothing dragged yet it is the
+  /// order things were added, which is a real order and the one "my order"
+  /// means before anyone has dragged anything. Every drag writes it, and a sort
+  /// leaves it alone, so the arrangement is always one tap away however many
+  /// sorts are pressed in between.
+  final List<String> manualOrder = [];
+
+  /// The sort applied to the queue, or null when what is on screen is the hand
+  /// order itself. Saved with the queue: reopening the app on a list that was
+  /// sorted by artist and finding it sorted by artist is the honest thing.
+  GxSort? sort;
+
   /// "Play next" queue: consumed before the normal order.
   final List<GxTrack> queue = [];
 
@@ -28,11 +43,13 @@ class GxPlaylist {
 
   void add(Iterable<GxTrack> items) {
     tracks.addAll(items);
+    manualOrder.addAll(items.map((t) => t.path));
     index ??= tracks.isEmpty ? null : 0;
   }
 
   void removeAt(int i) {
     if (i < 0 || i >= tracks.length) return;
+    manualOrder.remove(tracks[i].path);
     queue.remove(tracks[i]);
     _heard.remove(tracks[i]);
     tracks.removeAt(i);
@@ -63,6 +80,13 @@ class GxPlaylist {
     }
     final t = tracks.removeAt(from);
     tracks.insert(to, t);
+    // A drag is the person arranging by hand, so it writes the hand order and
+    // takes the list out of any sort it was in: leaving a sort marked over an
+    // order the person has just changed by hand would be a label that lies.
+    manualOrder
+      ..clear()
+      ..addAll(tracks.map((t) => t.path));
+    sort = null;
     if (index == null) return;
     if (index == from) {
       index = to;
@@ -228,6 +252,32 @@ class GxPlaylist {
     }
 
     tracks.sort(descending ? (a, b) => cmp(b, a) : cmp);
+    sort = key;
+    if (cur != null) index = tracks.indexOf(cur);
+  }
+
+  /// Put the hand order back, keeping the selection on the same track.
+  ///
+  /// A track the hand order does not know - added after the last arrangement -
+  /// keeps its place at the end rather than vanishing, and a path that is no
+  /// longer in the queue is simply not found.
+  void restoreManual() {
+    final cur = current;
+    final at = <String, int>{};
+    for (var i = 0; i < manualOrder.length; i++) {
+      at.putIfAbsent(manualOrder[i], () => i);
+    }
+    final ordered = [...tracks]..sort((a, b) {
+        final ia = at[a.path], ib = at[b.path];
+        if (ia == null && ib == null) return 0;
+        if (ia == null) return 1;
+        if (ib == null) return -1;
+        return ia.compareTo(ib);
+      });
+    tracks
+      ..clear()
+      ..addAll(ordered);
+    sort = null;
     if (cur != null) index = tracks.indexOf(cur);
   }
 

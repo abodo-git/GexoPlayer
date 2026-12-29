@@ -70,6 +70,13 @@ class GxPlayerState {
   /// long-track rule already covers what people actually resume.
   bool resumePosition = false;
 
+  /// The queue's hand order, as paths, and the sort that was on it. They are
+  /// the queue's own, so they are saved beside the tracks: a restart that came
+  /// back sorted by artist with the arrangement gone would be the defect he
+  /// reported, one launch later.
+  List<String> manualOrder = [];
+  String? sort;
+
   /// The saved playlist this queue belongs to, if any. Edits to the queue are
   /// offered back to that playlist instead of silently forking a new one.
   String? playlistId;
@@ -97,6 +104,8 @@ class GxPlayerState {
     'eq': eq.toJson(),
     'resume': resume,
     'playlistId': playlistId,
+    'manualOrder': manualOrder,
+    'sort': sort,
     'startInTray': startInTray,
     'defaultSpeed': defaultSpeed,
     'defaultRepeat': defaultRepeat.name,
@@ -145,6 +154,10 @@ class GxPlayerState {
         GxRepeat.values.asNameMap()[j['defaultRepeat']] ?? GxRepeat.off;
     s.defaultShuffle = j['defaultShuffle'] == true;
     s.resumePosition = j['resumePosition'] == true;
+    final mo = j['manualOrder'];
+    if (mo is List) s.manualOrder = mo.whereType<String>().toList();
+    final so = j['sort'];
+    if (so is String) s.sort = so;
     final pid = j['playlistId'];
     if (pid is String && pid.isNotEmpty) s.playlistId = pid;
     final e = j['eq'];

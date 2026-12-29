@@ -1347,7 +1347,9 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
       ..defaultShuffle = defaultShuffle
       ..resumePosition = resumePosition
       ..notifNoticeShown = _notifNoticeShown
-      ..playlistId = _playlistId;
+      ..playlistId = _playlistId
+      ..manualOrder = List.of(pl.manualOrder)
+      ..sort = pl.sort?.name;
     engine.noteProgress();
     s.resume = Map.of(engine.resume);
     s.eq.copyFrom(engine.eq);
@@ -4938,11 +4940,58 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
         _openLibrary();
       default:
         if (v.startsWith('sort:')) {
-          final key = GxSort.values.byName(v.substring(5));
-          setState(() => engine.playlist.sortBy(key));
+          final name = v.substring(5);
+          final pl = engine.playlist;
+          setState(() {
+            if (name == 'manual') {
+              pl.restoreManual();
+            } else {
+              pl.sortBy(GxSort.values.byName(name));
+            }
+          });
           _persistSoon();
+          _orderBar(pl);
         }
     }
+  }
+
+  /// The bar a sort change raises: which order is on now, and the one tap back
+  /// to the person's own.
+  ///
+  /// A sort is one press away from losing an arrangement that took a while to
+  /// build, and the press that does it is a menu row beside four others. So the
+  /// way back sits in the same bar as the change, for as long as the change is
+  /// worth mentioning, and the bar says which order it applied rather than
+  /// leaving the list to be read.
+  void _orderBar(GxPlaylist pl) {
+    final manual = pl.sort == null;
+    final said = switch (pl.sort) {
+      GxSort.title => tr('Sorted by title'),
+      GxSort.artist => tr('Sorted by artist'),
+      GxSort.album => tr('Sorted by album'),
+      GxSort.fileName => tr('Sorted by file name'),
+      GxSort.duration => tr('Sorted by length'),
+      null => tr('Back to your own order'),
+    };
+    if (manual) {
+      gxToast(context, SnackBar(content: Text(said)));
+      return;
+    }
+    gxToast(
+      context,
+      gxActionSnackBar(
+        context,
+        content: Text(said),
+        action: SnackBarAction(
+          label: tr('My order'),
+          onPressed: () {
+            setState(() => pl.restoreManual());
+            _persistSoon();
+            gxToast(context, SnackBar(content: Text(tr('Back to your own order'))));
+          },
+        ),
+      ),
+    );
   }
 
   List<Widget> _moreMenuChildren(double maxWidth, bool compact) {
@@ -4950,10 +4999,17 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     // with a literal, which is what the l10n scan can read and check against
     // the Arabic catalogue. A tr(label) here translated a value nothing could
     // verify, and the scan caught it.
-    MenuItemButton item(String value, String label) => MenuItemButton(
-      onPressed: () => _moreMenuAction(value),
-      child: Text(label),
-    );
+    // The check is what says which order is on now. A menu that lists five
+    // sorts and no answer to "which one am I looking at" makes a person press
+    // one to find out, which is the press that loses their arrangement.
+    MenuItemButton item(String value, String label, {bool checked = false}) =>
+        MenuItemButton(
+          onPressed: () => _moreMenuAction(value),
+          leadingIcon: checked
+              ? Icon(Icons.check, size: 16, color: palette.accentText)
+              : null,
+          child: Text(label),
+        );
     final items = <Widget>[
       if (compact) ...[
         item('equalizer', tr('Equalizer')),
@@ -4967,11 +5023,21 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
       item('files', tr('Add files')),
       item('folder', tr('Add folder')),
       const Divider(height: 1),
-      item('sort:title', tr('Sort by title')),
-      item('sort:artist', tr('Sort by artist')),
-      item('sort:album', tr('Sort by album')),
-      item('sort:fileName', tr('Sort by file name')),
-      item('sort:duration', tr('Sort by length')),
+      // First, because it is the default and because it is the way back from
+      // everything under it. It is always selectable: before anything has been
+      // dragged it means the order the tracks were added in, which is a real
+      // order and not an empty promise.
+      item('sort:manual', tr('My order'), checked: engine.playlist.sort == null),
+      item('sort:title', tr('Sort by title'),
+          checked: engine.playlist.sort == GxSort.title),
+      item('sort:artist', tr('Sort by artist'),
+          checked: engine.playlist.sort == GxSort.artist),
+      item('sort:album', tr('Sort by album'),
+          checked: engine.playlist.sort == GxSort.album),
+      item('sort:fileName', tr('Sort by file name'),
+          checked: engine.playlist.sort == GxSort.fileName),
+      item('sort:duration', tr('Sort by length'),
+          checked: engine.playlist.sort == GxSort.duration),
     ];
     // Each row held to the window's width: the same clamp the playlists menu
     // needs, so a long translation cannot push the menu off the edge.
