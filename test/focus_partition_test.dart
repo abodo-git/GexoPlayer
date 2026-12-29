@@ -237,7 +237,15 @@ void expectNumbersFollowTheRow(
     orders.add((o! as NumericFocusOrder).order);
     xs.add(tester.getRect(f).center.dx);
   }
-  final sign = lang == GxLang.ar ? -1 : 1;
+  // The direction the row is laid out in, read off the tree rather than taken
+  // from the language: the player bar is pinned left-to-right in both
+  // languages now (his rule: the playback controls never mirror), so the
+  // numbers ascend with the screen and not with the reading direction.
+  final sign =
+      Directionality.of(tester.element(find.byTooltip(tr(tooltips.first)).first)) ==
+              TextDirection.rtl
+          ? -1
+          : 1;
   for (var i = 0; i < tooltips.length; i++) {
     for (var j = i + 1; j < tooltips.length; j++) {
       expect((orders[j] - orders[i]).sign, (xs[j] - xs[i]).sign * sign,
