@@ -508,6 +508,17 @@ const _ar = <String, String>{
   'A-B loop': 'تكرار بين النقطتين A وB',
   'A-B on': 'تكرار A-B',
   'A set': 'من A',
+  // The A-B chip says what it is for, what the next press will do, and what a
+  // press that was refused needs instead. The chip's own word stays the
+  // feature's name - "A-B" - because that is what every player calls it and
+  // what fits in a row that gives up its words rather than wrap.
+  'Loop a section of the track: press to set the start': 'تكرار جزء من المقطع: اضغط لتحديد البداية',
+  'Press to set the end of the loop. Long-press to cancel.': 'اضغط لتحديد نهاية التكرار. اضغط مطوّل للإلغاء.',
+  'Press to cancel the loop': 'اضغط لإلغاء التكرار',
+  'Loop starts at {} - play on, then press A-B at the end of the section': 'بداية التكرار عند {}. شغّل الأغنية واضغط A-B عند نهاية الجزء',
+  'Looping from {} to {} - press A-B to cancel': 'التكرار شغال من {} إلى {}. اضغط A-B للإلغاء',
+  'Loop cleared': 'تم إلغاء التكرار',
+  'B has to come after A - play on a little, then press again': 'النقطة B لازم تيجي بعد A. شغّل شوية كمان واضغط تاني',
   'Shuffle on (S)': 'العشوائي مفعّل (S)',
   'Shuffle off (S)': 'العشوائي متوقف (S)',
   'Repeat off (R)': 'التكرار متوقف (R)',

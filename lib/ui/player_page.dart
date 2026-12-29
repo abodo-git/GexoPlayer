@@ -2922,6 +2922,8 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
                               )
                             : ReorderableListView.builder(
                                 buildDefaultDragHandles: false,
+                                proxyDecorator: (child, index, animation) =>
+                                    _dragProxy(child, animation),
                                 itemCount: hits.length,
                                 // Reordering a filtered list would move rows
                                 // the user cannot see, so a drag does nothing
@@ -5899,6 +5901,8 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
                 child: ReorderableListView.builder(
                   scrollController: _queueScroll,
                   buildDefaultDragHandles: true,
+                  proxyDecorator: (child, index, animation) =>
+                      _dragProxy(child, animation),
                   itemCount: pl.tracks.length,
                   // The same contract as above: onReorderItem reports the
                   // final index, so the old "-1 when moving down" adjustment is
@@ -5923,10 +5927,46 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     );
   }
 
+  /// The row that is being dragged, in the direction the list is laid out in.
+  ///
+  /// A drag proxy is built in the app's Overlay, which sits above the page and
+  /// above any sheet it opened, and the Overlay's own direction is the root's -
+  /// left to right - whatever the list was reading. So a row dragged in an
+  /// Arabic list came out mirrored for as long as it was in the air: the handle
+  /// jumped to the other edge, the edit and remove buttons went with it and the
+  /// name changed sides, while every row around it stayed where it was. He
+  /// photographed exactly that, in the playlist editor.
+  ///
+  /// The direction is read where the list lives and handed to the proxy, which
+  /// is the one place the tree cannot supply it: a row rebuilt in the list after
+  /// the drop takes the list's own direction again. The elevation is the one the
+  /// framework's default decorator draws, kept so a lifted row still reads as
+  /// lifted.
+  Widget _dragProxy(Widget child, Animation<double> animation) {
+    return Directionality(
+      // The language, not the tree: the tree the proxy is built in is the
+      // Overlay's, and the Overlay sits above the page's own Directionality, so
+      // asking it there answers left-to-right whatever the list is reading.
+      // The rows are rebuilt on a language change, so the flag is read again
+      // rather than kept from the build that first drew them.
+      textDirection: GxL10n.rtl ? TextDirection.rtl : TextDirection.ltr,
+      child: AnimatedBuilder(
+        animation: animation,
+        builder: (_, inner) => Material(
+          elevation: Tween<double>(begin: 0, end: 6).evaluate(animation),
+          child: inner,
+        ),
+        child: child,
+      ),
+    );
+  }
+
   Widget _chip({
     required Widget child,
     VoidCallback? onTap,
+    VoidCallback? onLongPress,
     bool active = false,
+    String? tooltip,
     String? semanticsLabel,
     String? semanticsValue,
   }) {
@@ -5937,6 +5977,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     // playlist chip does it.
     final pill = InkWell(
       onTap: onTap,
+      onLongPress: onLongPress,
       borderRadius: BorderRadius.circular(14),
       child: ConstrainedBox(
         // 44 square, not 44 tall: the A-B chip's pill is 41 wide, and a target
@@ -5958,6 +5999,11 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
       ),
     );
     if (semanticsLabel == null) return pill;
+    // The tooltip sits inside the name node: it is where a pointer asks the
+    // chip what it is, and it says the same thing the node's value says to a
+    // screen reader, so the two cannot drift apart. It is wrapped around the
+    // pill rather than drawn by it, so nothing about the chip's size changes.
+    final body = tooltip == null ? pill : Tooltip(message: tooltip, child: pill);
     // The name is the chip's own node and the pill's subtree is excluded: left
     // to merge, the chip kept its label in English and lost it in Arabic, where
     // the words are drawn inside the chip and the merge took the text - which
@@ -5969,8 +6015,9 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
       button: true,
       // Excluding the pill also excludes its InkWell tap action.
       onTap: onTap,
+      onLongPress: onLongPress,
       excludeSemantics: true,
-      child: pill,
+      child: body,
     );
   }
 
@@ -5995,6 +6042,15 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
         : engine.loopA != null
         ? tr('A set')
         : 'A-B';
+    // What the next press will do, in the person's language: three sentences for
+    // the three states - what the control is for, what is still missing, and how
+    // to stop it. This is the sentence a pointer gets before it presses, and the
+    // press repeats it as a notice for a thumb.
+    final abTooltip = engine.looping
+        ? tr('Press to cancel the loop')
+        : engine.loopA != null
+        ? tr('Press to set the end of the loop. Long-press to cancel.')
+        : tr('Loop a section of the track: press to set the start');
     double chipWidth(String? label, {required bool hasIcon}) {
       final inner = (hasIcon ? 14 + 4 : 0.0) +
           (label == null ? 0.0 : _textWidth(label, labelStyle, scaler));
@@ -6019,102 +6075,156 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
         ? showLabels
         : iconWidth + chipWidth(sleepLabel, hasIcon: true) + abWidth + 16 <=
               avail;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(12, 0, 12, 2),
-      child: Row(
-        children: [
-          Expanded(
-            // The row is a traversal group of its own with a declared order,
-            // because it sits in the scaffold's bottom bar: outside a group the
-            // policy that sorts this page has nothing to say about these chips,
-            // and they were unreachable from the keyboard.
-            child: FocusTraversalGroup(
-              policy: OrderedTraversalPolicy(),
-              child: Wrap(
-              spacing: 8,
-              runSpacing: 4,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                GxFocusSlot(
-                  slot: FocusSlots.playerControlSpeed,
-                  child: PopupMenuButton<double>(
-                  tooltip: tr('Playback speed'),
-                  initialValue: engine.speed,
-                  onSelected: (v) {
-                    engine.setSpeed(v);
-                    _persistSoon();
-                  },
-                  itemBuilder: (_) => [
-                    for (final v in _speeds)
-                      CheckedPopupMenuItem(
-                        value: v,
-                        checked: v == engine.speed,
-                        child: Text(_speedLabel(v)),
-                      ),
-                  ],
-                  child: IgnorePointer(
-                      child: _chip(
-                        active: engine.speed != 1.0,
-                        semanticsLabel: tr('Playback speed'),
-                        semanticsValue: speedLabel,
+    // The tools row does not mirror either: speed, sleep and A-B read left
+    // to right in both languages, the same order the seek bar and the
+    // transport keep. Mirrored, the A-B chip sat at the far end of a row he
+    // reads as part of the transport - the same defect as a mirrored
+    // transport, one row up.
+    return Directionality(
+      textDirection: TextDirection.ltr,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(12, 0, 12, 2),
+        child: Row(
+          children: [
+            Expanded(
+              // The row is a traversal group of its own with a declared order,
+              // because it sits in the scaffold's bottom bar: outside a group the
+              // policy that sorts this page has nothing to say about these chips,
+              // and they were unreachable from the keyboard.
+              child: FocusTraversalGroup(
+                policy: OrderedTraversalPolicy(),
+                child: Wrap(
+                spacing: 8,
+                runSpacing: 4,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  GxFocusSlot(
+                    slot: FocusSlots.playerControlSpeed,
+                    child: PopupMenuButton<double>(
+                    tooltip: tr('Playback speed'),
+                    initialValue: engine.speed,
+                    onSelected: (v) {
+                      engine.setSpeed(v);
+                      _persistSoon();
+                    },
+                    itemBuilder: (_) => [
+                      for (final v in _speeds)
+                        CheckedPopupMenuItem(
+                          value: v,
+                          checked: v == engine.speed,
+                          child: Text(_speedLabel(v)),
+                        ),
+                    ],
+                    child: IgnorePointer(
+                        child: _chip(
+                          active: engine.speed != 1.0,
+                          semanticsLabel: tr('Playback speed'),
+                          semanticsValue: speedLabel,
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(Icons.speed, size: 14, color: palette.text),
+                              if (showLabels) ...[
+                                const SizedBox(width: 4),
+                                Text(speedLabel, style: labelStyle),
+                              ],
+                            ],
+                          ),
+                        ),
+                    ),
+                  ),
+                  ),
+                  GxFocusSlot(
+                    slot: FocusSlots.playerControlSleep,
+                    child: Builder(
+                      builder: (anchor) => _chip(
+                        active: engine.sleep.active,
+                        onTap: () => _sleepMenu(anchor),
+                        semanticsLabel: tr('Sleep'),
+                        semanticsValue: rem == null
+                            ? null
+                            : tr('Time remaining: {}').replaceFirst('{}', sleepLabel),
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            Icon(Icons.speed, size: 14, color: palette.text),
-                            if (showLabels) ...[
+                            Icon(Icons.bedtime, size: 14, color: palette.text),
+                            if (showSleepWord) ...[
                               const SizedBox(width: 4),
-                              Text(speedLabel, style: labelStyle),
+                              Text(sleepLabel, style: labelStyle),
                             ],
                           ],
                         ),
                       ),
-                  ),
-                ),
-                ),
-                GxFocusSlot(
-                  slot: FocusSlots.playerControlSleep,
-                  child: Builder(
-                    builder: (anchor) => _chip(
-                      active: engine.sleep.active,
-                      onTap: () => _sleepMenu(anchor),
-                      semanticsLabel: tr('Sleep'),
-                      semanticsValue: rem == null
-                          ? null
-                          : tr('Time remaining: {}').replaceFirst('{}', sleepLabel),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(Icons.bedtime, size: 14, color: palette.text),
-                          if (showSleepWord) ...[
-                            const SizedBox(width: 4),
-                            Text(sleepLabel, style: labelStyle),
-                          ],
-                        ],
-                      ),
                     ),
                   ),
+                  GxFocusSlot(
+                    slot: FocusSlots.playerControlLoop,
+                    child: _chip(
+                    active: engine.loopA != null,
+                    // The chip's own word is the feature's name, which every player
+                    // writes as A-B. The words that explain it are the tooltip, and
+                    // the press says the same thing out loud in a notice.
+                    tooltip: abTooltip,
+                    semanticsLabel: tr('A-B loop'),
+                    semanticsValue: engine.loopA == null ? tr('Off') : abLabel,
+                    onTap: _cycleLoop,
+                    onLongPress: _clearLoop,
+                    child: Text(abLabel, style: labelStyle),
+                  ),
+                  ),
+                ],
                 ),
-                GxFocusSlot(
-                  slot: FocusSlots.playerControlLoop,
-                  child: _chip(
-                  active: engine.loopA != null,
-                  semanticsLabel: tr('A-B loop'),
-                  semanticsValue: engine.loopA == null ? tr('Off') : abLabel,
-                  onTap: () {
-                    engine.cycleLoop(pos);
-                    setState(() {});
-                  },
-                  child: Text(abLabel, style: labelStyle),
-                ),
-                ),
-              ],
               ),
             ),
-          ),
-          const SizedBox(width: 8),
-        ],
+            const SizedBox(width: 8),
+          ],
+        ),
       ),
     );
+  }
+
+  /// One press of the A-B chip, and the sentence the press earns.
+  ///
+  /// The chip's own word changes on two of the three steps, and for a long time
+  /// that word was all a press did. "A-B" becoming "من A" is not something a
+  /// person can read as "the start is set", and a press at a point that cannot
+  /// be an end did nothing whatsoever - which is exactly what he reported from
+  /// the real window: he pressed it, and it did nothing he could see or hear.
+  /// So every step now answers: the points it set, what is left to do, and how
+  /// to stop it. The same sentences are the chip's tooltip, so the control
+  /// explains itself before it is pressed as well as after.
+  Future<void> _cycleLoop() async {
+    final at = pos;
+    final step = await engine.cycleLoop(at);
+    if (!mounted) return;
+    setState(() {});
+    final a = engine.loopA;
+    final b = engine.loopB;
+    switch (step) {
+      case GxLoopStep.startSet:
+        _notice(tr('Loop starts at {} - play on, then press A-B at the end of the section').replaceFirst('{}', _fmt(a ?? at)));
+      case GxLoopStep.looping:
+        _notice(tr('Looping from {} to {} - press A-B to cancel').replaceFirst('{}', _fmt(a ?? at)).replaceFirst('{}', _fmt(b ?? at)));
+      case GxLoopStep.cleared:
+        _notice(tr('Loop cleared'));
+      case GxLoopStep.refused:
+        _notice(tr('B has to come after A - play on a little, then press again'));
+    }
+  }
+
+  /// A long press cancels the loop from any of the three states.
+  ///
+  /// Without it the armed state had no way out but the one it was waiting for:
+  /// with A set and the playhead not past it, every press was refused, so a
+  /// person who changed their mind had to play the track on to a point they
+  /// never wanted and then press twice to get back to nothing. The tooltip says
+  /// it is there while the chip is armed, which is the one state where it is the
+  /// way out.
+  void _clearLoop() {
+    if (engine.loopA == null) return;
+    engine.clearLoop();
+    setState(() {});
+    _notice(tr('Loop cleared'));
   }
 
   Widget _seekCluster() {
@@ -6277,15 +6387,26 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
       // the same keyboard order as the wide one.
       child: FocusTraversalGroup(
         policy: OrderedTraversalPolicy(),
-        child: narrow
-            ? Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  buttons,
-                  Row(children: [...volume(narrow: true)]),
-                ],
-              )
-            : buttons,
+        // The transport does not mirror. He said it in as many words:
+        // previous stays on the left and next on the right, the same as any
+        // English player, in Arabic too - a rewind triangle where a thumb
+        // expects forward is a control that lies about what it does. Pinned
+        // here, the row and the two GxDirectionalIcon wrappers inside it agree
+        // in both languages instead of one turning what the other placed. The
+        // seek and volume sliders are pinned for the same reason: a timeline
+        // and an axis are physical.
+        child: Directionality(
+          textDirection: TextDirection.ltr,
+          child: narrow
+              ? Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    buttons,
+                    Row(children: [...volume(narrow: true)]),
+                  ],
+                )
+              : buttons,
+        ),
       ),
     );
   }

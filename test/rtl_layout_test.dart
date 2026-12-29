@@ -22,12 +22,16 @@ import 'support.dart';
 /// later change that flips the wrong thing - or stops flipping the right one -
 /// fails with the control's name in the message.
 ///
-/// The two kinds:
-///   reading order  - a row of controls reads first-to-last, so in Arabic the
-///                    first one sits at the right edge. The transport is this.
-///   physical       - a timeline or an axis is the same in every language: time
-///                    runs left to right and a play triangle points right, or a
-///                    right-to-left reader sees a rewind glyph over "next".
+/// The rule now, and it is his: the playback controls never mirror. Previous
+/// stays on the left and next on the right, the same as any English player, in
+/// both languages, and a timeline runs left to right. Only text and list rows
+/// take the reader direction. So there are two kinds:
+///   text and list rows - reading order, so the first item sits at the right
+///                    edge in Arabic: the tab strip, the list rows, the app
+///                    bar's actions.
+///   the player       - English and physical in every language: the transport
+///                    and its skip glyphs, the seek and volume sliders, and
+///                    the tools row under the seek bar.
 ///
 /// The glyphs carry the same distinction in their own data: Material marks the
 /// ones that flip with `matchTextDirection`, and a glyph that is marked by
@@ -154,7 +158,13 @@ void main() {
   Rect rectOf(WidgetTester tester, String tooltip) =>
       tester.getRect(find.byTooltip(tooltip).first);
 
-  testWidgets('the transport reads in the reader direction', (tester) async {
+  testWidgets('the transport keeps the English order in both languages', (
+    tester,
+  ) async {
+    // His words: previous stays on the left and next on the right, the same as
+    // any English player, and only text and list rows follow the right-to-left
+    // direction. This row used to mirror in Arabic on the reading-order
+    // argument, which put rewind under the thumb that expects forward.
     await pumpPlayer(tester, GxLang.en);
     final prev = rectOf(tester, 'Previous');
     final next = rectOf(tester, 'Next');
@@ -164,13 +174,11 @@ void main() {
     await pumpPlayer(tester, GxLang.ar);
     final prevAr = rectOf(tester, 'السابق');
     final nextAr = rectOf(tester, 'التالي');
-    expect(prevAr.right, greaterThan(nextAr.right),
-        reason: 'in Arabic previous sits to the right of next: the row reads '
-            'first-to-last from the right edge, and a transport that keeps the '
-            'English order puts rewind where a right-to-left reader expects '
-            'forward');
-    expect(prevAr.left, greaterThan(nextAr.left),
-        reason: 'the whole row must mirror, not just one end of it');
+    expect(prevAr.left, lessThan(nextAr.left),
+        reason: 'Arabic: previous still sits to the left of next - the '
+            'transport does not mirror, it is pinned');
+    expect(prevAr.right, lessThanOrEqualTo(nextAr.left),
+        reason: 'the two buttons must not overlap after the direction change');
   });
 
   testWidgets('the tab strip starts at the right edge in Arabic', (tester) async {
@@ -240,27 +248,32 @@ void main() {
     }
   });
 
-  testWidgets('the skip glyphs turn with the reader', (tester) async {
-    // Material will not turn these two, so the app turns them. This is the check
-    // that the turning happens, and that it happens only in Arabic.
+  testWidgets('the skip glyphs keep the turn they were drawn with', (
+    tester,
+  ) async {
+    // Material marks these two non-directional, and the app used to turn them
+    // in Arabic to match a mirrored row. With the row pinned there is nothing
+    // to match: a turned glyph would now point away from the button's meaning.
     await pumpPlayer(tester, GxLang.en);
     expect(glyphScaleX(tester, Icons.skip_previous), 1.0,
         reason: 'English: the glyph is drawn as it comes');
     expect(glyphScaleX(tester, Icons.skip_next), 1.0);
 
     await pumpPlayer(tester, GxLang.ar);
-    expect(glyphScaleX(tester, Icons.skip_previous), -1.0,
-        reason: 'Arabic: previous sits on the right, so its glyph has to point '
-            'right too - otherwise the button and the arrow disagree');
-    expect(glyphScaleX(tester, Icons.skip_next), -1.0);
+    expect(glyphScaleX(tester, Icons.skip_previous), 1.0,
+        reason: 'Arabic: previous is on the left, so its glyph points left, the '
+            'way it is drawn');
+    expect(glyphScaleX(tester, Icons.skip_next), 1.0,
+        reason: 'Arabic: next is on the right and points right');
   });
 
-  testWidgets('the seek bar is pinned to a timeline, the transport is not',
-      (tester) async {
-    // Two different answers on one screen. A timeline is physical: it runs left
-    // to right in every language, so the playhead moves right as time passes.
-    // A transport is reading order and takes the ambient direction. Read from
-    // the tree the controls are built in, so removing either pin fails here.
+  testWidgets('the seek bar and the transport are both pinned', (
+    tester,
+  ) async {
+    // Two answers on one screen, and since his rule they are the same answer:
+    // the timeline is physical, and the transport keeps the English order
+    // whatever the language. Read from the tree the controls are built in, so
+    // removing either pin fails here.
     final slider = find.byKey(const ValueKey('np-seek-slider'));
 
     await pumpNowPlaying(tester, GxLang.en);
@@ -274,17 +287,18 @@ void main() {
             'physical, and a mirrored one makes a drag to the right go '
             'backwards');
     expect(Directionality.of(tester.element(find.byTooltip('السابق').first)),
-        TextDirection.rtl,
-        reason: 'the transport must take the reader direction in Arabic; a '
-            'pinned one keeps previous on the left and turns the glyph wrapper '
-            'below it into dead code');
+        TextDirection.ltr,
+        reason: 'the transport is pinned too: the playback controls never '
+            'mirror, and only text and list rows take the reader direction');
   });
 
-  testWidgets('the now-playing transport turns its skip glyphs too',
-      (tester) async {
-    // The wrapper is used on two screens and only the player page was checked:
-    // removing it from this page left every now-playing test green, so this is
-    // the test that owns the second use.
+  testWidgets('the now-playing transport keeps the English order too', (
+    tester,
+  ) async {
+    // The same rule on the second screen that carries a transport. It used to
+    // take the reader direction to agree with the player page, and the player
+    // page has now moved to the English order: two screens disagreeing about
+    // one row is the defect, and this is the test that owns the second use.
     await pumpNowPlaying(tester, GxLang.en);
     final enPrev = rectOf(tester, 'Previous');
     final enNext = rectOf(tester, 'Next');
@@ -297,17 +311,13 @@ void main() {
     await pumpNowPlaying(tester, GxLang.ar);
     final arPrev = rectOf(tester, 'السابق');
     final arNext = rectOf(tester, 'التالي');
-    expect(arPrev.left, greaterThan(arNext.left),
-        reason: 'Arabic: the now-playing transport reads first-to-last from the '
-            'right edge, the way the player page does. It used to be pinned '
-            'left-to-right here while the player page mirrored, and previous '
-            'sat at ${arPrev.left} against next at ${arNext.left}');
-    expect(glyphScaleX(tester, Icons.skip_previous), -1.0,
-        reason: 'Arabic: the now-playing previous button sits on the right, so '
-            'its glyph has to point right with it');
-    expect(glyphScaleX(tester, Icons.skip_next), -1.0,
-        reason: 'Arabic: the now-playing next button sits on the left, so its '
-            'glyph has to point left with it');
+    expect(arPrev.left, lessThan(arNext.left),
+        reason: 'Arabic: previous is still to the left of next, at '
+            '${arPrev.left} against ${arNext.left}');
+    expect(glyphScaleX(tester, Icons.skip_previous), 1.0,
+        reason: 'Arabic: previous is on the left and its glyph points left');
+    expect(glyphScaleX(tester, Icons.skip_next), 1.0,
+        reason: 'Arabic: next is on the right and its glyph points right');
   });
 
   testWidgets('the lyrics band centres its lines in Arabic', (tester) async {
@@ -345,8 +355,9 @@ void main() {
         reason: 'the volume slider must stay left-to-right in Arabic: a mirrored '
             'one makes dragging right turn the volume down');
     expect(Directionality.of(tester.element(find.byTooltip('السابق').first)),
-        TextDirection.rtl,
-        reason: 'and the transport beside it must take the reader direction');
+        TextDirection.ltr,
+        reason: 'and the transport beside it is pinned the same way: the '
+            'playback controls never mirror, only text and list rows do');
   });
 
   testWidgets('a queue row leads from the right edge in Arabic', (tester) async {

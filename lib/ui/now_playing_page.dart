@@ -1074,15 +1074,17 @@ class _NowPlayingPageState extends State<NowPlayingPage> {
 
   Widget _transport(AudioEngine e) {
     final pl = e.playlist;
-    // A transport is reading order, not a timeline: it reads first-to-last, so
-    // in Arabic the first control sits at the right edge. This row used to be
-    // pinned left-to-right here, on the reasoning that the arrows should keep
-    // the meaning they were drawn for - and that pin made the two
-    // GxDirectionalIcon wrappers below it dead code, because a glyph that is
-    // told to turn cannot turn under a direction that never turns. The player
-    // page mirrors this same cluster; two screens disagreeing about one row is
-    // the defect, and the reading-order rule wins.
-    return Row(
+    // The transport does not mirror. He said it in as many words: previous
+    // stays on the left and next on the right, the same as any English player,
+    // in Arabic too. This row used to take the reader direction, on the
+    // reasoning that a row of controls reads first-to-last; the result was a
+    // rewind triangle where a thumb expects forward, and the two
+    // GxDirectionalIcon wrappers below turned their glyphs to agree with it.
+    // Pinned, the row and the glyphs say the same thing in both languages, and
+    // the player page's own bar is pinned the same way.
+    return Directionality(
+      textDirection: TextDirection.ltr,
+      child: Row(
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
         GxIconButton(
@@ -1141,6 +1143,7 @@ class _NowPlayingPageState extends State<NowPlayingPage> {
           },
         ),
       ],
+    ),
     );
   }
 }

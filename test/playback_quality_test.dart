@@ -20,24 +20,36 @@ void main() {
 
 
   test(
-    'A-B loop: set A, set B, clear; B before A is ignored; new track clears',
+    'A-B loop: set A, set B, clear; B before A is refused and says so; new '
+    'track clears',
     () async {
       await e.addTracks([GxTrack.fromPath(good), GxTrack.fromPath(good2)]);
-      await e.cycleLoop(const Duration(seconds: 1));
+      expect(await e.cycleLoop(const Duration(seconds: 1)),
+          GxLoopStep.startSet);
       expect(e.loopA, const Duration(seconds: 1));
       expect(fake.loopA, isNull);
-      await e.cycleLoop(const Duration(milliseconds: 500)); // before A: ignored
+      // Refused, and the refusal is a step the screen can repeat: the press that
+      // set nothing used to return as if it had done the same thing as the one
+      // before it, which is the silence he reported from the real window.
+      expect(await e.cycleLoop(const Duration(milliseconds: 500)),
+          GxLoopStep.refused);
       expect(e.looping, isFalse);
-      await e.cycleLoop(const Duration(seconds: 2));
+      expect(fake.loopA, isNull, reason: 'a refused press sets nothing');
+      expect(await e.cycleLoop(const Duration(seconds: 2)), GxLoopStep.looping);
       expect(e.looping, isTrue);
       expect(fake.loopA, const Duration(seconds: 1));
       expect(fake.loopB, const Duration(seconds: 2));
+      // The playhead is taken back to A as the loop arms, so the section is
+      // heard from its start instead of the position sitting on the end it just
+      // set - which is also how the real window shows that the loop is on.
+      expect(fake.seeks, contains(const Duration(seconds: 1)),
+          reason: 'arming B seeks back to A');
       await e.next();
       expect(e.looping, isFalse);
       expect(fake.loopA, isNull);
       await e.cycleLoop(const Duration(seconds: 1));
       await e.cycleLoop(const Duration(seconds: 2));
-      await e.cycleLoop(Duration.zero); // third press clears
+      expect(await e.cycleLoop(Duration.zero), GxLoopStep.cleared);
       expect(e.loopA, isNull);
       expect(fake.loopB, isNull);
     },

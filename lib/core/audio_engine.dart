@@ -16,6 +16,29 @@ import 'state.dart';
 import 'track.dart';
 import 'track_fade.dart';
 
+/// What one press on the A-B chip did.
+///
+/// The engine has always known which state a press moved to, and which press it
+/// refused. It never said so, and the chip changed a word for two of the three
+/// steps and nothing at all for the refusal - so a press at a point that cannot
+/// be an end looked like a press that did nothing, and a control that answers
+/// nothing is a control that reads as broken. The step is the answer the screen
+/// repeats back to the person.
+enum GxLoopStep {
+  /// A press at or before A, with A already set: no end was set, and nothing
+  /// moved. The screen has to say why rather than swallow it.
+  refused,
+
+  /// A is set at the point the press happened. The next press sets B.
+  startSet,
+
+  /// B is set, the backend is looping, and the playhead is back at A.
+  looping,
+
+  /// The loop was cleared. Both points are gone.
+  cleared,
+}
+
 /// Owns the audio backend and the playlist. UI listens via [onChanged]
 /// and the position/duration streams.
 class AudioEngine {
@@ -1219,18 +1242,38 @@ class AudioEngine {
   String? playbackError;
 
   /// A-B loop: first call sets A at [pos], second sets B, third clears.
-  Future<void> cycleLoop(Duration pos) async {
+  ///
+  /// The step comes back to the caller rather than being inferred from [loopA]
+  /// and [loopB], because the two states a person most needs told - the press
+  /// that was refused and the press that started the loop - are the two the
+  /// fields cannot tell apart from the state before them.
+  Future<GxLoopStep> cycleLoop(Duration pos) async {
     if (loopA == null) {
       loopA = pos;
-    } else if (loopB == null) {
-      if (pos <= loopA!) return;
+      onChanged();
+      return GxLoopStep.startSet;
+    }
+    if (loopB == null) {
+      // An end that is not after the start is not a loop. Swallowing it is what
+      // made this chip look dead: a paused track does not move its position, so
+      // a second press at the same point set nothing and said nothing, however
+      // many times it was pressed.
+      if (pos <= loopA!) return GxLoopStep.refused;
       loopB = pos;
       // one side: a loop is dropped when a track opens, so it never spans a fade
       await audible.setAbLoop(loopA, loopB);
-    } else {
-      clearLoop();
+      // The playhead is standing on B, so the loop's own next tick takes it to A
+      // anyway. Doing it now is the same thing one tick early, and it is the
+      // difference between a chip that says it is looping and a player that is:
+      // the section is heard again from its start, and the position on screen
+      // moves back with it instead of sitting on the end it just set.
+      await seek(loopA!);
+      onChanged();
+      return GxLoopStep.looping;
     }
+    clearLoop();
     onChanged();
+    return GxLoopStep.cleared;
   }
 
   void clearLoop() {

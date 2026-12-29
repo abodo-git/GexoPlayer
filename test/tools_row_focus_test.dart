@@ -376,12 +376,27 @@ void main() {
 
       const a = Duration(seconds: 10);
       const b = Duration(seconds: 20);
+      // A press answers now: the notice names the point it set and what is left
+      // to do. It is pumped out after each one because a notice is a timer, and
+      // a case that ends with one pending fails on the timer rather than on the
+      // chip.
+      Future<void> noticeGone() async {
+        await tester.pump(const Duration(seconds: 5));
+        await tester.pumpAndSettle();
+      }
+
       fake.emitPosition(a);
       await tester.pump();
       expect(loopButton().getSemanticsData().value, 'Off');
       await tap();
       expect(loopButton().getSemanticsData().value, 'A set');
       expect(fake.loopB, isNull);
+      expect(
+          find.text(tr('Loop starts at {} - play on, then press A-B at the end of the section')
+              .replaceFirst('{}', '0:10')),
+          findsOneWidget,
+          reason: 'the press that sets A says where A is and what is left');
+      await noticeGone();
 
       fake.emitPosition(b);
       await tester.pump();
@@ -389,11 +404,21 @@ void main() {
       expect(loopButton().getSemanticsData().value, 'A-B on');
       expect(fake.loopA, a);
       expect(fake.loopB, b);
+      expect(
+          find.text(tr('Looping from {} to {} - press A-B to cancel')
+              .replaceFirst('{}', '0:10')
+              .replaceFirst('{}', '0:20')),
+          findsOneWidget,
+          reason: 'the press that arms the loop says which section is looping');
+      await noticeGone();
 
       await tap();
       expect(loopButton().getSemanticsData().value, 'Off');
       expect(fake.loopA, isNull);
       expect(fake.loopB, isNull);
+      expect(find.text(tr('Loop cleared')), findsOneWidget,
+          reason: 'the press that clears it says so');
+      await noticeGone();
     } finally {
       handle.dispose();
     }
@@ -430,5 +455,9 @@ void main() {
     expect(find.text(tr('A set')), findsOneWidget,
         reason: 'the first press sets A, and says so in Arabic');
     expect(find.text('A set'), findsNothing);
+    // The notice the press raises leaves on its own; the case is pumped past it
+    // so it ends on the chip rather than on a pending timer.
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
   });
 }
