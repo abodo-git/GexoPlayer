@@ -531,7 +531,11 @@ class AudioEngine {
     final parts = <String>[
       if (eq.toMpvFilter().isNotEmpty) eq.toMpvFilter(),
       if (_levelFilter)
-        '@$levelFilterLabel:lavfi=[astats=metadata=1:reset=1]',
+        // The graph is named rather than bracketed. mpv stores an `af` value
+        // escaped, and the bracketed form came back as `graph=%astats=...` -
+        // a graph with a stray percent in it, which mpv then refuses to build
+        // and fails the whole track over. Measured on a Windows run.
+        '@$levelFilterLabel:lavfi=graph=astats=metadata=1:reset=1',
     ];
     return parts.join(',');
   }
