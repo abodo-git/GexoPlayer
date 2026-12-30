@@ -49,9 +49,9 @@ A fast, keyboard-first music player for Windows, built with Flutter and libmpv.
 
 Two downloads, both from the [latest release](https://github.com/abodo-git/GexoPlayer/releases/latest):
 
-- **Installer** — [GexoPlayer-Setup-0.44.0.exe](https://github.com/abodo-git/GexoPlayer/releases/download/v0.44.0/GexoPlayer-Setup-0.44.0.exe).
+- **Installer** — [GexoPlayer-Setup-0.44.1.exe](https://github.com/abodo-git/GexoPlayer/releases/download/v0.44.1/GexoPlayer-Setup-0.44.1.exe).
   Installs for the current user and adds a Start menu entry.
-- **Portable** — [GexoPlayer-windows-x64.zip](https://github.com/abodo-git/GexoPlayer/releases/download/v0.44.0/GexoPlayer-windows-x64.zip).
+- **Portable** — [GexoPlayer-windows-x64.zip](https://github.com/abodo-git/GexoPlayer/releases/download/v0.44.1/GexoPlayer-windows-x64.zip).
   This is the portable build: unzip it anywhere and run `gexoplayer.exe`. No
   install, no registry, no files outside its own folder.
 

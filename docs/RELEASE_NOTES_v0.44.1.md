@@ -1,5 +1,9 @@
 # GexoPlayer v0.44.1 - Windows
 
+This build replaces v0.44.0, where the Windows build and the Android APK
+built from the same code marked any track with its cover art inside the
+file as one that could not be played.
+
 A fix for the one thing that broke playback, and the same build for the phone.
 
 Three downloads:
