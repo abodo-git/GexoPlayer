@@ -84,6 +84,13 @@ class MediaKitBackend implements AudioBackend {
       unawaited(() async {
         try {
           await platform.setProperty('volume-max', '130');
+          // A track with cover art carries the picture as an attached video
+          // stream. mpv shows it by default, and with a video track in the
+          // chain the player's audio filter graph fails to build: the file
+          // comes up as one that could not be played, on a machine with a
+          // sound card as much as on one without. The app draws its own cover
+          // from the tags, so mpv is told never to show one.
+          await platform.setProperty('audio-display', 'no');
           // A machine with no audio device - a build runner, a headless box -
           // has mpv refuse the audio driver and mark the file failed, so the
           // position never moves and nothing that needs a playhead can be

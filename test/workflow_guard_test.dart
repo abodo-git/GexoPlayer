@@ -547,12 +547,12 @@ jobs:
     return out;
   }
 
-  test('a release attaches the Windows files and nothing Android', () {
+  test('a release attaches the Windows files and one named phone app', () {
     // v0.42.0 shipped four debug-signed Android files on a release whose own
     // notes said Android was out, because this list globbed every apk and aab
-    // the build produced. The Android build stays - an APK that stops building
-    // is a break nobody hears about otherwise - but its files stop at the
-    // workflow.
+    // the build produced. One file is attached now - the arm64 build, renamed
+    // to say what it is - so a person can see the phone app without the release
+    // filling up with the other ABIs and the bundle.
     final text = File('.github/workflows/build.yml').readAsStringSync();
     final globs = releaseFileGlobs(text);
     expect(globs, isNotEmpty,
@@ -560,8 +560,9 @@ jobs:
     expect(globs, contains('dist/**/*.zip'));
     expect(globs, contains('dist/**/*.exe'));
     final android = [for (final g in globs) if (g.endsWith('.apk') || g.endsWith('.aab')) g];
-    expect(android, isEmpty,
-        reason: 'a release would attach Android files: $android');
+    expect(android, ['dist/GexoPlayer-android-*-arm64.apk'],
+        reason: 'the release should carry one named arm64 apk and no other '
+            'Android file, found: $android');
 
     // The scan has to catch the shape it exists for: the list this release had.
     const planted = """

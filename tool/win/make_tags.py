@@ -28,7 +28,10 @@ FRAMES = {
 
 
 def _text_frame(frame_id, text):
-    payload = b'\x03' + text.encode('utf-16')  # UTF-16 with BOM
+    # ID3v2.3 text encodings: 0 is ISO-8859-1 and 1 is UTF-16 with a BOM.
+    # 3 is UTF-8, which only exists from v2.4 on - a tag written with it under
+    # a v2.3 header is not readable, and the track falls back to its file name.
+    payload = b'\x01' + text.encode('utf-16')
     return frame_id.encode('ascii') + struct.pack('>I', len(payload)) + b'\x00\x00' + payload
 
 

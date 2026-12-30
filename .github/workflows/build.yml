@@ -309,16 +309,22 @@ jobs:
         with:
           path: dist
           merge-multiple: true
-      # A release carries the Windows installer and the portable zip, and
-      # nothing else. The Android job still builds, because an APK that stops
-      # building is a break nobody would hear about otherwise, but its artifacts
-      # stop at the workflow: v0.42.0 attached four debug-signed Android files to
-      # a release whose own notes said Android was out, and they had to be
-      # deleted by hand. The list below is asserted by the workflow guard, so
-      # adding a glob back is a failing test rather than a quiet mistake.
+      # A release carries the Windows installer, the portable zip, and one
+      # phone app: the arm64 build, under a name that says what it is. Not a
+      # glob over everything the Android job made - v0.42.0 attached four
+      # debug-signed Android files that way, to a release whose own notes said
+      # Android was out, and they had to be deleted by hand. One named file,
+      # and the list below is asserted by the workflow guard.
+      - name: Name the phone app
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          cp dist/flutter-apk/app-arm64-v8a-release.apk \
+             "dist/GexoPlayer-android-${version}-arm64.apk"
+          ls -la dist/*.apk
       - uses: softprops/action-gh-release@v2
         with:
           files: |
             dist/**/*.zip
             dist/**/*.exe
+            dist/GexoPlayer-android-*-arm64.apk
           generate_release_notes: true
