@@ -580,7 +580,10 @@ void main() {
             '${p.unclassified.join(", ")}');
     // A number as well as a class: a control added to the bar without a slot
     // would show up in "none", but one removed would not show up anywhere.
-    expect(p.numbered.length, 28,
+    // One more than it placed before the header gained its quick add: the
+    // plus is a stop with a slot of its own, and it is on screen behind
+    // whatever this opens.
+    expect(p.numbered.length, 29,
         reason: 'the bar placed ${p.numbered.length} controls where it placed '
             '28 when this was written');
   });
@@ -657,7 +660,10 @@ void main() {
             '${p.unclassified.join(", ")}');
     // A number as well as a class: an item added without a place shows up in
     // "none", but one removed shows up nowhere.
-    expect(p.numbered.length, 36,
+    // One more than it placed before the header gained its quick add: the
+    // plus is a stop with a slot of its own, and it is on screen behind
+    // whatever this opens.
+    expect(p.numbered.length, 37,
         reason: 'the open menu placed ${p.numbered.length} controls where it '
             'placed 36 when this was written');
   });
@@ -693,7 +699,10 @@ void main() {
             '${p.unclassified.join(", ")}');
     // A number as well as a class, so a control removed from the menu shows up
     // somewhere: an addition would land in "none", a removal in neither.
-    expect(p.numbered.length, 32,
+    // One more than it placed before the header gained its quick add: the
+    // plus is a stop with a slot of its own, and it is on screen behind
+    // whatever this opens.
+    expect(p.numbered.length, 33,
         reason: 'the open playlists menu placed ${p.numbered.length} controls '
             'where it placed 32 when this was written');
   });
@@ -732,7 +741,10 @@ void main() {
     // A number as well as a class: six fields and two actions on top of the
     // page's own, so a field removed shows up here and one added shows up in
     // "none".
-    expect(p.numbered.length, 35,
+    // One more than it placed before the header gained its quick add: the
+    // plus is a stop with a slot of its own, and it is on screen behind
+    // whatever this opens.
+    expect(p.numbered.length, 36,
         reason: 'the dialog placed ${p.numbered.length} controls where it '
             'placed 35 when this was written');
   });

@@ -46,9 +46,13 @@ void main() {
   Future<void> dragHandleDown(WidgetTester tester) async {
     final sheet = find.byType(BottomSheet);
     expect(sheet, findsOneWidget, reason: 'no sheet is open');
-    final top = tester.getRect(sheet).top;
+    final rect = tester.getRect(sheet);
     final width = tester.view.physicalSize.width;
-    await tester.dragFrom(Offset(width / 2, top + 16), const Offset(0, 400));
+    // A pull has to be long enough for the sheet's own threshold, and the
+    // settings panel now opens at the window's height: a fixed 400 was under
+    // the half of 820 that a full-height sheet asks for.
+    final pull = rect.height * 0.7;
+    await tester.dragFrom(Offset(width / 2, rect.top + 16), Offset(0, pull));
     await tester.pumpAndSettle();
   }
 

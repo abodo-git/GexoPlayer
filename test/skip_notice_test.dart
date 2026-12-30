@@ -761,9 +761,11 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.byIcon(Icons.more_vert));
+    // The quick add is the one way to add: while its plus is in the header the
+    // three-dot menu does not carry these two rows at all.
+    await tester.tap(find.byKey(const ValueKey('quick-add-button')));
     await tester.pumpAndSettle();
-    await tester.tap(find.text(tr('Add folder')).first);
+    await tester.tap(find.byKey(const ValueKey('quick-add-folder')));
     await tester.pump();
     expect(asked, 1, reason: 'the folder came from the hook, not the platform');
     // The folder and its listing now come from the one source, so this route is
@@ -840,9 +842,11 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.byIcon(Icons.more_vert));
+    // The quick add is the one way to add: while its plus is in the header the
+    // three-dot menu does not carry these two rows at all.
+    await tester.tap(find.byKey(const ValueKey('quick-add-button')));
     await tester.pumpAndSettle();
-    await tester.tap(find.text(tr('Add folder')).first);
+    await tester.tap(find.byKey(const ValueKey('quick-add-folder')));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
     expect(asked, 1, reason: 'the route asked the one source, once');

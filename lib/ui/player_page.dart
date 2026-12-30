@@ -1942,6 +1942,14 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     showGxSheet<void>(
       context: context,
       palette: palette,
+      // The body is a plain scroll view, so it swallows a drag: without a
+      // handle there is nothing to pull the sheet down by, and the panel is
+      // taller than the window it opens in once it carries every setting.
+      showDragHandle: true,
+      // Tall enough that most of the panel is in view at once, with the top of
+      // the window left as the scrim a person taps to close it: a sheet at the
+      // window's full height has no outside left to tap.
+      isScrollControlled: true,
       backgroundColor: palette.panelBg,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setSheet) {
@@ -1953,7 +1961,11 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
 
           return Directionality(
             textDirection: GxL10n.rtl ? TextDirection.rtl : TextDirection.ltr,
-            child: Material(
+            child: ConstrainedBox(
+              constraints: BoxConstraints(
+                maxHeight: MediaQuery.sizeOf(ctx).height * 0.88,
+              ),
+              child: Material(
               color: palette.panelBg,
               child: SafeArea(
                 child: SingleChildScrollView(
@@ -2323,6 +2335,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
                     ],
                   ),
                 ),
+              ),
               ),
             ),
           );
