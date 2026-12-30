@@ -197,6 +197,29 @@ Win32Window::MessageHandler(HWND hwnd,
 
       return 0;
     }
+    // Maximising a borderless window covers the whole monitor, taskbar and all,
+    // and WM_GETMINMAXINFO does not stop it: that message's maximum size is
+    // honoured for overlapped windows, and this one is a popup. So the default
+    // maximise happens and the window is then put inside the work area, which
+    // leaves it zoomed - IsZoomed true, the restore the same as ever - with its
+    // bottom row above the taskbar instead of behind it.
+    case WM_SYSCOMMAND: {
+      if ((wparam & 0xFFF0) == SC_MAXIMIZE) {
+        LRESULT result = DefWindowProc(window_handle_, message, wparam, lparam);
+        HMONITOR monitor = MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST);
+        MONITORINFO monitor_info{};
+        monitor_info.cbSize = sizeof(MONITORINFO);
+        if (GetMonitorInfo(monitor, &monitor_info)) {
+          const RECT& work = monitor_info.rcWork;
+          SetWindowPos(hwnd, nullptr, work.left, work.top,
+                       work.right - work.left, work.bottom - work.top,
+                       SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED);
+        }
+        return result;
+      }
+      break;
+    }
+
     // A borderless window is not laid out by the shell the way a framed one
     // is: maximised, it covers the whole monitor and the taskbar is drawn over
     // its bottom - which is exactly where the transport bar lives. The

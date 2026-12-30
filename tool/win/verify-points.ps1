@@ -111,9 +111,13 @@ function Wheel([int]$x, [int]$y, [int]$clicks) {
   Start-Sleep -Milliseconds 500
 }
 
+# A failed check is reported and remembered, and the run carries on: one point
+# that is still wrong must not cost the pictures of the other seven. The run
+# fails at the end if anything failed.
+$script:failures = @()
 function Assert-That([bool]$condition, [string]$what) {
   if ($condition) { Write-Host "PASS $what" }
-  else { Write-Host "FAIL $what"; throw $what }
+  else { Write-Host "FAIL $what"; $script:failures += $what }
 }
 
 # --- a track to play, so the transport and the tools row have something ------
@@ -410,6 +414,11 @@ if ($log -ne $null) {
   Get-Content $log.FullName -Tail 25 | ForEach-Object { Write-Host "LOG  $_" }
 }
 
+if ($script:failures.Count -gt 0) {
+  Write-Host "RESULT $($script:failures.Count) check(s) failed:"
+  $script:failures | ForEach-Object { Write-Host "  - $_" }
+  throw "$($script:failures.Count) checks failed"
+}
 Write-Host 'RESULT the points were driven' 
 $app.CloseMainWindow() | Out-Null
 Start-Sleep -Seconds 2
