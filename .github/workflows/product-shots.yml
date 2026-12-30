@@ -7,6 +7,8 @@ name: Product shots
 # worth showing, and keeps the pictures inside the run for a person to look at
 # and commit.
 on:
+  push:
+    branches: [points]
   workflow_dispatch:
 
 permissions:
