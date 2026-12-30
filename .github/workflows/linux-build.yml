@@ -75,32 +75,6 @@ jobs:
           VERSION=$(grep -m1 '^version:' pubspec.yaml | sed 's/version: //' | cut -d+ -f1)
           bash tool/linux/make_deb.sh "$VERSION" build/linux/x64/release/bundle dist
 
-      - name: Install it and run the installed one
-        run: |
-          set -x
-          sudo dpkg -i dist/*.deb || sudo apt-get -f install -y
-          which gexoplayer
-          dpkg -s gexoplayer | head -6
-          export DISPLAY=:99
-          (Xvfb :99 -screen 0 1280x800x24 &) || true
-          sleep 3
-          export DBUS_SESSION_BUS_ADDRESS=$(dbus-daemon --session --fork --print-address=1)
-          export GX_MPV_AO=null
-          gexoplayer "$PWD/music/track1.mp3" "$PWD/music/track2.mp3" > shots/installed-stdout.txt 2> shots/installed-stderr.txt &
-          APP=$!
-          sleep 12
-          if ! kill -0 $APP 2>/dev/null; then
-            echo "THE INSTALLED APP EXITED BEFORE THE PICTURE"
-            tail -30 shots/installed-stderr.txt shots/installed-stdout.txt
-            exit 1
-          fi
-          import -window root shots/linux-installed.png || true
-          dbus-send --session --print-reply --dest=org.freedesktop.DBus /org/freedesktop/DBus \
-            org.freedesktop.DBus.ListNames > shots/installed-dbus-names.txt 2>&1 || true
-          grep -q "org.mpris.MediaPlayer2" shots/installed-dbus-names.txt && echo "MPRIS the installed app is on the bus" || echo "MPRIS not on the bus"
-          kill $APP || true
-          sleep 2
-
       - name: What the build produced
         run: |
           ls -la build/linux/x64/release/bundle/
@@ -156,6 +130,32 @@ jobs:
           kill $APP || true
           sleep 2
           tail -40 shots/app-stdout.txt || true
+
+      - name: Install it and run the installed one
+        run: |
+          set -x
+          sudo dpkg -i dist/*.deb || sudo apt-get -f install -y
+          which gexoplayer
+          dpkg -s gexoplayer | head -6
+          # The display and the tracks come from the step above: this one runs
+          # after it, so the picture it takes is of the installed app on the
+          # same screen, with the same library.
+          export DBUS_SESSION_BUS_ADDRESS=$(dbus-daemon --session --fork --print-address=1)
+          export GX_MPV_AO=null
+          gexoplayer "$PWD/music/track1.mp3" "$PWD/music/track2.mp3" > shots/installed-stdout.txt 2> shots/installed-stderr.txt &
+          APP=$!
+          sleep 12
+          if ! kill -0 $APP 2>/dev/null; then
+            echo "THE INSTALLED APP EXITED BEFORE THE PICTURE"
+            tail -30 shots/installed-stderr.txt shots/installed-stdout.txt
+            exit 1
+          fi
+          import -window root shots/linux-installed.png || true
+          dbus-send --session --print-reply --dest=org.freedesktop.DBus /org/freedesktop/DBus \
+            org.freedesktop.DBus.ListNames > shots/installed-dbus-names.txt 2>&1 || true
+          grep -q "org.mpris.MediaPlayer2" shots/installed-dbus-names.txt && echo "MPRIS the installed app is on the bus" || echo "MPRIS not on the bus"
+          kill $APP || true
+          sleep 2
 
       - name: Keep what the run wrote
         if: always()
