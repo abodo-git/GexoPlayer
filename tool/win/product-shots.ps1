@@ -14,7 +14,14 @@ param(
   [Parameter(Mandatory = $true)][string]$Exe,
   [Parameter(Mandatory = $true)][string]$Shots,
   [string]$Music = '',
-  [int]$SettleSeconds = 12
+  [int]$SettleSeconds = 12,
+  # The interface language the set is shot in. The README is English, so the
+  # set is English, with one Arabic picture as the demonstration that the app
+  # works both ways.
+  [ValidateSet('en', 'ar')][string]$Lang = 'en',
+  # The Arabic run: one picture, the library, where the right-to-left order, the
+  # Arabic titles and the covers all show in a single frame.
+  [switch]$LibraryOnly
 )
 
 $ErrorActionPreference = 'Stop'
@@ -105,6 +112,17 @@ function Wheel([int]$x, [int]$y, [int]$clicks) {
 }
 
 # --- the library a person would have ---------------------------------------
+# The header's two menu buttons, in the language on screen. In Arabic the
+# window controls are on the left and the buttons sit 190 and 242 px from that
+# edge; in English the whole row mirrors and they sit the same distance from the
+# right edge. Fixed offsets in one language are how the driver would photograph
+# the wrong menu in the other.
+function More-X($r) { if ($Lang -eq 'ar') { [int]($r.Left + 190) } else { [int]($r.Right - 190) } }
+function Add-X($r) { if ($Lang -eq 'ar') { [int]($r.Left + 242) } else { [int]($r.Right - 242) } }
+function Cover-X($r) { if ($Lang -eq 'ar') { [int]($r.Right - 60) } else { [int]($r.Left + 60) } }
+function Back-X($r) { if ($Lang -eq 'ar') { [int]($r.Right - 24) } else { [int]($r.Left + 24) } }
+function Back2-X($r) { if ($Lang -eq 'ar') { [int]($r.Right - 44) } else { [int]($r.Left + 44) } }
+
 # Twelve tracks with Arabic and mixed names, real lengths, artists, albums and
 # cover art. They are generated here rather than committed: a few minutes of
 # audio per track is megabytes in the repository for pictures that live in it.
@@ -136,11 +154,11 @@ $env:PYTHONIOENCODING = 'utf-8'
 & python (Join-Path $PSScriptRoot 'make_tags.py') $musicDir $covers $manifest
 Write-Host "LIBRARY $($tracks.Count) tracks in $musicDir"
 
-# --- the app's own state, in the language he reads -------------------------
+# --- the app's own state, in the language this run shoots in ---------------
 $support = Join-Path $env:APPDATA 'com.gexotech\gexoplayer'
 New-Item -ItemType Directory -Force -Path $support | Out-Null
 $stateFile = Join-Path $support 'gexoplayer_state.json'
-Set-Content -Path $stateFile -Value '{"lang":"ar"}' -Encoding utf8
+Set-Content -Path $stateFile -Value ('{"lang":"' + $Lang + '"}') -Encoding utf8
 
 # The runner has no sound card. A null audio output makes the clock run, so the
 # screenshots show a playing track and a moving position rather than a red
@@ -183,6 +201,19 @@ Start-Sleep -Milliseconds 700
 $rect = Get-ClientRectOnScreen
 Write-Host "CLIENT $($rect.Left),$($rect.Top) $($rect.Right - $rect.Left)x$($rect.Bottom - $rect.Top)"
 
+if ($LibraryOnly) {
+  # One picture, the library, in the language this run was told to shoot: the
+  # right-to-left order, the Arabic titles and the covers in a single frame.
+  Click-At ([int]($rect.Left + ($rect.Right - $rect.Left) / 2)) ([int]($rect.Top + 360))
+  Start-Sleep -Seconds $SettleSeconds
+  Save-Screen (Join-Path $Shots '10-library-arabic.png') $rect.Left $rect.Top ($rect.Right - $rect.Left) ($rect.Bottom - $rect.Top)
+  $app.CloseMainWindow() | Out-Null
+  Start-Sleep -Seconds 2
+  if (-not $app.HasExited) { $app.Kill() }
+  Write-Host 'SHOTS the Arabic library picture was taken'
+  return
+}
+
 # Play the first track, so the transport, the position and the playing row are
 # the app doing something rather than sitting still.
 Click-At ([int]($rect.Left + ($rect.Right - $rect.Left) / 2)) ([int]($rect.Top + 360))
@@ -197,7 +228,7 @@ Save-Screen $shot $rect.Left $rect.Top ($rect.Right - $rect.Left) ($rect.Bottom 
 # --- 2. the player --------------------------------------------------------
 # The cover opens the now playing page: the transport and the pills row with
 # room around them.
-Click-At ([int]($rect.Right - 60)) ([int]($rect.Top + 90))
+Click-At (Cover-X $rect) ([int]($rect.Top + 90))
 Start-Sleep -Seconds 2
 $np = Get-ClientRectOnScreen
 Save-Screen (Join-Path $Shots '02-player.png') $np.Left $np.Top ($np.Right - $np.Left) ($np.Bottom - $np.Top)
@@ -205,7 +236,7 @@ Save-Screen (Join-Path $Shots '02-player.png') $np.Left $np.Top ($np.Right - $np
 # reliable way: Escape alone left the page up, and every picture after this one
 # was the player page over again. Checked by comparing the next capture with
 # this one.
-Click-At ([int]($np.Right - 24)) ([int]($np.Top + 28))
+Click-At (Back-X $np) ([int]($np.Top + 28))
 Start-Sleep -Milliseconds 900
 $rect = Get-ClientRectOnScreen
 $probe = Join-Path $Shots 'zz-probe.png'
@@ -213,7 +244,7 @@ Save-Screen $probe $rect.Left $rect.Top ($rect.Right - $rect.Left) ($rect.Bottom
 $hPlayer = (Get-FileHash (Join-Path $Shots '02-player.png')).Hash
 if ((Get-FileHash $probe).Hash -eq $hPlayer) {
   Write-Host 'STILL ON THE PLAYER PAGE after the arrow, trying once more'
-  Click-At ([int]($np.Right - 44)) ([int]($np.Top + 28))
+  Click-At (Back2-X $np) ([int]($np.Top + 28))
   Start-Sleep -Milliseconds 900
 } else {
   Write-Host 'back on the list'
@@ -271,23 +302,23 @@ if ($groups.Count -ge 3) {
 # Arabic, so the rows are clicked at the same x as the button: the panel used
 # to be window-wide with its rows at the far edge, which is what put this click
 # 800px to the right of the menu.
-Click-At ([int]($rect.Left + 190)) ([int]($rect.Top + 30))
+Click-At (More-X $rect) ([int]($rect.Top + 30))
 Start-Sleep -Milliseconds 700
-Click-At ([int]($rect.Left + 190)) ([int]($rect.Top + 74))
+Click-At (More-X $rect) ([int]($rect.Top + 74))
 Start-Sleep -Seconds 2
 Save-Screen (Join-Path $Shots '04-settings.png') $rect.Left $rect.Top ($rect.Right - $rect.Left) ($rect.Bottom - $rect.Top)
 [System.Windows.Forms.SendKeys]::SendWait('{ESC}')
 Start-Sleep -Milliseconds 900
 
 # --- 5. the quick add -----------------------------------------------------
-Click-At ([int]($rect.Left + 242)) ([int]($rect.Top + 30))
+Click-At (Add-X $rect) ([int]($rect.Top + 30))
 Start-Sleep -Milliseconds 800
 Save-Screen (Join-Path $Shots '05-quick-add.png') $rect.Left $rect.Top ($rect.Right - $rect.Left) ($rect.Bottom - $rect.Top)
 [System.Windows.Forms.SendKeys]::SendWait('{ESC}')
 Start-Sleep -Milliseconds 700
 
 # --- 6. the sort menu, with ترتيبي ----------------------------------------
-Click-At ([int]($rect.Left + 190)) ([int]($rect.Top + 30))
+Click-At (More-X $rect) ([int]($rect.Top + 30))
 Start-Sleep -Milliseconds 900
 Save-Screen (Join-Path $Shots '06-sort-menu.png') $rect.Left $rect.Top ($rect.Right - $rect.Left) ($rect.Bottom - $rect.Top)
 [System.Windows.Forms.SendKeys]::SendWait('{ESC}')
@@ -296,9 +327,9 @@ Start-Sleep -Milliseconds 700
 # --- 7. the sort bar and the way back -------------------------------------
 # Sort by title from the menu, which raises the bar that offers the hand order
 # back, and photograph the two together.
-Click-At ([int]($rect.Left + 190)) ([int]($rect.Top + 30))
+Click-At (More-X $rect) ([int]($rect.Top + 30))
 Start-Sleep -Milliseconds 800
-Click-At ([int]($rect.Left + 190)) ([int]($rect.Top + 231))
+Click-At (More-X $rect) ([int]($rect.Top + 231))
 Start-Sleep -Seconds 2
 Save-Screen (Join-Path $Shots '07-sort-bar.png') $rect.Left $rect.Top ($rect.Right - $rect.Left) ($rect.Bottom - $rect.Top)
 

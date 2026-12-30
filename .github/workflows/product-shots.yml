@@ -56,7 +56,13 @@ jobs:
         run: flutter build windows --release
       - name: Take the product pictures
         shell: pwsh
-        run: ./tool/win/product-shots.ps1 -Exe "build/windows/x64/runner/Release/gexoplayer.exe" -Shots "shots"
+        run: ./tool/win/product-shots.ps1 -Exe "build/windows/x64/runner/Release/gexoplayer.exe" -Shots "shots" -Lang en
+      # One picture in Arabic, so the README can show that the app works both
+      # ways: the library, where the right-to-left order, the Arabic titles and
+      # the covers all show in one frame.
+      - name: Take the Arabic library picture
+        shell: pwsh
+        run: ./tool/win/product-shots.ps1 -Exe "build/windows/x64/runner/Release/gexoplayer.exe" -Shots "shots" -Lang ar -LibraryOnly
       - name: Keep the app's own log
         if: always()
         shell: pwsh
