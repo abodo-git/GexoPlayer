@@ -41,7 +41,11 @@ jobs:
   build:
     needs: guard
     if: needs.guard.outputs.proceed == 'true'
-    runs-on: macos-latest
+    # macos-13 is the Intel pool. macos-latest is arm64, and its queue has been
+    # full: two runs were cancelled with "not acquired by Runner of type hosted"
+    # before this. An Intel build is an honest first artifact; an arm64 one is a
+    # separate runner image, not a separate build.
+    runs-on: macos-13
     steps:
       - uses: actions/checkout@v4
       - uses: subosito/flutter-action@v2
