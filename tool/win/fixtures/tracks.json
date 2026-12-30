@@ -1,0 +1,14 @@
+[
+ {"file": "01 - فيروز - نسم علينا الهوى.mp3", "title": "نسم علينا الهوى", "artist": "فيروز", "album": "نسم علينا الهوى", "track": 1, "seconds": 252, "cover": "c1.jpg"},
+ {"file": "02 - أم كلثوم - أنت عمري.mp3", "title": "أنت عمري", "artist": "أم كلثوم", "album": "أنت عمري", "track": 2, "seconds": 225, "cover": "c2.jpg"},
+ {"file": "03 - عبد الحليم حافظ - سواح.mp3", "title": "سواح", "artist": "عبد الحليم حافظ", "album": "أغاني عبد الحليم", "track": 3, "seconds": 200, "cover": "c3.jpg"},
+ {"file": "04 - محمد عبده - الأماكن.mp3", "title": "الأماكن", "artist": "محمد عبده", "album": "الأماكن", "track": 4, "seconds": 238, "cover": "c4.jpg"},
+ {"file": "05 - Kadim Al Sahir - Zidini Ishqan.mp3", "title": "Zidini Ishqan", "artist": "Kadim Al Sahir", "album": "Zidini Ishqan", "track": 5, "seconds": 245, "cover": "c1.jpg"},
+ {"file": "06 - Mashrou' Leila - 3 Minutes.mp3", "title": "3 Minutes", "artist": "Mashrou' Leila", "album": "Raasük", "track": 6, "seconds": 192, "cover": "c2.jpg"},
+ {"file": "07 - Cairokee - Ethbat Makanak.mp3", "title": "Ethbat Makanak", "artist": "Cairokee", "album": "Ethbat Makanak", "track": 7, "seconds": 213, "cover": "c3.jpg"},
+ {"file": "08 - Amr Diab - Tamally Maak.mp3", "title": "Tamally Maak", "artist": "Amr Diab", "album": "Tamally Maak", "track": 8, "seconds": 242, "cover": "c4.jpg"},
+ {"file": "09 - فيروز - لبيروت.mp3", "title": "لبيروت", "artist": "فيروز", "album": "ليبيروت", "track": 9, "seconds": 230, "cover": "c1.jpg"},
+ {"file": "10 - Nancy Ajram - Ah W Noss.mp3", "title": "Ah W Noss", "artist": "Nancy Ajram", "album": "Ah W Noss", "track": 10, "seconds": 221, "cover": "c2.jpg"},
+ {"file": "11 - تامر حسني - كل حاجة.mp3", "title": "كل حاجة", "artist": "تامر حسني", "album": "كل حاجة", "track": 11, "seconds": 195, "cover": "c3.jpg"},
+ {"file": "12 - محمد منير - شبابيك.mp3", "title": "شبابيك", "artist": "محمد منير", "album": "شبابيك", "track": 12, "seconds": 260, "cover": "c4.jpg"}
+]

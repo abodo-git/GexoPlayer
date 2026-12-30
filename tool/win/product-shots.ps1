@@ -81,17 +81,35 @@ function Wheel([int]$x, [int]$y, [int]$clicks) {
 }
 
 # --- the library a person would have ---------------------------------------
-# The tracks ship with the repo as fixtures: real files, real tags, real cover
-# art, so the list shows names and art rather than file names and blank tiles.
+# Twelve tracks with Arabic and mixed names, real lengths, artists, albums and
+# cover art. They are generated here rather than committed: a few minutes of
+# audio per track is megabytes in the repository for pictures that live in it.
 $musicDir = if ($Music -ne '') { $Music } else { Join-Path $env:TEMP 'gx-shots\music' }
 New-Item -ItemType Directory -Force -Path $musicDir | Out-Null
-$fixtures = Join-Path $PSScriptRoot 'fixtures\library'
-Get-ChildItem -Path $fixtures -Filter *.mp3 | ForEach-Object {
-  Copy-Item $_.FullName (Join-Path $musicDir $_.Name) -Force
+Get-ChildItem -Path $musicDir -Filter *.mp3 -ErrorAction SilentlyContinue | Remove-Item -Force
+
+if (-not (Get-Command ffmpeg -ErrorAction SilentlyContinue)) {
+  Write-Host 'FFMPEG installing'
+  choco install ffmpeg -y --no-progress | Out-Null
+  $env:Path = "$env:Path;C:\ProgramData\chocolatey\bin"
 }
-$tracks = Get-ChildItem -Path $musicDir -Filter *.mp3 | Sort-Object Name
+if (-not (Get-Command ffmpeg -ErrorAction SilentlyContinue)) { throw 'ffmpeg is not available' }
+
+$manifest = Join-Path $PSScriptRoot 'fixtures\tracks.json'
+$covers = Join-Path $PSScriptRoot 'fixtures\covers'
+$tracks = Get-Content $manifest -Raw -Encoding utf8 | ConvertFrom-Json
+foreach ($t in $tracks) {
+  $out = Join-Path $musicDir $t.file
+  # Audio only: an attached picture that ffmpeg muxes becomes a video stream,
+  # and mpv then builds an audio filter graph that fails on it, which marks the
+  # track as one that could not be played. The cover goes into the ID3 tag
+  # below instead.
+  & ffmpeg -hide_banner -loglevel error -y -f lavfi -i "anullsrc=r=44100:cl=mono" `
+    -t $t.seconds -c:a libmp3lame -b:a 128k -ar 44100 $out
+  if (-not (Test-Path $out)) { throw "ffmpeg did not write $out" }
+}
+& python (Join-Path $PSScriptRoot 'make_tags.py') $musicDir $covers $manifest
 Write-Host "LIBRARY $($tracks.Count) tracks in $musicDir"
-if ($tracks.Count -lt 12) { throw "the library has $($tracks.Count) tracks, expected 12" }
 
 # --- the app's own state, in the language he reads -------------------------
 $support = Join-Path $env:APPDATA 'com.gexotech\gexoplayer'
