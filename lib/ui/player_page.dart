@@ -4465,9 +4465,16 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
             // this bar: the same place, the same glyph, the same two flows. It
             // replaced the two rows that used to sit in the three-dot menu, so
             // there is one way to add and not two.
+            // The panel hugs its two rows and hangs under the button that
+            // opened it. A window-wide minimum, copied from the playlists menu,
+            // made the panel as wide as the window and pushed its rows to the
+            // far end: in Arabic the menu landed at the right edge of the
+            // header, 634px from the plus that opened it, which reads as a menu
+            // belonging to nothing. The maximum keeps a long Arabic label
+            // inside the window; MenuAnchor clamps the rest.
             style: MenuStyle(
-              minimumSize: WidgetStatePropertyAll(
-                Size(MediaQuery.sizeOf(context).width - 16, 0),
+              maximumSize: WidgetStatePropertyAll(
+                Size(MediaQuery.sizeOf(context).width - 16, double.infinity),
               ),
             ),
             builder: (context, controller, child) => GxIconButton(
