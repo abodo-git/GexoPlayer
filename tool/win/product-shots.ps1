@@ -309,7 +309,10 @@ $rect = Get-ClientRectOnScreen
 # rather than a bare desktop.
 [GxWin]::SetForegroundWindow($script:h) | Out-Null
 Start-Sleep -Milliseconds 500
-[GxWin]::SetCursorPos(($work.Right - 30), ($work.Bottom - 8)) | Out-Null
+# The menu opens at the cursor and is kept inside the work area, so the cursor
+# is put where the whole panel lands on the window: at the tray corner it is
+# clamped to the screen edge and the last of every row is outside the frame.
+[GxWin]::SetCursorPos(($work.Right - 320), ($work.Bottom - 8)) | Out-Null
 Start-Sleep -Milliseconds 400
 Set-Content -Path $traySignal -Value 'open' -Encoding ascii
 Start-Sleep -Seconds 3
