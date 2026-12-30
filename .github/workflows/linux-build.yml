@@ -1,0 +1,121 @@
+name: Linux build
+
+# A real Linux build of the same Flutter app, and a picture of it running.
+#
+# It publishes nothing: it installs the headers the Linux runner needs, builds
+# the bundle, then starts it on a virtual display with a small library and
+# photographs the window. The bundle and the picture come back as artifacts for
+# a person to look at and to attach to a release.
+on:
+  push:
+    branches: [linux]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  # A push does not start a build by itself: it costs a Linux build and nobody
+  # asked for it. The commit says [ci run], or a person pressed the button.
+  guard:
+    runs-on: ubuntu-latest
+    outputs:
+      proceed: ${{ steps.decide.outputs.proceed }}
+    steps:
+      - id: decide
+        env:
+          EVENT: ${{ github.event_name }}
+          MESSAGE: ${{ github.event.head_commit.message }}
+        run: |
+          if [ "$EVENT" = "workflow_dispatch" ]; then
+            echo "proceed=true" >> "$GITHUB_OUTPUT"
+            echo "manual run: a person asked for this"
+            exit 0
+          fi
+          if printf '%s' "$MESSAGE" | grep -qF '[ci run]'; then
+            echo "proceed=true" >> "$GITHUB_OUTPUT"
+            echo "the commit says [ci run]: proceeding"
+            exit 0
+          fi
+          echo "proceed=false" >> "$GITHUB_OUTPUT"
+          echo "no [ci run] in the commit: nothing is built"
+
+  build:
+    needs: guard
+    if: needs.guard.outputs.proceed == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.2'
+          cache: true
+
+      # The Linux runner is C++ against GTK, the tray icon needs an AppIndicator
+      # host to talk to, and media_kit plays through the system libmpv. None of
+      # these are on the image by default.
+      - name: Install the Linux toolchain
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            clang cmake ninja-build pkg-config libgtk-3-dev liblzma-dev \
+            libmpv-dev libayatana-appindicator3-dev \
+            xvfb imagemagick ffmpeg x11-utils
+
+      - run: flutter config --enable-linux-desktop
+      - run: flutter pub get
+      - name: Build the Linux bundle
+        run: flutter build linux --release
+
+      - name: What the build produced
+        run: |
+          ls -la build/linux/x64/release/bundle/
+          ldd build/linux/x64/release/bundle/gexoplayer | grep -i "not found" || echo "every library resolves"
+
+      # A build that compiles is not a build that runs. This starts it on a
+      # virtual display with three tracks, waits for it to draw, and takes the
+      # picture the report is judged on.
+      - name: Run it on a virtual display and photograph the window
+        run: |
+          set -x
+          mkdir -p shots music
+          for n in 1 2 3; do
+            ffmpeg -hide_banner -loglevel error -y -f lavfi -i "anullsrc=r=44100:cl=mono" \
+              -t 90 -c:a libmp3lame -b:a 128k "music/track$n.mp3"
+          done
+          export DISPLAY=:99
+          Xvfb :99 -screen 0 1280x800x24 &
+          sleep 3
+          export GX_MPV_AO=null
+          ./build/linux/x64/release/bundle/gexoplayer music/track1.mp3 music/track2.mp3 music/track3.mp3 \
+            > shots/app-stdout.txt 2> shots/app-stderr.txt &
+          APP=$!
+          sleep 15
+          if ! kill -0 $APP 2>/dev/null; then
+            echo "THE APP EXITED BEFORE THE PICTURE"
+            tail -40 shots/app-stderr.txt shots/app-stdout.txt
+            exit 1
+          fi
+          import -window root shots/linux-window.png || xwd -root -silent | convert xwd:- shots/linux-window.png
+          xdotool search --name "GexoPlayer" getwindowgeometry || true
+          kill $APP || true
+          sleep 2
+          tail -40 shots/app-stdout.txt || true
+
+      - name: Keep what the run wrote
+        if: always()
+        run: |
+          find / -name 'gexoplayer.log' -newermt '-1 hour' 2>/dev/null | head -5
+          for f in $(find "$HOME" -name 'gexoplayer.log' 2>/dev/null | head -1); do
+            cp "$f" shots/gexoplayer.log || true
+          done
+          ls -la shots || true
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: linux-build
+          path: |
+            build/linux/x64/release/bundle/
+            shots/
+          if-no-files-found: warn
