@@ -258,9 +258,11 @@ if ($close -eq $null) {
 } else {
   $closeScreenX = $close.X
   $closeScreenY = $close.Y
-  # The header is mirrored in Arabic: the same buttons, in the same order from
-  # the near edge, on the other side of the window.
-  $dirSign = -1
+  # The header is mirrored in Arabic - the close button sits at the near edge,
+  # the rest of the frame and menu buttons run away from it - so the offsets
+  # follow the language. The tools row and the transport do not mirror: only
+  # the text and the list rows do.
+  $dirSign = 1
   $dashX = $closeScreenX + $dirSign * 3 * 36
   $moreX = $dashX + $dirSign * 52
   $quickX = $moreX + $dirSign * 52
@@ -381,7 +383,9 @@ Save-Zoom $shot (Join-Path $Shots '07_transport.png') ($rect.Left + 60) ($rect.B
   Start-Sleep -Milliseconds 700
   # The menu is drawn against the window's near edge, not under the button, and
   # its first row is Settings: 74px below the top of the client area.
-  Click-At ([int]($rect.Left + 90)) ([int]($rect.Top + 74))
+  # The menu is drawn against the window's near edge, which is the right one in
+  # Arabic, and its first row is Settings: 74px below the top of the client.
+  Click-At ([int]($rect.Right - 90)) ([int]($rect.Top + 74))
   Save-Screen (Join-Path $Shots '11_settings_top.png') $rect.Left $rect.Top ($rect.Right - $rect.Left) ([Math]::Min(700, $rect.Bottom - $rect.Top))
   Wheel ([int]($rect.Left + ($rect.Right - $rect.Left) / 2)) ([int]($rect.Top + ($rect.Bottom - $rect.Top) / 2)) -6
   Save-Screen (Join-Path $Shots '12_settings_middle.png') $rect.Left $rect.Top ($rect.Right - $rect.Left) ([Math]::Min(700, $rect.Bottom - $rect.Top))
