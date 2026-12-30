@@ -530,12 +530,14 @@ class AudioEngine {
   String _afChain() {
     final parts = <String>[
       if (eq.toMpvFilter().isNotEmpty) eq.toMpvFilter(),
-      if (_levelFilter)
-        // The graph is named rather than bracketed. mpv stores an `af` value
-        // escaped, and the bracketed form came back as `graph=%astats=...` -
-        // a graph with a stray percent in it, which mpv then refuses to build
-        // and fails the whole track over. Measured on a Windows run.
-        '@$levelFilterLabel:lavfi=graph=astats=metadata=1:reset=1',
+      // The measuring filter is not offered on Windows. mpv there builds the
+      // graph as `graph=%astats=...`, then fails the track with "Audio filter
+      // initialized failed", and with the command path it took the process
+      // with it. Two Windows runs, twelve tagged MP3s. A bar that draws
+      // nothing is better than a player that stops playing, so on Windows the
+      // chain carries the equaliser only and the meter reads nothing.
+      if (_levelFilter && !Platform.isWindows)
+        '@$levelFilterLabel:lavfi=[astats=metadata=1:reset=1]',
     ];
     return parts.join(',');
   }
