@@ -74,6 +74,43 @@ function Click-At([int]$x, [int]$y) {
   Start-Sleep -Milliseconds 700
 }
 
+function Save-Zoom([string]$from, [string]$to, [int]$x, [int]$y, [int]$w, [int]$h, [int]$scale = 3) {
+  $src = [System.Drawing.Image]::FromFile($from)
+  $bmp = New-Object System.Drawing.Bitmap ($w * $scale), ($h * $scale)
+  $g = [System.Drawing.Graphics]::FromImage($bmp)
+  $g.InterpolationMode = [System.Drawing.Drawing2D.InterpolationMode]::NearestNeighbor
+  $g.PixelOffsetMode = [System.Drawing.Drawing2D.PixelOffsetMode]::Half
+  $g.DrawImage($src, (New-Object System.Drawing.Rectangle 0, 0, ($w * $scale), ($h * $scale)), (New-Object System.Drawing.Rectangle $x, $y, $w, $h), [System.Drawing.GraphicsUnit]::Pixel)
+  $g.Dispose(); $src.Dispose()
+  $bmp.Save($to, [System.Drawing.Imaging.ImageFormat]::Png)
+  $bmp.Dispose()
+  Write-Host "ZOOM $to"
+}
+
+function Mouse-Down([int]$x, [int]$y) {
+  [GxWin]::SetCursorPos($x, $y) | Out-Null
+  Start-Sleep -Milliseconds 100
+  [GxWin]::mouse_event(0x0002, 0, 0, 0, [UIntPtr]::Zero)
+  Start-Sleep -Milliseconds 80
+}
+
+function Mouse-Up() {
+  [GxWin]::mouse_event(0x0004, 0, 0, 0, [UIntPtr]::Zero)
+  Start-Sleep -Milliseconds 300
+}
+
+function Mouse-Move([int]$x, [int]$y) {
+  [GxWin]::SetCursorPos($x, $y) | Out-Null
+  Start-Sleep -Milliseconds 120
+}
+
+function Wheel([int]$x, [int]$y, [int]$clicks) {
+  [GxWin]::SetCursorPos($x, $y) | Out-Null
+  Start-Sleep -Milliseconds 100
+  [GxWin]::mouse_event(0x0800, 0, 0, $clicks * 120, [UIntPtr]::Zero)
+  Start-Sleep -Milliseconds 500
+}
+
 function Assert-That([bool]$condition, [string]$what) {
   if ($condition) { Write-Host "PASS $what" }
   else { Write-Host "FAIL $what"; throw $what }
@@ -136,15 +173,198 @@ $rect = Get-ClientRectOnScreen $h
 Write-Host "CLIENT $($rect.Left),$($rect.Top) $($rect.Right - $rect.Left)x$($rect.Bottom - $rect.Top)"
 $screen = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
 Save-Screen (Join-Path $Shots '01_window.png') $screen.X $screen.Y $screen.Width $screen.Height
+Save-Zoom (Join-Path $Shots '01_window.png') (Join-Path $Shots '01_bottom.png') $rect.Left ([Math]::Max(0, $rect.Bottom - 170)) ($rect.Right - $rect.Left) 170 2
 
-# The bottom of the window, which is where the transport lives, photographed
-# with the taskbar in it: the point is that the app's own rows are above the
-# taskbar and not behind it.
-$barTop = [Math]::Max(0, $rect.Bottom - 160)
-Save-Screen (Join-Path $Shots '02_bottom.png') $rect.Left $barTop ($rect.Right - $rect.Left) ([Math]::Min($screen.Height - $barTop, 200))
-Write-Host "BOTTOM of the window is at $($rect.Bottom); the screen ends at $($screen.Height)"
+# --- point 4: the window against the taskbar --------------------------------
+$winRect = New-Object GxWin+RECT
+[GxWin]::GetWindowRect($h, [ref]$winRect) | Out-Null
+Write-Host "WINDOW rect $($winRect.Left),$($winRect.Top)..$($winRect.Right),$($winRect.Bottom); work $($work.Left),$($work.Top)..$($work.Right),$($work.Bottom)"
+Assert-That ($winRect.Bottom -le $work.Bottom) 'the window ends at or above the bottom of the work area, so no row of it is behind the taskbar'
+Assert-That ($winRect.Right -le $work.Right) 'the window ends at or inside the right edge of the work area'
 
-Write-Host 'RESULT the app launched and was photographed'
+# Maximised, the same question, which is the one that used to cover the taskbar.
+[GxWin]::ShowWindow($h, 3) | Out-Null   # SW_MAXIMIZE
+Start-Sleep -Seconds 2
+[GxWin]::GetWindowRect($h, [ref]$winRect) | Out-Null
+Write-Host "MAXIMISED rect $($winRect.Left),$($winRect.Top)..$($winRect.Right),$($winRect.Bottom)"
+Assert-That ($winRect.Bottom -le $work.Bottom + 1) 'a maximised window stops at the bottom of the work area'
+Save-Screen (Join-Path $Shots '02_maximised.png') $screen.X $screen.Y $screen.Width $screen.Height
+Save-Zoom (Join-Path $Shots '02_maximised.png') (Join-Path $Shots '02_maximised_bottom.png') $work.Left ([Math]::Max(0, $work.Bottom - 140)) $work.Width 140 2
+[GxWin]::ShowWindow($h, 9) | Out-Null   # SW_RESTORE
+Start-Sleep -Seconds 2
+$rect = Get-ClientRectOnScreen $h
+
+# --- the tools row's A-B chip, found by its own border ----------------------
+# The pills are drawn with a 1px border in the palette's border tone, which is
+# the only mid-tone colour in the bottom bar. The A-B chip is the third one from
+# the start of the row.
+function Find-Pills([string]$path, [int]$bandTop, [int]$bandHeight) {
+  $img = [System.Drawing.Bitmap]::FromFile($path)
+  $cols = @{}
+  for ($y = $bandTop; $y -lt [Math]::Min($bandTop + $bandHeight, $img.Height); $y++) {
+    for ($x = 0; $x -lt $img.Width; $x++) {
+      $c = $img.GetPixel($x, $y)
+      $mid = ($c.R -gt 40 -and $c.R -lt 110 -and $c.B -gt 50 -and $c.B -lt 130 -and [Math]::Abs($c.R - 58) -lt 30 -and [Math]::Abs($c.G - 44) -lt 30 -and [Math]::Abs($c.B - 77) -lt 30)
+      if ($mid) { $cols[$x] = $true }
+    }
+  }
+  $img.Dispose()
+  $xs = $cols.Keys | Sort-Object
+  $groups = @()
+  $start = $null; $last = $null
+  foreach ($x in $xs) {
+    if ($start -eq $null) { $start = $x; $last = $x; continue }
+    if ($x - $last -le 3) { $last = $x; continue }
+    $groups += ,@($start, $last)
+    $start = $x; $last = $x
+  }
+  if ($start -ne $null) { $groups += ,@($start, $last) }
+  return $groups
+}
+
+# The window, in screen coordinates, for the band above the transport.
+$shot = Join-Path $Shots '01_window.png'
+$pills = Find-Pills $shot ($rect.Top + ($rect.Bottom - $rect.Top) - 130) 70
+Write-Host "PILLS $($pills.Count): $(($pills | ForEach-Object { "$($_[0])..$($_[1])" }) -join ' ')"
+if ($pills.Count -ge 3) {
+  $ab = $pills[2]
+  $abX = [int](($ab[0] + $ab[1]) / 2)
+  $abY = [int]($rect.Bottom - 130 + 35)
+  Write-Host "AB chip at $abX,$abY"
+
+  Click-At $abX $abY
+  Save-Screen (Join-Path $Shots '03_ab_a_set.png') $rect.Left ([Math]::Max(0, $rect.Bottom - 170)) ($rect.Right - $rect.Left) 170
+  Save-Zoom (Join-Path $Shots '03_ab_a_set.png') (Join-Path $Shots '03_ab_a_set_zoom.png') 0 90 ($rect.Right - $rect.Left) 80 2
+
+  Start-Sleep -Seconds 5
+  Click-At $abX $abY
+  Save-Screen (Join-Path $Shots '04_ab_looping.png') $rect.Left ([Math]::Max(0, $rect.Bottom - 170)) ($rect.Right - $rect.Left) 170
+  Save-Zoom (Join-Path $Shots '04_ab_looping.png') (Join-Path $Shots '04_ab_looping_zoom.png') 0 90 ($rect.Right - $rect.Left) 80 2
+
+  # The tooltip, on the same chip, while it is looping.
+  Mouse-Move $abX $abY
+  Start-Sleep -Seconds 2
+  Save-Screen (Join-Path $Shots '05_ab_tooltip.png') $rect.Left ([Math]::Max(0, $rect.Bottom - 260)) ($rect.Right - $rect.Left) 260
+
+  Click-At $abX $abY
+  Save-Screen (Join-Path $Shots '06_ab_cleared.png') $rect.Left ([Math]::Max(0, $rect.Bottom - 170)) ($rect.Right - $rect.Left) 170
+} else {
+  Write-Host 'SKIP the tools row pills were not found'
+}
+
+# --- the transport, photographed on its own ---------------------------------
+Save-Zoom $shot (Join-Path $Shots '07_transport.png') ($rect.Left + 60) ($rect.Bottom - 90) ([Math]::Min(900, $rect.Right - $rect.Left - 60)) 90 2
+
+# --- the header's own buttons, anchored on the red close button -------------
+# The window's four controls sit at the trailing edge, 36 apart; the two menus
+# and the quick add sit to their left. The red X is the one landmark in the row
+# that cannot be mistaken for anything else.
+function Find-CloseCentre([string]$path) {
+  $img = [System.Drawing.Bitmap]::FromFile($path)
+  $sumX = 0.0; $sumY = 0.0; $n = 0
+  $limit = [Math]::Min(120, $img.Height)
+  for ($y = 0; $y -lt $limit; $y++) {
+    for ($x = 0; $x -lt $img.Width; $x++) {
+      $c = $img.GetPixel($x, $y)
+      if ($c.R -gt 170 -and $c.G -lt 120 -and $c.B -lt 120 -and ($c.R - $c.G) -gt 80) {
+        $sumX += $x; $sumY += $y; $n++
+      }
+    }
+  }
+  $img.Dispose()
+  if ($n -eq 0) { return $null }
+  return [pscustomobject]@{ X = [int]($sumX / $n); Y = [int]($sumY / $n) }
+}
+
+$close = Find-CloseCentre $shot
+if ($close -eq $null) {
+  Write-Host 'SKIP no red close button in the header: the header points cannot be driven'
+} else {
+  $closeScreenX = $close.X
+  $closeScreenY = $close.Y
+  $dashX = $closeScreenX - 3 * 36
+  $moreX = $dashX - 52
+  $quickX = $moreX - 52
+  Write-Host "HEADER close=$closeScreenX,$closeScreenY dash=$dashX more=$moreX quick=$quickX"
+
+  # --- point 6: the quick add, and its two flows ---------------------------
+  Click-At $quickX $closeScreenY
+  Save-Screen (Join-Path $Shots '08_quick_add_menu.png') $rect.Left $rect.Top ($rect.Right - $rect.Left) ([Math]::Min(420, $rect.Bottom - $rect.Top))
+  # Escape closes a menu.
+  [System.Windows.Forms.SendKeys]::SendWait('{ESC}')
+  Start-Sleep -Milliseconds 600
+
+  foreach ($w in @(900, 620)) {
+    [GxWin]::SetWindowPos($h, [IntPtr]::Zero, ($work.X + 10), ($work.Y + 10), $w, [Math]::Min(760, $work.Height - 20), 0x0004) | Out-Null
+    Start-Sleep -Seconds 2
+    $rect = Get-ClientRectOnScreen $h
+    $small = Join-Path $Shots ("09_header_{0}.png" -f $w)
+    Save-Screen $small $rect.Left $rect.Top ($rect.Right - $rect.Left) 90
+    Save-Zoom $small (Join-Path $Shots ("09_header_{0}_zoom.png" -f $w)) 0 0 ($rect.Right - $rect.Left) 90 2
+  }
+  # Back to the window the other points were measured in.
+  [GxWin]::SetWindowPos($h, [IntPtr]::Zero, ($work.X + 10), ($work.Y + 10), $winW, $winH, 0x0004) | Out-Null
+  Start-Sleep -Seconds 2
+  $rect = Get-ClientRectOnScreen $h
+
+  # --- point 8: the sort menu, the bar, and the way back -------------------
+  Click-At $moreX $closeScreenY
+  Save-Screen (Join-Path $Shots '10_more_menu.png') $rect.Left $rect.Top ($rect.Right - $rect.Left) ([Math]::Min(560, $rect.Bottom - $rect.Top))
+  Write-Host 'OPEN the three-dot menu was clicked; the shot shows where its rows landed'
+
+  # --- point 5: the settings panel ----------------------------------------
+  Click-At $moreX $closeScreenY
+  Start-Sleep -Milliseconds 500
+  # The first row of the menu is Settings.
+  Click-At ([int]($rect.Left + ($rect.Right - $rect.Left) / 2)) ([int]($closeScreenY + 40))
+  Save-Screen (Join-Path $Shots '11_settings_top.png') $rect.Left $rect.Top ($rect.Right - $rect.Left) ([Math]::Min(700, $rect.Bottom - $rect.Top))
+  Wheel ([int]($rect.Left + ($rect.Right - $rect.Left) / 2)) ([int]($rect.Top + ($rect.Bottom - $rect.Top) / 2)) -6
+  Save-Screen (Join-Path $Shots '12_settings_middle.png') $rect.Left $rect.Top ($rect.Right - $rect.Left) ([Math]::Min(700, $rect.Bottom - $rect.Top))
+  Wheel ([int]($rect.Left + ($rect.Right - $rect.Left) / 2)) ([int]($rect.Top + ($rect.Bottom - $rect.Top) / 2)) -10
+  Save-Screen (Join-Path $Shots '13_settings_bottom.png') $rect.Left $rect.Top ($rect.Right - $rect.Left) ([Math]::Min(700, $rect.Bottom - $rect.Top))
+  [System.Windows.Forms.SendKeys]::SendWait('{ESC}')
+  Start-Sleep -Milliseconds 800
+}
+
+# --- point 7: the tray menu ------------------------------------------------
+# Hide to the tray through the app's own button, then ask the shell for the
+# icon and right-click it, which is the gesture the menu is for.
+[GxWin]::SetForegroundWindow($h) | Out-Null
+Start-Sleep -Milliseconds 400
+Click-At ($close.X - 2 * 36) $close.Y
+Start-Sleep -Seconds 2
+$hidden = -not [GxWin]::IsWindowVisible($h)
+Write-Host "TRAY window hidden=$hidden"
+if ($hidden) {
+  try {
+    Add-Type -AssemblyName UIAutomationClient
+    Add-Type -AssemblyName UIAutomationTypes
+    $root = [System.Windows.Automation.AutomationElement]::RootElement
+    $cond = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::NameProperty, 'GexoPlayer')
+    $icon = $root.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $cond)
+    if ($icon -ne $null) {
+      $r = $icon.Current.BoundingRectangle
+      $ix = [int]($r.X + $r.Width / 2); $iy = [int]($r.Y + $r.Height / 2)
+      Write-Host "TRAY icon at $ix,$iy"
+      # A right click: the shell's own menu is not used, ours is.
+      [GxWin]::SetCursorPos($ix, $iy) | Out-Null
+      Start-Sleep -Milliseconds 150
+      [GxWin]::mouse_event(0x0008, 0, 0, 0, [UIntPtr]::Zero)
+      Start-Sleep -Milliseconds 80
+      [GxWin]::mouse_event(0x0010, 0, 0, 0, [UIntPtr]::Zero)
+      Start-Sleep -Seconds 1
+      Save-Screen (Join-Path $Shots '14_tray_menu.png') $screen.X $screen.Y $screen.Width $screen.Height
+    } else {
+      Write-Host 'SKIP the tray icon was not found by name'
+    }
+  } catch {
+    Write-Host "SKIP the tray icon could not be asked for: $($_.Exception.Message)"
+  }
+  [System.Windows.Forms.SendKeys]::SendWait('{ESC}')
+  Start-Sleep -Milliseconds 500
+}
+
+Write-Host 'RESULT the points were driven' 
 $app.CloseMainWindow() | Out-Null
 Start-Sleep -Seconds 2
 if (-not $app.HasExited) { $app.Kill() }
