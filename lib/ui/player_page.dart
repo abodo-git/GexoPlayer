@@ -735,6 +735,11 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
   /// file opens where it was left. Each of them is applied the moment it is
   /// chosen as well as saved, so the switch is never a promise about later.
   bool startInTray = false;
+
+  /// Whether the header had room for the quick add on the last build. The
+  /// three-dot menu asks, because it carries the same two flows whenever the
+  /// button is not drawn: one clear way to add, never none and never two.
+  bool _quickAddInHeader = true;
   double defaultSpeed = 1.0;
   GxRepeat defaultRepeat = GxRepeat.off;
   bool defaultShuffle = false;
@@ -4285,10 +4290,17 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     // controls there take 176 of 176 pixels and the mark would overflow by 28.
     var showMark = true;
     var showSearch = !mini;
+    // The quick add is the primary way to add, and the first thing the row
+    // gives up when there is no room for it - because the three-dot menu
+    // carries the same two flows whenever it is dropped, so the row losing the
+    // button never costs a person the action. At 360 wide, the app's own floor,
+    // the four window buttons and the two menus already take the row.
+    var showQuickAdd = !mini;
     double chrome() =>
         (showMark ? 20 + 8 : 0.0) +
         _iconControl /* the mini toggle */ +
         (showSearch ? _iconControl : 0.0) +
+        (showQuickAdd ? _menuControl : 0.0) +
         2 * _menuControl +
         (compact ? 0.0 : 2 * _iconControl) +
         // Four window buttons, not two: the dash, the tray button, the square
@@ -4296,8 +4308,10 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
         // the 32 they actually take, so the row gives things up a little early
         // rather than overflowing at a floor.
         (widget.frame == null ? 0.0 : 4 * _iconControl + _windowClusterGap);
+    if (chrome() > avail) showQuickAdd = false;
     if (chrome() > avail) showSearch = false;
     if (chrome() > avail) showMark = false;
+    _quickAddInHeader = showQuickAdd;
     final space = avail - chrome();
     final showName = showMark && space >= nameWidth;
     final showPalette = showName && space >= nameWidth + 8 + subWidth;
@@ -4433,6 +4447,44 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
             menuChildren: _playlistMenuChildren(
               MediaQuery.sizeOf(context).width - 16,
             ),
+          ),
+          if (showQuickAdd)
+            MenuAnchor(
+            // One way to add music, in every mode and on every screen that has
+            // this bar: the same place, the same glyph, the same two flows. It
+            // replaced the two rows that used to sit in the three-dot menu, so
+            // there is one way to add and not two.
+            style: MenuStyle(
+              minimumSize: WidgetStatePropertyAll(
+                Size(MediaQuery.sizeOf(context).width - 16, 0),
+              ),
+            ),
+            builder: (context, controller, child) => GxIconButton(
+              key: const ValueKey('quick-add-button'),
+              traversalOrder: FocusSlots.topBarQuickAdd,
+              tooltip: tr('Add music'),
+              // 48, the width the header layout was measured against.
+              constraints: const BoxConstraints.tightFor(width: 48, height: 48),
+              icon: Icon(Icons.add, color: palette.text),
+              onPressed: () =>
+                  controller.isOpen ? controller.close() : controller.open(),
+            ),
+            menuChildren: [
+              MenuItemButton(
+                key: const ValueKey('quick-add-files'),
+                onPressed: _addFiles,
+                leadingIcon: Icon(Icons.library_add_outlined,
+                    size: 18, color: palette.text),
+                child: Text(tr('Add files')),
+              ),
+              MenuItemButton(
+                key: const ValueKey('quick-add-folder'),
+                onPressed: _addFolder,
+                leadingIcon:
+                    Icon(Icons.create_new_folder_outlined, size: 18, color: palette.text),
+                child: Text(tr('Add folder')),
+              ),
+            ],
           ),
           MenuAnchor(
             // The maximumSize that sat here is gone for the same reason as the
@@ -5190,8 +5242,10 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
       item('shortcuts', tr('Keyboard shortcuts')),
       const Divider(height: 1),
       item('library', tr('Open the library')),
-      item('files', tr('Add files')),
-      item('folder', tr('Add folder')),
+      if (!_quickAddInHeader) ...[
+        item('files', tr('Add files')),
+        item('folder', tr('Add folder')),
+      ],
       const Divider(height: 1),
       // First, because it is the default and because it is the way back from
       // everything under it. It is always selectable: before anything has been

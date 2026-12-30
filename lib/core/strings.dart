@@ -551,6 +551,7 @@ const _ar = <String, String>{
   'Open in the tray': 'افتح في شريط النظام',
   'The window starts hidden, and the tray icon brings it back': 'النافذة تبدأ مخفية، وأيقونة شريط النظام ترجّعها',
   'Default speed': 'السرعة الافتراضية',
+  'Add music': 'إضافة موسيقى',
   'Skip duration': 'مدة التخطي',
   'List font size': 'حجم خط القائمة',
   'Small': 'صغير',

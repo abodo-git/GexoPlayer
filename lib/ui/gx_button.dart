@@ -32,6 +32,9 @@ class FocusSlots {
   static const int topBarEqualizer = 120;
   static const int topBarAppearance = 130;
   static const int topBarPlaylists = 140;
+  /// The one way to add music, in every mode: it opens the same two flows the
+  /// menu used to carry, and it is a control rather than two rows in a menu.
+  static const int topBarQuickAdd = 145;
   static const int topBarMore = 150;
   /// The window's own controls, in the order they read: the dash, the tray
   /// button, the square, then the X. Two numbers used to sit here for two
