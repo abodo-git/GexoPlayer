@@ -256,11 +256,13 @@ if ($groups.Count -ge 3) {
   Click-At $abX $abY
   Start-Sleep -Milliseconds 600
   Click-At $abX $abY
-  # Clearing the passage raises "Loop cleared", and a notice raised here is
-  # still on screen two steps later: it sat at the bottom of the quick add and
-  # sort menu pictures. Waited out here, where it is raised, so every picture
-  # after this one shows the app's own bar and nothing else.
-  Start-Sleep -Seconds 6
+  # Clearing the passage raises "Loop cleared", and the notices raised by these
+  # presses queue: at six seconds it was still up in the settings picture and
+  # gone by the quick add one, which is what a queue of two four-second toasts
+  # looks like. Waited out here, where they are raised, long enough for the
+  # queue to drain, so every picture after this one shows the app's own bar and
+  # nothing else.
+  Start-Sleep -Seconds 11
 }
 
 # --- 4. the settings panel ------------------------------------------------
