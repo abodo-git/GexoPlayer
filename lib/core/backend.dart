@@ -185,7 +185,12 @@ class MediaKitBackend implements AudioBackend {
     // write() is the log; it swallows its own failure.
     unawaited(GxAppLog.write('AF set: "$wanted"'));
     try {
-      await platform.setProperty('af', wanted);
+      // `af` is a filter list, and writing it as a property string puts it
+      // through mpv's own escaping: the meter's graph came back as
+      // `graph=%astats=...` and mpv then failed the whole track with "Audio
+      // filter initialized failed". The command path hands mpv the list as an
+      // argument with nothing in between. Measured on a Windows run.
+      await platform.command(['af', 'set', wanted]);
       _afApplied = wanted.isNotEmpty;
     } catch (e) {
       // write() is the log; it swallows its own failure.
@@ -209,7 +214,7 @@ class MediaKitBackend implements AudioBackend {
         // in the chain, it is dropped rather than the track.
         if (_eqChain.isEmpty) {
           try {
-            await platform.setProperty('af', '');
+            await platform.command(['af', 'set', '']);
             unawaited(GxAppLog.write('AF cleared: the meter is off rather '
                 'than a track that will not play'));
           } catch (e) {

@@ -157,10 +157,9 @@ Write-Host "CLIENT $($rect.Left),$($rect.Top) $($rect.Right - $rect.Left)x$($rec
 # Play the first track, so the transport, the position and the playing row are
 # the app doing something rather than sitting still.
 Click-At ([int]($rect.Left + ($rect.Right - $rect.Left) / 2)) ([int]($rect.Top + 360))
-Start-Sleep -Seconds 3
-# A little way in, so the seek bar is not at zero.
-Click-At ([int]($rect.Left + ($rect.Right - $rect.Left) * 0.45)) ([int]($rect.Bottom - 62))
-Start-Sleep -Seconds 2
+# Long enough in that the position, the seek bar and the playing row all show
+# a track that is running rather than one that has just been clicked.
+Start-Sleep -Seconds 12
 
 # --- 1. the queue, playing ------------------------------------------------
 $shot = Join-Path $Shots '01-library-queue.png'
@@ -173,10 +172,21 @@ Click-At ([int]($rect.Right - 60)) ([int]($rect.Top + 90))
 Start-Sleep -Seconds 2
 $np = Get-ClientRectOnScreen $h
 Save-Screen (Join-Path $Shots '02-player.png') $np.Left $np.Top ($np.Right - $np.Left) ($np.Bottom - $np.Top)
-# Back to the list.
+# Back to the list. The arrow in the now playing page's top corner is the
+# reliable way: Escape alone left the page up, and every picture after this one
+# was the player page over again. Checked by comparing the next capture with
+# this one.
+Click-At ([int]($np.Right - 24)) ([int]($np.Top + 30))
+Start-Sleep -Milliseconds 900
 [System.Windows.Forms.SendKeys]::SendWait('{ESC}')
-Start-Sleep -Milliseconds 800
+Start-Sleep -Milliseconds 900
 $rect = Get-ClientRectOnScreen $h
+$probe = Join-Path $Shots 'zz-probe.png'
+Save-Screen $probe $rect.Left $rect.Top ($rect.Right - $rect.Left) ($rect.Bottom - $rect.Top)
+$hPlayer = (Get-FileHash (Join-Path $Shots '02-player.png')).Hash
+$hProbe = (Get-FileHash $probe).Hash
+if ($hPlayer -eq $hProbe) { Write-Host 'STILL ON THE PLAYER PAGE after going back' } else { Write-Host 'back on the list' }
+Remove-Item $probe -Force
 
 # --- 3. A-B, armed, with what it says -------------------------------------
 # The pills row sits above the transport; the A-B pill is the third of them.
