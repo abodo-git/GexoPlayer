@@ -172,6 +172,12 @@ Set-Content -Path $stateFile -Value '{"lang":"ar"}' -Encoding utf8
 Write-Host "STATE $stateFile lang=ar"
 
 # --- launch -----------------------------------------------------------------
+# A null audio output, so the playhead moves on a machine with no sound card,
+# and a file the app watches to open its tray menu: the runner has no
+# notification area to right-click.
+$env:GX_MPV_AO = 'null'
+$trayMenuSignal = Join-Path $music 'show-tray-menu'
+$env:GX_TRAY_MENU_WATCH = $trayMenuSignal
 Write-Host "EXE $Exe"
 $app = Start-Process -FilePath $Exe -ArgumentList "`"$wav`"" -PassThru
 $deadline = (Get-Date).AddSeconds(40)
@@ -361,25 +367,10 @@ Save-Zoom $shot (Join-Path $Shots '07_transport.png') ($rect.Left + 60) ($rect.B
   # --- point 6: the quick add, and its two flows ---------------------------
   Click-At $quickX $closeScreenY
   Save-Screen (Join-Path $Shots '08_quick_add_menu.png') $rect.Left $rect.Top ($rect.Right - $rect.Left) ([Math]::Min(420, $rect.Bottom - $rect.Top))
-  # Where the menu actually landed, in numbers: the picture shows a panel, the
-  # accessibility tree says which rows it holds and where they are.
-  try {
-    Add-Type -AssemblyName UIAutomationClient
-    Add-Type -AssemblyName UIAutomationTypes
-    $rootEl = [System.Windows.Automation.AutomationElement]::RootElement
-    foreach ($label in @('إضافة ملفات', 'إضافة مجلد', 'Add files', 'Add folder')) {
-      $cond = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::NameProperty, $label)
-      $el = $rootEl.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $cond)
-      if ($el -ne $null) {
-        $b = $el.Current.BoundingRectangle
-        Write-Host ("QUICKADD row '{0}' at {1},{2} {3}x{4}" -f $label, [int]$b.X, [int]$b.Y, [int]$b.Width, [int]$b.Height)
-      } else {
-        Write-Host "QUICKADD row '$label' not in the accessibility tree"
-      }
-    }
-  } catch {
-    Write-Host "QUICKADD rows could not be asked for: $($_.Exception.Message)"
-  }
+  # Where the menu landed is in the picture. Asking the accessibility tree for
+  # its rows was tried here and killed the app - a Flutter window that has its
+  # semantics tree woken by an automation client is not worth the measurement,
+  # and the anchor is held by test/quick_add_anchor_test.dart instead.
   # Escape closes a menu.
   [System.Windows.Forms.SendKeys]::SendWait('{ESC}')
   Start-Sleep -Milliseconds 600
@@ -455,6 +446,20 @@ if ($hidden) {
   [System.Windows.Forms.SendKeys]::SendWait('{ESC}')
   Start-Sleep -Milliseconds 500
 }
+
+# --- point 7, second way in: the menu by its own code path ------------------
+# The runner's notification area may hold no icon at all, and a menu nobody can
+# right-click is still a menu that has to be looked at. The cursor goes where
+# the icon would be - the far corner of the taskbar - and the app is asked to
+# open the same menu the right click opens, so the shot shows the real thing.
+[GxWin]::SetCursorPos(($work.Right - 30), ($work.Bottom - 8)) | Out-Null
+Start-Sleep -Milliseconds 400
+Set-Content -Path $trayMenuSignal -Value 'open' -Encoding ascii
+Start-Sleep -Seconds 3
+Save-Screen (Join-Path $Shots '14_tray_menu.png') $screen.X $screen.Y $screen.Width $screen.Height
+Write-Host 'TRAYMENU the app was asked for its own menu at the taskbar corner'
+[System.Windows.Forms.SendKeys]::SendWait('{ESC}')
+Start-Sleep -Milliseconds 500
 
 # --- what the app itself wrote ---------------------------------------------
 $log = Get-ChildItem -Path $env:APPDATA -Recurse -Filter 'gexoplayer.log' -ErrorAction SilentlyContinue | Select-Object -First 1

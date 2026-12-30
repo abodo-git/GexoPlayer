@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:media_kit/media_kit.dart';
 
@@ -83,6 +84,16 @@ class MediaKitBackend implements AudioBackend {
       unawaited(() async {
         try {
           await platform.setProperty('volume-max', '130');
+          // A machine with no audio device - a build runner, a headless box -
+          // has mpv refuse the audio driver and mark the file failed, so the
+          // position never moves and nothing that needs a playhead can be
+          // checked. GX_MPV_AO=null asks mpv for a null output, which consumes
+          // the samples at the right rate and makes no sound: the clock runs.
+          final ao = Platform.environment['GX_MPV_AO'];
+          if (ao != null && ao.isNotEmpty) {
+            await platform.setProperty('ao', ao);
+            unawaited(GxAppLog.write('MPV ao=$ao (GX_MPV_AO)'));
+          }
         } catch (e) {
           // Without this the ceiling stays at the player's default, so the
           // volume slider tops out early. Audible, but not a failure to report.

@@ -84,6 +84,11 @@ abstract class TrayIconPort {
 
   /// The colours the menu is drawn in, from the palette the app is showing.
   void setLook(GxTrayLook look);
+
+  /// Opens the menu the way a right click on the icon does. A machine with no
+  /// notification area cannot be right-clicked, and the menu is drawn by the
+  /// app, so it can still be opened and photographed there.
+  Future<void> openMenu() async {}
   Future<void> hide();
   Future<void> dispose();
 }
@@ -141,12 +146,24 @@ class GxTrayController {
   /// the palette changes - it is the only part of the app that knows one.
   void setLook(GxTrayLook look) => tray.setLook(look);
 
+  /// Open the menu without a click on the icon.
+  Future<void> openMenu() => tray.openMenu();
+
   /// Put the icon up and draw the first menu. Before this, [refresh] does
   /// nothing: an icon that is not there cannot carry a menu.
   Future<void> start() async {
-    await tray.show();
-    _started = true;
-    await refresh();
+    try {
+      await tray.show();
+      _started = true;
+      await refresh();
+      unawaited(GxAppLog.write('TRAY started'));
+    } catch (e) {
+      // A tray icon that does not start is a machine without one; the window
+      // stays as it is and the app keeps working. Said in the log, because a
+      // verification run has to be able to tell "no tray here" from "the tray
+      // button did nothing".
+      unawaited(GxAppLog.write('TRAY start failed: $e'));
+    }
   }
 
   /// Redraw the menu from the player's state. Cheap to call on every change.
@@ -249,7 +266,12 @@ class GxTrayController {
 
   /// Hide to the tray: the toolbar's dash, and the tray menu's hide line.
   Future<void> hideToTray() async {
-    await window.hide();
+    try {
+      await window.hide();
+      unawaited(GxAppLog.write('TRAY hide done, visible=${window.visible}'));
+    } catch (e) {
+      unawaited(GxAppLog.write('TRAY hide failed: $e'));
+    }
     await refresh();
   }
 
@@ -292,6 +314,13 @@ class FakeTrayIcon implements TrayIconPort {
 
   @override
   Future<void> hide() async => hides++;
+
+  /// How many times the menu was opened without a click, for the test that
+  /// checks the runner's own path into it.
+  int menusOpened = 0;
+
+  @override
+  Future<void> openMenu() async => menusOpened++;
 
   @override
   Future<void> dispose() async => disposed = true;

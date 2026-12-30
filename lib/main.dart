@@ -102,6 +102,24 @@ Future<void> main(List<String> args) async {
     if (startHiddenFlag(args) || await StateStore.savedStartInTray()) {
       await tray.hideToTray();
     }
+    // The tray menu, opened by its own code path after a delay. A machine with
+    // no notification area has no icon to right-click, and the menu is drawn by
+    // the app: GX_TRAY_MENU_DELAY=<ms> is how a verification run photographs it
+    // instead of pretending a right click happened.
+    final trayMenuWatch = Platform.environment['GX_TRAY_MENU_WATCH'];
+    if (trayMenuWatch != null && trayMenuWatch.isNotEmpty) {
+      Timer.periodic(const Duration(milliseconds: 200), (timer) async {
+        if (!File(trayMenuWatch).existsSync()) return;
+        timer.cancel();
+        try {
+          File(trayMenuWatch).deleteSync();
+        } catch (_) {
+          // The file is a signal, not a resource: a delete that fails only
+          // means the next poll opens the menu again.
+        }
+        await tray?.openMenu();
+      });
+    }
     // A second launch: Windows finds this window and tells it, and this copy
     // comes back on screen instead of a second player opening. Registered next
     // to the window it acts on, so "the app is already running" is answered in

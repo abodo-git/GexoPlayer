@@ -166,6 +166,10 @@ class WindowsTrayIcon with TrayListener implements TrayIconPort {
   @override
   void onTrayIconRightMouseDown() => unawaited(_openMenu());
 
+  /// The menu, opened without a click: the same path the right click takes.
+  @override
+  Future<void> openMenu() => _openMenu();
+
   /// The drawn menu, or the system one when it cannot be shown.
   Future<void> _openMenu() async {
     final shown = await _showDrawnMenu();
