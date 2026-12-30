@@ -87,7 +87,11 @@ jobs:
           Xvfb :99 -screen 0 1280x800x24 &
           sleep 3
           export GX_MPV_AO=null
-          ./build/linux/x64/release/bundle/gexoplayer music/track1.mp3 music/track2.mp3 music/track3.mp3 \
+          # Absolute paths: the app resolves a relative one against its own
+          # idea of the working directory, and a track it cannot find comes up
+          # as a red row in the picture.
+          ./build/linux/x64/release/bundle/gexoplayer \
+            "$PWD/music/track1.mp3" "$PWD/music/track2.mp3" "$PWD/music/track3.mp3" \
             > shots/app-stdout.txt 2> shots/app-stderr.txt &
           APP=$!
           sleep 15

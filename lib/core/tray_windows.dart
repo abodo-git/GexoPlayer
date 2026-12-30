@@ -76,7 +76,13 @@ class WindowsTrayIcon with TrayListener implements TrayIconPort {
             'empty slot and report nothing'),
       );
     }
-    await trayManager.setToolTip('GexoPlayer');
+    // tray_manager's Linux side has no tooltip: the method is not implemented
+    // there and the call throws MissingPluginException, which on the first run
+    // was the one thing that made the tray look broken. The AppIndicator host
+    // shows the icon without one.
+    if (Platform.isWindows) {
+      await trayManager.setToolTip('GexoPlayer');
+    }
   }
 
   @override
