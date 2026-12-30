@@ -152,6 +152,25 @@ foreach ($t in $tracks) {
 }
 $env:PYTHONIOENCODING = 'utf-8'
 & python (Join-Path $PSScriptRoot 'make_tags.py') $musicDir $covers $manifest
+
+# A lyrics file beside the track the player picture shows, so the panel carries
+# lines instead of "No lyrics found": an empty state in the middle of a product
+# picture reads as something broken, not as a feature that works when you give
+# it the file.
+$lrcTrack = $tracks[3].file
+$lrcPath = Join-Path $musicDir ([System.IO.Path]::GetFileNameWithoutExtension($lrcTrack) + '.lrc')
+# Written without a byte order mark: a BOM in front of the first timestamp is
+# one more thing a parser has to be forgiving about, and this file exists to
+# show the panel working.
+$lrcEnc = New-Object System.Text.UTF8Encoding($false)
+[System.IO.File]::WriteAllLines($lrcPath, @(
+  '[00:00.00]الأماكن كلها مشتاقة لك',
+  '[00:05.00]والعيون اللي أنت فيها ما تشوف',
+  '[00:11.00]كل شيء حولي يذكرني بك',
+  '[00:17.00]حتى صوتي وضحكتي بك',
+  '[00:23.00]الأماكن كلها مشتاقة لك'
+), $lrcEnc)
+Write-Host "LYRICS $lrcPath"
 Write-Host "LIBRARY $($tracks.Count) tracks in $musicDir"
 
 # --- the app's own state, in the language this run shoots in ---------------
@@ -352,11 +371,13 @@ Start-Sleep -Milliseconds 500
 # The menu opens at the cursor and is kept inside the work area, so the cursor
 # is put where the whole panel lands on the window: at the tray corner it is
 # clamped to the screen edge and the last of every row is outside the frame.
-# The panel is drawn with its bottom edge just above the cursor and then
-# clamped into the work area, so a cursor on the work area's last pixel put the
-# panel's bottom edge on the picture's: the quit row was cut. Parked a panel's
-# height further up, the whole panel lands on the window with room under it.
-[GxWin]::SetCursorPos(($work.Right - 420), ($work.Bottom - 240)) | Out-Null
+# The panel is drawn with its bottom edge just above the cursor, so the cursor
+# goes where the tray is: the bottom right corner of the work area. The window
+# is moved to that same corner and made five pixels shorter, which is what
+# makes the queue's viewport a whole number of rows - at the full height the
+# last row was a five-pixel sliver at the bottom of the list, and a half row
+# reads as a cut picture.
+[GxWin]::SetCursorPos(($work.Right - 60), ($work.Bottom - 60)) | Out-Null
 Start-Sleep -Milliseconds 400
 Set-Content -Path $traySignal -Value 'open' -Encoding ascii
 Start-Sleep -Seconds 3
@@ -364,7 +385,7 @@ Start-Sleep -Seconds 3
 # kept 8px inside the work area. The window is moved so its client area reaches
 # that same edge, and the picture is the window alone: the menu lands on the app
 # instead of beside it, and nothing of the runner's desktop is in the frame.
-[GxWin]::SetWindowPos($script:h, [IntPtr]::Zero, ($work.Right - $wideW), $work.Y, $wideW, $work.Height, 0x0004) | Out-Null
+[GxWin]::SetWindowPos($script:h, [IntPtr]::Zero, ($work.Right - $wideW), ($work.Bottom - ($wideH - 5)), $wideW, ($wideH - 5), 0x0004) | Out-Null
 Start-Sleep -Seconds 2
 [GxWin]::SetForegroundWindow($script:h) | Out-Null
 $rect = Get-ClientRectOnScreen
