@@ -18,6 +18,15 @@ void main() {
     expect(fake.options['prefetch-playlist'], 'yes');
   });
 
+  test('the decoder is told not to autoload subtitles', () {
+    // An .lrc beside a track is a subtitle file mpv recognises, and it opens
+    // it from the path the app handed it - which on Windows carries the long
+    // path prefix, so the open fails and the failure arrives as a playback
+    // error: a person who put lyrics next to their music got a track that
+    // would not play. The app reads and draws lyrics itself.
+    expect(fake.options['sub-auto'], 'no');
+  });
+
 
   test(
     'A-B loop: set A, set B, clear; B before A is refused and says so; new '

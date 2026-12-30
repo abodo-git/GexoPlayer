@@ -219,6 +219,16 @@ class AudioEngine {
     // setOption logs its own failure.
     unawaited(side.setOption('gapless-audio', 'yes'));
     unawaited(side.setOption('prefetch-playlist', 'yes'));
+    // No subtitle autoloading. mpv looks beside the file for a matching text
+    // file and loads it as a subtitle track; an .lrc beside an audio file is
+    // one it recognises. On Windows the path the app hands mpv carries the
+    // \\?\ long-path prefix, mpv cannot open the file it builds from it, and
+    // that arrives as a playback error - so a person who puts lyrics next to
+    // their music got a track that would not play. Measured on a Windows
+    // runner: "Can not open external file ...الأماكن.lrc" and the transport
+    // stopped. The app reads lyrics itself and draws them; mpv has no reason
+    // to open a subtitle at all.
+    unawaited(side.setOption('sub-auto', 'no'));
   }
 
   /// Wire one decoder's streams to the engine.
