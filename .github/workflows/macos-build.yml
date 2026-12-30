@@ -73,13 +73,23 @@ jobs:
         run: |
           set -x
           mkdir -p shots music
-          for n in 1 2 3; do
-            ffmpeg -hide_banner -loglevel error -y -f lavfi -i "anullsrc=r=44100:cl=mono" \
-              -t 90 -c:a libmp3lame -b:a 128k "music/track$n.mp3"
-          done
+          # Three short WAVs written by python3: the macOS runner has no ffmpeg,
+          # and installing one for a smoke picture costs more minutes than the
+          # whole build. A WAV is a file the player opens.
+          python3 - <<'PY'
+          import math, struct, wave
+          for n, freq in ((1, 220.0), (2, 330.0), (3, 440.0)):
+              with wave.open(f"music/track{n}.wav", "w") as w:
+                  w.setnchannels(1); w.setsampwidth(2); w.setframerate(44100)
+                  frames = bytearray()
+                  for i in range(44100 * 60):
+                      v = int(12000 * math.sin(2 * math.pi * freq * i / 44100))
+                      frames += struct.pack("<h", v)
+                  w.writeframes(bytes(frames))
+          PY
           export GX_MPV_AO=null
           open -a "$PWD/build/macos/Build/Products/Release/gexoplayer.app" --args \
-            "$PWD/music/track1.mp3" "$PWD/music/track2.mp3" "$PWD/music/track3.mp3" || true
+            "$PWD/music/track1.wav" "$PWD/music/track2.wav" "$PWD/music/track3.wav" || true
           sleep 20
           pgrep -lf gexoplayer || echo "THE APP IS NOT RUNNING"
           screencapture -x shots/macos-screen.png || echo "screencapture failed"
