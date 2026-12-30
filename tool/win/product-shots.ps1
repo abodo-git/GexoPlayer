@@ -152,7 +152,13 @@ $env:GX_TRAY_MENU_WATCH = $traySignal
 Write-Host "EXE $Exe"
 $paths = $tracks | ForEach-Object { '"' + (Join-Path $musicDir $_.file) + '"' }
 Write-Host "OPEN $($paths.Count) files"
-$app = Start-Process -FilePath $Exe -ArgumentList $paths -PassThru
+# stderr and stdout are kept: a Dart error or a native failure prints there and
+# nowhere else, and a window that vanishes with no log line is otherwise a
+# mystery.
+$appErr = Join-Path $musicDir 'app-stderr.txt'
+$appOut = Join-Path $musicDir 'app-stdout.txt'
+$app = Start-Process -FilePath $Exe -ArgumentList $paths -RedirectStandardError $appErr `
+  -RedirectStandardOutput $appOut -PassThru
 $deadline = (Get-Date).AddSeconds(45)
 while ((Get-Date) -lt $deadline) {
   Start-Sleep -Milliseconds 500

@@ -463,6 +463,9 @@ class AudioEngine {
   final GxLevelMeter meter = GxLevelMeter();
   Timer? _levelTimer;
   bool _levelFilter = false;
+  // One retry with the meter dropped, so a filter that cannot start cannot
+  // walk the queue marking every track as broken.
+  bool _meterDropped = false;
 
   /// The label the measuring filter carries, so its metadata can be read back
   /// by name rather than by position in the chain.
@@ -530,14 +533,7 @@ class AudioEngine {
   String _afChain() {
     final parts = <String>[
       if (eq.toMpvFilter().isNotEmpty) eq.toMpvFilter(),
-      // The measuring filter is not offered on Windows. mpv there builds the
-      // graph as `graph=%astats=...`, then fails the track with "Audio filter
-      // initialized failed", and with the command path it took the process
-      // with it. Two Windows runs, twelve tagged MP3s. A bar that draws
-      // nothing is better than a player that stops playing, so on Windows the
-      // chain carries the equaliser only and the meter reads nothing.
-      if (_levelFilter && !Platform.isWindows)
-        '@$levelFilterLabel:lavfi=[astats=metadata=1:reset=1]',
+      if (_levelFilter) '@$levelFilterLabel:lavfi=[astats=metadata=1:reset=1]',
     ];
     return parts.join(',');
   }
@@ -1249,6 +1245,27 @@ class AudioEngine {
       }
       await _skipMissing(t);
       return;
+    }
+    // A filter the player cannot build fails the track, not the filter, and the
+    // meter is the one filter the player adds on its own. So the first failure
+    // with the meter on drops the meter and tries the track once more, rather
+    // than marking a good file as broken for a bar that draws nothing. Measured
+    // on a Windows runner with no sound card, where the meter's graph cannot
+    // start: the track came up as one that could not be played.
+    if (_levelFilter && !_meterDropped) {
+      _meterDropped = true;
+      unawaited(
+        GxAppLog.write(
+          'PLAYBACK error with the meter on: dropping the meter and trying '
+          '${t.path} once more',
+        ),
+      );
+      await _setLevelFilter(false);
+      final i = playlist.index;
+      if (i != null) {
+        await playIndex(i);
+        return;
+      }
     }
     playbackError = message.trim().isEmpty ? 'Playback failed' : message;
     // The file is there and it will not play. It gets a mark of its own, with

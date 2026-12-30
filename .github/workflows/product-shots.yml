@@ -67,6 +67,14 @@ jobs:
             Write-Host '--- app log, last 30 lines'
             Get-Content $log -Tail 30
           } else { Write-Host 'the app wrote no log' }
+          foreach ($f in @('app-stderr.txt','app-stdout.txt')) {
+            $p = Join-Path $env:TEMP "gx-shots\music\$f"
+            if (Test-Path $p) {
+              Copy-Item $p "shots/$f" -Force
+              Write-Host "--- $f"
+              Get-Content $p -Tail 40
+            }
+          }
           Get-Process gexoplayer -ErrorAction SilentlyContinue |
             Select-Object Id, MainWindowHandle | Format-Table | Out-String | Write-Host
 
