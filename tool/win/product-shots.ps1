@@ -176,16 +176,19 @@ Save-Screen (Join-Path $Shots '02-player.png') $np.Left $np.Top ($np.Right - $np
 # reliable way: Escape alone left the page up, and every picture after this one
 # was the player page over again. Checked by comparing the next capture with
 # this one.
-Click-At ([int]($np.Right - 24)) ([int]($np.Top + 30))
-Start-Sleep -Milliseconds 900
-[System.Windows.Forms.SendKeys]::SendWait('{ESC}')
+Click-At ([int]($np.Right - 24)) ([int]($np.Top + 28))
 Start-Sleep -Milliseconds 900
 $rect = Get-ClientRectOnScreen $h
 $probe = Join-Path $Shots 'zz-probe.png'
 Save-Screen $probe $rect.Left $rect.Top ($rect.Right - $rect.Left) ($rect.Bottom - $rect.Top)
 $hPlayer = (Get-FileHash (Join-Path $Shots '02-player.png')).Hash
-$hProbe = (Get-FileHash $probe).Hash
-if ($hPlayer -eq $hProbe) { Write-Host 'STILL ON THE PLAYER PAGE after going back' } else { Write-Host 'back on the list' }
+if ((Get-FileHash $probe).Hash -eq $hPlayer) {
+  Write-Host 'STILL ON THE PLAYER PAGE after the arrow, trying once more'
+  Click-At ([int]($np.Right - 44)) ([int]($np.Top + 28))
+  Start-Sleep -Milliseconds 900
+} else {
+  Write-Host 'back on the list'
+}
 Remove-Item $probe -Force
 
 # --- 3. A-B, armed, with what it says -------------------------------------
