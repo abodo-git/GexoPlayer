@@ -1,0 +1,106 @@
+name: macOS build
+
+# A real macOS build of the same Flutter app, and a picture of it running.
+#
+# It publishes nothing: it builds the .app, zips it, then starts it with a small
+# library, photographs the screen, and puts the bundle and the picture back as
+# artifacts. The bundle is unsigned - there is no certificate - so the zip is
+# for a person to look at, not for distribution.
+on:
+  push:
+    branches: [macos]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  guard:
+    runs-on: ubuntu-latest
+    outputs:
+      proceed: ${{ steps.decide.outputs.proceed }}
+    steps:
+      - id: decide
+        env:
+          EVENT: ${{ github.event_name }}
+          MESSAGE: ${{ github.event.head_commit.message }}
+        run: |
+          if [ "$EVENT" = "workflow_dispatch" ]; then
+            echo "proceed=true" >> "$GITHUB_OUTPUT"
+            echo "manual run: a person asked for this"
+            exit 0
+          fi
+          if printf '%s' "$MESSAGE" | grep -qF '[ci run]'; then
+            echo "proceed=true" >> "$GITHUB_OUTPUT"
+            echo "the commit says [ci run]: proceeding"
+            exit 0
+          fi
+          echo "proceed=false" >> "$GITHUB_OUTPUT"
+          echo "no [ci run] in the commit: nothing is built"
+
+  build:
+    needs: guard
+    if: needs.guard.outputs.proceed == 'true'
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.2'
+          cache: true
+
+      - run: flutter config --enable-macos-desktop
+      - run: flutter pub get
+      - name: Build the macOS app
+        run: flutter build macos --release
+
+      - name: What the build produced
+        run: |
+          ls -la build/macos/Build/Products/Release/
+          codesign -dv --verbose=2 build/macos/Build/Products/Release/gexoplayer.app 2>&1 | head -10 || true
+
+      - name: Zip it
+        run: |
+          mkdir -p dist
+          ditto -c -k --sequesterRsrc --keepParent \
+            build/macos/Build/Products/Release/gexoplayer.app \
+            dist/GexoPlayer-macos-0.44.3-unsigned.zip
+          ls -la dist
+
+      # A build that compiles is not a build that runs. This starts the app with
+      # three tracks, waits for it to draw, and photographs the screen.
+      - name: Run it and photograph the screen
+        run: |
+          set -x
+          mkdir -p shots music
+          for n in 1 2 3; do
+            ffmpeg -hide_banner -loglevel error -y -f lavfi -i "anullsrc=r=44100:cl=mono" \
+              -t 90 -c:a libmp3lame -b:a 128k "music/track$n.mp3"
+          done
+          export GX_MPV_AO=null
+          open -a "$PWD/build/macos/Build/Products/Release/gexoplayer.app" --args \
+            "$PWD/music/track1.mp3" "$PWD/music/track2.mp3" "$PWD/music/track3.mp3" || true
+          sleep 20
+          pgrep -lf gexoplayer || echo "THE APP IS NOT RUNNING"
+          screencapture -x shots/macos-screen.png || echo "screencapture failed"
+          osascript -e 'tell application "System Events" to get name of every process whose background only is false' > shots/processes.txt 2>&1 || true
+          pkill -f gexoplayer || true
+          sleep 2
+
+      - name: Keep what the run wrote
+        if: always()
+        run: |
+          mkdir -p shots
+          find "$HOME/Library" -name 'gexoplayer.log' 2>/dev/null | head -3
+          f=$(find "$HOME/Library" -name 'gexoplayer.log' 2>/dev/null | head -1)
+          if [ -n "$f" ]; then cp "$f" shots/gexoplayer.log; fi
+          ls -la shots || true
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: macos-build
+          path: |
+            dist/
+            shots/
+          if-no-files-found: warn

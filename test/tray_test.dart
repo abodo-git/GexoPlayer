@@ -314,7 +314,8 @@ void main() {
     expect(traySupportedOn('windows'), isTrue);
     expect(traySupportedOn('linux'), isTrue,
         reason: 'the Linux build carries an AppIndicator host and a png icon');
+    expect(traySupportedOn('macos'), isTrue,
+        reason: 'the macOS menu bar takes a png through tray_manager');
     expect(traySupportedOn('android'), isFalse);
-    expect(traySupportedOn('macos'), isFalse);
   });
 }

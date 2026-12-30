@@ -61,7 +61,10 @@ Future<void> main(List<String> args) async {
   // The session is the notification, the lock screen and the media keys. Each
   // desktop answers with its own platform interface: audio_service_win on
   // Windows, MPRIS on Linux.
-  if (Platform.isAndroid || Platform.isWindows || Platform.isLinux) {
+  if (Platform.isAndroid ||
+      Platform.isWindows ||
+      Platform.isLinux ||
+      Platform.isMacOS) {
     session = await AudioServicePort.init();
   }
   // A phone interrupts: a call, the headphones coming out. Windows has no such

@@ -13,7 +13,7 @@ import 'strings.dart';
 /// macOS gets its own once it is built. One function, so the answer is in one
 /// place rather than scattered through platform checks.
 bool traySupportedOn(String platform) =>
-    platform == 'windows' || platform == 'linux';
+    platform == 'windows' || platform == 'linux' || platform == 'macos';
 
 /// What the tray menu can ask the player to do.
 enum GxTrayAction { playPause, previous, next, showHide, quit }

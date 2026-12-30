@@ -16,7 +16,7 @@ enum GxFrameMode { native, custom }
 // app can own: Windows through the runner's own window, Linux through GTK
 // and window_manager. The phone has no frame to draw.
 bool frameSupportedOn(String platform) =>
-    platform == 'windows' || platform == 'linux';
+    platform == 'windows' || platform == 'linux' || platform == 'macos';
 
 /// The launch flag that puts the system title bar back for one run.
 ///

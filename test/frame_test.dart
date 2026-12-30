@@ -47,6 +47,9 @@ void main() {
       expect(frameSupportedOn('linux'), isTrue,
           reason: 'the Linux runner owns its window through GTK and '
               'window_manager');
+      expect(frameSupportedOn('macos'), isTrue,
+          reason: 'the macOS runner owns its window through AppKit and '
+              'window_manager');
       expect(frameSupportedOn('android'), isFalse);
     });
 
