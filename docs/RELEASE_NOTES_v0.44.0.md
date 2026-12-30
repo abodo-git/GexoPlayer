@@ -1,7 +1,16 @@
 # GexoPlayer v0.44.0 - Windows
 
-Windows only. Two downloads: the installer (`GexoPlayer-Setup-0.44.0.exe`) and the
-portable zip (`GexoPlayer-windows-x64.zip`), which needs no install.
+Windows, plus a phone build of the same code.
+
+Three downloads:
+
+- `GexoPlayer-Setup-0.44.0.exe` - the installer for Windows.
+- `GexoPlayer-windows-x64.zip` - the portable Windows build: unzip it anywhere
+  and run `gexoplayer.exe`. No install.
+- `GexoPlayer-android-0.44.0-arm64.apk` - the phone app, for a 64-bit Android
+  device. It is built from the same code on every release and signed with a
+  development key, and it has not been through the testing the Windows build
+  has. Install it with "install unknown apps" allowed for your file manager.
 
 ## The window stays off the taskbar
 

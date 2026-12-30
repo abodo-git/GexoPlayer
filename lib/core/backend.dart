@@ -202,6 +202,20 @@ class MediaKitBackend implements AudioBackend {
         unawaited(
           GxAppLog.write('AF NOT taken: asked "$wanted", player holds "$got"'),
         );
+        // A filter the player cannot build is not a missing meter: mpv fails
+        // the whole track with "Audio filter initialized failed", so the file
+        // comes up as one that could not be played. Measured on a Windows run
+        // with twelve tagged MP3s. When the measuring filter is the only thing
+        // in the chain, it is dropped rather than the track.
+        if (_eqChain.isEmpty) {
+          try {
+            await platform.setProperty('af', '');
+            unawaited(GxAppLog.write('AF cleared: the meter is off rather '
+                'than a track that will not play'));
+          } catch (e) {
+            unawaited(GxAppLog.write('AF clear failed: $e'));
+          }
+        }
       }
       if (_eqChain.isNotEmpty && !got.contains('equalizer')) return false;
       return true;
