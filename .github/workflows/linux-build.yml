@@ -73,7 +73,7 @@ jobs:
       - name: Build the .deb
         run: |
           VERSION=$(grep -m1 '^version:' pubspec.yaml | sed 's/version: //' | cut -d+ -f1)
-          ./tool/linux/make_deb.sh "$VERSION" build/linux/x64/release/bundle dist
+          bash tool/linux/make_deb.sh "$VERSION" build/linux/x64/release/bundle dist
 
       - name: Install it and run the installed one
         run: |
@@ -160,6 +160,7 @@ jobs:
       - name: Keep what the run wrote
         if: always()
         run: |
+          mkdir -p shots
           find / -name 'gexoplayer.log' -newermt '-1 hour' 2>/dev/null | head -5
           for f in $(find "$HOME" -name 'gexoplayer.log' 2>/dev/null | head -1); do
             cp "$f" shots/gexoplayer.log || true
