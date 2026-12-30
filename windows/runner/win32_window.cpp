@@ -1,6 +1,8 @@
 #include "win32_window.h"
 
 #include <dwmapi.h>
+#include <cstdio>
+#include <cstdlib>
 #include <flutter_windows.h>
 
 #include "resource.h"
@@ -179,6 +181,35 @@ namespace {
 // clamp lands after the shell has finished placing the window.
 constexpr UINT kClampZoomedMessage = WM_APP + 0x51;
 
+// A line per window message that matters to the maximise question, in a file
+// the verification driver prints. Compiled in on purpose: the maximised rect
+// on a headless runner is the one thing that cannot be reasoned about from
+// here, and a line saying which path ran is worth more than another guess.
+void GxTrace(const char* what, HWND hwnd) {
+  const char* temp = getenv("TEMP");
+  if (temp == nullptr) {
+    return;
+  }
+  char path[MAX_PATH];
+  snprintf(path, MAX_PATH, "%s\\gx-clamp.log", temp);
+  FILE* f = nullptr;
+  if (fopen_s(&f, path, "a") != 0 || f == nullptr) {
+    return;
+  }
+  RECT r{};
+  GetWindowRect(hwnd, &r);
+  HMONITOR monitor = MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST);
+  MONITORINFO mi{};
+  mi.cbSize = sizeof(MONITORINFO);
+  GetMonitorInfo(monitor, &mi);
+  fprintf(f, "%s zoomed=%d style=0x%08lx rect=%ld,%ld..%ld,%ld work=%ld,%ld..%ld,%ld\n",
+          what, IsZoomed(hwnd) ? 1 : 0,
+          static_cast<unsigned long>(GetWindowLongPtr(hwnd, GWL_STYLE)), r.left,
+          r.top, r.right, r.bottom, mi.rcWork.left, mi.rcWork.top,
+          mi.rcWork.right, mi.rcWork.bottom);
+  fclose(f);
+}
+
 // Put a zoomed window inside the monitor's work area, so its bottom row is
 // above the taskbar instead of behind it. The window stays zoomed, so restore
 // still returns it to the size it had before.
@@ -201,8 +232,10 @@ void ClampZoomedWindow(HWND hwnd) {
     return;
   }
   clamping = true;
+  GxTrace("GX before clamp", hwnd);
   SetWindowPos(hwnd, nullptr, work.left, work.top, work.right - work.left,
                work.bottom - work.top, SWP_NOZORDER | SWP_NOACTIVATE);
+  GxTrace("GX after clamp", hwnd);
   clamping = false;
 }
 
@@ -240,6 +273,7 @@ Win32Window::MessageHandler(HWND hwnd,
     // bottom row above the taskbar instead of behind it.
     case WM_SYSCOMMAND: {
       if ((wparam & 0xFFF0) == SC_MAXIMIZE) {
+        GxTrace("GX syscommand maximize", hwnd);
         LRESULT result = DefWindowProc(window_handle_, message, wparam, lparam);
         HMONITOR monitor = MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST);
         MONITORINFO monitor_info{};
@@ -262,6 +296,7 @@ Win32Window::MessageHandler(HWND hwnd,
     // the shell asks, so a taskbar that has been moved to another edge or
     // resized is answered with the work area as it is now.
     case WM_GETMINMAXINFO: {
+      GxTrace("GX getminmaxinfo", hwnd);
       auto* info = reinterpret_cast<MINMAXINFO*>(lparam);
       HMONITOR monitor = MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST);
       MONITORINFO monitor_info{};
@@ -305,6 +340,7 @@ Win32Window::MessageHandler(HWND hwnd,
       // this one is a popup, and the message never arrives. So every size is
       // checked: while the window is zoomed it is held inside the work area,
       // and it stays zoomed, so restore is unchanged.
+      GxTrace("GX size", hwnd);
       ClampZoomedWindow(hwnd);
       // ShowWindow applies its own final placement after this message returns,
       // so the clamp is asked for once more from the message queue, where it is
@@ -322,6 +358,7 @@ Win32Window::MessageHandler(HWND hwnd,
     }
 
     case kClampZoomedMessage: {
+      GxTrace("GX posted clamp", hwnd);
       ClampZoomedWindow(hwnd);
       return 0;
     }

@@ -395,7 +395,7 @@ Save-Zoom $shot (Join-Path $Shots '07_transport.png') ($rect.Left + 60) ($rect.B
 # icon and right-click it, which is the gesture the menu is for.
 [GxWin]::SetForegroundWindow($h) | Out-Null
 Start-Sleep -Milliseconds 400
-Click-At ($close.X + $dirSign * 2 * 36) $close.Y
+Click-At ($close.X + $dirSign * 36) $close.Y
 Start-Sleep -Seconds 2
 $hidden = -not [GxWin]::IsWindowVisible($h)
 Write-Host "TRAY window hidden=$hidden"
@@ -434,6 +434,15 @@ if ($log -ne $null) {
   Copy-Item $log.FullName (Join-Path $Shots 'gexoplayer.log') -Force
   Write-Host "LOG $($log.FullName)"
   Get-Content $log.FullName -Tail 25 | ForEach-Object { Write-Host "LOG  $_" }
+}
+
+# The runner's own account of the maximise messages, when it wrote one.
+$trace = Join-Path $env:TEMP 'gx-clamp.log'
+if (Test-Path $trace) {
+  Copy-Item $trace (Join-Path $Shots 'gx-clamp.log') -Force
+  Get-Content $trace | Select-Object -Last 30 | ForEach-Object { Write-Host "CLAMP $_" }
+} else {
+  Write-Host 'CLAMP no trace file'
 }
 
 if ($script:failures.Count -gt 0) {
