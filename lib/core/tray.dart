@@ -156,13 +156,13 @@ class GxTrayController {
       await tray.show();
       _started = true;
       await refresh();
-      unawaited(GxAppLog.write('TRAY started'));
+      await GxAppLog.write('TRAY started');
     } catch (e) {
       // A tray icon that does not start is a machine without one; the window
       // stays as it is and the app keeps working. Said in the log, because a
       // verification run has to be able to tell "no tray here" from "the tray
       // button did nothing".
-      unawaited(GxAppLog.write('TRAY start failed: $e'));
+      await GxAppLog.write('TRAY start failed: $e');
     }
   }
 
@@ -268,9 +268,9 @@ class GxTrayController {
   Future<void> hideToTray() async {
     try {
       await window.hide();
-      unawaited(GxAppLog.write('TRAY hide done, visible=${window.visible}'));
+      await GxAppLog.write('TRAY hide done, visible=${window.visible}');
     } catch (e) {
-      unawaited(GxAppLog.write('TRAY hide failed: $e'));
+      await GxAppLog.write('TRAY hide failed: $e');
     }
     await refresh();
   }

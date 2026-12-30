@@ -143,8 +143,8 @@ class WindowsTrayIcon with TrayListener implements TrayIconPort {
       });
       return shown ?? false;
     } catch (_) {
-      // An older runner has no such channel. The system menu is still set, so
-      // the icon keeps working; nothing is reported because nothing is lost.
+      // error carries nothing: an older runner has no such channel, and the
+      // system menu it was given is still set, so the icon keeps working.
       return false;
     }
   }

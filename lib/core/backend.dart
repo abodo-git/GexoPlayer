@@ -92,7 +92,7 @@ class MediaKitBackend implements AudioBackend {
           final ao = Platform.environment['GX_MPV_AO'];
           if (ao != null && ao.isNotEmpty) {
             await platform.setProperty('ao', ao);
-            unawaited(GxAppLog.write('MPV ao=$ao (GX_MPV_AO)'));
+            await GxAppLog.write('MPV ao=$ao (GX_MPV_AO)');
           }
         } catch (e) {
           // Without this the ceiling stays at the player's default, so the
