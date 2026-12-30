@@ -172,7 +172,13 @@ void main() {
       final sub = engine.level.listen(seen.add);
       await Future<void>.delayed(AudioEngine.levelPoll * 1.5);
       if (onWindows) {
-        expect(seen, isEmpty, reason: 'the meter is not offered on Windows');
+        // The stream still ticks - a meter with no reading is a bar at zero -
+        // but nothing is asked of mpv, which is the rule: there is no filter
+        // there to read and the property read is what took the process down.
+        expect(seen, everyElement(0.0),
+            reason: 'the bar stays at zero: no reading ever arrives');
+        expect(fake.propertyReads, isEmpty,
+            reason: 'the meter is not offered on Windows');
         await sub.cancel();
         return;
       }
