@@ -1,5 +1,7 @@
 #include "tray_menu.h"
 
+#include <windowsx.h>
+
 #include <algorithm>
 
 namespace {
