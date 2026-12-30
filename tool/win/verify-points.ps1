@@ -160,6 +160,17 @@ New-Item -ItemType Directory -Force -Path $mpvDir | Out-Null
 Set-Content -Path (Join-Path $mpvDir 'mpv.conf') -Value @('ao=null', 'audio-display=no') -Encoding ascii
 Write-Host "MPV config $(Join-Path $mpvDir 'mpv.conf')"
 
+# The language he actually uses. A fresh machine opens in English, and every
+# screenshot he is meant to read should be the app he has, so the saved state
+# is seeded with Arabic before the first launch rather than clicked through:
+# the state file is tolerant of the keys it does not find, and the app reads
+# this one on the way up.
+$support = Join-Path $env:APPDATA 'com.gexotech\gexoplayer'
+New-Item -ItemType Directory -Force -Path $support | Out-Null
+$stateFile = Join-Path $support 'gexoplayer_state.json'
+Set-Content -Path $stateFile -Value '{"lang":"ar"}' -Encoding utf8
+Write-Host "STATE $stateFile lang=ar"
+
 # --- launch -----------------------------------------------------------------
 Write-Host "EXE $Exe"
 $app = Start-Process -FilePath $Exe -ArgumentList "`"$wav`"" -PassThru
@@ -247,34 +258,21 @@ if ($close -eq $null) {
 } else {
   $closeScreenX = $close.X
   $closeScreenY = $close.Y
-  $dashX = $closeScreenX - 3 * 36
-  $moreX = $dashX - 52
-  $quickX = $moreX - 52
+  # The header is mirrored in Arabic: the same buttons, in the same order from
+  # the near edge, on the other side of the window.
+  $dirSign = -1
+  $dashX = $closeScreenX + $dirSign * 3 * 36
+  $moreX = $dashX + $dirSign * 52
+  $quickX = $moreX + $dirSign * 52
   Write-Host "HEADER close=$closeScreenX,$closeScreenY dash=$dashX more=$moreX quick=$quickX"
 }
 
 
-# --- the language he actually uses ------------------------------------------
-# The app opens in English on a fresh machine. Every screenshot he is meant to
-# read should be the app he has, so the driver switches it through the settings
-# sheet the way a person would, and checks the switch took before going on.
-if ($close -ne $null) {
-  Click-At ($dashX - 52) $closeScreenY
-  Start-Sleep -Milliseconds 700
-  $menuMidX = [int]($rect.Left + ($rect.Right - $rect.Left) / 2)
-  Click-At $menuMidX ([int]($closeScreenY + 40))
-  Start-Sleep -Seconds 2
-  Save-Screen (Join-Path $Shots '02a_settings_en.png') $rect.Left $rect.Top ($rect.Right - $rect.Left) ([Math]::Min(700, $rect.Bottom - $rect.Top))
-  # The language chips are the first row of the sheet: العربية then English.
-  $sheetTop = [int]($rect.Top + ($rect.Bottom - $rect.Top) * 0.22)
-  Click-At ([int]($rect.Left + 70)) ([int]($sheetTop + 90))
-  Start-Sleep -Seconds 2
-  Save-Screen (Join-Path $Shots '02b_after_arabic.png') $rect.Left $rect.Top ($rect.Right - $rect.Left) ([Math]::Min(700, $rect.Bottom - $rect.Top))
-  [System.Windows.Forms.SendKeys]::SendWait('{ESC}')
-  Start-Sleep -Milliseconds 800
-  $rect = Get-ClientRectOnScreen $h
-  Save-Screen (Join-Path $Shots '02c_window_arabic.png') $rect.Left $rect.Top ($rect.Right - $rect.Left) ($rect.Bottom - $rect.Top)
-}
+# --- the window in the language he reads ------------------------------------
+# Seeded before launch, so this is the check that it took: Arabic text, and
+# the list rows and their text running right to left.
+Save-Screen (Join-Path $Shots '02a_window_arabic.png') $rect.Left $rect.Top ($rect.Right - $rect.Left) ([Math]::Min(700, $rect.Bottom - $rect.Top))
+Save-Zoom (Join-Path $Shots '02a_window_arabic.png') (Join-Path $Shots '02b_bottom_arabic.png') 0 ([Math]::Max(0, ($rect.Bottom - $rect.Top) - 170)) ($rect.Right - $rect.Left) 170 2
 
 # --- the tools row's A-B chip, found by its own border ----------------------
 # The pills are drawn with a 1px border in the palette's border tone, which is
@@ -308,10 +306,27 @@ function Find-Pills([string]$path, [int]$bandTop, [int]$bandHeight) {
 $pills = Find-Pills $shot ($rect.Top + ($rect.Bottom - $rect.Top) - 130) 70
 Write-Host "PILLS $($pills.Count): $(($pills | ForEach-Object { "$($_[0])..$($_[1])" }) -join ' ')"
 if ($pills.Count -ge 3) {
-  $ab = $pills[2]
-  $abX = [int](($ab[0] + $ab[1]) / 2)
+  # A pill's border can be found in two runs (left edge, right edge) when the
+  # fill between them is not the border tone, so the third pill runs to the
+  # end of the next run when that run starts within the same chip.
+  $abStart = $pills[2][0]
+  $abEnd = $pills[2][1]
+  if ($pills.Count -ge 4 -and ($pills[3][0] - $abEnd) -le 30) { $abEnd = $pills[3][1] }
+  $abX = [int](($abStart + $abEnd) / 2)
   $abY = [int]($rect.Bottom - 130 + 35)
-  Write-Host "AB chip at $abX,$abY"
+  # The row's own centre, from the pixels the chip is drawn in: a chip's tap
+  # target is taller than its border, and a click below it lands on a neighbour.
+  $img = [System.Drawing.Bitmap]::FromFile($shot)
+  $ys = @()
+  for ($yy = ($rect.Bottom - 130); $yy -lt [Math]::Min($rect.Bottom - 60, $img.Height); $yy++) {
+    for ($xx = $abStart; $xx -le $abEnd; $xx++) {
+      $c = $img.GetPixel($xx, $yy)
+      if ([Math]::Abs($c.R - 58) -lt 30 -and [Math]::Abs($c.G - 44) -lt 30 -and [Math]::Abs($c.B - 77) -lt 30) { $ys += $yy; break }
+    }
+  }
+  $img.Dispose()
+  if ($ys.Count -gt 0) { $abY = [int](($ys[0] + $ys[$ys.Count - 1]) / 2) }
+  Write-Host "AB chip at $abX,$abY (x $abStart..$abEnd)"
 
   Click-At $abX $abY
   Save-Screen (Join-Path $Shots '03_ab_a_set.png') $rect.Left ([Math]::Max(0, $rect.Bottom - 170)) ($rect.Right - $rect.Left) 170
@@ -363,9 +378,10 @@ Save-Zoom $shot (Join-Path $Shots '07_transport.png') ($rect.Left + 60) ($rect.B
 
   # --- point 5: the settings panel ----------------------------------------
   Click-At $moreX $closeScreenY
-  Start-Sleep -Milliseconds 500
-  # The first row of the menu is Settings.
-  Click-At ([int]($rect.Left + ($rect.Right - $rect.Left) / 2)) ([int]($closeScreenY + 40))
+  Start-Sleep -Milliseconds 700
+  # The menu is drawn against the window's near edge, not under the button, and
+  # its first row is Settings: 74px below the top of the client area.
+  Click-At ([int]($rect.Left + 90)) ([int]($rect.Top + 74))
   Save-Screen (Join-Path $Shots '11_settings_top.png') $rect.Left $rect.Top ($rect.Right - $rect.Left) ([Math]::Min(700, $rect.Bottom - $rect.Top))
   Wheel ([int]($rect.Left + ($rect.Right - $rect.Left) / 2)) ([int]($rect.Top + ($rect.Bottom - $rect.Top) / 2)) -6
   Save-Screen (Join-Path $Shots '12_settings_middle.png') $rect.Left $rect.Top ($rect.Right - $rect.Left) ([Math]::Min(700, $rect.Bottom - $rect.Top))
@@ -379,7 +395,7 @@ Save-Zoom $shot (Join-Path $Shots '07_transport.png') ($rect.Left + 60) ($rect.B
 # icon and right-click it, which is the gesture the menu is for.
 [GxWin]::SetForegroundWindow($h) | Out-Null
 Start-Sleep -Milliseconds 400
-Click-At ($close.X - 2 * 36) $close.Y
+Click-At ($close.X + $dirSign * 2 * 36) $close.Y
 Start-Sleep -Seconds 2
 $hidden = -not [GxWin]::IsWindowVisible($h)
 Write-Host "TRAY window hidden=$hidden"
