@@ -44,7 +44,9 @@ void main() {
         GxFrameMode.native,
       );
       expect(frameSupportedOn('windows'), isTrue);
-      expect(frameSupportedOn('linux'), isFalse);
+      expect(frameSupportedOn('linux'), isTrue,
+          reason: 'the Linux runner owns its window through GTK and '
+              'window_manager');
       expect(frameSupportedOn('android'), isFalse);
     });
 

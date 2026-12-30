@@ -310,11 +310,10 @@ void main() {
     });
   });
 
-  test('the tray is Windows only for now', () {
+  test('the tray is on the two desktops and not on the phone', () {
     expect(traySupportedOn('windows'), isTrue);
-    expect(traySupportedOn('linux'), isFalse,
-        reason: 'Linux needs GTK headers and an AppIndicator host, neither of '
-            'which the build has');
+    expect(traySupportedOn('linux'), isTrue,
+        reason: 'the Linux build carries an AppIndicator host and a png icon');
     expect(traySupportedOn('android'), isFalse);
     expect(traySupportedOn('macos'), isFalse);
   });

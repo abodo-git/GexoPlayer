@@ -12,7 +12,11 @@ enum GxFrameMode { native, custom }
 /// Windows only, for the same reason the tray is: the caption is drawn to
 /// Windows' own conventions - buttons at the top right, a 32px strip, drag to
 /// snap - and the phone has no window to draw it on.
-bool frameSupportedOn(String platform) => platform == 'windows';
+// The frame is drawn by the app on the two desktops that have a window the
+// app can own: Windows through the runner's own window, Linux through GTK
+// and window_manager. The phone has no frame to draw.
+bool frameSupportedOn(String platform) =>
+    platform == 'windows' || platform == 'linux';
 
 /// The launch flag that puts the system title bar back for one run.
 ///

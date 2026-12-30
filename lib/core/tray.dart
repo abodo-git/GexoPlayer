@@ -7,11 +7,13 @@ import 'strings.dart';
 
 /// Whether this platform gets a tray icon.
 ///
-/// Windows only, for now, and deliberately: the phone has a notification and
-/// no tray, and the Linux desktop needs GTK headers and an AppIndicator host
-/// that neither the build nor the test machine has. One function, so the
-/// answer is in one place rather than scattered through platform checks.
-bool traySupportedOn(String platform) => platform == 'windows';
+/// Windows and Linux: both desktops have a tray, and both reach it through
+/// tray_manager - an .ico through the shell on Windows, a .png through an
+/// AppIndicator host on Linux. The phone has a notification and no tray, and
+/// macOS gets its own once it is built. One function, so the answer is in one
+/// place rather than scattered through platform checks.
+bool traySupportedOn(String platform) =>
+    platform == 'windows' || platform == 'linux';
 
 /// What the tray menu can ask the player to do.
 enum GxTrayAction { playPause, previous, next, showHide, quit }

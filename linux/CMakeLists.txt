@@ -13,6 +13,14 @@ set(APPLICATION_ID "com.gexotech.gexoplayer")
 # versions of CMake.
 cmake_policy(SET CMP0063 NEW)
 
+# tray_manager's Linux side calls app_indicator_new, which libayatana marks
+# deprecated in favour of its own name, and the generated plugin build turns
+# every warning into an error - so the plugin's deprecation stopped the whole
+# Linux build before it started. The call is the plugin's and not ours; this
+# keeps the deprecation a warning here, for every target below, and leaves the
+# rest of the warnings as errors.
+add_compile_options(-Wno-error=deprecated-declarations)
+
 # Load bundled libraries from the lib/ directory relative to the binary.
 set(CMAKE_INSTALL_RPATH "$ORIGIN/lib")
 

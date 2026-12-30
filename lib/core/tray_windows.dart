@@ -54,7 +54,12 @@ class WindowsTrayIcon with TrayListener implements TrayIconPort {
     // LoadImage(..., IMAGE_ICON, ..., LR_LOADFROMFILE), which does not read a
     // PNG. The load returned NULL, the shell drew an empty slot, and the plugin
     // still answered true, so nothing anywhere reported a failure.
-    final icon = 'assets/tray_icon.ico';
+    // An .ico on Windows and a .png on Linux: the Windows shell loads the icon
+    // with LoadImage, which does not read a PNG, and the Linux AppIndicator host
+    // takes a PNG and has no use for an .ico.
+    final icon = Platform.isWindows
+        ? 'assets/tray_icon.ico'
+        : 'assets/tray_icon.png';
     await trayManager.setIcon(icon);
     // The plugin cannot tell us the load failed, so the one thing that can be
     // checked is that the file it was pointed at is really there. A missing
