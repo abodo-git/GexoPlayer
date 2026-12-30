@@ -107,7 +107,10 @@ function Mouse-Move([int]$x, [int]$y) {
 function Wheel([int]$x, [int]$y, [int]$clicks) {
   [GxWin]::SetCursorPos($x, $y) | Out-Null
   Start-Sleep -Milliseconds 100
-  [GxWin]::mouse_event(0x0800, 0, 0, $clicks * 120, [UIntPtr]::Zero)
+  # mouse_event takes the wheel delta as a UInt32 holding a signed value, so a
+  # scroll up (negative delta) has to be handed over as its bit pattern.
+  $delta = [BitConverter]::ToUInt32([BitConverter]::GetBytes([int]($clicks * 120)), 0)
+  [GxWin]::mouse_event(0x0800, 0, 0, $delta, [UIntPtr]::Zero)
   Start-Sleep -Milliseconds 500
 }
 

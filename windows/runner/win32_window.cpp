@@ -270,25 +270,12 @@ Win32Window::MessageHandler(HWND hwnd,
       // this one is a popup, and the message never arrives. So every size is
       // checked: while the window is zoomed it is held inside the work area,
       // and it stays zoomed, so restore is unchanged.
-      static bool clamping = false;
-      if (IsZoomed(hwnd) && !clamping) {
-        HMONITOR monitor = MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST);
-        MONITORINFO monitor_info{};
-        monitor_info.cbSize = sizeof(MONITORINFO);
-        RECT window_rect{};
-        if (GetMonitorInfo(monitor, &monitor_info) &&
-            GetWindowRect(hwnd, &window_rect)) {
-          const RECT& work = monitor_info.rcWork;
-          if (window_rect.left != work.left || window_rect.top != work.top ||
-              window_rect.right != work.right ||
-              window_rect.bottom != work.bottom) {
-            clamping = true;
-            SetWindowPos(hwnd, nullptr, work.left, work.top,
-                         work.right - work.left, work.bottom - work.top,
-                         SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED);
-            clamping = false;
-          }
-        }
+      ClampZoomedWindow(hwnd);
+      // ShowWindow applies its own final placement after this message returns,
+      // so the clamp is asked for once more from the message queue, where it is
+      // the last word on the size.
+      if (IsZoomed(hwnd)) {
+        PostMessage(hwnd, kClampZoomedMessage, 0, 0);
       }
       RECT rect = GetClientArea();
       if (child_content_ != nullptr) {
@@ -296,6 +283,11 @@ Win32Window::MessageHandler(HWND hwnd,
         MoveWindow(child_content_, rect.left, rect.top, rect.right - rect.left,
                    rect.bottom - rect.top, TRUE);
       }
+      return 0;
+    }
+
+    case kClampZoomedMessage: {
+      ClampZoomedWindow(hwnd);
       return 0;
     }
 
