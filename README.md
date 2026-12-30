@@ -49,15 +49,24 @@ A fast, keyboard-first music player for Windows, built with Flutter and libmpv.
 
 ## Install
 
-Two downloads, both from the [latest release](https://github.com/abodo-git/GexoPlayer/releases/latest):
+From the [latest release](https://github.com/abodo-git/GexoPlayer/releases/latest).
 
-- **Installer** — [GexoPlayer-Setup-0.44.2.exe](https://github.com/abodo-git/GexoPlayer/releases/download/v0.44.2/GexoPlayer-Setup-0.44.2.exe).
+**Windows**
+
+- **Installer** — [GexoPlayer-Setup-0.44.3.exe](https://github.com/abodo-git/GexoPlayer/releases/download/v0.44.3/GexoPlayer-Setup-0.44.3.exe).
   Installs for the current user and adds a Start menu entry.
-- **Portable** — [GexoPlayer-windows-x64.zip](https://github.com/abodo-git/GexoPlayer/releases/download/v0.44.2/GexoPlayer-windows-x64.zip).
+- **Portable** — [GexoPlayer-windows-x64.zip](https://github.com/abodo-git/GexoPlayer/releases/download/v0.44.3/GexoPlayer-windows-x64.zip).
   This is the portable build: unzip it anywhere and run `gexoplayer.exe`. No
   install, no registry, no files outside its own folder.
 
-Windows only for now; see [what it does not do](#what-it-does-not-do).
+**Linux**
+
+- **Debian package** — [GexoPlayer-linux-0.44.3-amd64.deb](https://github.com/abodo-git/GexoPlayer/releases/download/v0.44.3/GexoPlayer-linux-0.44.3-amd64.deb).
+  `sudo dpkg -i GexoPlayer-linux-0.44.3-amd64.deb`, then run `gexoplayer`. It
+  needs GTK 3, libmpv and an AppIndicator host; apt resolves them.
+
+macOS builds from the same code and there is no download for it yet; see
+[what it does not do](#what-it-does-not-do).
 
 ### About the SmartScreen warning
 
@@ -89,10 +98,11 @@ come from the same pipeline you can read in `.github/workflows/`.
 
 ## What it does not do
 
-- **It is a Windows app.** The same Flutter code builds for Android, and an
-  arm64 APK is attached to each release as a preview. It has not been run on a
-  phone yet, so treat it as unfinished: the Windows build is the one that has
-  been through the testing.
+- **The Windows build is the one that has been tested hardest.** The same code
+  builds for Linux (a Debian package, with its own window and tray icon and
+  media keys through MPRIS) and for Android (an arm64 APK, a preview that has
+  not been run on a phone). macOS builds but has no download yet, and its menu
+  bar and window have not been looked at on a real screen.
 - **No streaming, no accounts, no cloud.** It plays the files you point it at.
 - **No video.** Cover art and lyrics are shown; video files are not played.
 - **Lyrics need a file.** Synced lyrics come from a `.lrc` file beside the
