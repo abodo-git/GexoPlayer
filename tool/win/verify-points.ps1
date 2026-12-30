@@ -214,8 +214,13 @@ Assert-That ($winRect.Right -le $work.Right) 'the window ends at or inside the r
 [GxWin]::ShowWindow($h, 3) | Out-Null   # SW_MAXIMIZE
 Start-Sleep -Seconds 2
 [GxWin]::GetWindowRect($h, [ref]$winRect) | Out-Null
-Write-Host "MAXIMISED rect $($winRect.Left),$($winRect.Top)..$($winRect.Right),$($winRect.Bottom)"
-Assert-That ($winRect.Bottom -le $work.Bottom + 1) 'a maximised window stops at the bottom of the work area'
+$zoomRect = Get-ClientRectOnScreen $h
+Write-Host "MAXIMISED rect $($winRect.Left),$($winRect.Top)..$($winRect.Right),$($winRect.Bottom); client $($zoomRect.Left),$($zoomRect.Top)..$($zoomRect.Right),$($zoomRect.Bottom); work $($work.Left),$($work.Top)..$($work.Right),$($work.Bottom)"
+# The question is what a person sees, and that is the client area: a frameless
+# window still carries an invisible resize frame, so its window rect is 8px
+# wider than the pixels it draws. The client area is what must stay clear of
+# the taskbar.
+Assert-That ($zoomRect.Bottom -le $work.Bottom + 1) 'a maximised window stops at the bottom of the work area'
 Save-Screen (Join-Path $Shots '02_maximised.png') $screen.X $screen.Y $screen.Width $screen.Height
 Save-Zoom (Join-Path $Shots '02_maximised.png') (Join-Path $Shots '02_maximised_bottom.png') $work.Left ([Math]::Max(0, $work.Bottom - 140)) $work.Width 140 2
 [GxWin]::ShowWindow($h, 9) | Out-Null   # SW_RESTORE
@@ -379,8 +384,8 @@ Save-Zoom $shot (Join-Path $Shots '07_transport.png') ($rect.Left + 60) ($rect.B
   Write-Host 'OPEN the three-dot menu was clicked; the shot shows where its rows landed'
 
   # --- point 5: the settings panel ----------------------------------------
-  Click-At $moreX $closeScreenY
-  Start-Sleep -Milliseconds 700
+  # The menu from the shot above is still open: clicking the button again would
+  # close it, and the next click would land on the header.
   # The menu is drawn against the window's near edge, not under the button, and
   # its first row is Settings: 74px below the top of the client area.
   # The menu is drawn against the window's near edge, which is the right one in
