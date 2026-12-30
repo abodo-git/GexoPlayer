@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gexoplayer/core/audio_engine.dart';
 import 'package:gexoplayer/core/audio_level.dart';
@@ -32,6 +34,13 @@ void main() {
       expect(levelFromDbfs(-30), closeTo(0.5, 1e-9));
     });
   });
+
+  // Windows has no measuring filter: mpv there fails the graph and the track
+  // with it, so the engine does not offer one at all (audio_engine.dart,
+  // _setLevelFilter). The meter's own arithmetic is tested above and is the
+  // same everywhere; what follows is the wiring, and on Windows the wiring is
+  // "nothing is put in the chain and nothing is read".
+  final onWindows = Platform.isWindows;
 
   group('the meter', () {
     test('rises at once and falls slowly', () {
@@ -100,6 +109,14 @@ void main() {
 
       final sub = engine.level.listen((_) {});
       await Future<void>.delayed(Duration.zero);
+      if (onWindows) {
+        expect(fake.filter, isNot(contains('astats')),
+            reason: 'the meter is not offered on Windows: the graph cannot be '
+                'built there and a track is worth more than a bar');
+        expect(fake.filter, isNot(contains(AudioEngine.levelFilterLabel)));
+        await sub.cancel();
+        return;
+      }
       expect(
         fake.filter,
         contains(AudioEngine.levelFilterLabel),
@@ -126,6 +143,13 @@ void main() {
       final sub = engine.level.listen((_) {});
       // One poll interval, so the timer has actually asked for a reading.
       await Future<void>.delayed(AudioEngine.levelPoll * 1.5);
+      if (onWindows) {
+        expect(fake.propertyReads, isEmpty,
+            reason: 'no filter is in the chain, so there is no reading to ask '
+                'for and nothing that can crash the player');
+        await sub.cancel();
+        return;
+      }
       expect(fake.propertyReads, contains(AudioEngine.levelProperty()));
       expect(
         fake.propertyReads,
@@ -147,6 +171,11 @@ void main() {
       final seen = <double>[];
       final sub = engine.level.listen(seen.add);
       await Future<void>.delayed(AudioEngine.levelPoll * 1.5);
+      if (onWindows) {
+        expect(seen, isEmpty, reason: 'the meter is not offered on Windows');
+        await sub.cancel();
+        return;
+      }
       expect(fake.propertyReads, contains(AudioEngine.levelProperty()));
       expect(engine.meter.lastReadFailed, isTrue,
           reason: 'an empty answer is a failed read, not silence');
@@ -165,6 +194,13 @@ void main() {
       final chainLabel = RegExp(r'@([A-Za-z0-9_]+):lavfi').firstMatch(fake.filter)?.group(1);
       final pathLabel =
           AudioEngine.levelProperty().split('/')[1];
+      if (onWindows) {
+        expect(chainLabel, isNull,
+            reason: 'no measuring filter is put in the chain on Windows');
+        expect(pathLabel, 'gxlevel');
+        await sub.cancel();
+        return;
+      }
       expect(chainLabel, isNotNull, reason: 'the measuring filter carries a label');
       expect(pathLabel, chainLabel, reason: 'one name for the filter and its metadata');
       await sub.cancel();
@@ -180,6 +216,12 @@ void main() {
       final sub = engine.level.listen((_) {});
       await Future<void>.delayed(Duration.zero);
       expect(fake.filter, contains('equalizer='), reason: 'one chain, both jobs');
+      if (onWindows) {
+        expect(fake.filter, isNot(contains('astats')),
+            reason: 'the equaliser is the whole chain on Windows');
+        await sub.cancel();
+        return;
+      }
       expect(fake.filter, contains('astats'));
 
       await sub.cancel();

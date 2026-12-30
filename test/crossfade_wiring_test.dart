@@ -828,6 +828,16 @@ void main() {
     // The meter is turned on in the middle of the ramp.
     final sub = engine.level.listen((_) {});
     await Future<void>.delayed(Duration.zero);
+    if (Platform.isWindows) {
+      // Windows has no measuring filter at all, so what this holds there is
+      // that turning the meter on changes neither side's chain and the
+      // handover still happens.
+      expect(second.filter, isNot(contains('astats')));
+      await Future<void>.delayed(const Duration(milliseconds: 400));
+      expect(engine.audible, same(second));
+      await sub.cancel();
+      return;
+    }
     expect(second.filter, contains('astats'),
         reason: 'the side taking over has the measuring filter in its chain');
 
