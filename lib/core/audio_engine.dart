@@ -501,7 +501,11 @@ class AudioEngine {
   }
 
   Future<void> _pollLevel() async {
-    if (!playing) {
+    // No measuring filter in the chain means no level property to read. Asking
+    // the player for a property it does not have is what took the process down
+    // in the Windows run that found this, so the read only happens when the
+    // meter's filter is actually in the chain.
+    if (!playing || !_levelFilter) {
       // Not playing is not silence: the bar falls on its own and the reading
       // is recorded as failed, so a caller can tell the two apart.
       _levelCtl.add(meter.step(null));
@@ -513,6 +517,15 @@ class AudioEngine {
   }
 
   Future<void> _setLevelFilter(bool on) async {
+    // On Windows the measuring filter is not offered at all. mpv there fails
+    // the graph ("Audio filter initialized failed!") and the track with it,
+    // and the level property the missing filter would have provided is not
+    // there to read. A meter that draws nothing is the smaller loss, and it
+    // cannot take a track down.
+    if (Platform.isWindows) {
+      _levelFilter = false;
+      return;
+    }
     if (_levelFilter == on) return;
     _levelFilter = on;
     // astats measures and passes the audio through untouched, and it is only in
