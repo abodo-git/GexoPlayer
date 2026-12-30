@@ -313,16 +313,15 @@ Start-Sleep -Milliseconds 500
 Start-Sleep -Milliseconds 400
 Set-Content -Path $traySignal -Value 'open' -Encoding ascii
 Start-Sleep -Seconds 3
-# The menu opens at the tray icon, in the corner of the screen, so the window
-# is stretched over the whole work area first: then the menu is drawn on the
-# app rather than beside it, and the picture does not carry the runner's
-# desktop. A few pixels past the client's edge are included, because the menu
-# sits closer to the screen's edge than a window's client area can reach.
-[GxWin]::SetWindowPos($script:h, [IntPtr]::Zero, $work.X, $work.Y, $work.Width, $work.Height, 0x0004) | Out-Null
+# The menu opens at the tray icon in the screen's bottom-right corner, and it is
+# kept 8px inside the work area. The window is moved so its client area reaches
+# that same edge, and the picture is the window alone: the menu lands on the app
+# instead of beside it, and nothing of the runner's desktop is in the frame.
+[GxWin]::SetWindowPos($script:h, [IntPtr]::Zero, ($work.Right - $wideW), $work.Y, $wideW, $work.Height, 0x0004) | Out-Null
 Start-Sleep -Seconds 2
 [GxWin]::SetForegroundWindow($script:h) | Out-Null
 $rect = Get-ClientRectOnScreen
-Save-Screen (Join-Path $Shots '09-tray-menu.png') $rect.Left $rect.Top ($work.Right - $rect.Left) ($work.Bottom - $rect.Top)
+Save-Screen (Join-Path $Shots '09-tray-menu.png') $rect.Left $rect.Top ($rect.Right - $rect.Left) ($rect.Bottom - $rect.Top)
 [System.Windows.Forms.SendKeys]::SendWait('{ESC}')
 Start-Sleep -Milliseconds 600
 
