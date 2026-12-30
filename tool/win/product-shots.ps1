@@ -256,15 +256,22 @@ if ($groups.Count -ge 3) {
   Click-At $abX $abY
   Start-Sleep -Milliseconds 600
   Click-At $abX $abY
-  Start-Sleep -Milliseconds 600
+  # Clearing the passage raises "Loop cleared", and a notice raised here is
+  # still on screen two steps later: it sat at the bottom of the quick add and
+  # sort menu pictures. Waited out here, where it is raised, so every picture
+  # after this one shows the app's own bar and nothing else.
+  Start-Sleep -Seconds 6
 }
 
 # --- 4. the settings panel ------------------------------------------------
-# The header's overflow menu opens against the window's near edge, and its
-# first row is Settings.
+# The header's overflow menu opens under the button that opened it, and its
+# first row is Settings. The button is the fourth control from the left in
+# Arabic, so the rows are clicked at the same x as the button: the panel used
+# to be window-wide with its rows at the far edge, which is what put this click
+# 800px to the right of the menu.
 Click-At ([int]($rect.Left + 190)) ([int]($rect.Top + 30))
 Start-Sleep -Milliseconds 700
-Click-At ([int]($rect.Right - 90)) ([int]($rect.Top + 74))
+Click-At ([int]($rect.Left + 190)) ([int]($rect.Top + 74))
 Start-Sleep -Seconds 2
 Save-Screen (Join-Path $Shots '04-settings.png') $rect.Left $rect.Top ($rect.Right - $rect.Left) ($rect.Bottom - $rect.Top)
 [System.Windows.Forms.SendKeys]::SendWait('{ESC}')
@@ -289,7 +296,7 @@ Start-Sleep -Milliseconds 700
 # back, and photograph the two together.
 Click-At ([int]($rect.Left + 190)) ([int]($rect.Top + 30))
 Start-Sleep -Milliseconds 800
-Click-At ([int]($rect.Right - 90)) ([int]($rect.Top + 231))
+Click-At ([int]($rect.Left + 190)) ([int]($rect.Top + 231))
 Start-Sleep -Seconds 2
 Save-Screen (Join-Path $Shots '07-sort-bar.png') $rect.Left $rect.Top ($rect.Right - $rect.Left) ($rect.Bottom - $rect.Top)
 
@@ -312,7 +319,11 @@ Start-Sleep -Milliseconds 500
 # The menu opens at the cursor and is kept inside the work area, so the cursor
 # is put where the whole panel lands on the window: at the tray corner it is
 # clamped to the screen edge and the last of every row is outside the frame.
-[GxWin]::SetCursorPos(($work.Right - 420), ($work.Bottom - 8)) | Out-Null
+# The panel is drawn with its bottom edge just above the cursor and then
+# clamped into the work area, so a cursor on the work area's last pixel put the
+# panel's bottom edge on the picture's: the quit row was cut. Parked a panel's
+# height further up, the whole panel lands on the window with room under it.
+[GxWin]::SetCursorPos(($work.Right - 420), ($work.Bottom - 240)) | Out-Null
 Start-Sleep -Milliseconds 400
 Set-Content -Path $traySignal -Value 'open' -Encoding ascii
 Start-Sleep -Seconds 3

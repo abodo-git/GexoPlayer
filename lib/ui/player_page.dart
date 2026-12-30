@@ -4518,15 +4518,24 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
             ],
           ),
           MenuAnchor(
-            // The maximumSize that sat here is gone for the same reason as the
-            // playlists menu's: raising it to 2000 moved nothing. What caps this
-            // menu's width is the maxWidth handed to _moreMenuChildren, which
-            // each item's container constrains itself to. Measured at 420x600
-            // with 2x text: 11 items at 16..277 with the maximumSize and at
-            // 16..277 without it, so the knob never held anything.
+            // The same rule the quick add menu was fixed with, and the same
+            // fault it fixed: a window-wide minimum made the panel as wide as
+            // the window, so in Arabic its rows sat at the far end of it. The
+            // button is on the left of this header in Arabic, and the menu was
+            // photographed at x=830..984 in a 984-wide window, 640px from the
+            // button that opened it, with every row running off the right edge.
+            //
+            // What caps the width is the maxWidth handed to _moreMenuChildren,
+            // which each item's container holds itself to, so the panel hugs
+            // its own rows and hangs under its button. The maximum keeps a long
+            // Arabic label inside the window; MenuAnchor clamps the rest.
+            // test/more_menu_anchor_test.dart measures where it lands.
             style: MenuStyle(
-              minimumSize: WidgetStatePropertyAll(
-                Size(MediaQuery.sizeOf(context).width - 16, 0),
+              maximumSize: WidgetStatePropertyAll(
+                Size(
+                  MediaQuery.sizeOf(context).width - 16,
+                  MediaQuery.sizeOf(context).height - 16,
+                ),
               ),
             ),
             builder: (context, controller, child) => GxIconButton(
@@ -5282,6 +5291,9 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     // one to find out, which is the press that loses their arrangement.
     MenuItemButton item(String value, String label, {bool checked = false}) =>
         MenuItemButton(
+          // Named so a test can measure where a row lands, the way the quick
+          // add menu's rows are measured.
+          key: ValueKey('more-menu-$value'),
           onPressed: () => _moreMenuAction(value),
           leadingIcon: checked
               ? Icon(Icons.check, size: 16, color: palette.accentText)
