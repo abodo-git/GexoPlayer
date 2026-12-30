@@ -5487,14 +5487,19 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     // The list's own size, applied where the list is drawn rather than to the
     // whole page: the settings sheet that changes it is not the list, and a
     // person reading one at 2x should not have the other shrink under them.
-    final row = _rowAt(pl, i, key: key);
-    if (listFontScale == 1.0) return row;
+    if (listFontScale == 1.0) return _rowAt(pl, i, key: key);
     final ambient = MediaQuery.textScalerOf(context).scale(13) / 13;
-    return MediaQuery(
-      data: MediaQuery.of(context).copyWith(
-        textScaler: TextScaler.linear(ambient * listFontScale),
+    // The key stays on the outside: a reorderable list identifies its items by
+    // the key of the widget it is handed, and a wrapper without one is a list
+    // that will not build.
+    return KeyedSubtree(
+      key: key,
+      child: MediaQuery(
+        data: MediaQuery.of(context).copyWith(
+          textScaler: TextScaler.linear(ambient * listFontScale),
+        ),
+        child: _rowAt(pl, i),
       ),
-      child: row,
     );
   }
 
