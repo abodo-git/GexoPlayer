@@ -249,7 +249,7 @@ if ($groups.Count -ge 3) {
   Write-Host "AB pill at $abX,$abY"
   Click-At $abX $abY
   Start-Sleep -Milliseconds 900
-  Save-Screen (Join-Path $Shots '03-ab-repeat.png') $rect.Left ([Math]::Max(0, $rect.Bottom - 200)) ($rect.Right - $rect.Left) 200
+  Save-Screen (Join-Path $Shots '03-ab-repeat.png') $rect.Left ([Math]::Max(0, $rect.Bottom - 272)) ($rect.Right - $rect.Left) 272
   # Back to off, so the next pictures show the app's normal bar.
   Click-At $abX $abY
   Start-Sleep -Milliseconds 600
@@ -271,14 +271,14 @@ Start-Sleep -Milliseconds 900
 # --- 5. the quick add -----------------------------------------------------
 Click-At ([int]($rect.Left + 242)) ([int]($rect.Top + 30))
 Start-Sleep -Milliseconds 800
-Save-Screen (Join-Path $Shots '05-quick-add.png') $rect.Left $rect.Top ($rect.Right - $rect.Left) ([Math]::Min(420, $rect.Bottom - $rect.Top))
+Save-Screen (Join-Path $Shots '05-quick-add.png') $rect.Left $rect.Top ($rect.Right - $rect.Left) ($rect.Bottom - $rect.Top)
 [System.Windows.Forms.SendKeys]::SendWait('{ESC}')
 Start-Sleep -Milliseconds 700
 
 # --- 6. the sort menu, with ترتيبي ----------------------------------------
 Click-At ([int]($rect.Left + 190)) ([int]($rect.Top + 30))
 Start-Sleep -Milliseconds 900
-Save-Screen (Join-Path $Shots '06-sort-menu.png') $rect.Left $rect.Top ($rect.Right - $rect.Left) ([Math]::Min(560, $rect.Bottom - $rect.Top))
+Save-Screen (Join-Path $Shots '06-sort-menu.png') $rect.Left $rect.Top ($rect.Right - $rect.Left) ($rect.Bottom - $rect.Top)
 [System.Windows.Forms.SendKeys]::SendWait('{ESC}')
 Start-Sleep -Milliseconds 700
 
@@ -312,7 +312,7 @@ Start-Sleep -Milliseconds 400
 Set-Content -Path $traySignal -Value 'open' -Encoding ascii
 Start-Sleep -Seconds 3
 $screen = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
-Save-Screen (Join-Path $Shots '09-tray-menu.png') $rect.Left $rect.Top ($rect.Right - $rect.Left) ($rect.Bottom - $rect.Top)
+Save-Screen (Join-Path $Shots '09-tray-menu.png') $rect.Left $rect.Top ($work.Right - $rect.Left) ($work.Bottom - $rect.Top)
 [System.Windows.Forms.SendKeys]::SendWait('{ESC}')
 Start-Sleep -Milliseconds 600
 
