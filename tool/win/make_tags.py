@@ -15,6 +15,9 @@ import os
 import struct
 import sys
 
+# The Windows console is not UTF-8 by default, and these file names are Arabic.
+sys.stdout.reconfigure(encoding='utf-8', errors='replace')
+
 FRAMES = {
     'TIT2': 1,  # title
     'TPE1': 2,  # artist

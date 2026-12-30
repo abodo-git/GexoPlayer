@@ -1,140 +1,127 @@
 # GexoPlayer
 
-A fast, Winamp-inspired music player. One Flutter/Dart codebase for **Windows** and **Android** (Linux builds for development). Audio is played by libmpv through [media_kit](https://pub.dev/packages/media_kit): gapless-capable, wide format support.
+![GexoPlayer, playing a queue](docs/screenshots/library-queue.png)
 
-## Status (v0.40)
-- Wide windows (1000 px and up) use a two-pane layout: large cover on the left, playlist and controls on the right
-- Now-playing screen (tap the player card): large cover, accent colour taken from the cover art, synced lyrics from a .lrc file next to the track (tap a line to seek), an up-next sheet, and the same seek control as the player
-- Named playlists are objects: create, rename, duplicate, delete, export; an editor reorders, retags, filters, removes missing and duplicate tracks, and every removal is undoable
-- Arabic is complete and right to left throughout, checked from 280 to 1280 px in both languages
-- A library file that cannot be read is kept, never overwritten, and session edits go to a recovery file
+A fast, keyboard-first music player for Windows, built with Flutter and libmpv.
 
-### v0.27 - v0.40
-One release covering 22 version increments and 200 commits, published as v0.40.0.
-- Playlists: named playlists with their own M3U export, an editor that reorders, retags, filters, and removes missing and duplicate tracks, smart lists built from play counts, add-to-playlist from any library row or selection, and one batched undo per removal
-- Queue and now playing: an up-next sheet with "Playing 3 of 12", one seek control shared by both screens with a drag preview, cover art in queue rows, and Play next from the library
-- Library: search across titles, artists, albums and genres that handles Arabic, removing tracks with the consequence stated and an undo, long-press multi-select
-- Keyboard: move and delete in the playlist editor, a cheat sheet from "?" or the menu, and hints only when a hardware keyboard is attached
-- Arabic and layout: every label translated with a test that fails on a gap, right-to-left modals and library page, Latin names inside Arabic text read in their own direction, layouts measured at 280, 320, 360, 999, 1000 and 1280 px in both languages
-- Data safety: an unreadable library file is moved aside and kept, session edits go to a recovery file, state is flushed when the app leaves the foreground, and a vanished folder removes nothing until a listing fails
-- Android: notification permission asked at the first start of playback, Stop in the notification ends the session, a call pauses the music and gives it back, the sleep timer fades over its last five seconds
-- Consistency: destructive actions get their own tone and a trash icon, contrast checked across themes, empty states offer their fix, toasts no longer land behind sheets
+مشغّل موسيقى سريع لويندوز، بواجهة عربية كاملة من اليمين إلى اليسار، وقائمة
+تشغيل تُرتَّب باليد كما تحبّها وتبقى كما تركتها. يقرأ مكتبتك من ملفاتك، بلا حساب
+ولا رفع لأي شيء إلى أي مكان، ويعمل من لوحة المفاتيح بلا فأرة.
 
-### v0.26
-- The now-playing screen has favorite and add-to-playlist buttons, so a track can be filed without leaving it
-- Deleting a playlist can be undone from the snackbar; the sheet closes first so the Undo button is reachable
-- A duplicate playlist name is now refused inside the rename and new-playlist dialogs, under the field, instead of a message hidden behind the sheet
+## What it does
 
-### v0.25.2
-- The queue selection bar and the track menu are in the layout sweep too: 24 cases each across six widths, two text scales and both languages
+- **A queue and playlists.** Drag to reorder, remove with an undo, save the queue
+  as a named playlist, or open a playlist as the queue. Play counts and smart
+  lists come from what you actually listen to.
+- **A hand order that survives any sort.** Dragging a row writes your order as
+  its own state, saved with the library. Sort by title, artist, album, file name
+  or length and your order is still there: **ترتيبي** (My order) is the first
+  line of the sort menu, and after any sort a bar offers it back in one tap.
+- **A-B repeat.** Press A-B once to set the start, again to set the end and
+  loop the passage, again to clear. The pill says which state it is in, in both
+  languages.
+- **Speed and a sleep timer.** 0.5× to 2× without changing pitch, and a sleep
+  timer that fades out over its last five seconds instead of stopping dead.
+- **Resume where you left off.** Every file remembers its position, so a
+  four-hour mix opens where you stopped it, not at the beginning.
+- **Arabic, right to left, with the transport pinned the right way round.** The
+  text and the list rows follow the language. Previous stays on the left and
+  next on the right in both languages, because that is what a hand expects on a
+  transport.
+- **A tray menu drawn by the app**, in the app's own colours and font, with the
+  same rows as the window and a divider before quit. It opens at the icon,
+  closes on Escape or a click elsewhere, and never leaves a stray window behind.
+- **Quick add everywhere.** One plus in the header, in every mode and on every
+  screen that has room for it, opening the same two flows: add files, add folder.
 
-### v0.25.1
-- The playlist sheet is now covered by the same layout sweep as the rest of the app: 280, 320, 360, 999, 1000 and 1280 px wide, text scale 1.0 and 1.6, English and Arabic, with long names, duplicates and missing files in the fixture
-- The product name in the header shrinks to fit instead of truncating, so it stays whole even at 280 px with large text
+| | |
+|---|---|
+| ![The player](docs/screenshots/player.png) | ![The settings panel](docs/screenshots/settings.png) |
+| The player, with the transport and the tools row | Every setting in one panel, with a reset that leaves your files alone |
+| ![A-B repeat armed](docs/screenshots/ab-repeat.png) | ![The quick add](docs/screenshots/quick-add.png) |
+| A-B armed, saying so on the pill | Quick add, under its own button |
+| ![The sort menu](docs/screenshots/sort-menu.png) | ![The narrow window](docs/screenshots/narrow.png) |
+| The sort menu, with ترتيبي marked | The narrow layout, with the same controls |
 
-### v0.25
-- Library-wide search: the magnifier in the library searches titles, artists, albums and genres across the whole collection, with Play all and Add to queue on the results
+![The tray menu](docs/screenshots/tray-menu.png)
 
-### v0.24
-- Keyboard cheat sheet: "?" or the overflow menu lists every shortcut the player listens for, including the queue-editing ones
+## Install
 
-### v0.23
-- A playlist marks tracks whose files are gone with a warning icon, and "Remove missing" clears them out
-- "Remove duplicates" clears repeated tracks from a playlist, keeping the first copy
+Two downloads, both from the [latest release](https://github.com/abodo-git/GexoPlayer/releases/latest):
 
-### v0.22
-- Smart lists that build themselves: Favorites, Recently played, Most played and Recently added, in the playlist sheet and the library Playlists tab
-- Play counts and last-played times are tracked per track and saved with the library, so Most played is real listening history rather than a guess
+- **Installer** — [GexoPlayer-Setup-0.44.0.exe](https://github.com/abodo-git/GexoPlayer/releases/download/v0.44.0/GexoPlayer-Setup-0.44.0.exe).
+  Installs for the current user and adds a Start menu entry.
+- **Portable** — [GexoPlayer-windows-x64.zip](https://github.com/abodo-git/GexoPlayer/releases/download/v0.44.0/GexoPlayer-windows-x64.zip).
+  This is the portable build: unzip it anywhere and run `gexoplayer.exe`. No
+  install, no registry, no files outside its own folder.
 
-### v0.21
-- "Add to playlist" from any library track row: pick an existing playlist or create one on the spot
-- Narrow phones keep the product name whole in the header: below 520 px the equalizer and appearance buttons move into the overflow menu
-- The selection count reads "Selected: 2" in both languages, so the digit lands on the right side in Arabic
+Windows only for now; see [what it does not do](#what-it-does-not-do).
 
-### v0.20
-- Named playlists are real objects: create, rename, duplicate, delete and switch between them from the playlist chip above the queue
-- The queue stays attached to the playlist it came from, so edits show a save button and switching away with unsaved edits asks first
-- Every playlist exports to its own M3U; the library Playlists tab can rename and duplicate as well as delete
-- Playlist identity survives a rename, and a library file from the old version is migrated on load
+### About the SmartScreen warning
 
-### v0.19
-- Queue editing: per-track menu with move up, move down, move to top, move to bottom, remove (with Undo) and edit tags
-- Multi-select: long-press a track, or use the checklist button in the queue header, then move the selection to the top or remove it in one action with a single Undo
-- Keyboard: Ctrl+Up / Ctrl+Down moves the playing track, Delete removes it
-- Queue header shows the track count and the total running time; while filtering it shows matches out of the total
+The builds are not code signed. A certificate costs money every year, and this
+project does not have one, so Windows shows "Windows protected your PC" the
+first time you run it. Click **More info**, then **Run anyway**. That warning
+means "nobody has paid Microsoft to vouch for this file", not "something is
+wrong with it". The source for every build is this repository, and the binaries
+come from the same pipeline you can read in `.github/workflows/`.
 
-### v0.6
-- Android media session: notification and lock-screen controls, headset buttons (needs on-device check)
-- Media keys while the app is focused; files passed on the command line / Open with start playing
+## Keyboard
 
-### v0.5
-- Library: scan folders (incremental), Albums grid with cover art, Artists, Folders, Favorites (heart), Recent, saved named playlists
+| Key | What it does |
+|---|---|
+| `Space` | Play or pause |
+| `N` / `P` | Next / previous track |
+| `←` / `→` | Seek back / forward 5 seconds |
+| `Shift` + `←` / `→` | Seek back / forward 30 seconds |
+| `↑` / `↓` | Volume up / down 5% |
+| `Ctrl` + `↑` / `↓` | Move the playing track up / down the queue |
+| `M` | Mute |
+| `S` | Shuffle |
+| `R` | Repeat: off, all, one |
+| `Ctrl` + `F` or `/` | Search the library |
+| `Delete` | Remove the playing track |
+| `Esc` | Close what is open |
+| `Shift` + `/` | The full list, in the app |
+| Media keys | Play/pause, next, previous, stop |
 
-### v0.4
-- Gapless playback, ReplayGain (track/album), A-B loop, missing or unplayable files are marked and skipped
+## What it does not do
 
-### v0.3
-- Tags and embedded cover art (title, artist, album, length), search (Ctrl+F or /), sort, play-next queue
-- Sleep timer, playback speed 0.5x-2x, mute
-- Keyboard: Space play/pause, arrows seek/volume, N/P next/previous, S shuffle, R repeat, M mute
-- Plan for the professional-player roadmap: docs/UPGRADE_PLAN.md
+- **It is a Windows app.** The same Flutter code builds for Android and the
+  Android build is compiled on every release as a check, but the phone build is
+  not attached to the release yet and has not been through the testing this
+  Windows build has.
+- **No streaming, no accounts, no cloud.** It plays the files you point it at.
+- **No video.** Cover art and lyrics are shown; video files are not played.
+- **Lyrics need a file.** Synced lyrics come from a `.lrc` file beside the
+  track, or from lyrics in the file's own tags. Nothing is fetched.
+- **No code signing**, as above.
+- **No automatic updates.** A new release means a new download.
 
-### Earlier (v0.2)
-- Playlist persists across restarts (tracks, position, shuffle/repeat, volume, theme, EQ)
-- Compact Winamp-style volume slider in the transport bar
-- Six themes (Modern, Classic, Ocean, Sunset, Forest, Light) plus an accent colour picker, saved with your settings
-- Mini mode (header button): now playing, seek and transport only, remembered across restarts
-- New app icon (Android and Windows); seek and volume sliders announce position and volume to screen readers
-- Library Genres tab (grouped by genre tag, biggest first)
-- Long tracks (20 min or more) remember where you stopped and resume there
-- Tag editor (track menu): title, artist, album, genre, year, track number. Edits are stored by Gexo Player and layered over the file tags; the audio file is not modified
-- Windows: media keys and the system media overlay (SMTC via audio_service_win), single instance (a second launch focuses the running window), installer (Inno Setup, built in CI, optional Open with entries)
-- Level meter (Settings, experimental, off by default): a scrolling history of real output loudness measured with an mpv astats filter. It is a loudness meter, not a frequency spectrum, and it has not been run against real libmpv yet
-- Settings sheet (menu): language (English or Arabic with right-to-left layout), ReplayGain, show remaining time. Arabic covers the player, library, now-playing and equalizer titles and buttons (some messages and EQ band labels are still English)
-- 10-band equalizer with the classic Winamp presets and preamp (applied through libmpv)
-- Drag-to-reorder playlist, remove per track, clear with Undo
-- Add files or whole folders (recursive scan); M3U/M3U8 import and export
-- Elapsed/remaining time toggle, resume where you left off
-- Core logic (playlist, EQ, M3U, state) is pure Dart and unit tested
+## Build from source
 
-## Known limitations
-- Every window mode declares the smallest window its layout still reads in, and the Windows window enforces it: mini 580x300, medium 420x600, full 900x620, set before the resize that needs it, so a desktop window cannot be dragged below the layout it was measured for. A test renders each mode at its own floor in both languages and fails on an overflow. Still not handled: that check is overflow only, not every element at its smallest, and the Linux dev build applies no floor at all because the window port is Windows-only.
-- The "copy the file name" button on the load-failure banner is verified at the platform channel (the test reads back what the app hands `Clipboard.setData`) and has not been exercised on a real device. The Android clipboard is the same API a desktop build uses, so a device check is still owed.
-- The Android notification permission and the media-session controls (Stop ending the session, a call pausing and returning the music) are covered by tests and by CI, not by a phone in hand; a device pass is owed.
+Windows, with [Flutter](https://flutter.dev) 3.50 or newer:
 
-## Build
-```
+```powershell
+git clone https://github.com/abodo-git/GexoPlayer.git
+cd GexoPlayer
 flutter pub get
-flutter test
-flutter run -d windows   # or an Android device
+flutter build windows --release
 ```
-Linux desktop needs `libmpv-dev`.
 
-## CI and releases
-`.github/workflows/build.yml` runs analyze + tests, then builds on GitHub:
-- Android: split-per-ABI APKs and an AAB
-- Windows: `GexoPlayer-windows-x64.zip`
+The exe lands in `build\windows\x64\runner\Release\`. The Windows runner is C++
+under `windows/runner/`; everything else is Dart under `lib/`.
 
-Every run uploads artifacts (Actions tab). Pushing a tag like `v0.1.0` also publishes a GitHub Release with the files.
-Note: Android release builds are currently signed with the debug key; add a real keystore as repo secrets before publishing to Play.
-
-## Layout
-```
-lib/core   playlist, track, audio engine (media_kit wrapper), EQ, M3U, persisted state
-lib/ui     screens and widgets (player page, equalizer sheet, themes)
-docs       architecture and roadmap
-```
-### One destructive action, one promise
-A destructive action reachable from two places carries the same promise and the same undo on both, or one of them is lying. Deleting a playlist from the sheet and from the empty editor both remove the list only, keep the tracks and the files, and offer Undo; the wording that says so lives on the dialog, not only in the code.
-
-### Identifiers inside Arabic text
-A filename, a path or a hash is LTR content in an RTL flow, and the bidi algorithm will reorder it without complaint: a name split into two halves renders as the suffix then the name, and no width or count assertion notices. Give the identifier half its own `Directionality(textDirection: TextDirection.ltr)`. This is also why the frames are looked at and not only measured.
-
-See [docs/ROADMAP.md](docs/ROADMAP.md) and [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+Run the tests with `flutter test`. The Windows behaviour that widget tests
+cannot see — the window against the taskbar, the tray menu, the direction a
+dragged row is drawn in — is driven on a real window by
+`tool/win/verify-points.ps1`, which takes screenshots of what it checks.
 
 ## License
 
-GexoPlayer is free software, licensed under the GNU General Public License,
-version 3 or later (GPL-3.0-or-later). The full text is in [LICENSE](LICENSE).
-The Windows build bundles libmpv, which is GPL, so the combined work is GPL too;
-the third-party components and their sources are listed in [NOTICE](NOTICE).
+GexoPlayer is free software under the [GNU General Public License, version 3 or
+later](LICENSE). The Windows build bundles libmpv, which is GPL, so the combined
+work is GPL too; third-party components and their sources are listed in
+[NOTICE](NOTICE).
+
+GexoPlayer is a personal project, written and maintained by Abdalla Gamil.

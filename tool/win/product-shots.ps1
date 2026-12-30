@@ -108,6 +108,7 @@ foreach ($t in $tracks) {
     -t $t.seconds -c:a libmp3lame -b:a 128k -ar 44100 $out
   if (-not (Test-Path $out)) { throw "ffmpeg did not write $out" }
 }
+$env:PYTHONIOENCODING = 'utf-8'
 & python (Join-Path $PSScriptRoot 'make_tags.py') $musicDir $covers $manifest
 Write-Host "LIBRARY $($tracks.Count) tracks in $musicDir"
 
@@ -125,7 +126,9 @@ $traySignal = Join-Path $musicDir 'show-tray-menu'
 $env:GX_TRAY_MENU_WATCH = $traySignal
 
 Write-Host "EXE $Exe"
-$app = Start-Process -FilePath $Exe -ArgumentList ($tracks | ForEach-Object { '"' + $_.FullName + '"' }) -PassThru
+$paths = $tracks | ForEach-Object { '"' + (Join-Path $musicDir $_.file) + '"' }
+Write-Host "OPEN $($paths.Count) files"
+$app = Start-Process -FilePath $Exe -ArgumentList $paths -PassThru
 $deadline = (Get-Date).AddSeconds(45)
 $h = [IntPtr]::Zero
 while ((Get-Date) -lt $deadline) {
