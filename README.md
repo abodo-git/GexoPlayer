@@ -87,10 +87,10 @@ come from the same pipeline you can read in `.github/workflows/`.
 
 ## What it does not do
 
-- **It is a Windows app.** The same Flutter code builds for Android and the
-  Android build is compiled on every release as a check, but the phone build is
-  not attached to the release yet and has not been through the testing this
-  Windows build has.
+- **It is a Windows app.** The same Flutter code builds for Android, and an
+  arm64 APK is attached to each release as a preview. It has not been run on a
+  phone yet, so treat it as unfinished: the Windows build is the one that has
+  been through the testing.
 - **No streaming, no accounts, no cloud.** It plays the files you point it at.
 - **No video.** Cover art and lyrics are shown; video files are not played.
 - **Lyrics need a file.** Synced lyrics come from a `.lrc` file beside the

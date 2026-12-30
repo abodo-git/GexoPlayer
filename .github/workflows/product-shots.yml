@@ -57,6 +57,19 @@ jobs:
       - name: Take the product pictures
         shell: pwsh
         run: ./tool/win/product-shots.ps1 -Exe "build/windows/x64/runner/Release/gexoplayer.exe" -Shots "shots"
+      - name: Keep the app's own log
+        if: always()
+        shell: pwsh
+        run: |
+          $log = Join-Path $env:APPDATA 'com.gexotech\gexoplayer\gexoplayer.log'
+          if (Test-Path $log) {
+            Copy-Item $log 'shots/gexoplayer.log' -Force
+            Write-Host '--- app log, last 30 lines'
+            Get-Content $log -Tail 30
+          } else { Write-Host 'the app wrote no log' }
+          Get-Process gexoplayer -ErrorAction SilentlyContinue |
+            Select-Object Id, MainWindowHandle | Format-Table | Out-String | Write-Host
+
       - name: Keep the pictures
         if: always()
         uses: actions/upload-artifact@v4

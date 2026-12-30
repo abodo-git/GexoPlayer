@@ -37,6 +37,8 @@ public class GxWin {
 }
 "@
 
+$script:h = [IntPtr]::Zero
+
 New-Item -ItemType Directory -Force -Path $Shots | Out-Null
 
 function Save-Screen([string]$path, [int]$x, [int]$y, [int]$w, [int]$h) {
@@ -49,9 +51,31 @@ function Save-Screen([string]$path, [int]$x, [int]$y, [int]$w, [int]$h) {
   Write-Host "SHOT $path ($w x $h at $x,$y)"
 }
 
-function Get-ClientRectOnScreen([IntPtr]$h) {
+# The window handle is looked up again rather than held for the whole run. A
+# step that closes and reopens the window leaves the old handle dead, and every
+# picture after it then fails with "GetClientRect failed" and says nothing about
+# why. When the lookup finds no window at all, that is the answer: the app is
+# gone, and the message says so.
+function Refresh-Window {
+  $p = Get-Process gexoplayer -ErrorAction SilentlyContinue |
+       Where-Object { $_.MainWindowHandle -ne [IntPtr]::Zero } |
+       Select-Object -First 1
+  if ($null -eq $p) { throw 'the app has no window left: it closed, or it went to the tray' }
+  $script:h = $p.MainWindowHandle
+  Write-Host "WINDOW handle $($script:h) from pid $($p.Id)"
+  return $script:h
+}
+
+function Get-ClientRectOnScreen {
+  $h = $script:h
+  if ($h -eq [IntPtr]::Zero) { $h = Refresh-Window }
   $r = New-Object GxWin+RECT
-  if (-not [GxWin]::GetClientRect($h, [ref]$r)) { throw 'GetClientRect failed' }
+  if (-not [GxWin]::GetClientRect($h, [ref]$r)) {
+    Write-Host 'WINDOW the handle went stale, looking the window up again'
+    $h = Refresh-Window
+    $r = New-Object GxWin+RECT
+    if (-not [GxWin]::GetClientRect($h, [ref]$r)) { throw 'GetClientRect failed' }
+  }
   $origin = New-Object GxWin+POINT
   $origin.X = 0; $origin.Y = 0
   if (-not [GxWin]::ClientToScreen($h, [ref]$origin)) { throw 'ClientToScreen failed' }
@@ -130,14 +154,13 @@ $paths = $tracks | ForEach-Object { '"' + (Join-Path $musicDir $_.file) + '"' }
 Write-Host "OPEN $($paths.Count) files"
 $app = Start-Process -FilePath $Exe -ArgumentList $paths -PassThru
 $deadline = (Get-Date).AddSeconds(45)
-$h = [IntPtr]::Zero
 while ((Get-Date) -lt $deadline) {
   Start-Sleep -Milliseconds 500
   $app.Refresh()
   if ($app.HasExited) { throw "the app exited before it drew a window (exit $($app.ExitCode))" }
-  if ($app.MainWindowHandle -ne [IntPtr]::Zero) { $h = $app.MainWindowHandle; break }
+  if ($app.MainWindowHandle -ne [IntPtr]::Zero) { $script:h = $app.MainWindowHandle; break }
 }
-if ($h -eq [IntPtr]::Zero) { throw 'no main window within 45s' }
+if ($script:h -eq [IntPtr]::Zero) { throw 'no main window within 45s' }
 Start-Sleep -Seconds $SettleSeconds
 
 $work = [System.Windows.Forms.Screen]::PrimaryScreen.WorkingArea
@@ -147,11 +170,11 @@ Write-Host "SCREEN work $($work.Width)x$($work.Height) at $($work.X),$($work.Y)"
 # can be before GitHub scales it.
 $wideW = [Math]::Min(1000, $work.Width - 24)
 $wideH = [Math]::Min(700, $work.Height - 20)
-[GxWin]::SetWindowPos($h, [IntPtr]::Zero, ($work.X + 12), ($work.Y + 10), $wideW, $wideH, 0x0004) | Out-Null
+[GxWin]::SetWindowPos($script:h, [IntPtr]::Zero, ($work.X + 12), ($work.Y + 10), $wideW, $wideH, 0x0004) | Out-Null
 Start-Sleep -Seconds 2
-[GxWin]::SetForegroundWindow($h) | Out-Null
+[GxWin]::SetForegroundWindow($script:h) | Out-Null
 Start-Sleep -Milliseconds 700
-$rect = Get-ClientRectOnScreen $h
+$rect = Get-ClientRectOnScreen
 Write-Host "CLIENT $($rect.Left),$($rect.Top) $($rect.Right - $rect.Left)x$($rect.Bottom - $rect.Top)"
 
 # Play the first track, so the transport, the position and the playing row are
@@ -170,7 +193,7 @@ Save-Screen $shot $rect.Left $rect.Top ($rect.Right - $rect.Left) ($rect.Bottom 
 # room around them.
 Click-At ([int]($rect.Right - 60)) ([int]($rect.Top + 90))
 Start-Sleep -Seconds 2
-$np = Get-ClientRectOnScreen $h
+$np = Get-ClientRectOnScreen
 Save-Screen (Join-Path $Shots '02-player.png') $np.Left $np.Top ($np.Right - $np.Left) ($np.Bottom - $np.Top)
 # Back to the list. The arrow in the now playing page's top corner is the
 # reliable way: Escape alone left the page up, and every picture after this one
@@ -178,7 +201,7 @@ Save-Screen (Join-Path $Shots '02-player.png') $np.Left $np.Top ($np.Right - $np
 # this one.
 Click-At ([int]($np.Right - 24)) ([int]($np.Top + 28))
 Start-Sleep -Milliseconds 900
-$rect = Get-ClientRectOnScreen $h
+$rect = Get-ClientRectOnScreen
 $probe = Join-Path $Shots 'zz-probe.png'
 Save-Screen $probe $rect.Left $rect.Top ($rect.Right - $rect.Left) ($rect.Bottom - $rect.Top)
 $hPlayer = (Get-FileHash (Join-Path $Shots '02-player.png')).Hash
@@ -264,19 +287,19 @@ Save-Screen (Join-Path $Shots '07-sort-bar.png') $rect.Left $rect.Top ($rect.Rig
 
 # --- 8. the narrow window -------------------------------------------------
 $narrowW = 560
-[GxWin]::SetWindowPos($h, [IntPtr]::Zero, ($work.X + 12), ($work.Y + 10), $narrowW, $wideH, 0x0004) | Out-Null
+[GxWin]::SetWindowPos($script:h, [IntPtr]::Zero, ($work.X + 12), ($work.Y + 10), $narrowW, $wideH, 0x0004) | Out-Null
 Start-Sleep -Seconds 2
-$narrow = Get-ClientRectOnScreen $h
+$narrow = Get-ClientRectOnScreen
 Save-Screen (Join-Path $Shots '08-narrow.png') $narrow.Left $narrow.Top ($narrow.Right - $narrow.Left) ($narrow.Bottom - $narrow.Top)
-[GxWin]::SetWindowPos($h, [IntPtr]::Zero, ($work.X + 12), ($work.Y + 10), $wideW, $wideH, 0x0004) | Out-Null
+[GxWin]::SetWindowPos($script:h, [IntPtr]::Zero, ($work.X + 12), ($work.Y + 10), $wideW, $wideH, 0x0004) | Out-Null
 Start-Sleep -Seconds 2
-$rect = Get-ClientRectOnScreen $h
+$rect = Get-ClientRectOnScreen
 
 # --- 9. the tray menu -----------------------------------------------------
 # Opened by the app's own code path, at the corner where the icon lives. The
 # window stays on screen behind it, so the picture is the app and its menu
 # rather than a bare desktop.
-[GxWin]::SetForegroundWindow($h) | Out-Null
+[GxWin]::SetForegroundWindow($script:h) | Out-Null
 Start-Sleep -Milliseconds 500
 [GxWin]::SetCursorPos(($work.Right - 30), ($work.Bottom - 8)) | Out-Null
 Start-Sleep -Milliseconds 400
