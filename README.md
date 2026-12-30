@@ -4,10 +4,6 @@
 
 A fast, keyboard-first music player for Windows, built with Flutter and libmpv.
 
-مشغّل موسيقى سريع لويندوز، بواجهة عربية كاملة من اليمين إلى اليسار، وقائمة
-تشغيل تُرتَّب باليد كما تحبّها وتبقى كما تركتها. يقرأ مكتبتك من ملفاتك، بلا حساب
-ولا رفع لأي شيء إلى أي مكان، ويعمل من لوحة المفاتيح بلا فأرة.
-
 ## What it does
 
 - **A queue and playlists.** Drag to reorder, remove with an undo, save the queue
@@ -15,8 +11,8 @@ A fast, keyboard-first music player for Windows, built with Flutter and libmpv.
   lists come from what you actually listen to.
 - **A hand order that survives any sort.** Dragging a row writes your order as
   its own state, saved with the library. Sort by title, artist, album, file name
-  or length and your order is still there: **ترتيبي** (My order) is the first
-  line of the sort menu, and after any sort a bar offers it back in one tap.
+  or length and your order is still there: **My order** is the first line of the
+  sort menu, and after any sort a bar offers it back in one tap.
 - **A-B repeat.** Press A-B once to set the start, again to set the end and
   loop the passage, again to clear. The pill says which state it is in, in both
   languages.
@@ -41,7 +37,7 @@ A fast, keyboard-first music player for Windows, built with Flutter and libmpv.
 | ![A-B repeat armed](docs/screenshots/ab-repeat.png) | ![The quick add](docs/screenshots/quick-add.png) |
 | A-B armed, saying so on the pill | Quick add, under its own button |
 | ![The sort menu](docs/screenshots/sort-menu.png) | ![The narrow window](docs/screenshots/narrow.png) |
-| The sort menu, with ترتيبي marked | The narrow layout, with the same controls |
+| The sort menu, with My order marked | The narrow layout, with the same controls |
 
 ![The tray menu](docs/screenshots/tray-menu.png)
 
