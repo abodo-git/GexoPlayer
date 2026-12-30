@@ -137,9 +137,12 @@ jobs:
           sudo dpkg -i dist/*.deb || sudo apt-get -f install -y
           which gexoplayer
           dpkg -s gexoplayer | head -6
-          # The display and the tracks come from the step above: this one runs
-          # after it, so the picture it takes is of the installed app on the
-          # same screen, with the same library.
+          # The X server from the step above is still running, but a step does
+          # not inherit another step's environment: the display and a session
+          # bus have to be named again here, or the app starts with nowhere to
+          # draw and exits before the picture.
+          export DISPLAY=:99
+          export DBUS_SESSION_BUS_ADDRESS=$(dbus-daemon --session --fork --print-address=1)
           export DBUS_SESSION_BUS_ADDRESS=$(dbus-daemon --session --fork --print-address=1)
           export GX_MPV_AO=null
           gexoplayer "$PWD/music/track1.mp3" "$PWD/music/track2.mp3" > shots/installed-stdout.txt 2> shots/installed-stderr.txt &
