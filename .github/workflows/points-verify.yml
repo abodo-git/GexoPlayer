@@ -1,0 +1,74 @@
+name: Points verification
+
+# Eight defects from one build, driven on a real Windows window with pictures.
+#
+# Why a Windows job and not widget tests: the taskbar sitting over the bottom of
+# the window, the tray menu, the window's own size and the direction a dragged
+# row is drawn in are all facts about a real window on a real shell. The tests
+# in test/ say what the tree does; this says what the screen does.
+#
+# It publishes nothing: no release, no tag, no installer. It builds the exe the
+# driver runs, keeps the screenshots and the built folder inside the run, and
+# stops.
+on:
+  push:
+    branches: [points]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  guard:
+    runs-on: ubuntu-latest
+    outputs:
+      proceed: ${{ steps.decide.outputs.proceed }}
+    steps:
+      - id: decide
+        env:
+          EVENT: ${{ github.event_name }}
+          MESSAGE: ${{ github.event.head_commit.message }}
+        run: |
+          if [ "$EVENT" = "workflow_dispatch" ]; then
+            echo "proceed=true" >> "$GITHUB_OUTPUT"
+            echo "manual run: a person asked for this"
+            exit 0
+          fi
+          if printf '%s' "$MESSAGE" | grep -qF '[ci run]'; then
+            echo "proceed=true" >> "$GITHUB_OUTPUT"
+            echo "the commit says [ci run]: driving the points"
+            exit 0
+          fi
+          echo "proceed=false" >> "$GITHUB_OUTPUT"
+          echo "no [ci run] in the commit: nothing is built and nothing is driven"
+
+  drive:
+    needs: guard
+    if: needs.guard.outputs.proceed == 'true'
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.2'
+          cache: true
+      - run: flutter pub get
+      - name: Build the Windows exe
+        run: flutter build windows --release
+      - name: Drive the eight points
+        shell: pwsh
+        run: ./tool/win/verify-points.ps1 -Exe "build/windows/x64/runner/Release/gexoplayer.exe" -Shots "shots"
+      - name: Keep the screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: points-shots
+          path: shots/
+          if-no-files-found: warn
+      - name: Keep the built folder
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: gexoplayer-windows-x64
+          path: build/windows/x64/runner/Release/
+          if-no-files-found: warn
