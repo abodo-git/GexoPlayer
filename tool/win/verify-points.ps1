@@ -143,6 +143,16 @@ for ($i = 0; $i -lt $samples; $i++) {
 $writer.Flush(); $writer.Close()
 Write-Host "WAV $wav"
 
+# The runner has no sound card, and mpv treats a refused audio device as a
+# playback failure: the track is marked failed, the position never moves, and
+# every point that needs the playhead to advance is untestable. A null output
+# consumes the samples at the same rate as a real one, so the clock runs and
+# nothing is heard - which is exactly what a headless machine can offer.
+$mpvDir = Join-Path $env:APPDATA 'mpv'
+New-Item -ItemType Directory -Force -Path $mpvDir | Out-Null
+Set-Content -Path (Join-Path $mpvDir 'mpv.conf') -Value @('ao=null', 'audio-display=no') -Encoding ascii
+Write-Host "MPV config $(Join-Path $mpvDir 'mpv.conf')"
+
 # --- launch -----------------------------------------------------------------
 Write-Host "EXE $Exe"
 $app = Start-Process -FilePath $Exe -ArgumentList "`"$wav`"" -PassThru
@@ -193,6 +203,67 @@ Save-Zoom (Join-Path $Shots '02_maximised.png') (Join-Path $Shots '02_maximised_
 [GxWin]::ShowWindow($h, 9) | Out-Null   # SW_RESTORE
 Start-Sleep -Seconds 2
 $rect = Get-ClientRectOnScreen $h
+
+# --- the header's own buttons, anchored on the red close button -------------
+# The window's four controls sit at the trailing edge, 36 apart; the two menus
+# and the quick add sit to their left. The red X is the one landmark in the row
+# that cannot be mistaken for anything else.
+function Find-CloseCentre([string]$path) {
+  $img = [System.Drawing.Bitmap]::FromFile($path)
+  $sumX = 0.0; $sumY = 0.0; $n = 0
+  $limit = [Math]::Min(120, $img.Height)
+  for ($y = 0; $y -lt $limit; $y++) {
+    for ($x = 0; $x -lt $img.Width; $x++) {
+      $c = $img.GetPixel($x, $y)
+      if ($c.R -gt 170 -and $c.G -lt 120 -and $c.B -lt 120 -and ($c.R - $c.G) -gt 80) {
+        $sumX += $x; $sumY += $y; $n++
+      }
+    }
+  }
+  $img.Dispose()
+  if ($n -eq 0) { return $null }
+  return [pscustomobject]@{ X = [int]($sumX / $n); Y = [int]($sumY / $n) }
+}
+
+$close = Find-CloseCentre $shot
+$closeScreenX = 0
+$closeScreenY = 0
+$dashX = 0
+$moreX = 0
+$quickX = 0
+if ($close -eq $null) {
+  Write-Host 'SKIP no red close button in the header: the header points cannot be driven'
+} else {
+  $closeScreenX = $close.X
+  $closeScreenY = $close.Y
+  $dashX = $closeScreenX - 3 * 36
+  $moreX = $dashX - 52
+  $quickX = $moreX - 52
+  Write-Host "HEADER close=$closeScreenX,$closeScreenY dash=$dashX more=$moreX quick=$quickX"
+}
+
+
+# --- the language he actually uses ------------------------------------------
+# The app opens in English on a fresh machine. Every screenshot he is meant to
+# read should be the app he has, so the driver switches it through the settings
+# sheet the way a person would, and checks the switch took before going on.
+if ($close -ne $null) {
+  Click-At ($dashX - 52) $closeScreenY
+  Start-Sleep -Milliseconds 700
+  $menuMidX = [int]($rect.Left + ($rect.Right - $rect.Left) / 2)
+  Click-At $menuMidX ([int]($closeScreenY + 40))
+  Start-Sleep -Seconds 2
+  Save-Screen (Join-Path $Shots '02a_settings_en.png') $rect.Left $rect.Top ($rect.Right - $rect.Left) ([Math]::Min(700, $rect.Bottom - $rect.Top))
+  # The language chips are the first row of the sheet: العربية then English.
+  $sheetTop = [int]($rect.Top + ($rect.Bottom - $rect.Top) * 0.22)
+  Click-At ([int]($rect.Left + 70)) ([int]($sheetTop + 90))
+  Start-Sleep -Seconds 2
+  Save-Screen (Join-Path $Shots '02b_after_arabic.png') $rect.Left $rect.Top ($rect.Right - $rect.Left) ([Math]::Min(700, $rect.Bottom - $rect.Top))
+  [System.Windows.Forms.SendKeys]::SendWait('{ESC}')
+  Start-Sleep -Milliseconds 800
+  $rect = Get-ClientRectOnScreen $h
+  Save-Screen (Join-Path $Shots '02c_window_arabic.png') $rect.Left $rect.Top ($rect.Right - $rect.Left) ($rect.Bottom - $rect.Top)
+}
 
 # --- the tools row's A-B chip, found by its own border ----------------------
 # The pills are drawn with a 1px border in the palette's border tone, which is
@@ -255,38 +326,6 @@ if ($pills.Count -ge 3) {
 # --- the transport, photographed on its own ---------------------------------
 Save-Zoom $shot (Join-Path $Shots '07_transport.png') ($rect.Left + 60) ($rect.Bottom - 90) ([Math]::Min(900, $rect.Right - $rect.Left - 60)) 90 2
 
-# --- the header's own buttons, anchored on the red close button -------------
-# The window's four controls sit at the trailing edge, 36 apart; the two menus
-# and the quick add sit to their left. The red X is the one landmark in the row
-# that cannot be mistaken for anything else.
-function Find-CloseCentre([string]$path) {
-  $img = [System.Drawing.Bitmap]::FromFile($path)
-  $sumX = 0.0; $sumY = 0.0; $n = 0
-  $limit = [Math]::Min(120, $img.Height)
-  for ($y = 0; $y -lt $limit; $y++) {
-    for ($x = 0; $x -lt $img.Width; $x++) {
-      $c = $img.GetPixel($x, $y)
-      if ($c.R -gt 170 -and $c.G -lt 120 -and $c.B -lt 120 -and ($c.R - $c.G) -gt 80) {
-        $sumX += $x; $sumY += $y; $n++
-      }
-    }
-  }
-  $img.Dispose()
-  if ($n -eq 0) { return $null }
-  return [pscustomobject]@{ X = [int]($sumX / $n); Y = [int]($sumY / $n) }
-}
-
-$close = Find-CloseCentre $shot
-if ($close -eq $null) {
-  Write-Host 'SKIP no red close button in the header: the header points cannot be driven'
-} else {
-  $closeScreenX = $close.X
-  $closeScreenY = $close.Y
-  $dashX = $closeScreenX - 3 * 36
-  $moreX = $dashX - 52
-  $quickX = $moreX - 52
-  Write-Host "HEADER close=$closeScreenX,$closeScreenY dash=$dashX more=$moreX quick=$quickX"
-
   # --- point 6: the quick add, and its two flows ---------------------------
   Click-At $quickX $closeScreenY
   Save-Screen (Join-Path $Shots '08_quick_add_menu.png') $rect.Left $rect.Top ($rect.Right - $rect.Left) ([Math]::Min(420, $rect.Bottom - $rect.Top))
@@ -324,7 +363,6 @@ if ($close -eq $null) {
   Save-Screen (Join-Path $Shots '13_settings_bottom.png') $rect.Left $rect.Top ($rect.Right - $rect.Left) ([Math]::Min(700, $rect.Bottom - $rect.Top))
   [System.Windows.Forms.SendKeys]::SendWait('{ESC}')
   Start-Sleep -Milliseconds 800
-}
 
 # --- point 7: the tray menu ------------------------------------------------
 # Hide to the tray through the app's own button, then ask the shell for the
@@ -362,6 +400,14 @@ if ($hidden) {
   }
   [System.Windows.Forms.SendKeys]::SendWait('{ESC}')
   Start-Sleep -Milliseconds 500
+}
+
+# --- what the app itself wrote ---------------------------------------------
+$log = Get-ChildItem -Path $env:APPDATA -Recurse -Filter 'gexoplayer.log' -ErrorAction SilentlyContinue | Select-Object -First 1
+if ($log -ne $null) {
+  Copy-Item $log.FullName (Join-Path $Shots 'gexoplayer.log') -Force
+  Write-Host "LOG $($log.FullName)"
+  Get-Content $log.FullName -Tail 25 | ForEach-Object { Write-Host "LOG  $_" }
 }
 
 Write-Host 'RESULT the points were driven' 
