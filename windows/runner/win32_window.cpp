@@ -173,6 +173,41 @@ LRESULT CALLBACK Win32Window::WndProc(HWND const window,
   return DefWindowProc(window, message, wparam, lparam);
 }
 
+namespace {
+
+// A message of our own: the deferred half of the zoomed-window clamp, so the
+// clamp lands after the shell has finished placing the window.
+constexpr UINT kClampZoomedMessage = WM_APP + 0x51;
+
+// Put a zoomed window inside the monitor's work area, so its bottom row is
+// above the taskbar instead of behind it. The window stays zoomed, so restore
+// still returns it to the size it had before.
+void ClampZoomedWindow(HWND hwnd) {
+  static bool clamping = false;
+  if (!IsZoomed(hwnd) || clamping) {
+    return;
+  }
+  HMONITOR monitor = MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST);
+  MONITORINFO monitor_info{};
+  monitor_info.cbSize = sizeof(MONITORINFO);
+  RECT window_rect{};
+  if (!GetMonitorInfo(monitor, &monitor_info) ||
+      !GetWindowRect(hwnd, &window_rect)) {
+    return;
+  }
+  const RECT& work = monitor_info.rcWork;
+  if (window_rect.left == work.left && window_rect.top == work.top &&
+      window_rect.right == work.right && window_rect.bottom == work.bottom) {
+    return;
+  }
+  clamping = true;
+  SetWindowPos(hwnd, nullptr, work.left, work.top, work.right - work.left,
+               work.bottom - work.top, SWP_NOZORDER | SWP_NOACTIVATE);
+  clamping = false;
+}
+
+}  // namespace
+
 LRESULT
 Win32Window::MessageHandler(HWND hwnd,
                             UINT const message,
