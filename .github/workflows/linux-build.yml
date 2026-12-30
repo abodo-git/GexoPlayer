@@ -60,7 +60,7 @@ jobs:
           sudo apt-get install -y --no-install-recommends \
             clang cmake ninja-build pkg-config libgtk-3-dev liblzma-dev \
             libmpv-dev libayatana-appindicator3-dev \
-            xvfb imagemagick ffmpeg x11-utils
+            xvfb imagemagick ffmpeg x11-utils dbus dbus-x11
 
       - run: flutter config --enable-linux-desktop
       - run: flutter pub get
@@ -86,6 +86,11 @@ jobs:
           export DISPLAY=:99
           Xvfb :99 -screen 0 1280x800x24 &
           sleep 3
+          # A session bus, so the app can put its MPRIS name on it: without one
+          # the media keys have nothing to talk to and the check below would
+          # report a failure that belongs to the runner, not the app.
+          export DBUS_SESSION_BUS_ADDRESS=$(dbus-daemon --session --fork --print-address=1)
+          echo "bus $DBUS_SESSION_BUS_ADDRESS"
           export GX_MPV_AO=null
           # Absolute paths: the app resolves a relative one against its own
           # idea of the working directory, and a track it cannot find comes up
@@ -102,6 +107,18 @@ jobs:
           fi
           import -window root shots/linux-window.png || xwd -root -silent | convert xwd:- shots/linux-window.png
           xdotool search --name "GexoPlayer" getwindowgeometry || true
+          # The media keys reach the app through MPRIS, so the name has to be on
+          # the bus: this is the difference between "the session started" and
+          # "the desktop can see the player".
+          dbus-send --session --print-reply --dest=org.freedesktop.DBus /org/freedesktop/DBus \
+            org.freedesktop.DBus.ListNames > shots/dbus-names.txt 2>&1 || true
+          if grep -q "org.mpris.MediaPlayer2" shots/dbus-names.txt; then
+            echo "MPRIS the player is on the bus"
+            grep -o "org.mpris.MediaPlayer2[^\"]*" shots/dbus-names.txt | head -3
+          else
+            echo "MPRIS NOT ON THE BUS"
+            tail -5 shots/dbus-names.txt
+          fi
           kill $APP || true
           sleep 2
           tail -40 shots/app-stdout.txt || true
