@@ -23,12 +23,13 @@ was the whole library.
 The decoder is now told to ignore the picture stream, and a cover has nothing to
 do with whether a track plays.
 
-## The level meter can no longer take a track down
+## The level meter is off on Windows
 
 The measuring filter behind the level meter is the only filter the player adds
-on its own, and when the player could not build it the whole track failed with
-"Audio filter initialized failed". It now drops the meter and tries the track
-once more, so a bar that draws nothing can never mark a good file as broken.
+on its own, and mpv on Windows could not build it: the track failed with "Audio
+filter initialized failed" the moment the now playing page opened. It is not set
+on Windows in this build, so nothing it does can mark a good file as broken. It
+comes back when there is a filter that works there.
 
 ## Everything else is v0.44.0
 
