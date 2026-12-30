@@ -4477,8 +4477,21 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
               // 48, the width the header layout was measured against.
               constraints: const BoxConstraints.tightFor(width: 48, height: 48),
               icon: Icon(Icons.add, color: palette.text),
-              onPressed: () =>
-                  controller.isOpen ? controller.close() : controller.open(),
+              onPressed: () {
+                // What the menu anchors to, written where the verification
+                // driver can read it: the Arabic window put the menu at the
+                // far edge of the header, and the anchor's own rect is the
+                // one thing a screenshot cannot show.
+                final box = context.findRenderObject();
+                if (box is RenderBox && box.hasSize) {
+                  final o = box.localToGlobal(Offset.zero);
+                  GxAppLog.write(
+                      'QUICKADD anchor ${o.dx.toStringAsFixed(1)},${o.dy.toStringAsFixed(1)} '
+                      '${box.size.width.toStringAsFixed(1)}x${box.size.height.toStringAsFixed(1)} '
+                      'rtl=${GxL10n.rtl}');
+                }
+                controller.isOpen ? controller.close() : controller.open();
+              },
             ),
             menuChildren: [
               MenuItemButton(

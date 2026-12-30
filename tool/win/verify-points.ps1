@@ -361,6 +361,25 @@ Save-Zoom $shot (Join-Path $Shots '07_transport.png') ($rect.Left + 60) ($rect.B
   # --- point 6: the quick add, and its two flows ---------------------------
   Click-At $quickX $closeScreenY
   Save-Screen (Join-Path $Shots '08_quick_add_menu.png') $rect.Left $rect.Top ($rect.Right - $rect.Left) ([Math]::Min(420, $rect.Bottom - $rect.Top))
+  # Where the menu actually landed, in numbers: the picture shows a panel, the
+  # accessibility tree says which rows it holds and where they are.
+  try {
+    Add-Type -AssemblyName UIAutomationClient
+    Add-Type -AssemblyName UIAutomationTypes
+    $rootEl = [System.Windows.Automation.AutomationElement]::RootElement
+    foreach ($label in @('إضافة ملفات', 'إضافة مجلد', 'Add files', 'Add folder')) {
+      $cond = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::NameProperty, $label)
+      $el = $rootEl.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $cond)
+      if ($el -ne $null) {
+        $b = $el.Current.BoundingRectangle
+        Write-Host ("QUICKADD row '{0}' at {1},{2} {3}x{4}" -f $label, [int]$b.X, [int]$b.Y, [int]$b.Width, [int]$b.Height)
+      } else {
+        Write-Host "QUICKADD row '$label' not in the accessibility tree"
+      }
+    }
+  } catch {
+    Write-Host "QUICKADD rows could not be asked for: $($_.Exception.Message)"
+  }
   # Escape closes a menu.
   [System.Windows.Forms.SendKeys]::SendWait('{ESC}')
   Start-Sleep -Milliseconds 600
@@ -442,7 +461,7 @@ $log = Get-ChildItem -Path $env:APPDATA -Recurse -Filter 'gexoplayer.log' -Error
 if ($log -ne $null) {
   Copy-Item $log.FullName (Join-Path $Shots 'gexoplayer.log') -Force
   Write-Host "LOG $($log.FullName)"
-  Get-Content $log.FullName -Tail 25 | ForEach-Object { Write-Host "LOG  $_" }
+  Get-Content $log.FullName -Tail 60 | ForEach-Object { Write-Host "LOG  $_" }
 }
 
 # The runner's own account of the maximise messages, when it wrote one.
