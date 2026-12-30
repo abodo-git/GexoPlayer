@@ -414,7 +414,10 @@ Save-Zoom $shot (Join-Path $Shots '07_transport.png') ($rect.Left + 60) ($rect.B
 # icon and right-click it, which is the gesture the menu is for.
 [GxWin]::SetForegroundWindow($h) | Out-Null
 Start-Sleep -Milliseconds 400
-Click-At ($close.X + $dirSign * 36) $close.Y
+# The caption reads from the near edge: close, maximise, the tray arrow, the
+# dash. The tray button is two steps from the close button, not one - one step
+# is maximise, which is why the window never hid.
+Click-At ($close.X + $dirSign * 2 * 36) $close.Y
 Start-Sleep -Seconds 2
 $hidden = -not [GxWin]::IsWindowVisible($h)
 Write-Host "TRAY window hidden=$hidden"

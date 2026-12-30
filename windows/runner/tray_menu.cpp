@@ -106,15 +106,24 @@ bool TrayMenu::Show(HWND owner, std::vector<GxTrayMenuRow> rows,
     info.rcWork = RECT{0, 0, GetSystemMetrics(SM_CXSCREEN),
                        GetSystemMetrics(SM_CYSCREEN)};
   }
+  // A margin on every side, the same on all four: a menu flush against the
+  // screen edge loses its rounded corner on that side and reads as cut off.
+  const int margin = Scale(8, style_.text_scale_percent);
+  const RECT limits = {
+      info.rcWork.left + margin,
+      info.rcWork.top + margin,
+      info.rcWork.right - margin,
+      info.rcWork.bottom - margin,
+  };
   int x = cursor.x;
-  int y = cursor.y - height - 4;
+  int y = cursor.y - height - margin;
   // Above the cursor when there is room (the taskbar is usually at the bottom),
   // below it when there is not.
-  if (y < info.rcWork.top) y = cursor.y + 4;
-  if (x + width > info.rcWork.right) x = info.rcWork.right - width;
-  if (y + height > info.rcWork.bottom) y = info.rcWork.bottom - height;
-  x = std::max<int>(x, info.rcWork.left);
-  y = std::max<int>(y, info.rcWork.top);
+  if (y < limits.top) y = cursor.y + margin;
+  if (x + width > limits.right) x = limits.right - width;
+  if (y + height > limits.bottom) y = limits.bottom - height;
+  x = std::max<int>(x, limits.left);
+  y = std::max<int>(y, limits.top);
 
   HWND hwnd = CreateWindowExW(
       WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE | WS_EX_TOPMOST, kClassName, L"",
