@@ -1267,6 +1267,7 @@ class AudioEngine {
     // start: the track came up as one that could not be played.
     if (_levelFilter && !_meterDropped) {
       _meterDropped = true;
+      // write() is the log; it swallows its own failure.
       unawaited(
         GxAppLog.write(
           'PLAYBACK error with the meter on: dropping the meter and trying '

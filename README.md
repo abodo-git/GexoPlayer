@@ -79,7 +79,7 @@ come from the same pipeline you can read in `.github/workflows/`.
 | `M` | Mute |
 | `S` | Shuffle |
 | `R` | Repeat: off, all, one |
-| `Ctrl` + `F` or `/` | Search the library |
+| `Ctrl` + `F` or `/` | Search the list you are looking at |
 | `Delete` | Remove the playing track |
 | `Esc` | Close what is open |
 | `Shift` + `/` | The full list, in the app |

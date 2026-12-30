@@ -210,9 +210,11 @@ class MediaKitBackend implements AudioBackend {
         if (_eqChain.isEmpty) {
           try {
             await platform.setProperty('af', '');
+            // write() is the log; it swallows its own failure.
             unawaited(GxAppLog.write('AF cleared: the meter is off rather '
                 'than a track that will not play'));
           } catch (e) {
+            // write() is the log; it swallows its own failure.
             unawaited(GxAppLog.write('AF clear failed: $e'));
           }
         }
