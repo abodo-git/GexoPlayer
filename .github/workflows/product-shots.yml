@@ -1,0 +1,36 @@
+name: Product shots
+
+# The pictures the README is built from, taken from the running app on a real
+# Windows window with a library a person would recognise.
+#
+# It publishes nothing: it builds the exe, drives the app through the screens
+# worth showing, and keeps the pictures inside the run for a person to look at
+# and commit.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  shoot:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.2'
+          cache: true
+      - run: flutter pub get
+      - name: Build the Windows exe
+        run: flutter build windows --release
+      - name: Take the product pictures
+        shell: pwsh
+        run: ./tool/win/product-shots.ps1 -Exe "build/windows/x64/runner/Release/gexoplayer.exe" -Shots "shots"
+      - name: Keep the pictures
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: product-shots
+          path: shots/
+          if-no-files-found: warn

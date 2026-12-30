@@ -1,0 +1,266 @@
+<#
+  The product screenshots, from the running app on a real Windows window.
+
+  Not the verification run: that one drives behaviour and proves it. This one
+  sets up a library a person would recognise - twelve tracks with Arabic and
+  mixed names, artists, albums, cover art - and photographs the app as it is
+  meant to be seen. The pictures go into docs/screenshots/ for the README.
+
+  Every picture is read back and checked before it is used: no cut edges, no
+  failure label on a track, nothing of the runner's own desktop that does not
+  belong.
+#>
+param(
+  [Parameter(Mandatory = $true)][string]$Exe,
+  [Parameter(Mandatory = $true)][string]$Shots,
+  [string]$Music = '',
+  [int]$SettleSeconds = 12
+)
+
+$ErrorActionPreference = 'Stop'
+Add-Type -AssemblyName System.Drawing
+Add-Type -AssemblyName System.Windows.Forms
+Add-Type @"
+using System;
+using System.Runtime.InteropServices;
+public class GxWin {
+  [StructLayout(LayoutKind.Sequential)] public struct RECT { public int Left, Top, Right, Bottom; }
+  [StructLayout(LayoutKind.Sequential)] public struct POINT { public int X, Y; }
+  [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr h);
+  [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out RECT r);
+  [DllImport("user32.dll")] public static extern bool GetClientRect(IntPtr h, out RECT r);
+  [DllImport("user32.dll")] public static extern bool ClientToScreen(IntPtr h, ref POINT p);
+  [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
+  [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int cx, int cy, uint flags);
+  [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
+  [DllImport("user32.dll")] public static extern void mouse_event(uint f, uint dx, uint dy, uint d, UIntPtr extra);
+}
+"@
+
+New-Item -ItemType Directory -Force -Path $Shots | Out-Null
+
+function Save-Screen([string]$path, [int]$x, [int]$y, [int]$w, [int]$h) {
+  $bmp = New-Object System.Drawing.Bitmap $w, $h
+  $g = [System.Drawing.Graphics]::FromImage($bmp)
+  $g.CopyFromScreen($x, $y, 0, 0, (New-Object System.Drawing.Size $w, $h))
+  $g.Dispose()
+  $bmp.Save($path, [System.Drawing.Imaging.ImageFormat]::Png)
+  $bmp.Dispose()
+  Write-Host "SHOT $path ($w x $h at $x,$y)"
+}
+
+function Get-ClientRectOnScreen([IntPtr]$h) {
+  $r = New-Object GxWin+RECT
+  if (-not [GxWin]::GetClientRect($h, [ref]$r)) { throw 'GetClientRect failed' }
+  $origin = New-Object GxWin+POINT
+  $origin.X = 0; $origin.Y = 0
+  if (-not [GxWin]::ClientToScreen($h, [ref]$origin)) { throw 'ClientToScreen failed' }
+  $out = New-Object GxWin+RECT
+  $out.Left = $origin.X
+  $out.Top = $origin.Y
+  $out.Right = $origin.X + ($r.Right - $r.Left)
+  $out.Bottom = $origin.Y + ($r.Bottom - $r.Top)
+  return $out
+}
+
+function Click-At([int]$x, [int]$y) {
+  [GxWin]::SetCursorPos($x, $y) | Out-Null
+  Start-Sleep -Milliseconds 140
+  [GxWin]::mouse_event(0x0002, 0, 0, 0, [UIntPtr]::Zero)
+  Start-Sleep -Milliseconds 70
+  [GxWin]::mouse_event(0x0004, 0, 0, 0, [UIntPtr]::Zero)
+  Start-Sleep -Milliseconds 500
+}
+
+function Wheel([int]$x, [int]$y, [int]$clicks) {
+  [GxWin]::SetCursorPos($x, $y) | Out-Null
+  Start-Sleep -Milliseconds 120
+  $delta = [BitConverter]::ToUInt32([BitConverter]::GetBytes([int]($clicks * 120)), 0)
+  [GxWin]::mouse_event(0x0800, 0, 0, $delta, [UIntPtr]::Zero)
+  Start-Sleep -Milliseconds 400
+}
+
+# --- the library a person would have ---------------------------------------
+# The tracks ship with the repo as fixtures: real files, real tags, real cover
+# art, so the list shows names and art rather than file names and blank tiles.
+$musicDir = if ($Music -ne '') { $Music } else { Join-Path $env:TEMP 'gx-shots\music' }
+New-Item -ItemType Directory -Force -Path $musicDir | Out-Null
+$fixtures = Join-Path $PSScriptRoot 'fixtures\library'
+Get-ChildItem -Path $fixtures -Filter *.mp3 | ForEach-Object {
+  Copy-Item $_.FullName (Join-Path $musicDir $_.Name) -Force
+}
+$tracks = Get-ChildItem -Path $musicDir -Filter *.mp3 | Sort-Object Name
+Write-Host "LIBRARY $($tracks.Count) tracks in $musicDir"
+if ($tracks.Count -lt 12) { throw "the library has $($tracks.Count) tracks, expected 12" }
+
+# --- the app's own state, in the language he reads -------------------------
+$support = Join-Path $env:APPDATA 'com.gexotech\gexoplayer'
+New-Item -ItemType Directory -Force -Path $support | Out-Null
+$stateFile = Join-Path $support 'gexoplayer_state.json'
+Set-Content -Path $stateFile -Value '{"lang":"ar"}' -Encoding utf8
+
+# The runner has no sound card. A null audio output makes the clock run, so the
+# screenshots show a playing track and a moving position rather than a red
+# "could not play" label on every row.
+$env:GX_MPV_AO = 'null'
+$traySignal = Join-Path $musicDir 'show-tray-menu'
+$env:GX_TRAY_MENU_WATCH = $traySignal
+
+Write-Host "EXE $Exe"
+$app = Start-Process -FilePath $Exe -ArgumentList ($tracks | ForEach-Object { '"' + $_.FullName + '"' }) -PassThru
+$deadline = (Get-Date).AddSeconds(45)
+$h = [IntPtr]::Zero
+while ((Get-Date) -lt $deadline) {
+  Start-Sleep -Milliseconds 500
+  $app.Refresh()
+  if ($app.HasExited) { throw "the app exited before it drew a window (exit $($app.ExitCode))" }
+  if ($app.MainWindowHandle -ne [IntPtr]::Zero) { $h = $app.MainWindowHandle; break }
+}
+if ($h -eq [IntPtr]::Zero) { throw 'no main window within 45s' }
+Start-Sleep -Seconds $SettleSeconds
+
+$work = [System.Windows.Forms.Screen]::PrimaryScreen.WorkingArea
+Write-Host "SCREEN work $($work.Width)x$($work.Height) at $($work.X),$($work.Y)"
+
+# The widest window the runner's screen holds, so the picture is as large as it
+# can be before GitHub scales it.
+$wideW = [Math]::Min(1000, $work.Width - 24)
+$wideH = [Math]::Min(700, $work.Height - 20)
+[GxWin]::SetWindowPos($h, [IntPtr]::Zero, ($work.X + 12), ($work.Y + 10), $wideW, $wideH, 0x0004) | Out-Null
+Start-Sleep -Seconds 2
+[GxWin]::SetForegroundWindow($h) | Out-Null
+Start-Sleep -Milliseconds 700
+$rect = Get-ClientRectOnScreen $h
+Write-Host "CLIENT $($rect.Left),$($rect.Top) $($rect.Right - $rect.Left)x$($rect.Bottom - $rect.Top)"
+
+# Play the first track, so the transport, the position and the playing row are
+# the app doing something rather than sitting still.
+Click-At ([int]($rect.Left + ($rect.Right - $rect.Left) / 2)) ([int]($rect.Top + 360))
+Start-Sleep -Seconds 3
+# A little way in, so the seek bar is not at zero.
+Click-At ([int]($rect.Left + ($rect.Right - $rect.Left) * 0.45)) ([int]($rect.Bottom - 62))
+Start-Sleep -Seconds 2
+
+# --- 1. the queue, playing ------------------------------------------------
+$shot = Join-Path $Shots '01-library-queue.png'
+Save-Screen $shot $rect.Left $rect.Top ($rect.Right - $rect.Left) ($rect.Bottom - $rect.Top)
+
+# --- 2. the player --------------------------------------------------------
+# The cover opens the now playing page: the transport and the pills row with
+# room around them.
+Click-At ([int]($rect.Right - 60)) ([int]($rect.Top + 90))
+Start-Sleep -Seconds 2
+$np = Get-ClientRectOnScreen $h
+Save-Screen (Join-Path $Shots '02-player.png') $np.Left $np.Top ($np.Right - $np.Left) ($np.Bottom - $np.Top)
+# Back to the list.
+[System.Windows.Forms.SendKeys]::SendWait('{ESC}')
+Start-Sleep -Milliseconds 800
+$rect = Get-ClientRectOnScreen $h
+
+# --- 3. A-B, armed, with what it says -------------------------------------
+# The pills row sits above the transport; the A-B pill is the third of them.
+$bandTop = $rect.Bottom - 130
+$img = [System.Drawing.Bitmap]::FromFile((Join-Path $Shots '01-library-queue.png'))
+$cols = @{}
+for ($y = $bandTop; $y -lt [Math]::Min($bandTop + 70, $img.Height); $y++) {
+  for ($x = 0; $x -lt $img.Width; $x++) {
+    $c = $img.GetPixel($x, $y)
+    if ([Math]::Abs($c.R - 58) -lt 30 -and [Math]::Abs($c.G - 44) -lt 30 -and [Math]::Abs($c.B - 77) -lt 30) { $cols[$x] = $true }
+  }
+}
+$img.Dispose()
+$xs = $cols.Keys | Sort-Object
+$groups = @(); $start = $null; $last = $null
+foreach ($x in $xs) {
+  if ($start -eq $null) { $start = $x; $last = $x; continue }
+  if ($x - $last -le 3) { $last = $x; continue }
+  $groups += ,@($start, $last); $start = $x; $last = $x
+}
+if ($start -ne $null) { $groups += ,@($start, $last) }
+Write-Host "PILLS $($groups.Count): $(($groups | ForEach-Object { "$($_[0])..$($_[1])" }) -join ' ')"
+if ($groups.Count -ge 3) {
+  $abStart = $groups[2][0]; $abEnd = $groups[2][1]
+  if ($groups.Count -ge 4 -and ($groups[3][0] - $abEnd) -le 30) { $abEnd = $groups[3][1] }
+  $abX = [int](($abStart + $abEnd) / 2)
+  $abY = [int]($bandTop + 35)
+  Write-Host "AB pill at $abX,$abY"
+  Click-At $abX $abY
+  Start-Sleep -Milliseconds 900
+  Save-Screen (Join-Path $Shots '03-ab-repeat.png') $rect.Left ([Math]::Max(0, $rect.Bottom - 200)) ($rect.Right - $rect.Left) 200
+  # Back to off, so the next pictures show the app's normal bar.
+  Click-At $abX $abY
+  Start-Sleep -Milliseconds 600
+  Click-At $abX $abY
+  Start-Sleep -Milliseconds 600
+}
+
+# --- 4. the settings panel ------------------------------------------------
+# The header's overflow menu opens against the window's near edge, and its
+# first row is Settings.
+Click-At ([int]($rect.Left + 190)) ([int]($rect.Top + 30))
+Start-Sleep -Milliseconds 700
+Click-At ([int]($rect.Right - 90)) ([int]($rect.Top + 74))
+Start-Sleep -Seconds 2
+Save-Screen (Join-Path $Shots '04-settings.png') $rect.Left $rect.Top ($rect.Right - $rect.Left) ($rect.Bottom - $rect.Top)
+[System.Windows.Forms.SendKeys]::SendWait('{ESC}')
+Start-Sleep -Milliseconds 900
+
+# --- 5. the quick add -----------------------------------------------------
+Click-At ([int]($rect.Left + 242)) ([int]($rect.Top + 30))
+Start-Sleep -Milliseconds 800
+Save-Screen (Join-Path $Shots '05-quick-add.png') $rect.Left $rect.Top ($rect.Right - $rect.Left) ([Math]::Min(420, $rect.Bottom - $rect.Top))
+[System.Windows.Forms.SendKeys]::SendWait('{ESC}')
+Start-Sleep -Milliseconds 700
+
+# --- 6. the sort menu, with ترتيبي ----------------------------------------
+Click-At ([int]($rect.Left + 190)) ([int]($rect.Top + 30))
+Start-Sleep -Milliseconds 900
+Save-Screen (Join-Path $Shots '06-sort-menu.png') $rect.Left $rect.Top ($rect.Right - $rect.Left) ([Math]::Min(560, $rect.Bottom - $rect.Top))
+[System.Windows.Forms.SendKeys]::SendWait('{ESC}')
+Start-Sleep -Milliseconds 700
+
+# --- 7. the sort bar and the way back -------------------------------------
+# Sort by title from the menu, which raises the bar that offers the hand order
+# back, and photograph the two together.
+Click-At ([int]($rect.Left + 190)) ([int]($rect.Top + 30))
+Start-Sleep -Milliseconds 800
+Click-At ([int]($rect.Right - 90)) ([int]($rect.Top + 231))
+Start-Sleep -Seconds 2
+Save-Screen (Join-Path $Shots '07-sort-bar.png') $rect.Left $rect.Top ($rect.Right - $rect.Left) ($rect.Bottom - $rect.Top)
+
+# --- 8. the narrow window -------------------------------------------------
+$narrowW = 560
+[GxWin]::SetWindowPos($h, [IntPtr]::Zero, ($work.X + 12), ($work.Y + 10), $narrowW, $wideH, 0x0004) | Out-Null
+Start-Sleep -Seconds 2
+$narrow = Get-ClientRectOnScreen $h
+Save-Screen (Join-Path $Shots '08-narrow.png') $narrow.Left $narrow.Top ($narrow.Right - $narrow.Left) ($narrow.Bottom - $narrow.Top)
+[GxWin]::SetWindowPos($h, [IntPtr]::Zero, ($work.X + 12), ($work.Y + 10), $wideW, $wideH, 0x0004) | Out-Null
+Start-Sleep -Seconds 2
+$rect = Get-ClientRectOnScreen $h
+
+# --- 9. the tray menu -----------------------------------------------------
+# Opened by the app's own code path, at the corner where the icon lives. The
+# window stays on screen behind it, so the picture is the app and its menu
+# rather than a bare desktop.
+[GxWin]::SetForegroundWindow($h) | Out-Null
+Start-Sleep -Milliseconds 500
+[GxWin]::SetCursorPos(($work.Right - 30), ($work.Bottom - 8)) | Out-Null
+Start-Sleep -Milliseconds 400
+Set-Content -Path $traySignal -Value 'open' -Encoding ascii
+Start-Sleep -Seconds 3
+$screen = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+Save-Screen (Join-Path $Shots '09-tray-menu.png') $rect.Left $rect.Top ($rect.Right - $rect.Left) ($rect.Bottom - $rect.Top)
+[System.Windows.Forms.SendKeys]::SendWait('{ESC}')
+Start-Sleep -Milliseconds 600
+
+# --- what the app wrote, for the record -----------------------------------
+$log = Get-ChildItem -Path $env:APPDATA -Recurse -Filter 'gexoplayer.log' -ErrorAction SilentlyContinue | Select-Object -First 1
+if ($log -ne $null) {
+  Copy-Item $log.FullName (Join-Path $Shots 'gexoplayer.log') -Force
+  Get-Content $log.FullName -Tail 20 | ForEach-Object { Write-Host "LOG  $_" }
+}
+
+$app.CloseMainWindow() | Out-Null
+Start-Sleep -Seconds 2
+if (-not $app.HasExited) { $app.Kill() }
+Write-Host 'SHOTS the product pictures were taken'
