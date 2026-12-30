@@ -96,7 +96,9 @@ come from the same pipeline you can read in `.github/workflows/`.
 - **No streaming, no accounts, no cloud.** It plays the files you point it at.
 - **No video.** Cover art and lyrics are shown; video files are not played.
 - **Lyrics need a file.** Synced lyrics come from a `.lrc` file beside the
-  track, or from lyrics in the file's own tags. Nothing is fetched.
+  track, or from lyrics in the file's own tags. Nothing is fetched. Drop the
+  `.lrc` next to the audio file and it is picked up; a track with one beside it
+  plays normally from 0.44.3, and on 0.44.2 and earlier it would not play.
 - **No code signing**, as above.
 - **No automatic updates.** A new release means a new download.
 
