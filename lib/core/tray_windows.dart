@@ -2,9 +2,11 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:path/path.dart' as p;
+import 'package:flutter/services.dart';
 import 'package:tray_manager/tray_manager.dart';
 
 import 'app_log.dart';
+import 'strings.dart';
 import 'tray.dart';
 
 /// The Windows tray icon, built on tray_manager's 0.5.x singleton API.
@@ -23,6 +25,20 @@ class WindowsTrayIcon with TrayListener implements TrayIconPort {
   /// rather than assumed to be stable across redraws.
   final Map<int, GxTrayAction> _byId = {};
   bool _listening = false;
+
+  /// The menu's look, set from the palette the app is showing.
+  GxTrayLook look = const GxTrayLook();
+
+  @override
+  void setLook(GxTrayLook look) => this.look = look;
+
+  /// The menu the app draws itself, in the runner. The system menu stays set
+  /// underneath it as the fallback: if the window cannot be shown - an older
+  /// runner, a shell that will not give it a place - the plain menu appears
+  /// instead of nothing at all.
+  static const MethodChannel _menu =
+      MethodChannel('gexo/tray_menu');
+  bool _menuListening = false;
 
   WindowsTrayIcon(this.onAction);
 
@@ -62,7 +78,75 @@ class WindowsTrayIcon with TrayListener implements TrayIconPort {
   Future<void> setMenu(List<GxTrayItem> items) async {
     _byId.clear();
     final menu = Menu(items: [for (final item in items) _line(item)]);
+    // Kept as the fallback the system menu is, and as the thing that answers
+    // if the drawn menu cannot be shown.
     await trayManager.setContextMenu(menu);
+    _lines = items;
+  }
+
+  List<GxTrayItem> _lines = const [];
+
+  /// One character from Segoe MDL2 Assets per action. A row without an icon is
+  /// a row in a list; a row with one is a row a person reads at a glance.
+  static String glyphFor(GxTrayAction action, {required bool playing}) {
+    switch (action) {
+      case GxTrayAction.playPause:
+        return playing ? '\uE769' : '\uE768';
+      case GxTrayAction.previous:
+        return '\uE892';
+      case GxTrayAction.next:
+        return '\uE893';
+      case GxTrayAction.showHide:
+        return '\uE7F4';
+      case GxTrayAction.quit:
+        return '\uE7E8';
+    }
+  }
+
+  /// Asks the runner for the drawn menu. False when it could not be shown, in
+  /// which case the caller puts the system one up.
+  Future<bool> _showDrawnMenu() async {
+    if (!_menuListening) {
+      _menu.setMethodCallHandler((call) async {
+        if (call.method != 'selected') return null;
+        final id = call.arguments;
+        if (id is int) {
+          final action = _byId[id];
+          if (action != null) onAction(action);
+        }
+        return null;
+      });
+      _menuListening = true;
+    }
+    final playing = _lines.any((l) => l.action == GxTrayAction.playPause &&
+        l.label == tr('Pause'));
+    try {
+      final shown = await _menu.invokeMethod<bool>('show', {
+        'rows': [
+          for (var i = 0; i < _lines.length; i++)
+            {
+              'id': i,
+              'label': _lines[i].label,
+              'glyph': glyphFor(_lines[i].action, playing: playing),
+              // The divider sits above the last line, which is Quit: the one
+              // row that ends the app is the one that must not be hit by
+              // mistake on the way to Hide.
+              'divider': i == _lines.length - 1 &&
+                  _lines[i].action == GxTrayAction.quit,
+            },
+        ],
+        'rtl': GxL10n.rtl,
+        'background': look.background,
+        'text': look.text,
+        'hover': look.hover,
+        'divider': look.divider,
+      });
+      return shown ?? false;
+    } catch (_) {
+      // An older runner has no such channel. The system menu is still set, so
+      // the icon keeps working; nothing is reported because nothing is lost.
+      return false;
+    }
   }
 
   MenuItem _line(GxTrayItem item) {
@@ -80,7 +164,13 @@ class WindowsTrayIcon with TrayListener implements TrayIconPort {
   /// menu on right click when asked; without this the menu would be attached
   /// but never appear.
   @override
-  void onTrayIconRightMouseDown() => unawaited(trayManager.popUpContextMenu());
+  void onTrayIconRightMouseDown() => unawaited(_openMenu());
+
+  /// The drawn menu, or the system one when it cannot be shown.
+  Future<void> _openMenu() async {
+    final shown = await _showDrawnMenu();
+    if (!shown) await trayManager.popUpContextMenu();
+  }
 
   @override
   void onTrayMenuItemClick(MenuItem menuItem) {
@@ -88,14 +178,26 @@ class WindowsTrayIcon with TrayListener implements TrayIconPort {
     if (action != null) onAction(action);
   }
 
+  /// Takes the drawn menu down if it is up. The icon going away with a menu
+  /// still on screen is a window of ours left behind.
+  Future<void> _hideDrawnMenu() async {
+    try {
+      await _menu.invokeMethod<void>('hide');
+    } catch (_) {
+      // An older runner has no such channel, and has no menu of ours either.
+    }
+  }
+
   @override
   Future<void> hide() async {
+    await _hideDrawnMenu();
     await trayManager.destroy();
     _byId.clear();
   }
 
   @override
   Future<void> dispose() async {
+    await _hideDrawnMenu();
     if (_listening) {
       trayManager.removeListener(this);
       _listening = false;

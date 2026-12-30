@@ -5,6 +5,26 @@
 #include <optional>
 
 #include "flutter/generated_plugin_registrant.h"
+#include "tray_menu.h"
+
+namespace {
+
+// The tray menu's labels arrive as UTF-8 from Dart and are drawn with the wide
+// Windows API. Arabic is the language this app is written for, so a label is
+// not something to pass through a narrow-character call and hope.
+std::wstring Utf16FromUtf8(const std::string& utf8) {
+  if (utf8.empty()) return std::wstring();
+  const int length = MultiByteToWideChar(CP_UTF8, 0, utf8.c_str(),
+                                         static_cast<int>(utf8.size()),
+                                         nullptr, 0);
+  if (length <= 0) return std::wstring();
+  std::wstring wide(static_cast<size_t>(length), L'\0');
+  MultiByteToWideChar(CP_UTF8, 0, utf8.c_str(), static_cast<int>(utf8.size()),
+                      &wide[0], length);
+  return wide;
+}
+
+}  // namespace
 
 FlutterWindow::FlutterWindow(const flutter::DartProject& project)
     : project_(project) {}
@@ -38,6 +58,114 @@ bool FlutterWindow::OnCreate() {
           flutter_controller_->engine()->messenger(), "gexo/activate",
           &flutter::StandardMethodCodec::GetInstance());
 
+  // The other end of the tray menu in lib/core/tray_windows.dart: the icon's
+  // right click asks for this window instead of the system's grey menu, and a
+  // chosen row comes back as an id. The name and both method names are written
+  // in that file too, and a Dart test reads this file so the two cannot drift.
+  tray_menu_channel_ =
+      std::make_unique<flutter::MethodChannel<flutter::EncodableValue>>(
+          flutter_controller_->engine()->messenger(), "gexo/tray_menu",
+          &flutter::StandardMethodCodec::GetInstance());
+  tray_menu_channel_->SetMethodCallHandler(
+      [this](const flutter::MethodCall<flutter::EncodableValue>& call,
+             std::unique_ptr<flutter::MethodResult<flutter::EncodableValue>>
+                 result) {
+        if (call.method_name() == "hide") {
+          TrayMenu::Hide();
+          result->Success();
+          return;
+        }
+        if (call.method_name() != "show") {
+          result->NotImplemented();
+          return;
+        }
+        const auto* arguments =
+            std::get_if<flutter::EncodableMap>(call.arguments());
+        if (!arguments) {
+          result->Error("bad_args", "the tray menu needs a map");
+          return;
+        }
+        std::vector<GxTrayMenuRow> rows;
+        auto rows_it = arguments->find(flutter::EncodableValue("rows"));
+        if (rows_it != arguments->end()) {
+          if (const auto* list =
+                  std::get_if<flutter::EncodableList>(&rows_it->second)) {
+            for (const auto& entry : *list) {
+              const auto* row = std::get_if<flutter::EncodableMap>(&entry);
+              if (!row) continue;
+              GxTrayMenuRow parsed;
+              auto id = row->find(flutter::EncodableValue("id"));
+              if (id != row->end()) {
+                if (const auto* value = std::get_if<int32_t>(&id->second)) {
+                  parsed.id = *value;
+                } else if (const auto* wide =
+                               std::get_if<int64_t>(&id->second)) {
+                  parsed.id = static_cast<int>(*wide);
+                }
+              }
+              auto label = row->find(flutter::EncodableValue("label"));
+              if (label != row->end()) {
+                if (const auto* value =
+                        std::get_if<std::string>(&label->second)) {
+                  parsed.label = Utf16FromUtf8(*value);
+                }
+              }
+              auto glyph = row->find(flutter::EncodableValue("glyph"));
+              if (glyph != row->end()) {
+                if (const auto* value =
+                        std::get_if<std::string>(&glyph->second)) {
+                  parsed.glyph = Utf16FromUtf8(*value);
+                }
+              }
+              auto divider = row->find(flutter::EncodableValue("divider"));
+              if (divider != row->end()) {
+                if (const auto* value = std::get_if<bool>(&divider->second)) {
+                  parsed.divider_before = *value;
+                }
+              }
+              rows.push_back(std::move(parsed));
+            }
+          }
+        }
+        GxTrayMenuStyle style;
+        auto read_colour = [arguments](const char* key,
+                                       COLORREF fallback) -> COLORREF {
+          auto it = arguments->find(flutter::EncodableValue(key));
+          if (it == arguments->end()) return fallback;
+          const auto* value = std::get_if<int64_t>(&it->second);
+          if (!value) return fallback;
+          const uint32_t argb = static_cast<uint32_t>(*value);
+          return RGB((argb >> 16) & 0xFF, (argb >> 8) & 0xFF, argb & 0xFF);
+        };
+        style.background = read_colour("background", style.background);
+        style.text = read_colour("text", style.text);
+        style.hover = read_colour("hover", style.hover);
+        style.divider = read_colour("divider", style.divider);
+        auto rtl_it = arguments->find(flutter::EncodableValue("rtl"));
+        if (rtl_it != arguments->end()) {
+          if (const auto* value = std::get_if<bool>(&rtl_it->second)) {
+            style.rtl = *value;
+          }
+        }
+        auto scale_it = arguments->find(flutter::EncodableValue("textScale"));
+        if (scale_it != arguments->end()) {
+          if (const auto* value = std::get_if<double>(&scale_it->second)) {
+            style.text_scale_percent =
+                static_cast<int>(*value * 100.0 + 0.5);
+          }
+        }
+        auto channel = tray_menu_channel_.get();
+        const bool shown = TrayMenu::Show(
+            GetHandle(), std::move(rows), style, [channel](int id) {
+              if (channel) {
+                channel->InvokeMethod(
+                    "selected",
+                    std::make_unique<flutter::EncodableValue>(id));
+              }
+            });
+        result->Success(flutter::EncodableValue(shown));
+      });
+
   flutter_controller_->engine()->SetNextFrameCallback([&]() {
     // A launch that asked for the tray never shows the window at all: showing
     // it and hiding it again would be a flash of a window the person did not
@@ -56,6 +184,9 @@ bool FlutterWindow::OnCreate() {
 }
 
 void FlutterWindow::OnDestroy() {
+  // A menu left open over a window that is going away is a stray window.
+  TrayMenu::Hide();
+  tray_menu_channel_ = nullptr;
   activate_channel_ = nullptr;
   if (flutter_controller_) {
     flutter_controller_ = nullptr;

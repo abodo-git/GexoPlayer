@@ -57,11 +57,33 @@ List<GxTrayItem> gxTrayMenu({
   GxTrayItem(GxTrayAction.quit, tr('Quit')),
 ];
 
+/// The colours the tray menu is drawn in.
+///
+/// Integers rather than a palette: this file is core and has no business
+/// importing the widget layer. The page fills them from the palette it is
+/// showing, so the menu matches the app in every theme.
+class GxTrayLook {
+  const GxTrayLook({
+    this.background = 0xFF191022,
+    this.text = 0xFFF2ECFA,
+    this.hover = 0xFF3A2C5A,
+    this.divider = 0xFF3A2C4D,
+  });
+
+  final int background;
+  final int text;
+  final int hover;
+  final int divider;
+}
+
 /// The tray icon as the platform sees it. Implemented with tray_manager on
 /// Windows and by [FakeTrayIcon] in tests.
 abstract class TrayIconPort {
   Future<void> show();
   Future<void> setMenu(List<GxTrayItem> items);
+
+  /// The colours the menu is drawn in, from the palette the app is showing.
+  void setLook(GxTrayLook look);
   Future<void> hide();
   Future<void> dispose();
 }
@@ -114,6 +136,10 @@ class GxTrayController {
 
   /// The engine arrives after the page that owns it is built.
   void attach(AudioEngine engine) => _engine = engine;
+
+  /// The app's colours, for the menu the icon opens. The page calls this when
+  /// the palette changes - it is the only part of the app that knows one.
+  void setLook(GxTrayLook look) => tray.setLook(look);
 
   /// Put the icon up and draw the first menu. Before this, [refresh] does
   /// nothing: an icon that is not there cannot carry a menu.
@@ -257,6 +283,12 @@ class FakeTrayIcon implements TrayIconPort {
 
   @override
   Future<void> setMenu(List<GxTrayItem> items) async => menus.add(items);
+
+  @override
+  void setLook(GxTrayLook look) => this.look = look;
+
+  /// The last look handed over, for the test that reads it.
+  GxTrayLook? look;
 
   @override
   Future<void> hide() async => hides++;

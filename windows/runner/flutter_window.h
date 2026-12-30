@@ -48,6 +48,12 @@ class FlutterWindow : public Win32Window {
   // idea of whether it is visible stays true.
   std::unique_ptr<flutter::MethodChannel<flutter::EncodableValue>>
       activate_channel_;
+
+  // The tray icon's menu, drawn by tray_menu.cpp. The other end is in
+  // lib/core/tray_windows.dart, and a Dart test reads this file so the channel
+  // name cannot drift from the one written there.
+  std::unique_ptr<flutter::MethodChannel<flutter::EncodableValue>>
+      tray_menu_channel_;
 };
 
 #endif  // RUNNER_FLUTTER_WINDOW_H_

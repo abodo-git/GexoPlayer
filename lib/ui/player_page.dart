@@ -740,6 +740,12 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
   /// three-dot menu asks, because it carries the same two flows whenever the
   /// button is not drawn: one clear way to add, never none and never two.
   bool _quickAddInHeader = true;
+
+  /// The colours the tray menu was last told about. The menu is drawn by the
+  /// runner, so it has to be told again whenever the theme or the accent
+  /// changes - and only then: a channel call on every frame is a call nobody
+  /// needs.
+  GxTrayLook? _trayLook;
   double defaultSpeed = 1.0;
   GxRepeat defaultRepeat = GxRepeat.off;
   bool defaultShuffle = false;
@@ -795,6 +801,8 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     final tray = widget.tray;
     if (tray != null) {
       tray.attach(engine);
+      _trayLook = _lookFor(palette);
+      tray.setLook(_trayLook!);
       // Nothing to report: a tray icon that does not start leaves the window
     // and its menu exactly as they were, and there is nobody to act on it.
     unawaited(tray.start());
@@ -4032,6 +4040,9 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
 
   @override
   Widget build(BuildContext context) {
+    // Cheap when nothing changed, and the only place that knows both the
+    // palette and the tray.
+    _syncTrayLook();
     final pl = engine.playlist;
     if (mini) {
       WidgetsBinding.instance.addPostFrameCallback((_) => _fitMiniWindow());
@@ -5175,6 +5186,31 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
       skipSeconds = 0;
       listFontScale = 1.0;
     });
+  }
+
+  /// The palette as the tray menu needs it: four colours and nothing else.
+  GxTrayLook _lookFor(GxPalette p) => GxTrayLook(
+    background: p.panelBg.toARGB32(),
+    text: p.text.toARGB32(),
+    hover: Color.alphaBlend(p.accent.withValues(alpha: 0.28), p.panelBg)
+        .toARGB32(),
+    divider: p.border.toARGB32(),
+  );
+
+  /// Tells the tray menu about a new palette, if it is new.
+  void _syncTrayLook() {
+    final tray = widget.tray;
+    if (tray == null) return;
+    final look = _lookFor(palette);
+    if (_trayLook != null &&
+        _trayLook!.background == look.background &&
+        _trayLook!.text == look.text &&
+        _trayLook!.hover == look.hover &&
+        _trayLook!.divider == look.divider) {
+      return;
+    }
+    _trayLook = look;
+    tray.setLook(look);
   }
 
   /// The bar a sort change raises: which order is on now, and the one tap back
