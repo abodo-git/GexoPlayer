@@ -24,6 +24,12 @@ A fast, keyboard-first music player for Windows, built with Flutter and libmpv.
   text and the list rows follow the language. Previous stays on the left and
   next on the right in both languages, because that is what a hand expects on a
   transport.
+
+  ![The same library in the Arabic interface, right to left](docs/screenshots/library-arabic.png)
+
+  The same library in the Arabic interface: the list runs right to left, the
+  titles and the artists stay in the script they were written in, and the
+  transport keeps its direction.
 - **A tray menu drawn by the app**, in the app's own colours and font, with the
   same rows as the window and a divider before quit. It opens at the icon,
   closes on Escape or a click elsewhere, and never leaves a stray window behind.
@@ -45,9 +51,9 @@ A fast, keyboard-first music player for Windows, built with Flutter and libmpv.
 
 Two downloads, both from the [latest release](https://github.com/abodo-git/GexoPlayer/releases/latest):
 
-- **Installer** — [GexoPlayer-Setup-0.44.1.exe](https://github.com/abodo-git/GexoPlayer/releases/download/v0.44.1/GexoPlayer-Setup-0.44.1.exe).
+- **Installer** — [GexoPlayer-Setup-0.44.2.exe](https://github.com/abodo-git/GexoPlayer/releases/download/v0.44.2/GexoPlayer-Setup-0.44.2.exe).
   Installs for the current user and adds a Start menu entry.
-- **Portable** — [GexoPlayer-windows-x64.zip](https://github.com/abodo-git/GexoPlayer/releases/download/v0.44.1/GexoPlayer-windows-x64.zip).
+- **Portable** — [GexoPlayer-windows-x64.zip](https://github.com/abodo-git/GexoPlayer/releases/download/v0.44.2/GexoPlayer-windows-x64.zip).
   This is the portable build: unzip it anywhere and run `gexoplayer.exe`. No
   install, no registry, no files outside its own folder.
 
