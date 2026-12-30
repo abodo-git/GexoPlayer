@@ -377,7 +377,12 @@ Start-Sleep -Milliseconds 500
 # makes the queue's viewport a whole number of rows - at the full height the
 # last row was a five-pixel sliver at the bottom of the list, and a half row
 # reads as a cut picture.
-[GxWin]::SetCursorPos(($work.Right - 60), ($work.Bottom - 60)) | Out-Null
+# Two hundred pixels in, not sixty: the panel is clamped to eight pixels
+# inside the work area, and the window's client edge is eight pixels inside the
+# window's, so a cursor nearer the corner put the panel's right edge exactly on
+# the picture's edge and its rounded corner was cut. Two hundred leaves the
+# panel at the tray corner with its corner whole.
+[GxWin]::SetCursorPos(($work.Right - 200), ($work.Bottom - 60)) | Out-Null
 Start-Sleep -Milliseconds 400
 Set-Content -Path $traySignal -Value 'open' -Encoding ascii
 Start-Sleep -Seconds 3
@@ -385,7 +390,7 @@ Start-Sleep -Seconds 3
 # kept 8px inside the work area. The window is moved so its client area reaches
 # that same edge, and the picture is the window alone: the menu lands on the app
 # instead of beside it, and nothing of the runner's desktop is in the frame.
-[GxWin]::SetWindowPos($script:h, [IntPtr]::Zero, ($work.Right - $wideW), ($work.Bottom - ($wideH - 5)), $wideW, ($wideH - 5), 0x0004) | Out-Null
+[GxWin]::SetWindowPos($script:h, [IntPtr]::Zero, ($work.Right - $wideW), ($work.Bottom - ($wideH + 7)), $wideW, ($wideH + 7), 0x0004) | Out-Null
 Start-Sleep -Seconds 2
 [GxWin]::SetForegroundWindow($script:h) | Out-Null
 $rect = Get-ClientRectOnScreen
