@@ -264,6 +264,32 @@ Win32Window::MessageHandler(HWND hwnd,
     }
 
     case WM_SIZE: {
+      // A borderless window maximised by ShowWindow(SW_MAXIMIZE) - which is how
+      // the window manager asks - covers the whole monitor, taskbar and all,
+      // and neither WM_GETMINMAXINFO nor WM_SYSCOMMAND is consulted on the way:
+      // this one is a popup, and the message never arrives. So every size is
+      // checked: while the window is zoomed it is held inside the work area,
+      // and it stays zoomed, so restore is unchanged.
+      static bool clamping = false;
+      if (IsZoomed(hwnd) && !clamping) {
+        HMONITOR monitor = MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST);
+        MONITORINFO monitor_info{};
+        monitor_info.cbSize = sizeof(MONITORINFO);
+        RECT window_rect{};
+        if (GetMonitorInfo(monitor, &monitor_info) &&
+            GetWindowRect(hwnd, &window_rect)) {
+          const RECT& work = monitor_info.rcWork;
+          if (window_rect.left != work.left || window_rect.top != work.top ||
+              window_rect.right != work.right ||
+              window_rect.bottom != work.bottom) {
+            clamping = true;
+            SetWindowPos(hwnd, nullptr, work.left, work.top,
+                         work.right - work.left, work.bottom - work.top,
+                         SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED);
+            clamping = false;
+          }
+        }
+      }
       RECT rect = GetClientArea();
       if (child_content_ != nullptr) {
         // Size and position the child window.

@@ -208,6 +208,10 @@ Save-Zoom (Join-Path $Shots '02_maximised.png') (Join-Path $Shots '02_maximised_
 Start-Sleep -Seconds 2
 $rect = Get-ClientRectOnScreen $h
 
+# The screenshot every landmark is measured in: the whole screen, because the
+# window's own frame is drawn by the app and its client origin is not (0,0).
+$shot = Join-Path $Shots '01_window.png'
+
 # --- the header's own buttons, anchored on the red close button -------------
 # The window's four controls sit at the trailing edge, 36 apart; the two menus
 # and the quick add sit to their left. The red X is the one landmark in the row
@@ -297,8 +301,7 @@ function Find-Pills([string]$path, [int]$bandTop, [int]$bandHeight) {
   return $groups
 }
 
-# The window, in screen coordinates, for the band above the transport.
-$shot = Join-Path $Shots '01_window.png'
+# The band above the transport, in screen coordinates.
 $pills = Find-Pills $shot ($rect.Top + ($rect.Bottom - $rect.Top) - 130) 70
 Write-Host "PILLS $($pills.Count): $(($pills | ForEach-Object { "$($_[0])..$($_[1])" }) -join ' ')"
 if ($pills.Count -ge 3) {
