@@ -41,11 +41,11 @@ jobs:
   build:
     needs: guard
     if: needs.guard.outputs.proceed == 'true'
-    # macos-13 is the Intel pool. macos-latest is arm64, and its queue has been
-    # full: two runs were cancelled with "not acquired by Runner of type hosted"
-    # before this. An Intel build is an honest first artifact; an arm64 one is a
-    # separate runner image, not a separate build.
-    runs-on: macos-13
+    # macos-13 was retired on 2025-12-04. The job that sat in this queue for
+    # hours was waiting for a label that no longer exists, not for a machine.
+    # macos-15 is the current arm64 image; macos-15-intel is the last x86_64
+    # image if an Intel build is ever wanted.
+    runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
       - uses: subosito/flutter-action@v2
@@ -92,14 +92,32 @@ jobs:
                   w.writeframes(bytes(frames))
           PY
           export GX_MPV_AO=null
+          # A hosted runner's display sleeps. Wake it and hold it awake while
+          # the app starts and the screen is photographed.
+          caffeinate -u -t 5 &
+          system_profiler SPDisplaysDataType > shots/displays.txt 2>&1 || true
           open -a "$PWD/build/macos/Build/Products/Release/gexoplayer.app" --args \
             "$PWD/music/track1.wav" "$PWD/music/track2.wav" "$PWD/music/track3.wav" || true
           sleep 20
-          pgrep -lf gexoplayer || echo "THE APP IS NOT RUNNING"
-          screencapture -x shots/macos-screen.png || echo "screencapture failed"
+          pgrep -lf gexoplayer | tee shots/pgrep.txt || echo "THE APP IS NOT RUNNING"
+          osascript -e 'tell application "System Events" to set frontmost of every process whose name contains "gexoplayer" to true' > shots/frontmost.txt 2>&1 || true
+          # A sleeping or empty display compresses to a few kilobytes; a window
+          # that drew does not. Capture until the frame is worth looking at.
+          for i in 1 2 3 4 5; do
+            caffeinate -u -t 1 || true
+            screencapture -x shots/macos-screen.png 2>&1 | tee -a shots/capture.log || true
+            size=$(stat -f%z shots/macos-screen.png 2>/dev/null || echo 0)
+            echo "capture $i: ${size} bytes" | tee -a shots/capture.log
+            if [ "${size:-0}" -gt 40000 ]; then break; fi
+            sleep 5
+          done
+          sips -g pixelWidth -g pixelHeight shots/macos-screen.png > shots/screen-size.txt 2>&1 || true
+          # What drew, in words, in case the picture is ambiguous.
           osascript -e 'tell application "System Events" to get name of every process whose background only is false' > shots/processes.txt 2>&1 || true
+          osascript -e 'tell application "System Events" to get {name, size, position} of every window of every process whose background only is false' > shots/windows.txt 2>&1 || true
           pkill -f gexoplayer || true
           sleep 2
+          cp "$HOME/Library/Logs/DiagnosticReports/"*gexoplayer* shots/ 2>/dev/null || true
 
       - name: Keep what the run wrote
         if: always()
