@@ -2,9 +2,12 @@
 
 #include <flutter/standard_method_codec.h>
 
+#include <shellapi.h>
+
 #include <optional>
 
 #include "flutter/generated_plugin_registrant.h"
+#include "app_version.h"
 #include "tray_menu.h"
 
 namespace {
@@ -62,6 +65,50 @@ bool FlutterWindow::OnCreate() {
   // right click asks for this window instead of the system's grey menu, and a
   // chosen row comes back as an id. The name and both method names are written
   // in that file too, and a Dart test reads this file so the two cannot drift.
+  // The other end of gxAppChannel in lib/core/app_info.dart: the version this
+  // build was made from, and a URL handed to the shell. The version is
+  // FLUTTER_VERSION, the same definition the menu's footer reads, so the About
+  // card cannot disagree with the menu it was opened from.
+  app_channel_ = std::make_unique<flutter::MethodChannel<flutter::EncodableValue>>(
+      flutter_controller_->engine()->messenger(), "gexo/app",
+      &flutter::StandardMethodCodec::GetInstance());
+  app_channel_->SetMethodCallHandler(
+      [](const flutter::MethodCall<flutter::EncodableValue>& call,
+         std::unique_ptr<flutter::MethodResult<flutter::EncodableValue>>
+             result) {
+        if (call.method_name() == "version") {
+          result->Success(flutter::EncodableValue(GxAppVersion()));
+          return;
+        }
+        if (call.method_name() == "open") {
+          const auto* arguments =
+              std::get_if<flutter::EncodableMap>(call.arguments());
+          if (!arguments) {
+            result->Error("bad_args", "open needs a map");
+            return;
+          }
+          auto url_it = arguments->find(flutter::EncodableValue("url"));
+          if (url_it == arguments->end()) {
+            result->Error("bad_args", "open needs a url");
+            return;
+          }
+          const auto* url = std::get_if<std::string>(&url_it->second);
+          if (!url) {
+            result->Error("bad_args", "the url is not a string");
+            return;
+          }
+          const std::wstring wide = Utf16FromUtf8(*url);
+          const HINSTANCE opened =
+              wide.empty() ? nullptr
+                           : ShellExecuteW(nullptr, L"open", wide.c_str(),
+                                           nullptr, nullptr, SW_SHOWNORMAL);
+          result->Success(flutter::EncodableValue(
+              reinterpret_cast<INT_PTR>(opened) > 32));
+          return;
+        }
+        result->NotImplemented();
+      });
+
   tray_menu_channel_ =
       std::make_unique<flutter::MethodChannel<flutter::EncodableValue>>(
           flutter_controller_->engine()->messenger(), "gexo/tray_menu",

@@ -54,6 +54,10 @@ class FlutterWindow : public Win32Window {
   // name cannot drift from the one written there.
   std::unique_ptr<flutter::MethodChannel<flutter::EncodableValue>>
       tray_menu_channel_;
+  // The other end of gxAppChannel in lib/core/app_info.dart: the app's own
+  // facts, answered by the runner so the About card and the menu's footer read
+  // one version from one source.
+  std::unique_ptr<flutter::MethodChannel<flutter::EncodableValue>> app_channel_;
 };
 
 #endif  // RUNNER_FLUTTER_WINDOW_H_

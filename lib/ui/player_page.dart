@@ -26,6 +26,7 @@ import '../core/media_keys.dart';
 import '../core/media_session.dart';
 import '../core/notification_permission.dart';
 import 'bidi_text.dart';
+import 'about_dialog.dart';
 import 'cover_cache.dart';
 import 'empty_state.dart';
 import 'library_page.dart';
@@ -5121,6 +5122,9 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
         _settings();
       case 'shortcuts':
         GxShortcutsSheet.show(context, palette);
+      case 'about':
+        // One card, one place the app's own facts live (lib/ui/about_dialog.dart).
+        showGxAbout(context, palette);
       case 'files':
         _addFiles();
       case 'folder':
@@ -5332,6 +5336,9 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
           checked: engine.playlist.sort == GxSort.fileName),
       item('sort:duration', tr('Sort by length'),
           checked: engine.playlist.sort == GxSort.duration),
+      const Divider(height: 1),
+      // Last, where an About belongs: it is not part of the player's work.
+      item('about', tr('About GexoPlayer')),
     ];
     // Each row held to the window's width: the same clamp the playlists menu
     // needs, so a long translation cannot push the menu off the edge.

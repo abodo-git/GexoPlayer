@@ -724,4 +724,8 @@ const _ar = <String, String>{
   'No lyrics found': 'لا توجد كلمات',
   'No saved playlists. Use "Save playlist" in the player menu.':
       'لا توجد قوائم محفوظة. استخدم "حفظ القائمة" من قائمة المشغل.',
+  'About GexoPlayer': 'حول GexoPlayer',
+  'Version': 'الإصدار',
+  'License': 'الرخصة',
+  'Website': 'الموقع',
 };
