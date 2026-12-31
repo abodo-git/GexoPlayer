@@ -65,8 +65,10 @@ From the [latest release](https://github.com/abodo-git/GexoPlayer/releases/lates
   `sudo dpkg -i GexoPlayer-linux-0.44.3-amd64.deb`, then run `gexoplayer`. It
   needs GTK 3, libmpv and an AppIndicator host; apt resolves them.
 
-macOS builds from the same code and there is no download for it yet; see
-[what it does not do](#what-it-does-not-do).
+macOS builds and runs from the same code, on GitHub's macOS runners. There is
+no download on the release page: the app is unsigned, so it stays as an
+artifact of the [macOS build workflow](https://github.com/abodo-git/GexoPlayer/actions/workflows/macos-build.yml),
+for a look rather than for handing to other people.
 
 ### About the SmartScreen warning
 
@@ -101,8 +103,9 @@ come from the same pipeline you can read in `.github/workflows/`.
 - **The Windows build is the one that has been tested hardest.** The same code
   builds for Linux (a Debian package, with its own window and tray icon and
   media keys through MPRIS) and for Android (an arm64 APK, a preview that has
-  not been run on a phone). macOS builds but has no download yet, and its menu
-  bar and window have not been looked at on a real screen.
+  not been run on a phone). macOS builds, opens its own window and plays, and
+  that was checked by photographing the running app on a real macOS screen. It
+  is unsigned and arm64, and it has no download on the release page.
 - **No streaming, no accounts, no cloud.** It plays the files you point it at.
 - **No video.** Cover art and lyrics are shown; video files are not played.
 - **Lyrics need a file.** Synced lyrics come from a `.lrc` file beside the
