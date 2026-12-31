@@ -50,6 +50,29 @@ void main() {
       expect(missing, isEmpty);
     });
 
+    test('is not a path claim when it is a URL', () {
+      // The shape that made main red: a README linking the workflow that runs
+      // the build. Its path is a URL, not a file the tree should hold.
+      final missing = missingRefs(
+        {
+          'README.md': 'The macOS build runs in\n'
+              'https://github.com/abodo-git/GexoPlayer/actions/workflows/'
+              'macos-build.yml and lib/core/state.dart is the player.\n',
+        },
+        (p) => p == 'lib/core/state.dart',
+        const [],
+      );
+      expect(missing, isEmpty);
+      // And the same line with a real path that is missing still reports.
+      final still = missingRefs(
+        {'README.md': 'See https://example.com/x/workflow.yml and\n'
+            'lib/core/gone.dart for the reason.\n'},
+        (p) => p == 'lib/core/state.dart',
+        const [],
+      );
+      expect(still.single, contains('lib/core/gone.dart'));
+    });
+
     test('is not a path claim when it is a bare runtime file name', () {
       // The queue is a file the app writes beside the user's data. A comment
       // naming it is precise documentation, not a promise about the tree, and
@@ -233,6 +256,15 @@ List<String> missingRefs(
       for (final m in _ref.allMatches(line)) {
         final raw = m.group(0)!;
         if (saysGone || saysRuntime) continue;
+        // A URL is not a path in the tree. The scanner reads
+        // https://github.com/.../macos-build.yml as //github.com/.../macos-build.yml
+        // because a scheme's colon is not part of a path, and then reports a
+        // workflow that is right there in the tree. A README that links to a
+        // workflow is not a comment promising a file, which is what this
+        // checks.
+        final at = m.start;
+        final afterScheme = at > 0 && line[at - 1] == ':';
+        if (raw.startsWith('//') || afterScheme) continue;
         // A bare file name is not a claim about where a file lives: it is what
         // a queue, a log or a download is called, and the app writes those
         // beside the user's data, not in the tree. Only a path with a
