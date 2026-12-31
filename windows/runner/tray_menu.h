@@ -24,6 +24,9 @@ struct GxTrayMenuStyle {
   COLORREF text = RGB(0xF2, 0xEC, 0xFA);
   COLORREF hover = RGB(0x3A, 0x2C, 0x5A);
   COLORREF divider = RGB(0x3A, 0x2C, 0x4D);
+  // The quiet tone the version line is drawn in: the app's own quiet text, so a
+  // footer does not read as one more action to click.
+  COLORREF quiet = RGB(0xA8, 0x9C, 0xC4);
   bool rtl = false;
   int text_scale_percent = 100;
 };
@@ -76,8 +79,14 @@ class TrayMenu {
   static int divider_height_;
   static int padding_;
   static int icon_width_;
+  // The space between a row's glyph and its label, the same in both reading
+  // directions.
+  static int gap_;
+  static int footer_height_;
+  static std::wstring footer_;
   static HFONT text_font_;
   static HFONT glyph_font_;
+  static HFONT footer_font_;
 };
 
 #endif  // RUNNER_TRAY_MENU_H_

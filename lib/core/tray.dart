@@ -70,12 +70,17 @@ class GxTrayLook {
     this.text = 0xFFF2ECFA,
     this.hover = 0xFF3A2C5A,
     this.divider = 0xFF3A2C4D,
+    this.quiet = 0xFFA89CC4,
   });
 
   final int background;
   final int text;
   final int hover;
   final int divider;
+
+  /// The tone the menu's version line is drawn in: the palette's quiet text, so
+  /// the app's name and version sit under the actions without reading as one.
+  final int quiet;
 }
 
 /// The tray icon as the platform sees it. Implemented with tray_manager on

@@ -5217,13 +5217,15 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     });
   }
 
-  /// The palette as the tray menu needs it: four colours and nothing else.
+  /// The palette as the tray menu needs it: the colours it draws with, and
+  /// nothing else.
   GxTrayLook _lookFor(GxPalette p) => GxTrayLook(
     background: p.panelBg.toARGB32(),
     text: p.text.toARGB32(),
     hover: Color.alphaBlend(p.accent.withValues(alpha: 0.28), p.panelBg)
         .toARGB32(),
     divider: p.border.toARGB32(),
+    quiet: p.quietText.toARGB32(),
   );
 
   /// Tells the tray menu about a new palette, if it is new.
