@@ -151,6 +151,7 @@ class WindowsTrayIcon with TrayListener implements TrayIconPort {
         'text': look.text,
         'hover': look.hover,
         'divider': look.divider,
+        'quiet': look.quiet,
       });
       return shown ?? false;
     } catch (_) {

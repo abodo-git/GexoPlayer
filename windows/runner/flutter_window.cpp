@@ -141,6 +141,7 @@ bool FlutterWindow::OnCreate() {
         style.text = read_colour("text", style.text);
         style.hover = read_colour("hover", style.hover);
         style.divider = read_colour("divider", style.divider);
+        style.quiet = read_colour("quiet", style.quiet);
         auto rtl_it = arguments->find(flutter::EncodableValue("rtl"));
         if (rtl_it != arguments->end()) {
           if (const auto* value = std::get_if<bool>(&rtl_it->second)) {
