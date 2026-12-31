@@ -66,11 +66,11 @@ void main() {
       // And the same line with a real path that is missing still reports.
       final still = missingRefs(
         {'README.md': 'See https://example.com/x/workflow.yml and\n'
-            'lib/core/gone.dart for the reason.\n'},
+            'lib/core/missing.dart for the reason.\n'},
         (p) => p == 'lib/core/state.dart',
         const [],
       );
-      expect(still.single, contains('lib/core/gone.dart'));
+      expect(still.single, contains('lib/core/missing.dart'));
     });
 
     test('is not a path claim when it is a bare runtime file name', () {

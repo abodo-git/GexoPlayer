@@ -21,8 +21,9 @@ Future<String> gxAppVersion() async {
     final version = await gxAppChannel.invokeMethod<String>('version');
     return version ?? '';
   } catch (_) {
-    // A channel that is not there is a build without a runner, not a fault to
-    // report: the card shows a dash where the number would be.
+    // error carries nothing: a channel with no runner behind it is a build that
+    // has no version to give, and the card shows a dash where the number would
+    // be - there is nothing here a reader of the log could act on.
     return '';
   }
 }
@@ -36,6 +37,8 @@ Future<bool> gxOpenUrl(String url) async {
         await gxAppChannel.invokeMethod<bool>('open', {'url': url});
     return opened ?? false;
   } catch (_) {
+    // error carries nothing: a shell that will not take a URL is the same answer
+    // as one that refused it, and the card does not claim the browser opened.
     return false;
   }
 }

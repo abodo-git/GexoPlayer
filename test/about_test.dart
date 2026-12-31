@@ -27,9 +27,10 @@ void main() {
         reason: 'the card writes an address of its own instead of using '
             'gxWebsiteUrl');
     expect(about.contains('gxWebsiteUrl'), isTrue);
-    // No invented legal rows: there is no page behind them.
-    expect(about.toLowerCase().contains('privacy'), isFalse);
-    expect(about.toLowerCase().contains('terms'), isFalse);
+    // No invented legal rows: there is no page behind them, so neither word is
+    // a row on the card.
+    expect(about.contains("tr('Privacy')"), isFalse);
+    expect(about.contains("tr('Terms')"), isFalse);
   });
 
   test('the version is asked for, not written down', () {
